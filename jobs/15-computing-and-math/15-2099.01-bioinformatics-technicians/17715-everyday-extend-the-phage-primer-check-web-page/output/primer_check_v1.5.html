@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Primer Check 1.5 | La Baye Foods Cultures &amp; Enzymes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Primer Check
+  La Baye Foods, Cultures & Enzymes Division, Green Bay WI
+  Customer Technical Services
+
+  Change log
+  1.0  2019-03-11  WG  First version. Template, two primers, product size.
+  1.1  2019-09-24  WG  Primer summary (length, GC, Tm).
+  1.2  2021-02-02  LA  Product sequence shown with primer sites marked.
+  1.3  2022-06-15  LA  Product map. Accepts lower-case (soft-masked) sequence.
+  1.4  2024-10-08  WG  Clear message when more than one FASTA record is pasted.
+  1.5  2026-05-12  SR  Contig file (FASTA) against primer list (CSV): degenerate primers,
+                       mismatches, both orientations, circular contigs, every product up to
+                       2,000 bp, results grid with details, CSV export in layout PCR-07.
+                       Single-pair search unchanged. Its message for several pasted FASTA
+                       records now points to the contig file section.
+-->
+<style>
+  :root { --navy:#17385c; --line:#c9d3de; --pale:#f3f6f9; --fwd:#cfe6ff; --rev:#ffe2b8; --bad:#a52a1a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 "Segoe UI", Arial, sans-serif; color:#1d2733; background:#fff; }
+  header { background:var(--navy); color:#fff; padding:14px 28px; }
+  header h1 { margin:0; font-size:22px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.85; }
+  main { max-width:1080px; margin:0 auto; padding:20px 28px 40px; }
+  label { display:block; font-weight:600; margin:14px 0 4px; }
+  textarea, input[type=text] { width:100%; font:13px/1.4 Consolas, "Courier New", monospace; padding:7px 9px; border:1px solid var(--line); border-radius:4px; }
+  textarea { height:170px; resize:vertical; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; }
+  .buttons { margin:16px 0; }
+  button { font:inherit; padding:7px 18px; border:1px solid var(--navy); border-radius:4px; background:#fff; color:var(--navy); cursor:pointer; margin-right:8px; }
+  button.main { background:var(--navy); color:#fff; }
+  #message { color:var(--bad); font-weight:600; min-height:1.4em; }
+  h2 { font-size:17px; margin:22px 0 8px; color:var(--navy); }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; }
+  th { background:var(--pale); }
+  td.num, th.num { text-align:right; }
+  .map { position:relative; height:46px; margin:14px 0 4px; }
+  .map .line { position:absolute; top:20px; left:0; right:0; height:4px; background:var(--line); }
+  .map .product { position:absolute; top:14px; height:16px; min-width:3px; background:var(--navy); border-radius:2px; }
+  .map .tick { position:absolute; top:30px; font-size:12px; color:#56616d; }
+  pre.seq { background:var(--pale); border:1px solid var(--line); padding:10px 12px; font:13px/1.5 Consolas, "Courier New", monospace; overflow-x:auto; }
+  .f { background:var(--fwd); } .r { background:var(--rev); }
+  details { margin-top:28px; border-top:1px solid var(--line); padding-top:12px; }
+  summary { cursor:pointer; font-weight:600; color:var(--navy); }
+  h3 { font-size:15px; margin:18px 0 4px; color:var(--navy); }
+  .section { margin-top:30px; border-top:1px solid var(--line); }
+  input[type=file] { width:100%; font:inherit; font-size:13px; padding:5px 9px; border:1px solid var(--line); border-radius:4px; }
+  input[type=number] { width:90px; font:inherit; padding:5px 9px; border:1px solid var(--line); border-radius:4px; }
+  button:disabled { opacity:.5; cursor:default; }
+  #listMessage { color:var(--bad); font-weight:600; min-height:1.4em; }
+  #listProgress, .note { color:#56616d; font-size:13px; }
+  #listNotices { margin:8px 0; padding:8px 12px 8px 30px; border:1px solid var(--line); background:var(--pale); font-size:14px; }
+  .gridbox { overflow:auto; max-height:70vh; border:1px solid var(--line); }
+  .grid { border-collapse:separate; border-spacing:0; font-size:13px; }
+  .grid th, .grid td { border-width:0 1px 1px 0; padding:4px 8px; vertical-align:top; white-space:nowrap; }
+  .grid thead th { position:sticky; top:0; z-index:2; }
+  .grid tbody th { position:sticky; left:0; z-index:1; font-weight:600; }
+  .grid thead th:first-child { left:0; z-index:3; }
+  .grid small { display:block; font-weight:400; color:#56616d; }
+  .grid td.none { color:#8a95a1; }
+  .grid .sizes { max-height:150px; overflow-y:auto; }
+  .hit { display:block; margin:0 0 2px; padding:1px 7px; font-size:13px; font-weight:600; border-radius:3px; }
+  .hit.out { border-style:dashed; border-color:var(--bad); color:var(--bad); font-weight:400; }
+  .hit.chosen { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .x { color:var(--bad); font-weight:700; text-decoration:underline; }
+  pre.site { margin:0; font:13px/1.35 Consolas, "Courier New", monospace; }
+  details table { margin:8px 0; }
+  @media print { .gridbox { max-height:none; overflow:visible; } }
+  footer { font-size:12px; color:#56616d; padding:12px 28px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Primer Check <span id="version"></span></h1>
+  <p>La Baye Foods, Cultures &amp; Enzymes Division. For use by culture customers.</p>
+</header>
+
+<main>
+  <h2>One sequence, one primer pair</h2>
+  <label for="template">Sequence to check (FASTA or plain, one sequence)</label>
+  <textarea id="template" spellcheck="false" placeholder=">my_phage&#10;ATGACC..."></textarea>
+
+  <div class="pair">
+    <div>
+      <label for="fwd">Forward primer, 5' to 3'</label>
+      <input type="text" id="fwd" spellcheck="false" autocomplete="off">
+    </div>
+    <div>
+      <label for="rev">Reverse primer, 5' to 3' (as ordered)</label>
+      <input type="text" id="rev" spellcheck="false" autocomplete="off">
+    </div>
+  </div>
+
+  <div class="buttons">
+    <button class="main" id="btnCheck" type="button">Check</button>
+    <button id="btnClear" type="button">Clear</button>
+  </div>
+  <div id="message" role="alert"></div>
+
+  <section id="results" hidden>
+    <h2>Primers</h2>
+    <table id="primerTable"></table>
+    <h2>Product</h2>
+    <div id="product"></div>
+  </section>
+
+  <div class="section">
+    <h2>Contig file against primer list</h2>
+    <div class="pair">
+      <div>
+        <label for="contigFile">Contig file (FASTA)</label>
+        <input type="file" id="contigFile" accept=".fasta,.fa,.fna,.fas,.ffn,.txt">
+      </div>
+      <div>
+        <label for="primerFile">Primer list (CSV)</label>
+        <input type="file" id="primerFile" accept=".csv,.txt">
+      </div>
+      <div>
+        <label for="maxMm">Most mismatches allowed in each primer</label>
+        <input type="number" id="maxMm" min="0" max="10" step="1" value="2">
+      </div>
+      <div>
+        <label for="end3">Bases at the 3' end where none is allowed</label>
+        <input type="number" id="end3" min="0" max="50" step="1" value="3">
+      </div>
+    </div>
+    <div class="buttons">
+      <button class="main" id="btnList" type="button">Check all</button>
+      <button id="btnListClear" type="button">Clear</button>
+      <span id="listProgress" role="status"></span>
+    </div>
+    <div id="listMessage" role="alert"></div>
+
+    <section id="listResults" hidden>
+      <h2>Results</h2>
+      <p id="listSummary"></p>
+      <ul id="listNotices" hidden></ul>
+      <p class="note">Product sizes in bp. Solid box: size is within the pair's window. Dashed red box: product found, but its
+         size is outside the window. Dash: no product. Click a size for the details.</p>
+      <div class="gridbox"><table class="grid" id="grid"></table></div>
+      <div class="buttons"><button class="main" id="btnExport" type="button">Export CSV</button> <span class="note" id="exportName"></span></div>
+      <div id="detail" tabindex="-1"></div>
+      <details>
+        <summary>Primers in this list</summary>
+        <table id="listPrimers"></table>
+      </details>
+    </section>
+  </div>
+
+  <details>
+    <summary>Help</summary>
+    <h3>One sequence, one primer pair</h3>
+    <p>Paste one sequence and the two primers, then press Check. The page looks for the forward primer in the
+       sequence as pasted, and for the reverse primer downstream of it on the opposite strand. Both must match exactly,
+       and the primers may contain only A, C, G and T. The first product is shown.</p>
+    <p>This check does not look for mismatches, for products in the other orientation, for products across the ends of a
+       circular sequence, or for a second product. The contig file check below does, so it can find products that this
+       one does not.</p>
+
+    <h3>Contig file against primer list</h3>
+    <p>Choose the two files, set the two numbers and press Check all. Every pair is checked against every contig.
+       If you change a file or a number, the old results are removed and you press Check all again.</p>
+    <p><b>Contig file.</b> FASTA, one or more contigs. The contig name is the first word after the &gt; and must not
+       repeat. A contig is treated as circular if its header line says <code>circular=true</code>, otherwise as linear.
+       Lower-case (soft-masked) bases count as ordinary bases. Any letter other than A, C, G or T, for example N, counts
+       as a mismatch, whatever the primer has at that place.</p>
+    <p><b>Primer list.</b> CSV, comma separated, with one row for each pair and these column names in the first row:
+       <code>pair_id</code>, <code>target</code>, <code>fwd_5to3</code>, <code>rev_5to3</code>, <code>min_bp</code>,
+       <code>max_bp</code>. The columns <code>fwd_name</code> and <code>rev_name</code> are used if present, and other columns
+       are ignored. Give both primers 5' to 3', as ordered. Spaces in a primer do not matter. min_bp and max_bp are the
+       size window you expect for the pair. A value that contains a comma goes in double quotes, which Excel does for you.</p>
+    <p><b>Degenerate primers.</b> A code matches any of its bases:
+       R = A or G, Y = C or T, S = C or G, W = A or T, K = G or T, M = A or C, B = C, G or T, D = A, G or T,
+       H = A, C or T, V = A, C or G, N = any. I (inosine) is treated as N.</p>
+    <p><b>Mismatches.</b> The first number is the most mismatches allowed in each primer, counted separately for the two
+       primers (normally 2, at most 10). The second is the number of bases at the 3' end of each primer where no mismatch
+       is allowed (normally 3; 0 switches this rule off).</p>
+    <p><b>What is reported.</b> Every product of up to 2,000 bp made by the forward and the reverse primer together, in
+       either orientation, and across the ends of circular contigs. If several sites give several products, all are
+       listed. Not reported: products made by one primer alone acting at both ends, and products in which the two primer
+       sites overlap.</p>
+    <p><b>The grid.</b> Contigs are down the side and pairs across the top, with each pair's size window under its name.
+       A solid box is a product within the window. A dashed red box is a product outside it. Click a size to see the
+       positions, the mismatches, the place on the contig and the product sequence.</p>
+    <p><b>The details.</b> Start is the left-most base of the product on the contig as supplied and End the right-most.
+       End is lower than Start when the product crosses the ends of a circular contig. Strand is + if the forward primer
+       reads along the contig as supplied and &minus; if it reads along the opposite strand. The product sequence runs 5' to 3'
+       from the forward primer. Blue marks the forward primer site, amber the reverse, and red underlined letters are mismatches.
+       The letters are those of the contig, also where the primer differs. For a degenerate primer the GC % and Tm are
+       given as the lowest and highest value.</p>
+    <p><b>Export CSV.</b> Saves all results in layout PCR-07, in your browser's download folder, as PCR07_ followed by the name of the
+       contig file. The columns are contig_id, contig_length, topology (C circular, L linear), pair_id, target,
+       product_no, product_bp, start, end, strand, fwd_mm and rev_mm (mismatches in each primer), in_window (Y or N),
+       crosses_end (Y or N) and tool_version. A pair with no product on a contig has one row with product_no 0.
+       The two numbers you set are not part of the layout, so note them if you change them from 2 and 3.</p>
+
+    <h3>For both</h3>
+    <p>Positions count from 1 at the first base of the sequence as supplied. The product size includes both primers.
+       Products over 2,000 bp are not reported.</p>
+    <p>Tm is the basic formula, 64.9 + 41 &times; (G + C &minus; 16.4) / length. It ignores salt and is meant for comparing primers with each other.</p>
+    <p>A product here means that the primers fit the sequence. It does not prove that the PCR works at the bench.</p>
+    <p>Nothing you paste or load leaves your computer.</p>
+  </details>
+</main>
+
+<footer>Questions: Customer Technical Services, primercheck@labayefoods.com</footer>
+
+<script>
+"use strict";
+
+var VERSION = "1.5";
+var MAX_PRODUCT = 2000;
+
+/* ---------- sequence helpers ---------- */
+
+var COMP = { A:"T", C:"G", G:"C", T:"A", N:"N" };
+
+function revComp(seq) {
+  var out = "";
+  for (var i = seq.length - 1; i >= 0; i--) out += COMP[seq[i]] || "N";
+  return out;
+}
+
+function parseTemplate(text) {
+  var lines = text.replace(/\r/g, "").split("\n");
+  var name = "sequence", seq = "", records = 0;
+  lines.forEach(function (line) {
+    if (line[0] === ">") {
+      records++;
+      name = line.slice(1).trim().split(/\s+/)[0] || name;
+    } else {
+      seq += line.replace(/[\s\d]/g, "");
+    }
+  });
+  if (records > 1) throw new Error("This box checks one sequence at a time. " + records + " FASTA records were pasted. To check several, use \"Contig file against primer list\" below.");
+  seq = seq.toUpperCase().replace(/U/g, "T");
+  if (!seq) throw new Error("Please paste a sequence.");
+  var bad = seq.match(/[^ACGTRYSWKMBDHVN]/);
+  if (bad) throw new Error("The sequence contains a character that is not a base: " + bad[0]);
+  return { name: name, seq: seq };
+}
+
+function parsePrimer(text, label) {
+  var p = text.replace(/[\s\-]/g, "").toUpperCase().replace(/U/g, "T");
+  if (!p) throw new Error("Please enter the " + label + " primer.");
+  var bad = p.match(/[^ACGT]/);
+  if (bad) throw new Error("The " + label + " primer may contain only A, C, G and T. Found: " + bad[0]);
+  if (p.length < 10) throw new Error("The " + label + " primer is shorter than 10 bases.");
+  return p;
+}
+
+function primerStats(p) {
+  var gc = (p.match(/[GC]/g) || []).length;
+  return { length: p.length, gc: 100 * gc / p.length, tm: 64.9 + 41 * (gc - 16.4) / p.length };
+}
+
+/* ---------- search ---------- */
+
+function findProduct(seq, fwd, rev) {
+  var start = seq.indexOf(fwd);
+  if (start < 0) return null;
+  var revSite = seq.indexOf(revComp(rev), start + fwd.length);
+  if (revSite < 0) return null;
+  var end = revSite + rev.length;              /* 0-based, exclusive */
+  if (end - start > MAX_PRODUCT) return null;
+  return { start: start + 1, end: end, size: end - start, seq: seq.slice(start, end) };
+}
+
+/* ---------- display ---------- */
+
+function $(id) { return document.getElementById(id); }
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function showPrimers(fwd, rev) {
+  var html = "<tr><th>Primer</th><th>Sequence, 5' to 3'</th><th class=num>Length</th><th class=num>GC %</th><th class=num>Tm &deg;C</th></tr>";
+  [["Forward", fwd], ["Reverse", rev]].forEach(function (row) {
+    var s = primerStats(row[1]);
+    html += "<tr><td>" + row[0] + "</td><td><code>" + row[1] + "</code></td><td class=num>" + s.length +
+            "</td><td class=num>" + s.gc.toFixed(0) + "</td><td class=num>" + s.tm.toFixed(1) + "</td></tr>";
+  });
+  $("primerTable").innerHTML = html;
+}
+
+function markedSequence(seq, fLen, rLen) {
+  var html = "", width = 60;
+  for (var i = 0; i < seq.length; i++) {
+    if (i % width === 0) html += (i ? "\n" : "") + String(i + 1).padStart(5) + "  ";
+    var cls = i < fLen ? "f" : (i >= seq.length - rLen ? "r" : "");
+    html += cls ? "<span class=" + cls + ">" + seq[i] + "</span>" : seq[i];
+  }
+  return "<pre class=seq>" + html + "</pre>";
+}
+
+function showProduct(t, fwd, rev, hit) {
+  if (!hit) {
+    $("product").innerHTML = "<p>No product on <b>" + esc(t.name) + "</b> (" + t.seq.length.toLocaleString("en-US") + " bp).</p>";
+    return;
+  }
+  var left = 100 * (hit.start - 1) / t.seq.length, wide = 100 * hit.size / t.seq.length;
+  $("product").innerHTML =
+    "<table><tr><th>Sequence</th><th class=num>Length</th><th class=num>Start</th><th class=num>End</th><th class=num>Product, bp</th></tr>" +
+    "<tr><td>" + esc(t.name) + "</td><td class=num>" + t.seq.length + "</td><td class=num>" + hit.start +
+    "</td><td class=num>" + hit.end + "</td><td class=num><b>" + hit.size + "</b></td></tr></table>" +
+    "<div class=map><div class=line></div><div class=product style='left:" + left + "%;width:" + wide + "%'></div>" +
+    "<span class=tick style='left:0'>1</span><span class=tick style='right:0'>" + t.seq.length + "</span></div>" +
+    markedSequence(hit.seq, fwd.length, rev.length);
+}
+
+/* ---------- page events ---------- */
+
+function check() {
+  $("message").textContent = "";
+  $("results").hidden = true;
+  try {
+    var t = parseTemplate($("template").value);
+    var fwd = parsePrimer($("fwd").value, "forward");
+    var rev = parsePrimer($("rev").value, "reverse");
+    showPrimers(fwd, rev);
+    showProduct(t, fwd, rev, findProduct(t.seq, fwd, rev));
+    $("results").hidden = false;
+  } catch (e) {
+    $("message").textContent = e.message;
+  }
+}
+
+function clearAll() {
+  ["template", "fwd", "rev"].forEach(function (id) { $(id).value = ""; });
+  $("message").textContent = "";
+  $("results").hidden = true;
+}
+
+/* ---------- contig file against primer list: reading the files ---------- */
+
+var MAX_HITS = 20000;          /* stop here: more than this means the settings are too loose to be useful */
+var LAYOUT = ["contig_id", "contig_length", "topology", "pair_id", "target", "product_no", "product_bp", "start", "end",
+              "strand", "fwd_mm", "rev_mm", "in_window", "crosses_end", "tool_version"];
+
+/* One bit for each base. A primer code is the sum of its bases. A contig letter other than A, C, G, T is 0 and never matches. */
+var BIT = { A:1, C:2, G:4, T:8 };
+var CODE = { A:1, C:2, G:4, T:8, R:5, Y:10, S:6, W:9, K:12, M:3, B:14, D:13, H:11, V:7, N:15, I:15 };
+
+function compBits(b) { return (b & 1) << 3 | (b & 2) << 1 | (b & 4) >> 1 | (b & 8) >> 3; }
+
+function readText(file, what) {
+  return file.arrayBuffer().then(function (buf) {
+    var head = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+    if (head[0] === 0x50 && head[1] === 0x4B)
+      throw new Error("The " + what + " (" + file.name + ") is an Excel workbook or a zip file. Please save it as " + (what === "primer list" ? "CSV" : "plain FASTA text") + " and choose it again.");
+    if (head[0] === 0x1F && head[1] === 0x8B)
+      throw new Error("The " + what + " (" + file.name + ") is compressed. Please unpack it and choose it again.");
+    if ((head[0] === 0xFF && head[1] === 0xFE) || (head[0] === 0xFE && head[1] === 0xFF))
+      return new TextDecoder(head[0] === 0xFF ? "utf-16le" : "utf-16be").decode(buf);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder("windows-1252").decode(buf); }      /* Excel's plain "CSV" */
+  }, function () {
+    throw new Error("The " + what + " (" + file.name + ") could not be read. If it was changed after you chose it, press Clear and choose both files again.");
+  });
+}
+
+function parseContigs(text, notices) {
+  var contigs = [], seen = {}, cur = null, parts = [];
+  function finish() {
+    if (!cur) return;
+    cur.seq = parts.join("").toUpperCase();
+    if (!cur.seq) throw new Error("Contig file, line " + cur.line + ": contig " + cur.name + " has no sequence.");
+    var said = cur.header.match(/(?:^|\s)length=(\d+)(?=\s|$)/i);
+    if (said && Number(said[1]) !== cur.seq.length)
+      notices.push("Contig " + cur.name + ": the header says length=" + said[1] + " but the file holds " + cur.seq.length + " bases. The file may be incomplete.");
+    var odd = cur.seq.match(/[^ACGTRYSWKMBDHVN]/);
+    if (odd)
+      notices.push("Contig " + cur.name + " contains the letter " + odd[0] + ", which is not a DNA code. It is counted as a mismatch. Please check that the file holds DNA.");
+    contigs.push(cur);
+  }
+  text.split(/\r\n|\n|\r/).forEach(function (line, i) {
+    if (line[0] === ">") {
+      finish();
+      var header = line.slice(1).trim(), name = header.split(/\s+/)[0];
+      if (!name) throw new Error("Contig file, line " + (i + 1) + ": the header has no contig name.");
+      if (seen["$" + name]) throw new Error("Contig file, line " + (i + 1) + ": the contig name " + name + " is used twice (first on line " + seen["$" + name] + ").");
+      seen["$" + name] = i + 1;
+      cur = { name: name, header: header, line: i + 1, circular: /(?:^|\s)circular=true(?=\s|$)/i.test(header) };
+      parts = [];
+      return;
+    }
+    var s = line.replace(/[\s\d]/g, "");
+    if (!s) return;
+    if (!cur) throw new Error("Contig file, line " + (i + 1) + ": sequence found before the first header. A FASTA file starts with a line like >contig_name.");
+    var bad = s.match(/[^A-Za-z]/);
+    if (bad) throw new Error("Contig file, line " + (i + 1) + ", contig " + cur.name + ": found a character that is not a base: " + bad[0]);
+    parts.push(s);
+  });
+  finish();
+  if (!contigs.length) throw new Error("The contig file is empty.");
+  return contigs;
+}
+
+/* CSV with quoted values. Each row keeps the line it starts on, for the messages. */
+function parseCsv(text) {
+  var rows = [], row = [], val = "", quoted = false, line = 1, start = 1;
+  function endRow() {
+    row.push(val); val = "";
+    if (row.some(function (v) { return v.trim() !== ""; })) rows.push({ line: start, cells: row });
+    row = [];
+  }
+  text = text.replace(/\r\n?/g, "\n");
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (c === "\n") line++;
+    if (quoted) {
+      if (c !== '"') val += c;
+      else if (text[i + 1] === '"') { val += c; i++; }
+      else quoted = false;
+    }
+    else if (c === '"' && val.trim() === "") { quoted = true; val = ""; }
+    else if (c === ",") { row.push(val); val = ""; }
+    else if (c === "\n") { endRow(); start = line; }
+    else val += c;
+  }
+  if (quoted) throw new Error("Primer list, line " + start + ": a double quote is opened and never closed.");
+  endRow();
+  return rows;
+}
+
+function parseListPrimer(text, where) {
+  var p = text.replace(/[\s\-]/g, "").toUpperCase().replace(/U/g, "T");
+  if (!p) throw new Error(where + " is missing.");
+  var bad = p.match(/[^ACGTRYSWKMBDHVNI]/);
+  if (bad) throw new Error(where + " contains a character that is not a base code: " + bad[0]);
+  if (p.length < 10) throw new Error(where + " is shorter than 10 bases.");
+  var bits = [], comp = [];
+  for (var i = 0; i < p.length; i++) { bits.push(CODE[p[i]]); comp.unshift(compBits(CODE[p[i]])); }
+  return { seq: p, bits: bits, comp: comp };
+}
+
+function parsePairs(text, notices) {
+  var rows = parseCsv(text), col = {}, seen = {};
+  if (!rows.length) throw new Error("The primer list is empty.");
+  rows[0].cells.forEach(function (h, i) { h = h.trim().toLowerCase(); if (h && !(h in col)) col[h] = i; });
+  var missing = ["pair_id", "target", "fwd_5to3", "rev_5to3", "min_bp", "max_bp"].filter(function (h) { return !(h in col); });
+  if (missing.length) throw new Error("Primer list, first row: cannot find the column" + (missing.length > 1 ? "s " : " ") + missing.join(", ") +
+                                      ". The file must be comma separated, with the column names in the first row.");
+  if (rows.length < 2) throw new Error("The primer list has column names but no primer pairs.");
+  return rows.slice(1).map(function (r) {
+    var at = "Primer list, line " + r.line;
+    if (r.cells.slice(rows[0].cells.length).some(function (v) { return v.trim() !== ""; }))
+      throw new Error(at + ": there are more values than column names. A value that contains a comma must be in double quotes.");
+    function get(h) { return h in col && r.cells[col[h]] !== undefined ? r.cells[col[h]].trim() : ""; }
+    function bp(h) {
+      if (!/^\d+$/.test(get(h))) throw new Error(at + ", pair " + id + ": " + h + " must be a whole number. Found: " + (get(h) || "nothing"));
+      return Number(get(h));
+    }
+    var id = get("pair_id");
+    if (!id) throw new Error(at + ": pair_id is missing.");
+    if (seen["$" + id]) throw new Error(at + ": the pair_id " + id + " is used twice (first on line " + seen["$" + id] + ").");
+    seen["$" + id] = r.line;
+    var pair = { id: id, target: get("target"), fwdName: get("fwd_name"), revName: get("rev_name"), min: bp("min_bp"), max: bp("max_bp") };
+    if (pair.min > pair.max) throw new Error(at + ", pair " + id + ": min_bp is larger than max_bp.");
+    if (pair.max > MAX_PRODUCT) notices.push("Pair " + id + ": the window goes up to " + pair.max.toLocaleString("en-US") + " bp, but products over 2,000 bp are not reported.");
+    pair.fwd = parseListPrimer(get("fwd_5to3"), at + ", pair " + id + ": the forward primer");
+    pair.rev = parseListPrimer(get("rev_5to3"), at + ", pair " + id + ": the reverse primer");
+    return pair;
+  });
+}
+
+/* ---------- contig file against primer list: search ---------- */
+
+/* Sites where a primer fits, as 0-based left-most positions in rising order, with the number of mismatches.
+   lead and tail are the numbers of bases at the left and right of the site where no mismatch is allowed. */
+function findSites(dna, circular, bits, maxMm, lead, tail) {
+  var n = dna.length, m = bits.length, sites = [];
+  if (m > n) return sites;
+  var last = circular ? n - 1 : n - m;
+  for (var i = 0; i <= last; i++) {
+    var mm = 0;
+    for (var j = 0; j < m; j++) {
+      var at = i + j;
+      if (!(bits[j] & dna[at < n ? at : at - n]) && (++mm > maxMm || j < lead || j >= m - tail)) break;
+    }
+    if (j === m) sites.push({ at: i, mm: mm });
+  }
+  return sites;
+}
+
+/* All products of one pair on one contig. Left primer reads along the contig, right primer along the opposite strand. */
+function findProducts(contig, pair, maxMm, end3) {
+  var n = contig.dna.length, hits = [];
+  [["+", pair.fwd, pair.rev], ["-", pair.rev, pair.fwd]].forEach(function (way) {
+    var left = findSites(contig.dna, contig.circular, way[1].bits, maxMm, 0, end3);
+    var right = left.length ? findSites(contig.dna, contig.circular, way[2].comp, maxMm, end3, 0) : [];
+    var lLen = way[1].bits.length, rLen = way[2].bits.length, most = contig.circular ? Math.min(MAX_PRODUCT, n) : MAX_PRODUCT;
+    left.forEach(function (l) {
+      right.forEach(function (r) {
+        var gap = r.at - l.at;
+        if (gap < 0 && contig.circular) gap += n;
+        var size = gap + rLen;
+        if (gap < lLen || size > most) return;
+        var stop = l.at + size;
+        hits.push({ start: l.at + 1, end: stop > n ? stop - n : stop, size: size, strand: way[0], crosses: stop > n,
+                    fwdMm: way[0] === "+" ? l.mm : r.mm, revMm: way[0] === "+" ? r.mm : l.mm,
+                    inWindow: size >= pair.min && size <= pair.max });
+      });
+    });
+  });
+  return hits.sort(function (a, b) { return a.start - b.start || a.size - b.size || (a.strand < b.strand ? -1 : 1); });
+}
+
+/* ---------- contig file against primer list: run, grid, export ---------- */
+
+var run = null, runNo = 0;       /* run holds the results on the page; runNo tells an old run that it has been replaced */
+
+function dropResults() {
+  runNo++;
+  run = null;
+  $("listResults").hidden = true;
+  $("detail").innerHTML = "";
+  $("listMessage").textContent = "";
+  $("listProgress").textContent = "";
+  $("btnList").disabled = false;
+}
+
+function clearList() {
+  $("contigFile").value = "";
+  $("primerFile").value = "";
+  $("maxMm").value = "2";
+  $("end3").value = "3";
+  dropResults();
+}
+
+function wholeNumber(id, label, most) {
+  var v = $(id).value.trim();
+  if (!/^\d+$/.test(v) || Number(v) > most) throw new Error(label + " must be a whole number from 0 to " + most + ".");
+  return Number(v);
+}
+
+function checkList() {
+  dropResults();
+  var mine = runNo, r = { notices: [], cells: [], count: 0 };
+  function fail(e) {
+    if (mine !== runNo) return;
+    $("listProgress").textContent = "";
+    $("btnList").disabled = false;
+    $("listMessage").textContent = e.message;
+  }
+  try {
+    var cf = $("contigFile").files[0], pf = $("primerFile").files[0];
+    if (!cf) throw new Error("Please choose a contig file (FASTA).");
+    if (!pf) throw new Error("Please choose a primer list (CSV).");
+    r.maxMm = wholeNumber("maxMm", "Most mismatches allowed in each primer", 10);
+    r.end3 = wholeNumber("end3", "Bases at the 3' end where none is allowed", 50);
+    r.contigFile = cf.name;
+    r.primerFile = pf.name;
+  } catch (e) { fail(e); return; }
+
+  $("btnList").disabled = true;
+  $("listProgress").textContent = "Reading the files...";
+  Promise.all([readText(cf, "contig file"), readText(pf, "primer list")]).then(function (texts) {
+    if (mine !== runNo) return;
+    r.contigs = parseContigs(texts[0], r.notices);
+    r.pairs = parsePairs(texts[1], r.notices);
+    next(0);
+  }).catch(fail);
+
+  function next(i) {                         /* one contig at a time, so that the page stays alive */
+    if (mine !== runNo) return;
+    if (i === r.contigs.length) {
+      $("listProgress").textContent = "";
+      $("btnList").disabled = false;
+      run = r;
+      showRun();
+      return;
+    }
+    $("listProgress").textContent = "Checking contig " + (i + 1) + " of " + r.contigs.length + "...";
+    setTimeout(function () {
+      try {
+        if (mine !== runNo) return;
+        var c = r.contigs[i];
+        c.dna = new Uint8Array(c.seq.length);
+        for (var k = 0; k < c.seq.length; k++) c.dna[k] = BIT[c.seq[k]] || 0;
+        r.cells.push(r.pairs.map(function (p) {
+          var hits = findProducts(c, p, r.maxMm, r.end3);
+          r.count += hits.length;
+          if (r.count > MAX_HITS) throw new Error("More than " + MAX_HITS.toLocaleString("en-US") + " products were found, so the check was stopped at contig " + c.name + ", pair " + p.id + ". Please allow fewer mismatches.");
+          return hits;
+        }));
+        next(i + 1);
+      } catch (e) { fail(e); }
+    }, 0);
+  }
+}
+
+function plural(n, word) { return n.toLocaleString("en-US") + " " + word + (n === 1 ? "" : "s"); }
+
+function exportFileName() { return "PCR07_" + run.contigFile.replace(/\.[^.]*$/, "") + ".csv"; }
+
+function showRun() {
+  var circular = run.contigs.filter(function (c) { return c.circular; }).length;
+  var inside = 0, html;
+  run.cells.forEach(function (row) { row.forEach(function (hits) { hits.forEach(function (h) { if (h.inWindow) inside++; }); }); });
+  $("listSummary").innerHTML = "<b>" + esc(run.contigFile) + "</b> (" + plural(run.contigs.length, "contig") + ", " + circular + " circular) against <b>" +
+    esc(run.primerFile) + "</b> (" + plural(run.pairs.length, "pair") + "). Mismatches allowed in each primer: " + run.maxMm + ". Bases at the 3' end where none is allowed: " + run.end3 + ". <b>" + plural(run.count, "product") + "</b>, " + inside + " within the size window.";
+  $("listNotices").hidden = !run.notices.length;
+  $("listNotices").innerHTML = run.notices.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("");
+
+  html = "<thead><tr><th scope=col>Contig</th>" + run.pairs.map(function (p) {
+    return "<th scope=col title=\"" + esc(p.target) + "\">" + esc(p.id) + "<small>" + p.min + "-" + p.max + "</small></th>";
+  }).join("") + "</tr></thead><tbody>";
+  run.contigs.forEach(function (c, i) {
+    html += "<tr><th scope=row>" + esc(c.name) + "<small>" + c.seq.length.toLocaleString("en-US") + " bp, " + (c.circular ? "circular" : "linear") + "</small></th>";
+    run.cells[i].forEach(function (hits, j) {
+      if (!hits.length) { html += "<td class=none>&ndash;</td>"; return; }
+      html += "<td><div class=sizes>" + hits.map(function (h, k) {
+        return "<button type=button class=\"hit" + (h.inWindow ? "" : " out") + "\" data-at=\"" + i + "," + j + "," + k + "\" title=\"" +
+               esc(run.pairs[j].id + " on " + c.name + (h.inWindow ? "" : ", outside the size window")) + "\">" + h.size + "</button>";
+      }).join("") + "</div></td>";
+    });
+    html += "</tr>";
+  });
+  $("grid").innerHTML = html + "</tbody>";
+  $("exportName").textContent = exportFileName();
+  showListPrimers();
+  $("listResults").hidden = false;
+}
+
+function csvValue(v) { v = String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+
+function csvText() {
+  var out = [LAYOUT];
+  run.contigs.forEach(function (c, i) {
+    run.pairs.forEach(function (p, j) {
+      var first = [c.name, c.seq.length, c.circular ? "C" : "L", p.id, p.target], hits = run.cells[i][j];
+      if (!hits.length) out.push(first.concat([0, "", "", "", "", "", "", "", "", VERSION]));
+      hits.forEach(function (h, k) {
+        out.push(first.concat([k + 1, h.size, h.start, h.end, h.strand, h.fwdMm, h.revMm, h.inWindow ? "Y" : "N", h.crosses ? "Y" : "N", VERSION]));
+      });
+    });
+  });
+  return out.map(function (row) { return row.map(csvValue).join(",") + "\r\n"; }).join("");
+}
+
+function exportCsv() {
+  if (!run) return;
+  var a = document.createElement("a"), url = URL.createObjectURL(new Blob([csvText()], { type: "text/csv" }));
+  a.href = url;
+  a.download = exportFileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+}
+
+/* ---------- contig file against primer list: details of one product ---------- */
+
+/* Lowest and highest GC % and Tm of a primer that may be degenerate. One value if they are the same. */
+function rangeStats(p) {
+  var low = primerStats(p.replace(/[^GCS]/g, "A").replace(/S/g, "G"));
+  var high = primerStats(p.replace(/[^ATW]/g, "G"));
+  function range(a, b) { return a === b ? a : a + "-" + b; }
+  return { gc: range(low.gc.toFixed(0), high.gc.toFixed(0)), tm: range(low.tm.toFixed(1), high.tm.toFixed(1)) };
+}
+
+function showListPrimers() {
+  var html = "<tr><th>Pair</th><th>Target</th><th>Primer</th><th>Sequence, 5' to 3'</th><th class=num>Length</th><th class=num>GC %</th><th class=num>Tm &deg;C</th></tr>";
+  run.pairs.forEach(function (p) {
+    [["Forward", p.fwdName, p.fwd.seq], ["Reverse", p.revName, p.rev.seq]].forEach(function (row, i) {
+      var s = rangeStats(row[2]);
+      html += "<tr>" + (i ? "" : "<td rowspan=2>" + esc(p.id) + "</td><td rowspan=2>" + esc(p.target) + "</td>") + "<td>" + row[0] + (row[1] ? " " + esc(row[1]) : "") +
+              "</td><td><code>" + row[2] + "</code></td><td class=num>" + row[2].length + "</td><td class=num>" + s.gc + "</td><td class=num>" + s.tm + "</td></tr>";
+    });
+  });
+  $("listPrimers").innerHTML = html;
+}
+
+/* Reverse complement that keeps the contig's ambiguity letters, for display. */
+var COMP_ALL = { A:"T", C:"G", G:"C", T:"A", U:"A", R:"Y", Y:"R", S:"S", W:"W", K:"M", M:"K", B:"V", V:"B", D:"H", H:"D", N:"N" };
+function revCompAll(seq) {
+  return seq.split("").reverse().map(function (b) { return COMP_ALL[b] || b; }).join("");
+}
+
+/* Product sequence 5' to 3' from the forward primer, as read from the contig. */
+function productSequence(c, h) {
+  var s = h.crosses ? c.seq.slice(h.start - 1) + c.seq.slice(0, h.end) : c.seq.slice(h.start - 1, h.end);
+  return h.strand === "+" ? s : revCompAll(s);
+}
+
+/* One primer against its site, both read 5' to 3' in the primer's direction. first: contig position under the primer's 5' base. */
+function siteView(primer, site, first, step, n) {
+  var v = { bad: [], html: "" }, top = "", mid = "", low = "";
+  for (var i = 0; i < primer.seq.length; i++) {
+    var ok = primer.bits[i] & (BIT[site[i]] || 0);
+    if (!ok) v.bad.push({ i: i, text: "base " + (i + 1) + " of the primer: " + primer.seq[i] + ", contig " + site[i] + (step < 0 ? " (opposite strand)" : "") + " at " + wrap(first + step * i, n) });
+    top += ok ? primer.seq[i] : "<span class=x>" + primer.seq[i] + "</span>";
+    mid += ok ? "|" : " ";
+    low += ok ? site[i] : "<span class=x>" + site[i] + "</span>";
+  }
+  v.html = "<pre class=site>Primer 5' " + top + " 3'\n          " + mid + "\nContig 5' " + low + " 3'</pre>";
+  return v;
+}
+
+function wrap(pos, n) { return pos < 1 ? pos + n : (pos > n ? pos - n : pos); }
+
+function markedProduct(seq, fLen, rLen, bad) {
+  var html = "", width = 60;
+  for (var i = 0; i < seq.length; i++) {
+    if (i % width === 0) html += (i ? "\n" : "") + String(i + 1).padStart(5) + "  ";
+    var cls = i < fLen ? "f" : (i >= seq.length - rLen ? "r" : "");
+    if (bad[i]) cls += " x";
+    html += cls ? "<span class=\"" + cls + "\">" + seq[i] + "</span>" : seq[i];
+  }
+  return "<pre class=seq>" + html + "</pre>";
+}
+
+function gridClick(ev) {
+  var b = ev.target.closest("button.hit");
+  if (!b || !run) return;
+  var old = $("grid").querySelector(".chosen");
+  if (old) old.classList.remove("chosen");
+  b.classList.add("chosen");
+  var at = b.getAttribute("data-at").split(",").map(Number);
+  showDetail(run.contigs[at[0]], run.pairs[at[1]], run.cells[at[0]][at[1]], at[2]);
+  $("btnBack").addEventListener("click", function () { b.focus(); b.scrollIntoView({ block: "center" }); });
+  $("detail").focus({ preventScroll: true });
+  $("detail").scrollIntoView({ block: "start" });
+}
+
+function showDetail(c, p, hits, k) {
+  var h = hits[k], n = c.seq.length, seq = productSequence(c, h), plus = h.strand === "+";
+  var fLen = p.fwd.seq.length, rLen = p.rev.seq.length, bad = {};
+  /* contig position under the 5' base of each primer, and the direction in which the primer reads */
+  var f5 = plus ? h.start : h.end, r5 = plus ? h.end : h.start, step = plus ? 1 : -1;
+  var f = siteView(p.fwd, seq.slice(0, fLen), f5, step, n);
+  var r = siteView(p.rev, revCompAll(seq.slice(-rLen)), r5, -step, n);
+  f.bad.forEach(function (b) { bad[b.i] = true; });
+  r.bad.forEach(function (b) { bad[seq.length - 1 - b.i] = true; });
+
+  function primerRow(label, name, cls, len, first, dir, v) {
+    var a = first, z = wrap(first + dir * (len - 1), n);
+    return "<tr><td><span class=" + cls + ">" + label + "</span>" + (name ? "<br>" + esc(name) : "") + "</td><td class=num>" + (dir > 0 ? a + " to " + z : z + " to " + a) +
+           "</td><td>" + (dir > 0 ? "+" : "&minus;") + "</td><td>" + v.html + "</td><td>" + (v.bad.length ? "<b>" + v.bad.length + "</b><br>" + v.bad.map(function (b) { return esc(b.text); }).join("<br>") : "0") + "</td></tr>";
+  }
+  function bar(from, to) { return "<div class=product style='left:" + 100 * (from - 1) / n + "%;width:" + 100 * (to - from + 1) / n + "%'></div>"; }
+
+  $("detail").innerHTML =
+    "<h2>" + esc(p.id) + " on " + esc(c.name) + ": " + h.size + " bp" + (hits.length > 1 ? " (product " + (k + 1) + " of " + hits.length + ")" : "") + "</h2>" +
+    "<p>" + esc(p.target) + "</p>" +
+    "<table><tr><th>Contig</th><th class=num>Length</th><th class=num>Start</th><th class=num>End</th><th>Strand</th><th class=num>Product, bp</th><th>Size window</th></tr>" +
+    "<tr><td>" + esc(c.name) + ", " + (c.circular ? "circular" : "linear") + "</td><td class=num>" + n + "</td><td class=num>" + h.start + "</td><td class=num>" + h.end +
+    "</td><td>" + (plus ? "+" : "&minus;") + "</td><td class=num><b>" + h.size + "</b></td><td>" + p.min + "-" + p.max + (h.inWindow ? ", within" : ", <b>outside</b>") + "</td></tr></table>" +
+    "<div class=map><div class=line></div>" + (h.crosses ? bar(h.start, n) + bar(1, h.end) : bar(h.start, h.end)) +
+    "<span class=tick style='left:0'>1</span><span class=tick style='right:0'>" + n + "</span></div>" +
+    (h.crosses ? "<p>This product crosses the ends of the circular contig: it runs from " + h.start + " to " + n + " and on from 1 to " + h.end + ".</p>" : "") +
+    "<h2>Primer sites</h2><table><tr><th>Primer</th><th class=num>Contig positions</th><th>Strand</th><th>Fit, read 5' to 3' along the primer</th><th>Mismatches</th></tr>" +
+    primerRow("Forward", p.fwdName, "f", fLen, f5, step, f) + primerRow("Reverse", p.revName, "r", rLen, r5, -step, r) + "</table>" +
+    "<h2>Product sequence, 5' to 3' from the forward primer</h2>" + markedProduct(seq, fLen, rLen, bad) +
+    "<div class=buttons><button type=button id=btnBack>Back to the grid</button></div>";
+}
+
+/* ---------- start ---------- */
+
+$("version").textContent = VERSION;
+$("btnCheck").addEventListener("click", check);
+$("btnClear").addEventListener("click", clearAll);
+$("btnList").addEventListener("click", checkList);
+$("btnListClear").addEventListener("click", clearList);
+$("btnExport").addEventListener("click", exportCsv);
+$("grid").addEventListener("click", gridClick);
+["contigFile", "primerFile", "maxMm", "end3"].forEach(function (id) { $(id).addEventListener("input", dropResults); });
+</script>
+</body>
+</html>

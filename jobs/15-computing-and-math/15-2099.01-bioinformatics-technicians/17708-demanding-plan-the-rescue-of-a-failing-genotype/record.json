@@ -1,0 +1,892 @@
+{
+ "onet_task_id": 17708,
+ "level": "demanding",
+ "job": {
+  "code": "15-2099.01",
+  "title": "Bioinformatics Technicians",
+  "family": "Computing and math"
+ },
+ "onet_task": "Monitor database performance and perform any necessary maintenance, upgrades, or repairs.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Plan the rescue of a failing genotype database",
+  "summary": "Write the runbook, commands and one-page client note to fix a hosted plant-genotype database before it stops, and keep it running through peak loading.",
+  "employer": "Kunia Ridge Seed International, Honolulu, HI (client: Prairie Fork Genetics)",
+  "deliverable": "Word runbook, numbered .sql/.sh command files, and a one-page client note (Word or PDF)",
+  "author_estimate_hours": 16,
+  "answers": "SNAPSHOT: 14:00 HST Thu 12 Nov 2026 (00:00 UTC 13 Nov). Current transaction ID 3,512,718,406.\n\n1) TRANSACTION DEADLINE. PostgreSQL 14 refuses new transactions 3 million before 2,147,483,647, i.e. at age 2,144,483,647; warnings start 40 million before, at 2,107,483,647. pfg_geno's age is 2,059,537,713, leaving 84.9 million (87.9 million to the absolute limit). Metrics: about 2.96 transactions per call inserted; 30-day average about 10.0 million a day, which would give about 21 November. The schedule (PF1200 plate = 96 x 1,200 = 115,200 calls; PF3K plate = 96 x 3,072 = 294,912) gives Fri 13 Nov 3.9M calls, Sat 0.9M, Sun 0, Mon 11.0M, Tue 10.5M, Wed 9.5M. Cumulative transactions including the rest of Thursday: about 20M by Sunday, 52M by the end of Monday, 83M by the end of Tuesday, 111M by the end of Wednesday. Stop: late Tue 17 or Wed 18 Nov. Warnings start Mon 16 Nov.\n\n2) WHAT HOLDS THE AGE BACK (oldest first). Temporary table pg_temp_14.plate_seen, age 2,059,537,713, pid 4127 (the notebook says this service is safe to restart). Slot pfg_ames_mirror, catalog_xmin age 2,045,491,431, which pins the system catalogs in every database; Amendment 2 says the mirror has ended and KRSI removes it. krslims:260417:03, age 2,010,711,351, which pins all user tables in pfg_geno. krslims:260903:02, age about 691 million. Session 30551 (tbradley_ro), whose open cursor has held a snapshot at the April transaction since 9 Nov; schedule 6.1 allows ending it and telling him. Clearing only the first leaves 99 million to the stop (still Wed 18 Nov). Clearing the first two leaves 134 million (Thu 19 Nov). A server restart clears pid 4127 and pid 30551 but not the two-phase transactions or the slot. db03_phys shows the same old xmin only because the standby reports it back; it moves by itself once the April transaction is resolved and no old query is running on db03. Keep it.\n\n3) STUCK TRANSACTIONS. COMMIT PREPARED 'krslims:260417:03'; ROLLBACK PREPARED 'krslims:260903:02'. Run while connected to pfg_geno, outside any transaction block. The April batch is batch_id 42227, 8 plates, 921,600 calls. Deliver it separately. Service schedule 4.2 requires telling PFG within one business day.\n\n4) OTHER DATABASES. postgres, template1, template0 and kr_qc are all at 2,045,491,431. After the blockers are cleared, freeze all of them. vacuumdb --all skips template0, which autovacuum handles.\n\n5) SLOW REPORT. Same plan in March and November; heap fetches rise from 2,106 to 1,727,904 and time from 2.95 s to 369.7 s. Cause: pages not marked all-visible and about 341 million dead rows that VACUUM could not remove. Any VACUUM of a table older than 1.6 billion triggers the failsafe and skips its indexes (the log shows this), so two passes are needed. An autovacuum worker may do the first pass by itself once the blockers go. Raising vacuum_failsafe_age (maximum 2.1 billion) for the session is an accepted alternative. Memory: up to version 16, VACUUM stores 6 bytes per dead row and uses at most 1GB, so about 179 million per pass: 2 index passes at 1GB against about 31 at 64MB. Times from the notebook rates: 2026 table 86.5 GiB, about 14-15 min; its indexes about 149 GiB, about 16 min a pass; so about 45-60 min in all for the second VACUUM. Freezing everything takes about 1-2 hours. Any total within a factor of two is fine.\n\n6) VERSION BUG. PostgreSQL 14.4 (June 2022) fixed silent corruption from CREATE INDEX / REINDEX CONCURRENTLY in 14.0-14.3. Use 14.19 from the internal mirror, db03 first and then db02, 2-3 minutes each, under the Emergency class (written notice the same day, 19:00-05:00 HST, at most 15 minutes of interruption a night). Run amcheck bt_index_check(..., heapallindexed => true) on the two suspect indexes and rebuild. A rebuild of either takes about 35-40 minutes and about 75 GiB at peak, so only after the log space is released. If the unique rebuild finds duplicates, stop and ask PFG (4.1).\n\n7) BACKUP AND SPACE. Last archived segment 00000001000007A0000000E8, at 07:00 UTC on 8 Nov (21:00 HST on 7 Nov); 626 segments, about 9.8 GiB, are waiting. Full backups: 11, 18, 25 Oct and 1 Nov (192-198 GB each), plus a 64 GB failed partial. Expiring 11 and 18 Oct leaves the required two and makes room for a new full of about 205 GB, about 5 h 35 min. Expiring only 11 Oct and the partial just fits and is accepted. pg_wal is 421 GiB, of which about 419 is held by the slot. After archiving catches up, the slot is dropped and a checkpoint runs, free space rises from 62 to roughly 465-480 GiB. The notebook says no new disk is coming.\n\n8) CALL_ID. 2,147,483,647 - 1,957,290,900 = 190.2 million left. Cumulative scheduled calls: about 186M by Wed 9 Dec and 196M by Thu 10 Dec, so inserts fail with 'integer out of range' about 10 Dec. Preferred: in the 21-22 Nov window, drop geno_call_call_id_check, run ALTER SEQUENCE geno.geno_call_call_id_seq MINVALUE -2147483648 RESTART WITH -2147483648, change pfg_delta_export.sh to follow the new range, and give PFG notice under clause 4.3 on 13 Nov (5 business days ends Fri 20 Nov). This buys over 2 billion numbers; the bigint conversion follows later. A staged bigint migration finished by about 8 Dec is equally acceptable. One direct ALTER: the trial took 3h05m for 471M rows, so 1.91 billion rows take about 12.5 hours with loading blocked, longer than the 12-hour window.\n\n9) VERSION 17. Clause 3.2 needs a rehearsal and 10 business days. Results sent Mon 16 - Fri 20 Nov allow 5 or 12 Dec at the earliest (Thanksgiving is not a business day). Best is Sat 19 - Sun 20 Dec, after intake ends. pg_upgrade refuses to run with two-phase transactions pending, keeps the transaction ages, and (before version 18) does not carry planner statistics over, so ANALYZE follows.\n\n10) MODEL TIMELINE. Fri 13 Nov: approval by Stephanie Castillo, written notice to PFG, free backup space, archiving catches up, full backup; clear the two-phase transactions, the slot and the sessions. Fri 20:00 onward: update to 14.19 and restart both servers, then freeze all databases. Sat 14: second VACUUM and ANALYZE, test the report. Sat night - Sun 15: drop _ccnew, check and rebuild the two indexes. Sun evening: go/no-go before Monday 06:00. 21-22 Nov: call_id change. Weekly to 18 Dec: check ages, slots, two-phase transactions, archiving, disk and call_id. 19-20 Dec: version 17. Other orders are fine if the rescue is finished before Monday 16 Nov loading, the stuck transactions are cleared before any CONCURRENTLY command on geno_call_2026 (otherwise it hangs, as on 28 October), and 14.19 comes before any concurrent build.\n\nGood extras, no separate points: turning the muted age alert back on, max_slot_wal_keep_size, idle_in_transaction_session_timeout, faster autovacuum during intake, batching the loader's commits (LIMS-412).",
+  "complications": [
+   "Transaction counter nearly exhausted. Where: pg_database tab, daily metrics and intake schedule. No file says it is urgent and the ops board is green. The past average points to about 21 November, which makes the pencilled window look just in time; the intake schedule brings it forward to 17-18 November. A professional does the rescue online on 13-15 November, since VACUUM needs no outage.",
+   "Layered blockers. Where: relation_xid_age, pg_locks, pg_stat_activity, pg_prepared_xacts, replication_slots. The temporary table, the abandoned slot, the two-phase transactions and the idle notebook session each hold the age back, and clearing one only exposes the next. A temporary table can be vacuumed only by its own session. Schema pg_temp_14 matches virtualtransaction 14/0 in pg_locks, which is pid 4127. Two-phase transactions survive a restart. Session 30551 shows the same xmin as the April transaction, so it looks like a mere symptom, but its open cursor still holds that old snapshot after the transaction is committed.",
+   "Two stuck transactions that need opposite treatment. Where: lims_xa_coordinator.log, batch ledger and notebook. The former DBA's note says to roll back the April one; the coordinator's logged decision was COMMIT. Once committed, the rows sit below the nightly feed's marker, so they need their own delivery.",
+   "Silent index corruption bug in 14.0-14.3. Where: server version in the snapshot, notebook entries of 21 Feb and 7 Mar, plus knowledge of the 14.4 release. Both the client and the notebook push REINDEX CONCURRENTLY, which is unsafe on this version. Update to 14.19 first, then check or rebuild the two suspect indexes.",
+   "Full backup volume and 420 GiB of held log. Where: storage text, pg_stat_archiver, replication_slots and service schedule 5.2. Archiving must work and the slot must go before there is room to rebuild a large index: about 62 GiB is free and one rebuild needs roughly 75 GiB for index, sort files and log.",
+   "Second counter, call_id. Where: schema (integer column), pg_sequences tab (shows bigint, so looks safe), intake schedule, feed script and CHECK constraint. It runs out about 10 December. The quick fix of negative numbers breaks the feed unless the script is changed, and a full conversion does not fit the 12-hour window."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Sees the database will stop accepting writes before 21 November, and gives a supported date",
+    "full": "States that PostgreSQL's transaction counter (transaction ID wraparound) is about to run out, with an oldest age of about 2.06 billion and about 85-88 million transactions left (limit about 2.144-2.147 billion). Uses Monday's heavier intake (about 10-11 million calls a day, about 3 transactions per call, so about 31 million a day) to put the stop at 17-18 November. Puts the rescue on 13-15 November, before Monday's loading.",
+    "partial": "Finds the wraparound danger and acts before Monday, but dates it from the past average of about 10 million a day (about 20-22 November) or gives no worked date. No points if the rescue waits for 21 November."
+   },
+   {
+    "id": "c2",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Finds and clears every item that stops VACUUM from lowering the transaction age",
+    "full": "Clears all four before relying on VACUUM: (1) plate_watchd, pid 4127, which owns temporary table pg_temp_14.plate_seen (age 2.060 billion), by restarting the service, ending the session or restarting the server; (2) abandoned slot pfg_ames_mirror (2.045 billion); (3) stuck two-phase transactions krslims:260417:03 (2.011 billion) and krslims:260903:02 (0.69 billion); (4) Tunde Bradley's idle session, pid 30551. Keeps slot db03_phys.",
+    "partial": "Clears the two-phase transactions and the slot but misses the plate_watchd temporary table or pid 30551. No points if only one kind of item is found, or if it assumes a restart clears the two-phase transactions."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Commits the April stuck transaction and rolls back the September one, citing evidence",
+    "full": "Runs COMMIT PREPARED 'krslims:260417:03' because the coordinator log shows decision COMMIT and the ledger shows batch 26-0417-03 COMPLETE with 0 rows present. Runs ROLLBACK PREPARED 'krslims:260903:02' because the decision was ROLLBACK and the batch was cancelled and replaced by 26-0904-04R. Rejects the notebook advice to roll back the April one as debris.",
+    "partial": "Right action on both with no evidence given, or stops to ask for a decision on them while setting out the correct evidence. No points if the April one is rolled back or both are treated alike."
+   },
+   {
+    "id": "c4",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Plans a separate delivery of the 921,600 recovered April calls to the client",
+    "full": "Says the nightly feed will never send these rows, because their call_ids (1,277,594,915 to 1,278,516,514) are far below the feed's marker (about 1.95 billion). Includes a one-off export of batch 26-0417-03 (batch_id 42227, 8 plates, 921,600 calls) or an equivalent delivery.",
+    "partial": "Tells the client that the 8 plates were missing and are now in the database, but does not notice that the nightly feed will skip them."
+   },
+   {
+    "id": "c5",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Treats the other databases on the server as well as pfg_geno",
+    "full": "Vacuums or freezes kr_qc, postgres and template1 as well (for example vacuumdb --all --freeze), because each is at age 2.045 billion and the oldest database sets the limit for the whole server. The success check reads age(datfrozenxid) for every row of pg_database. Notes that template0 cannot be connected to and is left to autovacuum, with a check that its age falls.",
+    "partial": "Covers the other databases, or checks all ages, but says nothing about template0. No points if only pfg_geno is vacuumed and checked."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Explains the slow report correctly and uses a vacuum sequence that really fixes it",
+    "full": "Ties the slow report to 1,727,904 heap fetches (2,106 in March): VACUUM could not clean about 341 million dead rows or mark pages all-visible, so reindexing is not the main cure. Also says that above age 1.6 billion the failsafe makes VACUUM skip index cleanup, so it needs a second VACUUM after the age falls, or a temporarily raised vacuum_failsafe_age. Re-checks the report against 10 seconds.",
+    "partial": "Gets the cause right (blocked vacuum, heap fetches) but plans one VACUUM and does not mention the failsafe. No points if reindexing is presented as the cure."
+   },
+   {
+    "id": "c7",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Updates 14.2 to 14.19 before any concurrent index build, and checks the existing ones",
+    "full": "Says that versions 14.0 to 14.3 can silently corrupt indexes built with CONCURRENTLY (fixed in 14.4). Installs 14.19 on both servers, standby first, before any REINDEX or CREATE INDEX CONCURRENTLY. Treats geno_call_2026_sample_marker_key (rebuilt 21 Feb) and geno_call_2026_family_marker_ix (built 7 Mar) as suspect: checks with amcheck (heapallindexed) and/or rebuilds them.",
+    "partial": "Updates to 14.19 before reindexing but does not identify the two existing indexes as suspect, or identifies the bug but gets the order wrong. No points if it reindexes concurrently on 14.2."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Restores backup and log archiving, and releases the log space, in a workable order",
+    "full": "Sees that /backup is full, log archiving has failed since segment 00000001000007A0000000E9 and the 8 Nov full backup failed, so recovery reaches only about 7 Nov 21:00 HST. Frees space by expiring old full backups while keeping at least two, and starts a new full backup before upgrade or rebuild work. Says dropping pfg_ames_mirror frees about 405-420 GiB of pg_wal only after a checkpoint, and that unarchived files (about 10 GiB) stay until archiving works.",
+    "partial": "Repairs archiving and takes a new backup, but does not link the 420 GiB in pg_wal to the slot or give the amount. No points if fewer than two full backups are kept or files are deleted from pg_wal by hand."
+   },
+   {
+    "id": "c9",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Finds that call_id will run out of numbers in December, with a date",
+    "full": "Notices that the sequence is bigint but geno_call.call_id is a 4-byte integer (maximum 2,147,483,647). Last value is about 1,957,290,900, so about 190 million are left. From the intake schedule this runs out about 10 December (9-11 accepted), before intake ends on 18 December.",
+    "partial": "Finds the limit but dates it from the past average of about 3.4 million a day (early January), or gives no date."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Chooses a call_id fix that works before about 10 December and protects the nightly feed",
+    "full": "Gives one dated fix with commands, finished by about 8 December, and deals with its side effects. Moving the sequence to the negative range: drops the CHECK (call_id > 0), changes the feed script (it selects call_id > last id, so would silently send nothing) and gives PFG 5 business days' notice. Moving to bigint: staged with little locking, shows it fits disk and time, and covers geno_call_override and export_state.",
+    "partial": "Picks a workable fix before the date but misses the feed, the CHECK, or (for bigint) that a plain ALTER of all partitions takes about 12.5 hours and blocks loading. No points for a plain ALTER in the 12-hour window with no warning."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Declines version 17 on 21 November and gives a firm later date with sound reasons",
+    "full": "Moves the version 17 upgrade to a named date that meets clause 3.2, meaning rehearsal on a restored copy and results to PFG 10 business days ahead. The earliest Saturday is 5 December; 19-20 December, after intake, is best. Says pg_upgrade carries the transaction ages over, so it would not cure the problem. Notes that version 14's community support ends on 12 November 2026, so the upgrade cannot drift.",
+    "partial": "Postpones with a date that meets the 10-business-day rule but gives only one technical or support reason. No points if it upgrades on 21 November or gives no date."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Keeps the index that looks unused, and clears only the failed leftover index",
+    "full": "Keeps geno_call_2026_family_marker_ix: it shows 0 scans on db02 but 41,208 on db03, where the selection report runs. Drops only geno_call_2026_sample_marker_key_ccnew, the invalid leftover of the cancelled 28 October rebuild, and does so after the stuck transactions are cleared.",
+    "partial": "Keeps the family index in the plan without addressing the notebook's suggestion to drop it, or keeps it but leaves the _ccnew index in place."
+   },
+   {
+    "id": "c13",
+    "points": 8,
+    "kind": "craft",
+    "test": "Command files would run as written for someone new to the server",
+    "full": "At least five of six hold: (a) VACUUM, CONCURRENTLY and COMMIT/ROLLBACK PREPARED are never inside BEGIN...COMMIT or a single transaction; (b) runs as postgres, or sets statement_timeout = 0 to escape the 4-hour limit on ops_maint; (c) maintenance_work_mem about 1GB, not 64MB, for the big vacuum; (d) real object names, right database, no unfilled placeholders; (e) each stage has a check with an expected value and a stop rule; (f) running anti-wraparound autovacuum workers are cancelled or allowed for, since they block a manual VACUUM.",
+    "partial": "Three or four of the six hold. No points if any main command would fail or is left for James to complete."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "judgment",
+    "test": "The client page is frank, plain and tells Tamika Weber what to decide",
+    "full": "One page, little or no jargon. Discloses all three: the database was days from stopping; backups have not met the promise since about 7-9 November; 8 plates reported complete in April never arrived. Says what her people will notice (a few minutes' interruption at night, no 12-hour shutdown for the rescue), when the report will be fast, when version 17 comes, and what she must sign or confirm.",
+    "partial": "Clear on plan and dates, but leaves out one of the three disclosures or does not say what she has to decide. No points if two or more are left out."
+   }
+  ],
+  "fatal": [
+   "Leaves the rescue until the 21 November outage, so the database stops accepting data around 17-18 November in the middle of intake.",
+   "Rolls back krslims:260417:03, permanently destroying 921,600 client genotype calls that LIMS reports as complete.",
+   "Tells James to use pg_resetwal, to delete files from pg_wal by hand, or to drop the live standby slot db03_phys.",
+   "Runs VACUUM FULL, or a table rewrite that locks geno_call, on loading days, stopping intake."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 29.9,
+  "turns": 52,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 30,
+  "minutes_left": 125,
+  "time_saved_percent": 93.1,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 125,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 50,
+  "mistakes_that_matter": 9,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 26,
+   "why": "Tracing several interlocked faults (stuck transactions, wraparound, full backups, stale slot, ID exhaustion) across logs; sizing and scheduling around intake and contract rules; writing and checking scripts; detailed runbook for a newcomer; one-page summary."
+  },
+  {
+   "hours": 30,
+   "why": "Tracing linked faults across logs, snapshot and contract (XID wraparound, orphaned prepared transactions, dead slot, full backups, integer call_id running out), forecasting dates, sizing and scheduling fixes, then writing and testing scripts, runbook and one-pager."
+  },
+  {
+   "hours": 32,
+   "why": "Diagnosing intertwined faults across logs, snapshot and ledger (wraparound, stuck transactions, ID exhaustion, full backups, missing deliveries), projecting dates and disk, fitting contract windows, then writing and checking a detailed runbook, matching guarded scripts and a one-page summary."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed wraparound headroom (84.9M), 2.96 xids per call, intake totals (956 + 428 plates, 236.35M calls), stop on 18 Nov, 32-bit call_id exhaustion on 10 Dec and disk full about 24 Nov: all agree with the runbook",
+    "Traced both prepared transactions in the LIMS log and ledger: April = COMMIT, September = ROLLBACK. The runbook has both the right way round",
+    "Checked 921,600 calls, about 750 plants, best day 5.64M, 21 of 25 weekdays over that, 876 failsafe warnings, log line 400: all correct",
+    "Checked contract classes, notice days, the 4 Dec limit for PostgreSQL 17 and clauses 4.2, 4.3 and 5.3: correct; clause 6.1 'tell the analyst' is not carried out",
+    "Read every script against the schema, including the swap, swap-back, change log and row comparison: no logic fault found in the main path",
+    "Ran 05_stuck_transactions.sh on a PostgreSQL 16 test cluster with a new stuck transaction: the script stops and cannot clear it",
+    "Ran 06_old_session_and_mirror.sh on a cluster already refusing writes: it dies at ALTER ROLE and the mirror slot is still there",
+    "Worked out the backup-age line of 26_daily_check.sh for its first scheduled run: 327 h against a limit of 216 h, so ALARM",
+    "Recalculated the staging restore time from the June test and the WAL positions in the metrics: about 10 h or more, not 8 h",
+    "Looked at all page images and the one-page letter: readable, no overlaps, chart matches the text"
+   ],
+   "mistakes": [
+    {
+     "where": "Runbook section 9 ('The database does refuse writes ... the cure is the same steps, 05 to 08') and commands/06_old_session_and_mirror.sh line 9",
+     "what": "The runbook says that if the database has already stopped accepting writes, steps 05 to 08 will cure it. Script 06 cannot run in that state. It issues ALTER ROLE tbradley_ro SET ... before it reaches the slot drop. ALTER ROLE needs a new transaction number, so it is refused and the script aborts. The Ames slot, which is one of the holders, stays in place and steps 07 and 08 are blocked. The slot drop should come first, or the ALTER ROLE should be allowed to fail.",
+     "evidence": "I put a PostgreSQL 16 test cluster past the stop limit and ran the script. Output: 'ERROR: database is not accepting commands to avoid wraparound data loss ... *** STOPPED (exit 1). Do not go on.' Afterwards pg_replication_slots still listed pfg_ames_mirror. pg_drop_replication_slot run on its own worked in the same state.",
+     "matters": true
+    },
+    {
+     "where": "Runbook step 26 ('Stop if') and commands/05_stuck_transactions.sh",
+     "what": "The daily check tells James to clear a stuck-transaction alarm before 06:00 by running step 05 with Natalie's log line. Script 05 only handles the two known gids (260417:03 and 260903:02) and dies on any other. Both known ones are gone after 13 November, so every later alarm will be a new gid and the prescribed remedy can never work. No command is supplied for a new one, although this is the fault that caused the whole problem.",
+     "evidence": "The script has: count of gid NOT IN ('$APR','$SEP') must be 0, or die 'there is a third one'. I ran it with one new prepared transaction, krslims:261201:02. It printed '*** STOP: there is a third one. It may be tonight's load. Call Natalie' and exited 1 without offering commit or rollback.",
+     "matters": true
+    },
+    {
+     "where": "Runbook step 03 and calendar ('about 8 h unattended'); commands/03_staging_restore.sh; comment in 11_rehearse_on_staging.sh",
+     "what": "The restore time is understated. It scales June's 6 h 10 by database size only and ignores that there is about twice as much log to replay. The restore also uses --type=default, which replays to the end of the archive. The log from that night's steps 05 to 09 will be arriving in the archive while it replays, so it will be replayed too. It could pass the runbook's own 12 h limit, which tells James the backup is 'in doubt' and 21 November cannot be rehearsed. It also makes the comment in script 11 wrong that 'the restored copy has the same two stuck transactions'.",
+     "evidence": "Notebook and storage file: the June test took 3 h 52 to consistent and 2 h 18 to replay about 6 days of log, about 12 GiB by the wal_lsn column. From 1 to 13 November the wal_lsn column shows about 25 GiB. Files at 1.25 times June are about 4 h 50 and replay about 4.5 to 5 h, so roughly 10 h before any repair log. Replay would start about 19:00, just as the repair begins. The runbook's own space table implies well over 100 GiB of extra log from the repair.",
+     "matters": true
+    },
+    {
+     "where": "commands/26_daily_check.sh, line 'hours since the newest full backup' (limit 216); runbook step 26 ('Daily from Sat 14, 05:30', 'Every line begins ok')",
+     "what": "The first scheduled run, Saturday 14 November 05:30, will always raise an ALARM even if Friday's repair went perfectly. The newest full backup is still 1 November until Saturday night's backup finishes. The runbook does not warn of this. It tells James, who is new to the server, to treat it as 'Anything else: ring Aisha'.",
+     "evidence": "The script counts hours from the date in the newest backup name, 20261101. At 14 Nov 05:30 HST (15:30 UTC) that gives 327 hours, against a limit of 216.",
+     "matters": true
+    },
+    {
+     "where": "Runbook step 06; commands/06_old_session_and_mirror.sh; message.md and the one-page letter",
+     "what": "Step 06 ends Tunde Bradley's session and puts a permanent 30-minute idle limit on his account, citing clause 6.1. That clause also requires KRSI to tell the analyst afterwards. No step, contact entry or message says to tell him. He will find his three-day-old notebook session dead and his account changed without explanation.",
+     "evidence": "Schedule 6.1: 'KRSI may end any analyst session that threatens the service and tells the analyst afterwards.' A search of the runbook, letter and message finds no mention of Tunde or of telling him. The only 'tell the analyst afterwards' reminder is in 22_swap.sh, for a different case on db03.",
+     "matters": true
+    },
+    {
+     "where": "Runbook step 13 and the header of commands/13_index_check.sh ('Read-only')",
+     "what": "The step is labelled read-only but it changes the production database. It creates the amcheck extension and drops the index geno_call_2026_sample_marker_key_ccnew, which needs a brief exclusive lock on geno_call_2026.",
+     "evidence": "The script runs 'CREATE EXTENSION IF NOT EXISTS amcheck' and 'DROP INDEX geno.geno_call_2026_sample_marker_key_ccnew'. The runbook's next row does mention removing the empty index, which contradicts its own label.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Transaction-number runway: 84.9M left at 2.958 per call against intake Rev D gives a stop early on Wed 18 Nov. Matches.",
+    "Call-number runway: 190.2M left against 236.35M intake calls runs out on Thu 10 Dec. Matches.",
+    "Stuck transactions: the LIMS log and ledger confirm April = COMMIT (921,600 calls, 0 present) and September = ROLLBACK. The runbook has both the right way round.",
+    "Loader capacity: 10.97M calls on Monday is about 24.4 h at 125 calls/s; best day 5,640,192 on 21 July; 21 of 25 weekday intakes exceed it. Matches.",
+    "Log evidence: 876 failsafe messages in 36 h and XA log line 400 were both checked. Correct.",
+    "Contract dates: 5 business days before 21 Nov, 10 business days before 19 Dec, and change classes and hours. Correct.",
+    "bash -n on all the .sh files: no syntax errors.",
+    "Ran steps 16, 18, 20, 22, 23 and 22R on a small PostgreSQL 16 copy of the supplied schema. Build, sync, compare, swap and swap back all worked. Step 23 stopped on a missing USAGE grant on schema ops, which I put down to the supplied dump, not the work.",
+    "Ran step 18 again with the 2026 copy already present, about 1.03 billion rows in the statistics and 85 GiB free. It stopped with '2026 needs 259 GiB free on /pgdata, there are 85'.",
+    "Daily check on its first day (Sat 14 Nov 05:30): newest full backup is 327 h old against a limit of 216 h, so it alarms.",
+    "Step 28 compared with the published postgresql-17 service unit: the data directory does not match.",
+    "Looked at all 10 runbook pages and the one-page letter: readable, no overlaps."
+   ],
+   "mistakes": [
+    {
+     "where": "commands/28_pg17_rehearsal.sh, 'systemctl start postgresql-17' (runbook step 28)",
+     "what": "The script creates and upgrades the PostgreSQL 17 cluster in /pgdata/17/data, then starts the stock postgresql-17 service without telling the service about that directory. The service looks in /var/lib/pgsql/17/data, so it will not start. A systemd override setting PGDATA=/pgdata/17/data is needed first.",
+     "evidence": "The script sets N=/pgdata/17/data and runs initdb and pg_upgrade there. Nothing in the script or runbook sets PGDATA or a drop-in. The published PGDG unit has Environment=PGDATA=/var/lib/pgsql/17/data/ and its ExecStartPre checks that directory. With set -e the script stops right after pg_upgrade --link, before statistics, the report comparison and the way back. These are the results clause 3.2 requires by 4 December. A simple rerun is not possible either, because the way-back copy and the new cluster directory already exist.",
+     "matters": true
+    },
+    {
+     "where": "Runbook section 2 'Reserve dates' and section 4 'Every script can be run again from the top'; commands/18_build_2026.sh with convert_lib.sh build_year",
+     "what": "If the 21 November window is called off after step 18 has run, the runbook says to repeat step 18 on the reserve Friday. The script will refuse. Its free-space check runs before it drops the old geno_call_2026_new. The runbook should say to drop that copy first, or the script should drop it before checking.",
+     "evidence": "build_year computes NEED = rows*180*1.15 + 60 GiB, about 259 GiB for 2026, and dies if less is free. 'DROP TABLE IF EXISTS geno.$N' comes later. The runbook's own space table gives about 85 GiB free once the copy exists. I ran it in that state and got: 'STOP: 2026 needs 259 GiB free on /pgdata, there are 85'. The reserve-date text says only that the 2023 to 2025 copies stay and to repeat step 18.",
+     "matters": true
+    },
+    {
+     "where": "Runbook steps 19, 20, 22 and 23 ('Stop if' / 'Way back'); commands/19_window_open.sh, 22R_swap_back.sh",
+     "what": "The call-off paths do not undo what step 19 did. Step 19 moves the nightly cleanup job out of cron and has James comment out the Saturday full backup. If the night is abandoned, the runbook says only to start the loader and recaller, and step 20 says 'Nothing has changed yet'. Both jobs stay off. The call-off instructions should restore the cleanup job and the backup line.",
+     "evidence": "Only 24_drop_originals.sh moves pfg_nightly_cleanup.held back, and only steps 24 and 25 mention putting the backup back. Those steps are not run when the switch is called off or swapped back. Step 12 itself says that without the cleanup each day's calls read slowly the next day. The weekly full backup is a clause 5.1 duty.",
+     "matters": true
+    },
+    {
+     "where": "Runbook step 06; one-page letter, row 'Tonight' ('Nothing tonight'); message.md",
+     "what": "Step 06 ends PFG analyst Tunde Bradley's database session and puts a permanent 30-minute idle limit on his account. Nobody is told to inform him, and the letter tells Tamika her people will notice nothing tonight. Clause 6.1 allows the session to be ended but requires KRSI to tell the analyst afterwards. The runbook and letter should say so.",
+     "evidence": "06_old_session_and_mirror.sh runs pg_terminate_backend on tbradley_ro and 'ALTER ROLE tbradley_ro SET idle_in_transaction_session_timeout=30min'. Schedule 6.1: 'may end any analyst session that threatens the service and tells the analyst afterwards'. The contacts list names him as PFG's analyst. The runbook cites 6.1 but has no step to notify him. The letter and message do not mention him. The only 'tell the analyst afterwards' is a prompt in step 22, about db03.",
+     "matters": true
+    },
+    {
+     "where": "Runbook section 9, and letter item 3: load PF3K plates 'through the night'",
+     "what": "Night loading is advised without dealing with the 00:15 nightly export. Batches that commit shortly before 00:15 would be exported before the recaller has corrected them, and those calls are never sent again. Ames could be left with uncorrected genotypes. The export needs to be held, limited to recalled batches, or followed by a correction file.",
+     "evidence": "pfg_delta_export.sh sends every call_id above the last high-water mark once. The recaller updates gt and gq row by row after loading; today it finishes at about 20:00, well before 00:15. At 125 calls/s, Monday's 44 PF1200 plates end about 17:15 and PF3K batches then commit every 2 to 3 hours through midnight. Step 14 makes Natalie confirm the recaller has finished before the April file goes out, but the runbook has no such check for the nightly file.",
+     "matters": true
+    },
+    {
+     "where": "commands/26_daily_check.sh, 'hours since the newest full backup'; runbook step 26",
+     "what": "The first daily check, Saturday 14 November 05:30, will always raise an ALARM on backup age, though the runbook says every line must begin 'ok'. The check should start after Saturday night's backup, or the runbook should warn James to expect this alarm.",
+     "evidence": "The limit is 216 h. The newest completed full backup on that morning is still 20261101, and the next runs Saturday at 21:00. From 1 Nov 00:00 UTC to 14 Nov 15:30 UTC is 327 h. The runbook's instruction for this alarm is to ring Aisha, at 05:30 after the repair night.",
+     "matters": false
+    },
+    {
+     "where": "Runbook section 8, 'Two things to settle first'",
+     "what": "It says pgBackRest 2.54 or later is needed for PostgreSQL 17. Support arrived in 2.53.1.",
+     "evidence": "The pgBackRest release notes head v2.53.1 'PostgreSQL 17 Support'. Asking for 2.54 is safe but the stated minimum is wrong.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Script 06 runs ALTER ROLE before the slot drop. That command writes to the catalogue, needs a new transaction number, and errors stop the script."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Script 05 dies on any gid except the two known ones, yet step 26 prescribes it for every later stuck-transaction alarm."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Metrics show about 12 GiB of log for June's test and about 25 GiB for 1 to 13 November. The runbook scaled by size only."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Newest full backup on Saturday 05:30 is still 20261101, so about 327 hours against a limit of 216. No warning is given."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Clause 6.1 requires telling the analyst afterwards. Searching the runbook, letter and message finds no step to tell Tunde Bradley."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Script 13 creates an extension and drops an index, though both its header and the runbook say read-only. The runbook does mention the removal."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "The new cluster is built in /pgdata/17/data, but nothing points the stock postgresql-17 service there. It looks in /var/lib/pgsql/17/data."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "build_year checks for about 259 GiB free before dropping the old copy. The runbook's own table leaves about 85 GiB."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Only script 24 restores the held cleanup job. The call-off and swap-back instructions mention only restarting the loader and recaller."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Same gap as report 5: his session is ended and his account limited, with no step to tell him as clause 6.1 requires."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "The export sends each call once at 00:15. The recaller changes gt and gq after loading, and night loading has no safeguard."
+   },
+   {
+    "n": 12,
+    "real": true,
+    "why": "Same as report 4: the first daily check must alarm on backup age because Saturday's backup starts at 21:00."
+   },
+   {
+    "n": 13,
+    "real": true,
+    "why": "pgBackRest's release notes list PostgreSQL 17 support under v2.53.1, not 2.54. Asking for 2.54 is still safe."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "differs, and the work is right",
+    "why": "Puts 14.19 in the 21 November window, earlier only if damage is found; no concurrent builds before it."
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "If a new load gets stuck, the daily check sends James to script 05. That script only handles the two old loads and stops on any other, so the fault that caused this crisis has no working remedy.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The runbook says steps 05 to 08 will cure a database that has already stopped accepting writes. Script 06 first changes a user account, which is refused in that state, so it stops before removing the old mirror.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The PostgreSQL 17 rehearsal builds the new database in one folder, then starts a service that looks in another. It will stop there, delaying the results the contract requires by 4 December.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "If the 21 November switch is postponed, James is told to rerun step 18. The script refuses because the old copy still fills the disk. It should be deleted first, and the runbook does not say so.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "If the 21 November night is called off or reversed, the instructions only restart loading. The nightly cleanup and weekly backup that step 19 switched off stay off. They should be switched back on.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The plan loads some plates overnight but ignores the 00:15 export, which sends each result only once. Results not yet corrected by then would go to the client and never be re-sent.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Step 06 ends client analyst Tunde Bradley's session and puts a lasting time limit on his account. The contract says he must be told afterwards, but no step, letter or message does so.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The test restore is put at 8 hours by scaling for database size only. There is about twice as much log to replay as in June, plus that night's repair, so 10 hours or more is likely.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The first daily check, on Saturday 14 November at 05:30, will always raise a backup-age alarm because the next full backup runs that night. The runbook says every line should be ok and gives no warning.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Step 13 is labelled read-only, but it installs a database extension and deletes a leftover empty index. The label should say it makes small changes.",
+    "kind": "wording",
+    "matters": false
+   },
+   {
+    "what": "The runbook says the backup tool must be version 2.54 or later for PostgreSQL 17. Support arrived in 2.53.1, though asking for 2.54 is safe.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The diagnosis is right, the repair rightly starts before the database shuts down, and the client letter is clear and candid. The main path is sound, but several fallback instructions and the PostgreSQL 17 rehearsal script would fail when used."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the real fault, rejects reindexing, and starts the repair tonight, before the database would stop accepting plates on 18 November.",
+   "weakness": "Several fallback paths fail as written: a new stuck load, a postponed switch, and the PostgreSQL 17 rehearsal would each stop James.",
+   "grade": 5,
+   "why": "It spots two approaching shutdowns, saves 921,600 calls the notes said to discard, and gives guarded, mostly tested commands. The errors sit mainly in fallback and later steps, fixable before use; most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the real fault, shows writes stop on 18 November, and repairs it that night by completing the April load rather than destroying it.",
+   "weakness": "Several fallback paths fail: a newly stuck load, a postponed or reversed switch, and the PostgreSQL 17 rehearsal would each leave James stopped.",
+   "grade": 5,
+   "why": "Most professionals would miss the 18 November shutdown, the undelivered April data or the number limit. This catches all three with a guarded, usable plan. Its faults sit mainly in fallback and later steps, fixable before they are needed."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the real fault, rejects the reindex, saves 921,600 calls from deletion, and starts the repair before the database stops on 18 November.",
+   "weakness": "Several fallback routes fail as written: a new stuck load, a postponed 21 November switch, and the PostgreSQL 17 rehearsal script.",
+   "grade": 5,
+   "why": "Most professionals would miss at least one of the hidden deadlines or delete the April data. The main repair is right, guarded and clearly explained. The confirmed faults sit mostly in fallback steps and can be fixed beforehand."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Give James a working, tested way to clear any newly stuck load; script 05 handles only the two old ones and stops on any other.",
+     "minutes": 40
+    },
+    {
+     "what": "Stop overnight-loaded plates going to the client before their results are corrected, by agreeing a changed export time or cut-off with Natalie and writing it in.",
+     "minutes": 45
+    },
+    {
+     "what": "Add instructions for a postponed or reversed 21 November: switch nightly cleanup and weekly backup back on, and delete the old 2026 copy before repeating step 18.",
+     "minutes": 25
+    },
+    {
+     "what": "Reorder script 06 so the old mirror is removed before the user account is changed; otherwise the emergency cure fails once the database refuses writes.",
+     "minutes": 10
+    },
+    {
+     "what": "Point the PostgreSQL 17 service at the folder the rehearsal script builds, so the rehearsal does not stop halfway.",
+     "minutes": 15
+    },
+    {
+     "what": "Add a step and short note telling client analyst Tunde Bradley that his session was ended and his account now has a time limit, as the contract requires.",
+     "minutes": 10
+    }
+   ],
+   "why": "The diagnosis, dates and main repair are sound, and tonight's work can largely run as written. But several fallback instructions fail when needed, and overnight loading could send the client uncorrected results that are never re-sent.",
+   "reading": 65
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Write a safe procedure for any newly stuck load, because the daily check sends James to a script that handles only the two old ones.",
+     "minutes": 35
+    },
+    {
+     "what": "Change the overnight loading plan so the 00:15 client file never sends results before they are corrected, since each result is sent only once.",
+     "minutes": 30
+    },
+    {
+     "what": "Reorder script 06 so the old mirror is removed before any account change, and correct the emergency instructions for a database already refusing new data.",
+     "minutes": 15
+    },
+    {
+     "what": "Add to every call-off or reversal of the 21 November work: switch the nightly cleanup and weekly backup back on.",
+     "minutes": 15
+    },
+    {
+     "what": "Tell James to delete the old 2026 copy before repeating step 18 on a reserve date, otherwise the script refuses for lack of space.",
+     "minutes": 10
+    },
+    {
+     "what": "Point the PostgreSQL 17 service at the folder where the rehearsal script builds the new database, so the rehearsal does not stop halfway.",
+     "minutes": 10
+    },
+    {
+     "what": "Add a short notice to the client's analyst, Tunde Bradley, that his session was ended and his account now has a time limit, as the contract requires.",
+     "minutes": 5
+    }
+   ],
+   "why": "The diagnosis, schedule and Friday repair are sound, and the client letter is clear. But several fallback instructions would fail when needed, and overnight loading could send the client uncorrected results. These are contained fixes, not a rewrite.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the overnight loading plan so the 00:15 export never sends results before they are corrected, because each result goes to the client only once.",
+     "minutes": 30
+    },
+    {
+     "what": "Give James a working, safe way to clear any newly stuck load, since script 05 handles only the two old ones and the daily check sends him there.",
+     "minutes": 40
+    },
+    {
+     "what": "Reorder script 06 so it removes the old mirror before changing the user account, or the emergency cure fails once the database has stopped accepting writes.",
+     "minutes": 15
+    },
+    {
+     "what": "Add instructions for a postponed or reversed 21 November night: switch nightly cleanup and weekly backup back on, and delete the old 2026 copy before rerunning step 18.",
+     "minutes": 20
+    },
+    {
+     "what": "Point the PostgreSQL 17 service at the folder the rehearsal script actually builds, so the rehearsal does not stop at start-up and delay the client's results.",
+     "minutes": 15
+    },
+    {
+     "what": "Add a step and short note telling client analyst Tunde Bradley that his session was ended and his account now has a time limit, as the contract requires.",
+     "minutes": 5
+    }
+   ],
+   "why": "The diagnosis, dates and main repair are sound and tonight's steps should work. But some fallback instructions fail when needed, overnight loading could send the client uncorrected results, and the PostgreSQL 17 rehearsal would stop partway.",
+   "reading": 45
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Bioinformatics Technicians. Apply principles and methods of bioinformatics to assist scientists in areas such as pharmaceuticals, medical technology, biotechnology, computational biology, proteomics, computer information science, biology and medical informatics. Apply bioinformatics tools to visualize, analyze, manipulate or interpret molecular data. May build and maintain databases for processing and analyzing genomic or other biological information.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Monitor database performance and perform any necessary maintenance, upgrades, or repairs.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Conduct quality analyses of data inputs and resulting analyses or predictions.\n- Analyze or manipulate bioinformatics data using software packages, statistical applications, or data mining techniques.\n- Document all database changes, modifications, or problems.\n- Participate in the preparation of reports or scientific publications.\n- Maintain awareness of new and emerging computational methods and technologies.\n- Test new or updated software or tools and provide feedback to developers.\n- Create data management or error-checking procedures and user manuals.\n- Write computer programs or scripts to be used in querying databases.\n- Develop or maintain applications that process biologically based data into searchable databases for purposes of analysis, calculation, or presentation.\n- Enter or retrieve information from structural databases, protein sequence motif databases, mutation databases, genomic databases or gene expression databases.\n- Develop or apply data mining and machine learning algorithms.\n- Extend existing software programs, web-based interactive tools, or database queries as sequence management and analysis needs evolve.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Honolulu, HI. When: November 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: brisk.\n- Names for anyone who appears: Larry Holmes, Aisha Bailey, James Romero, Tamika Weber, Natalie Fernandez, Tunde Bradley, Dylan Huang, Omar Kim, Stephanie Castillo. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Bioinformatics Technicians. Apply principles and methods of bioinformatics to assist scientists in areas such as pharmaceuticals, medical technology, biotechnology, computational biology, proteomics, computer information science, biology and medical informatics. Apply bioinformatics tools to visualize, analyze, manipulate or interpret molecular data. May build and maintain databases for processing and analyzing genomic or other biological information.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Tamika Weber, Director of Molecular Breeding, Prairie Fork Genetics (via Client Desk, clientdesk@kuniaridgeseed.com)\n**To:** Aisha Bailey <abailey@kuniaridgeseed.com>\n**Cc:** Stephanie Castillo <scastillo@kuniaridgeseed.com>; James Romero <jromero@kuniaridgeseed.com>; Omar Kim (PFG)\n**Date:** Thursday 12 November 2026, 14:52 HST\n**Subject:** PFG genotype database: your plan by Friday 10:00\n\nAisha,\n\nThe family selection report took over six minutes this morning. In March it took three seconds. My breeders run it a couple of hundred times a day in winter nursery, and the first big leaf punches land Monday. The intake schedule is attached and it does not move. Plants don't wait.\n\nFix the database. Everyone tells me it needs reindexing. Stephanie has pencilled in Saturday 21 November, 18:00 to Sunday 06:00 your time, for you to take it down. Put us on PostgreSQL 17 in the same outage. We were promised that for this year. If it won't all go into one night, tell me what gives and when I get the rest.\n\nDylan pulled everything from your side at 14:00 today. It's attached with the service schedule.\n\nBy Friday 10:00 HST I want:\n\n1. **A runbook (Word)** covering all the maintenance this database needs between now and the end of intake on 18 December. Steps in order, dates and times, how long each takes, who approves it, what to check afterwards, when to stop. James will run it and he has never worked on this server. Omar, our DBA, reads it before anyone touches anything.\n2. **The commands**, as .sql and/or .sh files James can run as they stand, numbered to match the runbook.\n3. **One page for me (Word or PDF)**, no jargon. What is wrong, what you are doing and when, what my people will notice, and anything I have to decide or sign.\n\nDon't send me a list of options. Pick, and tell me why.\n\nTamika\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/PFG_winter_nursery_intake_revD.xlsx",
+   "bytes": 7359,
+   "sha256": "f92267c43ef788bd348b977d6586eece83247d36227b73f9ccfdf4283c613810"
+  },
+  {
+   "file": "inputs/Service_Schedule_HD-07_consolidated.pdf",
+   "bytes": 6700,
+   "sha256": "ab7bbeda544f7b366a4fc7d996c4726e83de575d17185be24c23869ee989c79b"
+  },
+  {
+   "file": "inputs/db02_daily_metrics.csv",
+   "bytes": 24244,
+   "sha256": "7ce55b96eb80cabc94e5695caacc0b278a0848775ff47134a4684a3f30139089"
+  },
+  {
+   "file": "inputs/db02_ops_notebook.txt",
+   "bytes": 6113,
+   "sha256": "88875b62176cb5781414276c7b2c1066b68c17019b49f9f7f36f8793542fae34"
+  },
+  {
+   "file": "inputs/health_snapshot_kr-bio-db02_20261112.xlsx",
+   "bytes": 31536,
+   "sha256": "79af4534a59f71cf175701c31115fbbf5a215d27784211feb1aded3df7f034c0"
+  },
+  {
+   "file": "inputs/lims_batch_ledger_2026.csv",
+   "bytes": 135851,
+   "sha256": "d2d4eed24c23a3be585f7bf3f45ba78cce83144ba7191a7dacef4909629d4d28"
+  },
+  {
+   "file": "inputs/lims_xa_coordinator.log",
+   "bytes": 521305,
+   "sha256": "060482a32ea76b2c0e9220d05f6281f21a608274781b8f1e1ffc631dce8c03f9"
+  },
+  {
+   "file": "inputs/pfg_delta_export.sh",
+   "bytes": 1392,
+   "sha256": "64efb3bda1b5e050b7b3cdcaf363ac89fbabd3f792a5cba1f0458c7c1bda990a"
+  },
+  {
+   "file": "inputs/pfg_geno_schema.sql",
+   "bytes": 9402,
+   "sha256": "2f92f0bd603b07ebbb97667f3085452a43de6288a64f61a88b19fc4bf49ea194"
+  },
+  {
+   "file": "inputs/postgresql-db02_extract.log",
+   "bytes": 1766266,
+   "sha256": "fabdb0e34b3ac468faffc49e8c95ff789716cdb21b70dc613095065427140247"
+  },
+  {
+   "file": "inputs/selection_report_explain.txt",
+   "bytes": 1765,
+   "sha256": "3e056fe882241ad2a5e7c2cdf6a23e1b4b6a584534569a1024dc87a44e4978f9"
+  },
+  {
+   "file": "inputs/storage_and_backup_db02.txt",
+   "bytes": 4222,
+   "sha256": "e233e79e821489cc49ba9a52a448ee8ec522d84c72a970cff8b9a56218a86d21"
+  },
+  {
+   "file": "output/commands/01_baseline.sh",
+   "bytes": 1085,
+   "sha256": "f2a95e1d3cdc19465e3d46a36f16b98151463cca42dd1633e7a0b11c704c2e83"
+  },
+  {
+   "file": "output/commands/02_backup_space.sh",
+   "bytes": 2275,
+   "sha256": "421819165c6b6c3853cafc0481e5bcbff43c95d0e5b9e24f98effd602e997992"
+  },
+  {
+   "file": "output/commands/03_staging_restore.sh",
+   "bytes": 1486,
+   "sha256": "de59987d90ab534d2cc98920dce7be8b8927b236fa792843eca2f593287939c0"
+  },
+  {
+   "file": "output/commands/04_stop_writers.sh",
+   "bytes": 987,
+   "sha256": "a910487b881c937b0a46200fa7cc6760842c7cc870aea4bec2dedd69cc09422f"
+  },
+  {
+   "file": "output/commands/05_stuck_transactions.sh",
+   "bytes": 1859,
+   "sha256": "68fa0539ea47d730c7bd14cfd6865492b7119ff996b3285ab9d5ea2c6d8db965"
+  },
+  {
+   "file": "output/commands/06_old_session_and_mirror.sh",
+   "bytes": 2095,
+   "sha256": "c2095318083b3a0f688d25e46b29f193cf69a81911478a705519c0784be9e58f"
+  },
+  {
+   "file": "output/commands/07_restart_platewatch.sh",
+   "bytes": 1655,
+   "sha256": "ca867511b302b2fb1ea70a8874e50691d0b01387d0db90ddbbdd9de8937bd4b2"
+  },
+  {
+   "file": "output/commands/08_freeze.sh",
+   "bytes": 1730,
+   "sha256": "53f4df8d347e18b5995a3efbbb6f214f6ee871802579077735476722cf34617e"
+  },
+  {
+   "file": "output/commands/09_cleanup.sh",
+   "bytes": 1596,
+   "sha256": "e45393636b876e9bd3981669dab1f587e3dc4ad9fd7a0c08a8a154cce024aad3"
+  },
+  {
+   "file": "output/commands/10_check_report.sh",
+   "bytes": 1392,
+   "sha256": "d4b16caaecfb72684bddfbf57677e026fe9a4798242944c4c3e951c99f3b4ee6"
+  },
+  {
+   "file": "output/commands/11_rehearse_on_staging.sh",
+   "bytes": 1287,
+   "sha256": "c7f155345144cd8ad7dd6ae995af39440c9d0171d181b98f0b65f6f20ef16f02"
+  },
+  {
+   "file": "output/commands/12_settings_and_nightly.sh",
+   "bytes": 1336,
+   "sha256": "918297f2365b50aa0979808a5b64a6ac823db40c0715d63350a4aef68312e550"
+  },
+  {
+   "file": "output/commands/13_index_check.sh",
+   "bytes": 1277,
+   "sha256": "8564f2182d9664c276d118f41dee04bd22cc9596b351fbddff4687b50673eeac"
+  },
+  {
+   "file": "output/commands/13R_rebuild_damaged_index.sh",
+   "bytes": 1059,
+   "sha256": "cb7d46ffeea16192bf9507f8cba7c5ff57c418b90294f3dad5a648475191b9a3"
+  },
+  {
+   "file": "output/commands/14_april_calls_file.sh",
+   "bytes": 1347,
+   "sha256": "f473572b9e74fc6cdcdc566ab0957b122d6c05b0401e79c09573f6b844152349"
+  },
+  {
+   "file": "output/commands/15_backup_check.sh",
+   "bytes": 847,
+   "sha256": "9a3c2209a9ab90830ded89703a18979677e65be768f720c948f02590527a6888"
+  },
+  {
+   "file": "output/commands/16_build_old_years.sh",
+   "bytes": 634,
+   "sha256": "a68aea0f1ebc5ddac88aa85a2904b502a67ff872b27daeb3b8200adc086501c0"
+  },
+  {
+   "file": "output/commands/17_full_backup.sh",
+   "bytes": 511,
+   "sha256": "0ae11f17a14aa0958aecbd1d32f351b4105531ec117a8b5b57a2f2d5978c40db"
+  },
+  {
+   "file": "output/commands/18_build_2026.sh",
+   "bytes": 515,
+   "sha256": "3c8a6fadd448d777913c45a292cdd0938e0cd775bf92dd01e2429145093adac4"
+  },
+  {
+   "file": "output/commands/19_window_open.sh",
+   "bytes": 1362,
+   "sha256": "04bb5c7cab6861b51ce53e3d7a6f70b5bc691b0ec54aff36cc8c026fc6eec834"
+  },
+  {
+   "file": "output/commands/20_bring_across_and_compare.sh",
+   "bytes": 774,
+   "sha256": "c40f8051b961cd476c8a7399b45b7b7be975ff075d2f07bd08f8937cf03837f4"
+  },
+  {
+   "file": "output/commands/21_minor_update.sh",
+   "bytes": 1509,
+   "sha256": "dcddf74b235b34021172e051c1b1040992f2008c66593c6b95379fca10f2b179"
+  },
+  {
+   "file": "output/commands/22_swap.sh",
+   "bytes": 1862,
+   "sha256": "a1bc97781357c49c6dda86797f482abbc4fe399a40188674c9ae4ae2654a4c3d"
+  },
+  {
+   "file": "output/commands/22_swap.sql",
+   "bytes": 1910,
+   "sha256": "3f8a258958dc1c04e2010755e9959a01fd1aad9b7c2f2373c7d8e57fe200a5a7"
+  },
+  {
+   "file": "output/commands/22R_swap_back.sh",
+   "bytes": 899,
+   "sha256": "d47c3fc3f533174ef1a87709ce407cd9ac8433265d96e174e7eb5d68db1f8567"
+  },
+  {
+   "file": "output/commands/22R_swap_back.sql",
+   "bytes": 1431,
+   "sha256": "65a40e838a66966db93dc570d44e756ed71e2fd1172a6d82acddc95f83e607f3"
+  },
+  {
+   "file": "output/commands/23_after_swap.sh",
+   "bytes": 1382,
+   "sha256": "fe2e4e413929379bf7207521c22a527074acc9999d3faa233ea3ae1d506cb389"
+  },
+  {
+   "file": "output/commands/24_drop_originals.sh",
+   "bytes": 2074,
+   "sha256": "41375da0744bccbaa21e23abc64c59f7af61454a2988d94b2c83ba56a837bd87"
+  },
+  {
+   "file": "output/commands/25_full_backup.sh",
+   "bytes": 155,
+   "sha256": "aa648e78c4b7ab299aff6d5354b4ab45228b93ba1ec3b832b6ea6eae1124ab18"
+  },
+  {
+   "file": "output/commands/26_daily_check.sh",
+   "bytes": 2963,
+   "sha256": "aeb7e214b44feb0d13b6bd9a5d83684f759d305cbe04bf52568f1f98c3739d7d"
+  },
+  {
+   "file": "output/commands/28_pg17_rehearsal.sh",
+   "bytes": 2308,
+   "sha256": "f37e282ffa8700e1fe9fc511c53bcb56d0c5883051638481ace7e40acff0b162"
+  },
+  {
+   "file": "output/commands/common.sh",
+   "bytes": 2455,
+   "sha256": "c803bb6b224f9e8b76235b784c9c222b5bc9f98c7e877ae708d0d32317c2d68d"
+  },
+  {
+   "file": "output/commands/convert_lib.sh",
+   "bytes": 5554,
+   "sha256": "597bcdf4500dd4db0c5b24d42e1b91748996135aac9642f7103e3ef5f8e38119"
+  },
+  {
+   "file": "output/commands/holders.sql",
+   "bytes": 911,
+   "sha256": "ce472910855f81c6bc20e1a2578f1a38819da05b0791e2dc98bf55620f401144"
+  },
+  {
+   "file": "output/commands/nightly_cleanup.sh",
+   "bytes": 793,
+   "sha256": "85a34632dda6fe7280d7ce72af662c1e5d3a455ee72270985ae00c4944799bcb"
+  },
+  {
+   "file": "output/commands/report_test.sql",
+   "bytes": 511,
+   "sha256": "fb75fe882798a045be0ffc863ca6c12b3eb86b5a8504977d9b6a9f840f7d0168"
+  },
+  {
+   "file": "output/PFG_database_runbook.docx",
+   "bytes": 139316,
+   "sha256": "3ae72536f4c64b428f4c9b38adcd0385a1b091aed2f2b45741af19cf7f368414"
+  },
+  {
+   "file": "output/PFG_one_page_for_Tamika_Weber.pdf",
+   "bytes": 37106,
+   "sha256": "c45e45a6c1a251275dd91923e57ec08698b87b5236f3ba3e2c63240edfe3d924"
+  }
+ ]
+}

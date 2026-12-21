@@ -1,0 +1,508 @@
+#!/usr/bin/env python3
+"""
+mating_review.py - monthly mating review workbook for the MATE herds
+
+USAGE
+    python mating_review.py SNAPSHOT AS_OF OUTPUT_FOLDER [HERD ...]
+
+    SNAPSHOT       path to the nightly file, lims_snapshot_YYYYMMDD.db
+    AS_OF          review date, YYYY-MM-DD (normally the day you run it)
+    OUTPUT_FOLDER  where the workbook goes; created if it isn't there
+    HERD ...       optional herd codes, separated by spaces.
+                   Leave off for every herd enrolled in MATE on AS_OF.
+
+EXAMPLES
+    All enrolled herds:
+        python mating_review.py lims_snapshot_20261116.db 2026-11-16 reports
+            -> reports/mating_review_2026-11-16.xlsx
+    Only some herds:
+        python mating_review.py lims_snapshot_20261116.db 2026-11-16 reports H121 H130
+            -> reports/mating_review_2026-11-16_H121_H130.xlsx
+
+    Put quotes around any path that has spaces in it.
+
+WHAT YOU GET
+    One workbook with three tabs: Carriers, At-risk services, Needs sample.
+    Running it again for the same date and herds replaces the workbook.
+
+    On screen:
+      - the herds included and the row count for each tab
+      - BULL CODES NOT FOUND: codes used in the last 120 days that are not in
+        sire_naab. Send these to Linh. Once they are loaded, run again on the
+        next snapshot; until then those services cannot be checked for risk.
+      - COULD NOT CHECK: carrier females whose latest service cannot be judged
+        because the bull is not on file, or is a herd bull with no passed call.
+      - NO PUBLISHED RESULT: the bull is on file but has nothing published for
+        the condition the female carries. Usually Angus bulls.
+    To keep a copy of the screen output, add  > review_log.txt  to the command.
+
+IF IT STOPS
+    It prints one line starting with ERROR, writes no workbook and exits with
+    code 2. Usual causes: wrong snapshot path, a date not in YYYY-MM-DD form, a
+    herd code that is mistyped or not enrolled in MATE on AS_OF, or last run's
+    workbook still open in Excel.
+
+NEEDS
+    Python 3.11 and openpyxl. (pandas is not used.)
+    The snapshot is opened read-only and is never changed.
+
+WHEN SOMETHING CHANGES
+    Conditions come from the condition table (on_review = 1) and alleles from
+    the marker table, so switching one on needs no edit here. Herds come from
+    herd_program. The age limit, service window and gestation length are the
+    constants just below.
+
+    AS_OF sets the enrollment check, the ages and the service window. Samples,
+    runs, services and herd status are used as they stand in the snapshot.
+"""
+
+import argparse
+import re
+import sqlite3
+import sys
+from collections import defaultdict
+from datetime import date, timedelta
+from pathlib import Path
+from urllib.parse import quote
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+MIN_AGE_MONTHS = 11        # Carriers and Needs sample tabs
+SERVICE_WINDOW_DAYS = 120  # day 120 counts
+GESTATION_DAYS = 280
+
+# (heading, column width, format) in the order of the October 2026 H121 workbook
+TEXT, DATE, PLAIN = "@", "yyyy-mm-dd", None
+CARRIER_COLUMNS = [
+    ("Herd code", 10, PLAIN), ("Herd name", 22, PLAIN), ("Ear tag", 9, TEXT),
+    ("Barn name", 13, PLAIN), ("Official ID", 18, TEXT), ("Breed", 7, PLAIN),
+    ("Birth date", 12, DATE), ("Age (mo)", 8, PLAIN), ("Condition", 11, PLAIN),
+    ("Genotype", 10, PLAIN), ("Result", 10, PLAIN), ("Run date", 12, DATE),
+    ("Chip", 11, PLAIN),
+]
+AT_RISK_COLUMNS = [
+    ("Herd code", 10, PLAIN), ("Herd name", 22, PLAIN), ("Ear tag", 9, TEXT),
+    ("Barn name", 13, PLAIN), ("Official ID", 18, TEXT), ("Condition", 11, PLAIN),
+    ("Service date", 12, DATE), ("Days since", 8, PLAIN), ("Type", 7, PLAIN),
+    ("Bull code", 18, TEXT), ("Bull name", 22, PLAIN), ("Preg status", 14, PLAIN),
+    ("Due date", 12, DATE),
+]
+NEEDS_SAMPLE_COLUMNS = [
+    ("Herd code", 10, PLAIN), ("Herd name", 22, PLAIN), ("Ear tag", 9, TEXT),
+    ("Barn name", 13, PLAIN), ("Official ID", 18, TEXT), ("Breed", 7, PLAIN),
+    ("Birth date", 12, DATE), ("Age (mo)", 8, PLAIN), ("Reason", 15, PLAIN),
+    ("Last barcode", 13, TEXT), ("Last received", 12, DATE),
+]
+
+
+class ReviewError(Exception):
+    """A problem the person running the script can fix; shown as one line."""
+
+
+# ---------------------------------------------------------------- small helpers
+
+def to_date(text):
+    """Date from YYYY-MM-DD or YYYY-MM-DD HH:MM text."""
+    return date.fromisoformat(text[:10])
+
+
+def completed_months(born, as_of):
+    months = (as_of.year - born.year) * 12 + as_of.month - born.month
+    return months if as_of.day >= born.day else months - 1
+
+
+def full_naab(code):
+    """Put back the leading zero(s) some herd software drops from the stud code."""
+    code = (code or "").strip().upper()
+    parts = re.fullmatch(r"(\d{1,3})([A-Z]{2}\d+)", code)
+    return parts[1].zfill(3) + parts[2] if parts else code
+
+
+def tag_order(ear_tag):
+    """Ear tags in number order; any tag that isn't a number goes last."""
+    tag = ear_tag.strip()
+    return (0, int(tag), tag) if tag.isdecimal() else (1, 0, tag)
+
+
+# ------------------------------------------------------------ reading the data
+
+def open_snapshot(path):
+    if not path.is_file():
+        raise ReviewError(f"snapshot not found: {path}")
+    # mode=ro: SQLite refuses any write and will not create a missing file.
+    location = quote(path.resolve().as_posix(), safe="/:")
+    if not location.startswith("/"):       # Windows drive letter
+        location = "/" + location
+    con = sqlite3.connect(f"file://{location}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def choose_herds(con, as_of, requested):
+    """Herds in MATE on the as-of date, cut down to the requested codes if any."""
+    day = as_of.isoformat()
+    enrolled = {
+        row["herd_code"].upper(): row
+        for row in con.execute(
+            """SELECT * FROM herd WHERE herd_id IN (
+                   SELECT herd_id FROM herd_program
+                   WHERE program_code = 'MATE' AND start_date <= ?
+                     AND (end_date IS NULL OR end_date >= ?))""", (day, day))
+    }
+    if not requested:
+        if not enrolled:
+            raise ReviewError(f"no herds are enrolled in MATE on {day}")
+        return enrolled
+    on_file = {r["herd_code"].upper() for r in con.execute("SELECT herd_code FROM herd")}
+    problems = [
+        f"{code} is not enrolled in MATE on {day}" if code in on_file
+        else f"{code} is not a herd code on file"
+        for code in requested if code not in enrolled
+    ]
+    if problems:
+        raise ReviewError("; ".join(problems))
+    return {code: enrolled[code] for code in requested}
+
+
+def load_females(con, herds):
+    """Females still in the herd (active or at the heifer raiser), in tab order."""
+    by_id = {h["herd_id"]: h for h in herds.values()}
+    females = [
+        {**dict(a), "herd": by_id[a["herd_id"]]}
+        for a in con.execute(
+            "SELECT * FROM animal WHERE sex = 'F' AND status_code IN ('A', 'R')")
+        if a["herd_id"] in by_id
+    ]
+    females.sort(key=lambda a: (a["herd"]["herd_code"], tag_order(a["ear_tag"])))
+    return females
+
+
+def load_genotypes(con):
+    """{animal_id: {condition_id: result}} for the conditions on review.
+
+    Passed runs only. Each condition comes from the animal's newest passed run
+    that has a call for it. Risk copies are counted against the target allele of
+    the marker that was read, because CVM is on opposite strands on v3 and v4.
+    """
+    results = defaultdict(dict)
+    for row in con.execute(
+            """SELECT s.animal_id, m.condition_id, m.target_allele, r.run_id,
+                      r.run_at, k.chip_name, c.allele1, c.allele2
+               FROM genotype_run r
+               JOIN sample s ON s.sample_id = r.sample_id
+               JOIN chip k ON k.chip_id = r.chip_id
+               JOIN genotype_call c ON c.run_id = r.run_id
+               JOIN marker m ON m.marker_id = c.marker_id
+               JOIN condition n ON n.condition_id = m.condition_id
+               WHERE r.qc_code = 'P' AND n.on_review = 1
+                 AND c.allele1 <> '-' AND c.allele2 <> '-'
+               ORDER BY r.run_at DESC, r.run_id DESC, m.marker_id"""):
+        copies = [row["allele1"], row["allele2"]].count(row["target_allele"])
+        known = results[row["animal_id"]].get(row["condition_id"])
+        # First row seen is the newest run. If one run ever carries two markers
+        # for a condition, keep the one showing more risk copies.
+        if known is None or (known["run_id"] == row["run_id"] and copies > known["copies"]):
+            results[row["animal_id"]][row["condition_id"]] = {
+                "run_id": row["run_id"],
+                "copies": copies,
+                "genotype": f"{row['allele1']}/{row['allele2']}",
+                "run_date": to_date(row["run_at"]),
+                "chip": row["chip_name"],
+            }
+    return results
+
+
+def latest_by_animal(con, sql):
+    """Last row per animal_id from a query sorted oldest to newest."""
+    return {row["animal_id"]: row for row in con.execute(sql)}
+
+
+# ---------------------------------------------------------------- the three tabs
+
+def animal_start(animal):
+    """The five columns every tab begins with."""
+    return [animal["herd"]["herd_code"], animal["herd"]["herd_name"],
+            animal["ear_tag"], animal["barn_name"] or None, animal["official_id"]]
+
+
+def carried(genotypes, animal_id, conditions):
+    """(condition, result) for each condition with at least one risk copy."""
+    results = genotypes.get(animal_id, {})
+    return [(c, results[c["condition_id"]]) for c in conditions
+            if c["condition_id"] in results and results[c["condition_id"]]["copies"]]
+
+
+def carrier_rows(females, genotypes, conditions, as_of):
+    rows = []
+    for animal in females:
+        born = to_date(animal["birth_date"])
+        age = completed_months(born, as_of)
+        if age < MIN_AGE_MONTHS:
+            continue
+        for condition, result in carried(genotypes, animal["animal_id"], conditions):
+            rows.append(animal_start(animal) + [
+                animal["breed_code"], born, age, condition["condition_code"],
+                result["genotype"], "Affected" if result["copies"] == 2 else "Carrier",
+                result["run_date"], result["chip"]])
+    return rows
+
+
+def at_risk_rows(con, females, genotypes, conditions, as_of):
+    """Rows for the tab, plus the carrier services that could not be checked."""
+    services = latest_by_animal(
+        con, "SELECT * FROM service ORDER BY service_date, service_id")
+    checks = latest_by_animal(
+        con, "SELECT * FROM preg_check ORDER BY check_date, check_id")
+    ai_bulls = {r["naab_code"]: r for r in con.execute(
+        "SELECT n.naab_code, s.sire_id, s.sire_name FROM sire_naab n JOIN sire s USING (sire_id)")}
+    published = {(r["sire_id"], r["condition_id"]): r["result_code"]
+                 for r in con.execute("SELECT * FROM sire_condition")}
+    herd_bulls = {r["animal_id"]: r for r in con.execute(
+        "SELECT * FROM animal WHERE animal_id IN (SELECT sire_animal_id FROM service)")}
+
+    rows, unchecked = [], []
+    for animal in females:
+        service = services.get(animal["animal_id"])
+        if service is None or service["service_type"] == "ET":
+            continue
+        served = to_date(service["service_date"])
+        days = (as_of - served).days
+        if not 0 <= days <= SERVICE_WINDOW_DAYS:
+            continue
+        check = checks.get(animal["animal_id"])
+        # A check on or before the service date is about an earlier service.
+        since = check["result_code"] if check and to_date(check["check_date"]) > served else None
+        if since == "O":
+            continue
+
+        natural = service["service_type"] == "NS"
+        if natural:
+            bull = herd_bulls.get(service["sire_animal_id"])
+            bull_code = bull["official_id"] if bull else "(no bull given)"
+            bull_name = bull["barn_name"] if bull else None
+        else:
+            bull_code = full_naab(service["naab_code"]) or "(no code sent)"
+            bull = ai_bulls.get(bull_code)
+            bull_name = bull["sire_name"] if bull else None
+
+        for condition, _ in carried(genotypes, animal["animal_id"], conditions):
+            key = condition["condition_id"]
+            if bull is None:
+                bull_carries, gap = None, "bull not on file"
+            elif natural:
+                result = genotypes.get(bull["animal_id"], {}).get(key)
+                bull_carries = None if result is None else result["copies"] > 0
+                gap = "herd bull has no passed call"
+            else:
+                code = published.get((bull["sire_id"], key))
+                bull_carries = None if code is None else code == "C"
+                gap = "no published result"
+
+            if bull_carries:
+                rows.append(animal_start(animal) + [
+                    condition["condition_code"], served, days, service["service_type"],
+                    bull_code, bull_name, "Pregnant" if since == "P" else "Not confirmed",
+                    served + timedelta(days=GESTATION_DAYS)])
+            elif bull_carries is None:
+                unchecked.append({
+                    "herd": animal["herd"]["herd_code"], "tag": animal["ear_tag"],
+                    "condition": condition["condition_code"],
+                    "served": service["service_date"], "bull_code": bull_code,
+                    "bull_name": bull_name, "gap": gap,
+                    "no_result": bull is not None and not natural})
+    return rows, unchecked
+
+
+def needs_sample_rows(con, females, as_of):
+    has_passed_run = {r["animal_id"] for r in con.execute(
+        """SELECT DISTINCT s.animal_id FROM sample s
+           JOIN genotype_run r ON r.sample_id = s.sample_id WHERE r.qc_code = 'P'""")}
+    samples = latest_by_animal(
+        con, "SELECT * FROM sample ORDER BY received_date, sample_id")
+    last_qc = {r["sample_id"]: r["qc_code"] for r in con.execute(
+        "SELECT sample_id, qc_code FROM genotype_run ORDER BY run_at, run_id")}
+
+    rows = []
+    for animal in females:
+        born = to_date(animal["birth_date"])
+        age = completed_months(born, as_of)
+        if age < MIN_AGE_MONTHS or animal["animal_id"] in has_passed_run:
+            continue
+        sample = samples.get(animal["animal_id"])
+        if sample is None:
+            reason = "Never sampled"
+        elif sample["status_code"] == "X":
+            reason = "Resample"
+        else:
+            qc = last_qc.get(sample["sample_id"])
+            reason = {"F": "Resample", "H": "ID hold"}.get(qc, "In lab")
+        rows.append(animal_start(animal) + [
+            animal["breed_code"], born, age, reason,
+            sample["barcode"] if sample else None,
+            to_date(sample["received_date"]) if sample else None])
+    return rows
+
+
+# ---------------------------------------------------------------- screen report
+
+def unmatched_bulls(con, females, as_of):
+    """Bull codes not in sire_naab, from every AI or ET service in the window."""
+    herd_of = {a["animal_id"]: a["herd"]["herd_code"] for a in females}
+    on_file = {r["naab_code"] for r in con.execute("SELECT naab_code FROM sire_naab")}
+    first_day = as_of - timedelta(days=SERVICE_WINDOW_DAYS)
+    found = defaultdict(list)
+    for s in con.execute(
+            """SELECT * FROM service WHERE service_type <> 'NS'
+               AND service_date BETWEEN ? AND ? ORDER BY service_date""",
+            (first_day.isoformat(), as_of.isoformat())):
+        code = full_naab(s["naab_code"]) or "(no code sent)"
+        if s["animal_id"] in herd_of and code not in on_file:
+            found[code].append((herd_of[s["animal_id"]], s["service_type"], s["service_date"]))
+    return dict(sorted(found.items()))
+
+
+def print_report(con, as_of, snapshot, herds, females, conditions, tabs, unchecked, out_file):
+    print(f"Mating review as of {as_of}, from {snapshot.name}")
+    print(f"Herds ({len(herds)}): {', '.join(sorted(herds))}")
+    print(f"Conditions: {', '.join(c['condition_code'] for c in conditions)}")
+    for title, _, rows in tabs:
+        print(f"  {title + ':':<18}{len(rows):>5} rows")
+    print(f"Workbook: {out_file}")
+
+    stamp = re.search(r"(\d{4})(\d{2})(\d{2})", snapshot.stem)
+    if stamp and "-".join(stamp.groups()) != as_of.isoformat():
+        print(f"\nNOTE: the snapshot's name is dated {'-'.join(stamp.groups())}, "
+              f"not {as_of}. Check that this is the file you meant.")
+    with_marker = {r["condition_id"] for r in con.execute("SELECT condition_id FROM marker")}
+    for c in conditions:
+        if c["condition_id"] not in with_marker:
+            print(f"\nNOTE: {c['condition_code']} is on review but has no marker loaded, "
+                  "so it cannot appear in the workbook.")
+    ids = {a["animal_id"] for a in females}
+    later = {r["animal_id"] for r in con.execute(
+        "SELECT animal_id FROM service WHERE service_date > ?", (as_of.isoformat(),))} & ids
+    if later:
+        print(f"\nNOTE: {len(later)} female(s) have a service dated after {as_of}. Their latest "
+              "service is outside the window, so they are not on the At-risk tab.")
+
+    bulls = unmatched_bulls(con, females, as_of)
+    print(f"\nBULL CODES NOT FOUND in sire_naab, last {SERVICE_WINDOW_DAYS} days: "
+          f"{len(bulls) or 'none'}")
+    for code, uses in bulls.items():
+        et = sum(1 for u in uses if u[1] == "ET")
+        print(f"  {code:<12} {len(uses):>3} service(s)  {uses[0][2]} to {uses[-1][2]}  "
+              f"{', '.join(sorted({u[0] for u in uses}))}"
+              + (f"  ({et} as embryo sire)" if et else ""))
+
+    missing = [u for u in unchecked if not u["no_result"]]
+    print("\nCOULD NOT CHECK, carrier females whose latest service is to a bull we have "
+          f"no record or genotype for: {len(missing) or 'none'}")
+    for u in missing:
+        print(f"  {u['herd']} tag {u['tag']:<6} {u['condition']:<5} served {u['served']}  "
+              f"{u['bull_code']}  ({u['gap']})")
+
+    by_bull = defaultdict(list)
+    for u in unchecked:
+        if u["no_result"]:
+            by_bull[u["bull_code"], u["bull_name"]].append(u)
+    print("\nNO PUBLISHED RESULT for the female's condition, bull is on file (not on the "
+          f"At-risk tab): {len(by_bull) or 'none'}")
+    for (code, name), uses in sorted(by_bull.items()):
+        print(f"  {code}  {name}: " + ", ".join(
+            f"{u['herd']} tag {u['tag']} {u['condition']}" for u in uses))
+
+
+# ------------------------------------------------------------------- the workbook
+
+def write_workbook(tabs, out_file):
+    book = Workbook()
+    book.remove(book.active)
+    book.properties.creator = "mating_review.py"
+    for title, columns, rows in tabs:
+        sheet = book.create_sheet(title)
+        sheet.append([heading for heading, _, _ in columns])
+        for row in rows:
+            sheet.append(row)
+        for number, (_, width, cell_format) in enumerate(columns, start=1):
+            sheet.column_dimensions[get_column_letter(number)].width = width
+            head = sheet.cell(1, number)
+            head.font = Font(name="Calibri", size=11, bold=True)
+            head.fill = PatternFill("solid", fgColor="D9E5D6")
+            head.alignment = Alignment(vertical="top", wrap_text=True)
+            if cell_format:
+                for line in range(2, len(rows) + 2):
+                    sheet.cell(line, number).number_format = cell_format
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{len(rows) + 1}"
+        sheet.print_title_rows = "1:1"
+        sheet.page_setup.orientation = "landscape"
+        sheet.page_setup.fitToWidth = 1
+        sheet.page_setup.fitToHeight = 0
+        sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    try:
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        book.save(out_file)
+    except OSError as err:
+        raise ReviewError(f"could not write {out_file} ({err.strerror}). "
+                          "If it is open in Excel, close it and run again.") from err
+
+
+# --------------------------------------------------------------------------- main
+
+def read_arguments(argv):
+    parser = argparse.ArgumentParser(
+        description="Build the monthly mating review workbook.",
+        epilog="Example: python mating_review.py lims_snapshot_20261116.db 2026-11-16 reports H121")
+    parser.add_argument("snapshot", type=Path, help="path to lims_snapshot_YYYYMMDD.db")
+    parser.add_argument("as_of", help="review date, YYYY-MM-DD")
+    parser.add_argument("output_folder", type=Path, help="folder for the workbook")
+    parser.add_argument("herds", nargs="*", metavar="HERD",
+                        help="herd codes; leave off for all enrolled herds")
+    args = parser.parse_args(argv)
+    try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.as_of):
+            raise ValueError
+        args.as_of = date.fromisoformat(args.as_of)
+    except ValueError:
+        raise ReviewError(f"as-of date must be a real date as YYYY-MM-DD, got {args.as_of!r}") from None
+    codes = (c.strip().upper() for text in args.herds for c in text.split(","))
+    args.herds = sorted({c for c in codes if c})
+    return args
+
+
+def run(argv=None):
+    args = read_arguments(argv)
+    con = open_snapshot(args.snapshot)
+    try:
+        herds = choose_herds(con, args.as_of, args.herds)
+        conditions = con.execute(
+            "SELECT * FROM condition WHERE on_review = 1 ORDER BY sort_order, condition_id").fetchall()
+        females = load_females(con, herds)
+        genotypes = load_genotypes(con)
+        risk, unchecked = at_risk_rows(con, females, genotypes, conditions, args.as_of)
+        tabs = [
+            ("Carriers", CARRIER_COLUMNS,
+             carrier_rows(females, genotypes, conditions, args.as_of)),
+            ("At-risk services", AT_RISK_COLUMNS, risk),
+            ("Needs sample", NEEDS_SAMPLE_COLUMNS,
+             needs_sample_rows(con, females, args.as_of)),
+        ]
+        name = "_".join(["mating_review", args.as_of.isoformat()] + args.herds) + ".xlsx"
+        out_file = args.output_folder / name
+        write_workbook(tabs, out_file)
+        print_report(con, args.as_of, args.snapshot, herds, females, conditions,
+                     tabs, unchecked, out_file)
+    except sqlite3.DatabaseError as err:
+        raise ReviewError(f"could not read {args.snapshot} as a LIMS snapshot ({err})") from err
+    finally:
+        con.close()
+
+
+if __name__ == "__main__":
+    try:
+        run()
+    except ReviewError as err:
+        print(f"ERROR: {err}", file=sys.stderr)
+        sys.exit(2)

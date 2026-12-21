@@ -1,0 +1,68 @@
+KR BIOINFORMATICS DATA SERVICES - OPERATIONS NOTEBOOK
+kr-bio-db02 / kr-bio-db03 (pfg_geno, kr_qc)           newest at the bottom. initial everything.
+LH = Larry Holmes (DBA, left 30 Sep 26)   NF = Natalie Fernandez (LIMS)   DH = Dylan Huang (ops desk)
+JR = James Romero (on-call)   AB = Aisha Bailey   SC = Stephanie Castillo (service owner)
+times HST unless it says UTC
+--------------------------------------------------------------------------------------------------
+
+2025-12-30 09:40 LH  Breeders' new panel goes in from Friday 2 Jan, calls per day should roughly triple on last year.
+2026-01-16 23:12 LH  OS patch + reboot both hosts. db03 back first, db02 back 23:12. Cluster was initdb'd
+                     on 14.2 in 2022 and has never been touched since, it just runs.
+2026-02-03 16:20 NF  Loader 4.x live. Stages each call on its own commit, then moves a batch into geno_call in one
+                     two-phase transaction with LIMS (savepoint per row so one bad well doesn't sink the plate).
+                     Recaller still goes row by row afterwards. Batching both is LIMS-412, backlog.
+2026-02-20 00:36 LH  Tidy of geno_call_2025 by hand. VACUUM with cost_delay 0, maintenance_work_mem 1GB:
+                     heap pass 30.9 GiB in 5m00s, one pass over its four indexes (43 GiB) 4m36s, then ANALYZE.
+2026-02-21 20:05 LH  geno_call_2026_sample_marker_key bloated already. REINDEX INDEX CONCURRENTLY, 11 min,
+                     clean. Loader was running throughout, nobody noticed. This is the way to do it from now on.
+2026-03-07 10:18 LH  Built geno_call_2026_family_marker_ix (CREATE INDEX CONCURRENTLY, 14 min, recaller running) for the
+                     selection app. Report went from 40 s to 3 s. Took the old family_id-only index off.
+2026-03-19 15:10 LH  Saved an EXPLAIN of the family report as baseline.
+2026-04-12 11:20 NF  plate_watchd deployed on app07 (systemd unit plate-watchd). Watches for the same barcode turning up
+                     twice in a shift. Keeps one connection and a scratch table open. Safe to restart any time, it
+                     rebuilds its list from LIMS in a few seconds.
+2026-04-14 10:15 LH  Ames mirror switched off at PFG's end this morning as agreed. Nightly delta file takes over
+                     from tonight's run. To do: clear up our side.
+2026-04-17 16:02 NF  Pooler on app07 fell over about 15:00, restarted. Loader caught up by itself.
+2026-05-06 08:30 LH  "oldest xid age" alert went off at 200M. Autovacuum deals with that on its own. Muted it,
+                     it was waking JR up.
+2026-05-21 14:47 LH  One stuck two-phase transaction on db02, krslims:260417:03. Loader retries failed batches, so it is
+                     just debris: ROLLBACK PREPARED when I get a minute, or the next restart will clear it.
+2026-06-20 19:00 LH  Restore test on staging from the 14 Jun full. 6h10 all in. Good.
+2026-07-08 11:20 DH  /backup at 81%. LH says retention is fine as it is.
+2026-08-22 12:30 LH  Staging trial for the GQ change: ALTER TABLE geno_call_2025 (471M rows) ALTER gq TYPE integer.
+                     Full rewrite, all four indexes rebuilt, table locked throughout: 3h05m. 54 GiB of WAL. Dropped the idea.
+2026-08-23 09:15 LH  Same box: rebuilding geno_call_2025_sample_marker_key on its own (13 GiB result) 17 min,
+                     12 GiB of sort files on /pgdata at the peak, 10 GiB WAL.
+2026-09-03 14:20 NF  Pool timeouts again, 5 min or so. 26-0903-02 was punched with the plate map rotated. Cancelled in
+                     LIMS, field crew re-punching tonight with new barcodes.
+2026-09-04 16:10 NF  Re-punch is in as 26-0904-04R.
+2026-09-29 17:00 LH  Last day tomorrow. Health board is green. Things to know are in here.
+2026-10-02 10:44 DH  PFG say family report "a bit slow". Board shows CPU and disk fine. Autovacuum always has all three
+                     workers going, looks like it's keeping up.
+2026-10-19 13:30 DH  PFG again, report about 5 min. db03 disk reads are high when it runs. Lag zero.
+2026-10-29 08:10 DH  Following LH's recipe, REINDEX INDEX CONCURRENTLY geno_call_2026_sample_marker_key from 20:00 last
+                     night as ops_maint. Sat there, no CPU, no disk, cancelled itself at midnight. Will retry in a
+                     proper window, with the loader stopped.
+2026-10-29 08:20 DH  Index list says geno_call_2026_family_marker_ix has 0 scans on db02 this year and it is 50+ GiB.
+                     Candidate for dropping to get space back?
+2026-11-09 10:40 JR  /backup 100%. Sunday's full shows failed. Raised NAS quota request INF-20931, storage team
+                     quote 4-6 weeks.
+2026-11-10 14:05 SC  Pencilled 21 Nov 18:00 - 22 Nov 06:00 for PFG. Storage will not add disk to db02 this year.
+2026-11-12 13:20 DH  PFG on the phone, report over 6 min. SC wants AB to take it. Pulling the bundle at 14:00.
+2026-11-12 14:15 DH  Bundle done. Board: all green except /backup. pgdata 94%.
+
+--------------------------------------------------------------------------------------------------
+HOST CARD (checked DH 2026-11-12)
+  db02 10.44.18.42  primary        db03 10.44.18.43  standby, streaming from slot db03_phys
+  service unit      postgresql-14 (both)          superuser: sudo -u postgres psql      port 5432
+  ops_maint         superuser, 4 h statement_timeout on the role
+  app hosts         app07 10.44.18.21 (plate-watchd, delta export cron 00:15), app09 10.44.18.30 (krslims-loader,
+                    06:00-19:00 daily), app10 10.44.18.33 (gq-recaller, runs with the loader and on to about 20:00,
+                    resumes where it stopped)
+  stop/start        systemctl stop|start <unit>. Restart of db02 is about 2-3 min including the shutdown checkpoint.
+  package mirror    internal, frozen at 2025-09-02: postgresql14-server / -contrib 14.19, postgresql17-server /
+                    -contrib 17.6. No other 14.x on the mirror.
+  installed         postgresql14-server 14.2, postgresql14-contrib 14.2 (both hosts)
+  staging           kr-bio-stg01, /pgdata 1.2 TB, free for use
+  selection app     reads db03 only, no read path to db02

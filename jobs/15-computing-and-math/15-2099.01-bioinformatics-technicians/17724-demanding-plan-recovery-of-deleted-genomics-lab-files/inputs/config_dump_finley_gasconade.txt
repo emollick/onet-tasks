@@ -1,0 +1,221 @@
+Collected 2026-07-20 07:50 by tmurphy with sudo, for Jordan. finley first, gasconade at the bottom.
+
+################################################################
+##  finley   (primary storage, Genomics Services Lab)
+################################################################
+
+$ cat /etc/redhat-release ; uptime
+Rocky Linux release 9.6 (Blue Onyx)
+ 07:50:12 up 8 days, 18:21,  2 users,  load average: 0.21, 0.18, 0.11
+
+$ df -hT /data /scratch
+Filesystem                  Type  Size  Used Avail Use% Mounted on
+/dev/mapper/vg_data-lv_data xfs    44T  1.7T   42T   4% /data
+/dev/nvme1n1p1              xfs   7.0T  1.2T  5.9T  17% /scratch
+
+$ sudo xfs_info /data | head -2
+meta-data=/dev/mapper/vg_data-lv_data isize=512    agcount=44, agsize=268435455 blks
+         =                       sectsz=4096  attr=2, projid32bit=1
+
+$ lsscsi -g
+[0:2:0:0]    disk    BROADCOM MR9560-16i       5.23  /dev/sda   /dev/sg0
+[0:2:1:0]    disk    BROADCOM MR9560-16i       5.23  /dev/sdb   /dev/sg1
+[7:0:0:0]    tape    HPE      Ultrium 8-SCSI   R3G3  /dev/st0   /dev/sg2
+
+$ ethtool ens2f0 | grep -i speed
+        Speed: 10000Mb/s
+
+$ grep -E 'genpipe|iscansvc|sguzman' /etc/passwd
+genpipe:x:5012:5010:pipeline service account:/data:/bin/bash
+iscansvc:x:5013:5010:iScan transfer account:/home/iscansvc:/bin/bash
+sguzman:x:5021:5010:Sergio Guzman:/home/sguzman:/bin/bash
+
+$ ls -l /data
+drwxr-xr-x. 40 iscansvc genlab  4096 Jul  9 16:12 arrays
+drwxrwxr-x.  5 genpipe  genlab    42 Jan 17 08:40 closed
+drwxrwxr-x. 11 genpipe  genlab   142 Jul 15 09:02 cram
+drwxrwxr-x. 22 genpipe  genlab  4096 Jul 16 12:00 fastq
+drwxrwxr-x. 14 genpipe  genlab  4096 Jul 16 09:01 foodsafety
+drwxrwxr-x.  4 genpipe  genlab    44 Jul 14 13:19 partner
+drwxrwxr-x.  5 genpipe  genlab    76 Feb  6  2024 refs
+drwxrwxr-x.  4 genpipe  genlab    34 May 11 15:02 vcf
+
+$ ls -l /etc/sysconfig | tail -n +2
+-rw-r--r--. 1 root root   46 Jul 11 10:48 anaconda
+-rw-r--r--. 1 root root  432 May 14  2025 atd
+-rw-r--r--. 1 root root  150 Apr  2  2025 chronyd
+-rw-r--r--. 1 root root  110 Mar 18  2025 cpupower
+-rw-r--r--. 1 root root  110 Nov 11  2024 crond
+-rw-r--r--. 1 root root   73 May  5  2025 firewalld
+-rw-r--r--. 1 root root 1079 Jul 11 11:20 kdump
+lrwxrwxrwx. 1 root root   17 Jul 11 10:46 selinux -> ../selinux/config
+-rw-r--r--. 1 root root  247 Apr  9  2025 smartmontools
+-rw-r--r--. 1 root root  224 Jan 21  2025 sshd
+
+$ sudo crontab -l -u root
+# finley root
+MAILTO=genomics-sys@sacriverproducers.coop
+#30 1 * * *   /opt/genlab/bin/mirror_push.sh      # off, tmurphy 7/17 16:20
+0  5 * * 6    /opt/genlab/bin/weekly_tape.sh
+40 5 * * 1    /usr/sbin/smartctl -a /dev/sda > /var/log/genlab/smart_sda.txt 2>&1
+
+$ sudo crontab -l -u genpipe
+# genpipe
+MAILTO=""
+15 3 * * 0    /opt/genlab/bin/scratch_clean.sh
+*/20 * * * *  /opt/genlab/bin/runwatch.py --quiet
+
+$ sudo atq
+7       Fri Jul 24 22:00:00 2026 a root
+$ sudo at -c 7 | tail -1
+/opt/genlab/bin/weekly_tape.sh --full --tapes "GL0405L7 GL0406L7 GL0408L7 GL0403L7"
+
+$ cat /var/lib/genlab/incr_pool
+GL0412L7
+GL0413L7
+GL0411L7
+
+$ cat /opt/genlab/bin/scratch_clean.sh
+#!/bin/bash
+# scratch_clean.sh - weekly tidy of pipeline scratch. genpipe crontab, Sun 03:15
+# sguzman 2023-02-20  first version
+# sguzman 2024-03-06  settings moved to /etc/sysconfig/genlab
+. /etc/sysconfig/genlab 2>/dev/null
+LOG=/var/log/genlab/scratch_clean.log
+cd $SCRATCH_DIR
+n=$(find . -type f -mtime +${SCRATCH_DAYS:-21} -delete -print 2>/dev/null | wc -l)
+echo "$(date '+%F %T') scratch_clean: dir=$SCRATCH_DIR removed=$n" >> $LOG
+
+$ tail -7 /var/log/genlab/scratch_clean.log
+2026-06-07 03:15:03 scratch_clean: dir=/scratch/genpipe removed=164
+2026-06-14 03:15:02 scratch_clean: dir=/scratch/genpipe removed=97
+2026-06-21 03:15:03 scratch_clean: dir=/scratch/genpipe removed=211
+2026-06-28 03:15:02 scratch_clean: dir=/scratch/genpipe removed=188
+2026-07-05 03:15:03 scratch_clean: dir=/scratch/genpipe removed=142
+2026-07-12 03:15:22 scratch_clean: dir= removed=3087
+2026-07-19 03:15:04 scratch_clean: dir= removed=223
+
+$ cat /opt/genlab/bin/weekly_tape.sh
+#!/bin/bash
+# weekly_tape.sh [--full] [--tapes "BARCODE BARCODE ..."]    finley root crontab, Sat 05:00
+# First Saturday of the month is a full, other Saturdays incremental. closed/ is on the archive tapes.
+SRC=/data
+TAPE=/dev/nst0
+LIB=/var/lib/genlab
+LOG=/var/log/genlab/weekly_tape.log
+START=$(date '+%F %T'); DAY=$(date +%F)
+MODE=INCR; [ "$(date +%-d)" -le 7 ] && MODE=FULL
+VOLS=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --full)  MODE=FULL ;;
+        --tapes) VOLS="$2"; shift ;;
+    esac
+    shift
+done
+SET=$MODE-$DAY
+LIST=$LIB/$SET.list
+cd $SRC || exit 1
+if [ $MODE = FULL ]; then
+    [ -z "$VOLS" ] && VOLS=$(cat $LIB/full_next)
+    find . -path ./closed -prune -o -type f -print | LC_ALL=C sort > $LIST
+else
+    [ -z "$VOLS" ] && VOLS=$(head -1 $LIB/incr_pool)
+    find . -path ./closed -prune -o -type f -newer $LIB/last_tape_run -print | LC_ALL=C sort > $LIST
+    # used cartridge goes to the back of the pool
+    { tail -n +2 $LIB/incr_pool; echo $VOLS; } > $LIB/incr_pool.new && mv $LIB/incr_pool.new $LIB/incr_pool
+fi
+echo "$START $SET start, vols $VOLS" >> $LOG
+mt -f $TAPE rewind
+export VOLS SET LOG
+tar -c -v -R -b 1024 -M -F /opt/genlab/bin/next_vol.sh -f $TAPE -T $LIST > $LIB/$SET.done 2>> $LOG
+rc=$?
+/opt/genlab/bin/catalog_add.py --set $SET --vols "$VOLS" $LIB/$SET.done >> $LIB/tape_catalog.csv
+word=done; [ $rc -ne 0 ] && word="ended early"
+echo "$(date '+%F %T') $SET $word, $(/opt/genlab/bin/settotal.py $LIB/$SET.done), rc=$rc" >> $LOG
+touch -d "$START" $LIB/last_tape_run
+
+$ tail -24 /var/log/genlab/weekly_tape.log
+2026-06-06 05:00:04 FULL-2026-06-06 start, vols GL0401L7 GL0402L7 GL0403L7
+2026-06-06 11:53:40 FULL-2026-06-06 GL0401L7 full, waiting for GL0402L7
+2026-06-06 12:04:18 FULL-2026-06-06 GL0402L7 loaded
+2026-06-06 18:40:51 FULL-2026-06-06 done, 1956 files 11.672 TB, rc=0
+2026-06-13 05:00:03 INCR-2026-06-13 start, vol GL0411L7
+2026-06-13 08:54:29 INCR-2026-06-13 done, 534 files 3.396 TB, rc=0
+2026-06-20 05:00:03 INCR-2026-06-20 start, vol GL0412L7
+2026-06-20 05:28:10 INCR-2026-06-20 done, 127 files 0.397 TB, rc=0
+2026-06-27 05:00:03 INCR-2026-06-27 start, vol GL0413L7
+2026-06-27 06:14:37 INCR-2026-06-27 done, 204 files 1.075 TB, rc=0
+2026-07-04 05:00:04 FULL-2026-07-04 start, vols GL0405L7 GL0406L7 GL0407L7 GL0408L7
+2026-07-04 11:54:02 FULL-2026-07-04 GL0405L7 full, waiting for GL0406L7
+2026-07-04 12:01:33 FULL-2026-07-04 GL0406L7 loaded
+2026-07-04 18:55:10 FULL-2026-07-04 GL0406L7 full, waiting for GL0407L7
+2026-07-04 18:58:46 FULL-2026-07-04 GL0407L7 loaded
+2026-07-04 18:59:02 FULL-2026-07-04 tar: /dev/nst0: Wrote only 0 of 524288 bytes
+2026-07-04 18:59:02 FULL-2026-07-04 tar: Error is not recoverable: exiting now
+2026-07-04 18:59:03 FULL-2026-07-04 ended early, 1530 files 11.900 TB, rc=2
+2026-07-11 -------- skipped, CHG0048817
+2026-07-18 05:00:03 INCR-2026-07-18 start, vol GL0411L7
+2026-07-18 06:12:26 INCR-2026-07-18 done, 208 files 1.040 TB, rc=0
+
+$ tail -3 /var/log/genlab/mirror_push.log
+2023-11-02 01:55:40 mirror_push: rc=0
+2023-11-03 01:49:12 mirror_push: rc=0
+2023-11-04 01:52:37 mirror_push: rc=0
+
+$ sudo grep -iE 'xfs|sdb|megaraid' /var/log/messages | tail -4
+Jul 11 13:29:55 finley kernel: megaraid_sas 0000:65:00.0: FW now in Ready state
+Jul 11 13:30:02 finley kernel: XFS (dm-3): Mounting V5 Filesystem
+Jul 11 13:30:03 finley kernel: XFS (dm-3): Ending clean mount
+Jul 17 11:02:41 finley kernel: XFS (dm-3): Ending clean mount
+
+################################################################
+##  gasconade   (mirror, Republic Road building)
+################################################################
+
+$ cat /etc/redhat-release
+Rocky Linux release 8.10 (Green Obsidian)
+
+$ df -hT /mirror
+Filesystem     Type  Size  Used Avail Use% Mounted on
+/dev/sdb1      xfs    44T  5.6T   38T  13% /mirror
+
+$ ethtool eno1 | grep -i speed
+        Speed: 1000Mb/s
+
+$ ls -l /etc/sysconfig/genlab
+-rw-r--r--. 1 root root 212 Mar  6  2024 /etc/sysconfig/genlab
+
+$ cat /etc/sysconfig/genlab
+# genlab site settings - same file on every lab host
+SCRATCH_DIR=/scratch/genpipe
+SCRATCH_DAYS=21
+MIRROR_SRC=finley:/data/
+MIRROR_DST=/mirror/data/
+SYSMAIL=genomics-sys@sacriverproducers.coop
+LAB_TZ=America/Chicago
+
+$ sudo crontab -l -u root
+# gasconade root
+MAILTO=""
+30 1 * * *    /opt/genlab/bin/mirror_nightly.sh
+0  4 1 * *    /usr/sbin/xfs_scrub -n /mirror > /var/log/genlab/scrub.txt 2>&1
+
+$ cat /opt/genlab/bin/mirror_nightly.sh
+#!/bin/bash
+# mirror_nightly.sh - pull /data from finley. gasconade root crontab, 01:30 nightly
+# 2023-11-05 replaces mirror_push.sh on finley
+. /etc/sysconfig/genlab
+LOG=/var/log/genlab/mirror_nightly.log
+rsync -aH --delete --max-delete=350 --log-file=$LOG \
+      -e "ssh -i /root/.ssh/mirror_ed25519" $MIRROR_SRC $MIRROR_DST
+rc=$?
+# 25 = hit the delete cap. Happens after a big FASTQ purge, catches up next night. dwalker 2024-03
+if [ $rc -eq 0 ] || [ $rc -eq 25 ]; then
+    msg="mirror OK"
+else
+    msg="mirror FAILED"
+    echo "rc=$rc, see $LOG" | mail -s "$msg on gasconade" $SYSMAIL
+fi
+echo "$(date '+%F %T') mirror_nightly: rc=$rc $msg" >> $LOG
+

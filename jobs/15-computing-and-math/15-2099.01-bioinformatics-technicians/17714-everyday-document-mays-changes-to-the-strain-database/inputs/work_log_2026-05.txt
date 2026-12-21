@@ -1,0 +1,152 @@
+StrainDB work log, May 2026
+Linh Knight. Newest at the bottom. Pasted output is trimmed.
+Evening window is Thursday from 17:30, front end closed while scripts run.
+Nightly dump is 23:30 to /backup/nightly. Dumps I take before a change go to /backup/pre.
+
+----------------------------------------------------------------------
+Tue 5 May
+Olga stopped by about 14:00 with a bench sheet. TB-0294 clindamycin is 0.016
+on the sheet and 0.02 in the database. SDB-216. It is the column type,
+numeric(6,2). Postgres rounds on the way in and says nothing. It has been
+that way since I built mic_result in 4.0, last September, so every low value
+we ever loaded is rounded. What is in there now under 0.25:
+
+   mic_ug_ml | count
+  -----------+-------
+        0.01 |     1      should be 0.008
+        0.02 |     4      should be 0.016
+        0.03 |    16      should be 0.032
+        0.06 |    54      should be 0.063
+        0.13 |   102      should be 0.125
+
+99 strains have at least one of these. 0.25 and up are fine. I still have
+all of Olga's bench files so I can put back the real numbers and not guess.
+Same load scripts, only the column was wrong.
+
+Thu 7 May
+Dump before: /backup/pre/straindb_20260507_1719.dump
+17:34 ran 4.3.0_taxonomy.sql (SDB-212). 12 UPDATEs expected, 12 done.
+Changed in organism only, organism_id and taxid are the same as before.
+154 strains now show a new name through the views.
+
+Fri 8 May
+09:22 loaded Chidi's spring isolates, TB-0412 to TB-0425 (SDB-217).
+  isolation_source 2, strain 14, assembly 14. No separate dump, last
+  night's is fine. No MICs for these yet, Olga has them on her list for July.
+
+Tue 12 May
+Chidi set TB-0163 to discontinued in the front end, SDB-218.
+
+Wed 13 May
+AMRFinderPlus 4.2.7 with database 2026-03-24.1 finished on all 206 assemblies.
+41 of them had never been screened: 27 loaded since last August and the 14
+from Friday. Output is checked and ready to load.
+
+Thu 14 May
+Dump before: /backup/pre/straindb_20260514_1721.dump
+17:36 ran 4.3.1_mic_precision.sql (SDB-216). UPDATE 177. Olga is checking some.
+18:12 ran 4.3.2_amr_runs.sql (SDB-213). Failed:
+
+  psql:4.3.2_amr_runs.sql:51: ERROR:  duplicate key value violates unique
+  constraint "uq_amr_hit"
+  DETAIL:  Key (assembly_id, contig, start_pos, gene_symbol)=
+  (3, contig_11, 29427, bla) already exists.
+  CONTEXT:  COPY amr_hit, line 2
+  ROLLBACK
+
+My mistake. uq_amr_hit allows a gene once per position on an assembly, and
+now that we keep the old calls the new run has most of the same ones again.
+I tested on an empty amr_hit table so it did not show up. Everything is in
+one transaction so nothing was changed, amr_hit still has its 95 rows.
+Front end open again 18:30.
+
+Fri 15 May
+Added run_id to the constraint. Tested on a restored copy this time.
+Dump before: /backup/pre/straindb_20260515_1248.dump
+13:05 ran 4.3.2_amr_runs.sql again, front end closed for ten minutes.
+  amr_run 2 rows, amr_hit UPDATE 95 then COPY 114. Good.
+Anyone who queries amr_hit directly will now get old and new calls together
+unless they filter. v_amr_current has only the current ones.
+Deepa has the comparison of old and new calls already.
+16:40 started copying the raw reads to /backup/tmp_amr, to free up space on
+/data over the weekend.
+
+Tue 19 May
+08:40 Paul noticed there is no nightly dump since Friday.
+
+  -rw-r----- 1 postgres  41M May 15 23:30 straindb_20260515.dump
+  -rw-r----- 1 postgres    0 May 16 23:30 straindb_20260516.dump
+  -rw-r----- 1 postgres    0 May 17 23:30 straindb_20260517.dump
+  -rw-r----- 1 postgres    0 May 18 23:30 straindb_20260518.dump
+
+  pg_dump: error: could not write to output file: No space left on device
+
+That was me. The reads filled /backup on Saturday. The warning mail went to
+Paul's old mailbox so nobody saw it.
+10:05 moved tmp_amr to /scratch. 10:12 ran the dump by hand, 41M, restored it
+to a test database and the row counts match. Nothing was lost, but whatever
+was typed in between Friday 23:30 and 10:12 today had no backup.
+Paul changed the warning mail to go to him and to straindb@tbfmicrobials.com.
+Wed morning: last night's dump is there, 41M.
+
+Wed 20 May
+Jacqueline says the History tab times out. It looks up audit_log by table
+and record and there is no index for that, the table is near 90,000 lines.
+15:20 Paul added one by hand:
+  CREATE INDEX CONCURRENTLY idx_audit_table_record
+    ON audit_log (table_name, record_id);
+No ticket. I told Deepa before he ran it and she said fine. Tab opens in
+under a second now.
+
+Thu 21 May
+Dump before: /backup/pre/straindb_20260521_1718.dump
+17:33 ran 4.3.3_freezer_split.sql (SDB-214). UPDATE 266, then UPDATE 6 for the
+ones that do not fit:
+  TB-0026  LN2 dewar 1, cane 4
+  TB-0068  F1/R2/B05/C3
+  TB-0137  F2-R1-B08
+  TB-0208  LN2 dewar 1, cane 7
+  TB-0274  see Marvin
+  TB-0306  F3-R4-B11-?
+Their text is in storage_note now. Sent Marvin the list. Four strains never
+had a location at all (TB-0056, TB-0071, TB-0088, TB-0340), those stay blank.
+freezer_loc is gone from strain and from v_strain_summary. Front end was
+changed to the new columns at the same time. Marvin and Olga know, I have not
+told anyone else.
+
+Fri 22 May
+TB-0288 and TB-0231 (SDB-211, PRB-26-005): fastANI 99.99, 2 SNPs across the
+whole assembly. Same strain. Chidi is right about the two labels, they both
+come from the tube moved in the March 2023 freezer clear-out. Jacqueline
+approved last week.
+Dump before: /backup/pre/straindb_20260522_0906.dump
+09:15 ran fix_SDB-211_merge.sql. mic_result 9, assembly 1, strain 1.
+TB-0231 keeps its own assembly as the current one.
+
+Tue 26 May
+11:02 fixed the deposit number on TB-0094 (SDB-219), B-68214 to B-68241.
+Miguel read it off the receipt to me. No separate dump, used Monday's nightly.
+
+Wed 27 May
+Marvin found two of the six in the freezer and filled them in, TB-0068 and
+TB-0137. Four to go.
+
+Thu 28 May
+Weekly file check mail, 06:00:
+
+  /data/assemblies/TB-0198_v1.fasta: FAILED
+  sha256sum: WARNING: 1 computed checksum did NOT match
+
+File date is 27 May 16:02, so somebody opened and saved it, or copied over it.
+It still has 2 contigs and 2,434,151 bp, the same as the assembly table, so my
+guess is line endings, but I have not compared it. The database record was
+not touched. There is a good copy in the Sunday file backup of 24 May.
+To do: compare the two, put the good one back, run the check again.
+Opened SDB-222. Until then nobody should use that file.
+17:31 ran grant_SDB-220_reg_ro.sql, Miguel can log in and read his four things.
+No separate dump, last night's is fine.
+
+Fri 29 May
+Nothing open except TB-0198 and Marvin's four tubes. Not done: anything for
+Larry's trial table (SDB-215), that waits until July.
+Month-end exports made Sunday night by cron: schema dump, audit log.

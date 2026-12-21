@@ -1,0 +1,90 @@
+$ date
+Thu Nov 12 14:09:31 HST 2026
+$ hostname
+kr-bio-db02
+$ df -h /pgdata /backup
+Filesystem                        Size  Used Avail Use% Mounted on
+/dev/mapper/vg_pg-lv_pgdata       998G  937G   62G  94% /pgdata
+krnas04:/vol/bio_pgbackrest       900G  900G  112K 100% /backup
+$ du -sh /pgdata/14/data/* | sort -rh | head -7
+499G	/pgdata/14/data/base
+421G	/pgdata/14/data/pg_wal
+9.2G	/pgdata/14/data/log
+7.7G	/pgdata/14/data/pg_subtrans
+512M	/pgdata/14/data/pg_xact
+7.1M	/pgdata/14/data/pg_twophase
+1.2M	/pgdata/14/data/global
+$ ls /pgdata/14/data/pg_wal/archive_status | grep -c ready
+626
+$ ssh kr-bio-db03 df -h /pgdata
+Filesystem                        Size  Used Avail Use% Mounted on
+/dev/mapper/vg_pg-lv_pgdata       999G  522G  477G  53% /pgdata
+
+$ cat /etc/pgbackrest/pgbackrest.conf
+[global]
+repo1-path=/backup
+repo1-retention-full=4
+compress-type=zst
+process-max=6
+archive-async=y
+spool-path=/var/spool/pgbackrest
+start-fast=y
+log-level-console=info
+
+[pfg]
+pg1-path=/pgdata/14/data
+
+$ sudo -u postgres pgbackrest --stanza=pfg info
+stanza: pfg
+    status: ok
+    cipher: none
+
+    db (current)
+        wal archive min/max (14): 00000001000007930000000D/00000001000007A0000000E8
+
+        full backup: 20261011-070004F
+            timestamp start/stop: 2026-10-11 07:00:04 / 2026-10-11 12:37:10
+            wal start/stop: 00000001000007930000000D / 00000001000007930000000D
+            database size: 475.6GB, database backup size: 475.6GB
+            repo1: backup set size: 192.1GB, backup size: 192.1GB
+
+        full backup: 20261018-070003F
+            timestamp start/stop: 2026-10-18 07:00:03 / 2026-10-18 12:43:00
+            wal start/stop: 000000010000079600000092 / 000000010000079600000093
+            database size: 480.5GB, database backup size: 480.5GB
+            repo1: backup set size: 194.1GB, backup size: 194.1GB
+
+        full backup: 20261025-070004F
+            timestamp start/stop: 2026-10-25 07:00:04 / 2026-10-25 12:43:55
+            wal start/stop: 0000000100000799000000ED / 0000000100000799000000EE
+            database size: 485.3GB, database backup size: 485.3GB
+            repo1: backup set size: 196.1GB, backup size: 196.1GB
+
+        full backup: 20261101-070004F
+            timestamp start/stop: 2026-11-01 07:00:04 / 2026-11-01 12:47:19
+            wal start/stop: 000000010000079D00000043 / 000000010000079D00000043
+            database size: 490.0GB, database backup size: 490.0GB
+            repo1: backup set size: 198.0GB, backup size: 198.0GB
+
+$ du -sh /backup/backup/pfg/* /backup/archive/pfg
+192G	/backup/backup/pfg/20261011-070004F
+194G	/backup/backup/pfg/20261018-070003F
+196G	/backup/backup/pfg/20261025-070004F
+198G	/backup/backup/pfg/20261101-070004F
+64G	/backup/backup/pfg/20261108-070003F
+56G	/backup/archive/pfg
+
+$ tail -6 /var/log/pgbackrest/pfg-backup.log
+2026-11-08 07:00:03.418 P00   INFO: backup command begin 2.47: --process-max=6 --repo1-path=/backup --repo1-retention-full=4 --stanza=pfg --start-fast --type=full
+2026-11-08 07:00:05.011 P00   INFO: execute non-exclusive backup start: backup begins after the requested immediate checkpoint completes
+2026-11-08 07:00:06.220 P00   INFO: backup start archive = 00000001000007A0000000E9
+2026-11-08 09:41:55.702 P03  ERROR: unable to write '/backup/backup/pfg/20261108-070003F/pg_data/base/16402/24811.31.zst.pgbackrest.tmp': [28] No space left on device
+2026-11-08 09:41:55.731 P00   INFO: backup command end: aborted with exception
+2026-11-08 09:41:55.733 P00   INFO: (cron) exit status non-zero, mail to bio-dba-alerts-old@kuniaridgeseed.com
+
+$ tail -3 /var/log/pgbackrest/pfg-archive-push-async.log
+2026-11-12 23:58:20.114 P00   INFO: archive-push:async command begin 2.47: [/pgdata/14/data/pg_wal] --archive-async --process-max=6 --repo1-path=/backup --stanza=pfg
+2026-11-12 23:58:20.390 P01   WARN: could not push WAL file '00000001000007A0000000E9' to the archive (will be retried): unable to write '/backup/archive/pfg/14-1/00000001000007A0/00000001000007A0000000E9': [28] No space left on device
+2026-11-12 23:58:20.391 P00   INFO: archive-push:async command end: completed successfully
+
+$ # last restore test: 2026-06-20, staging, full of 14 Jun, 3h52m to consistent, 6h10m incl. WAL replay. LH

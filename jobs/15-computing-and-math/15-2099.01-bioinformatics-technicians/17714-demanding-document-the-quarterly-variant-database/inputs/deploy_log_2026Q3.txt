@@ -1,0 +1,146 @@
+globin-prod psql session log, 1 Jul 2026 to 11 Sep 2026
+(sessions opened from the command line only; edits made in the GlobinDB web form are not here)
+
+=== globin-prod / globindb   user mprice   Wed 08 Jul 2026 10:19:33 EDT
+-- DB-211 wording of C04 per VM
+UPDATE comment_code SET report_text = 'Unstable hemoglobin variant. Hemolysis possible, especially with infection or oxidant drugs.' WHERE code = 'C04';
+UPDATE 1
+=== end
+
+=== globin-prod / globindb   user mprice   Thu 09 Jul 2026 16:02:15 EDT
+-- DB-214 brackets round predicted protein names
+BEGIN;
+BEGIN
+UPDATE variant SET hgvs_p = regexp_replace(hgvs_p, '^p\.([A-Z].*)$', 'p.(\1)') WHERE hgvs_p ~ '^p\.[A-Z]';
+UPDATE 151
+SELECT variant_id, hgvs_c, hgvs_p FROM variant WHERE variant_id IN ('HBV-0001','HBV-0002','HBV-0022') ORDER BY 1;
+ variant_id | hgvs_c  |    hgvs_p    
+------------+---------+--------------
+ HBV-0001   | c.20A>T | p.(Glu7Val)
+ HBV-0002   | c.19G>A | p.(Glu7Lys)
+ HBV-0022   | c.47G>A | p.(Trp16Ter)
+(3 rows)
+
+COMMIT;
+COMMIT
+=== end
+
+=== globin-prod / globindb   user mprice   Tue 14 Jul 2026 17:40:52 EDT
+-- DB-209 GRCh37 -> GRCh38, constant offsets for the two loci (Ensembl assembly map)
+BEGIN;
+BEGIN
+UPDATE variant SET g_start = g_start - 21230, g_end = g_end - 21230, genome_build = 'GRCh38' WHERE chrom = '11' AND genome_build = 'GRCh37';
+UPDATE 188
+UPDATE variant SET g_start = g_start - 49999, g_end = g_end - 49999, genome_build = 'GRCh38' WHERE chrom = '16' AND genome_build = 'GRCh37';
+UPDATE 12
+ALTER TABLE variant ALTER COLUMN genome_build SET DEFAULT 'GRCh38';
+ALTER TABLE
+-- by eye against the ClinVar pages
+SELECT variant_id, gene, hgvs_c, g_start, genome_build FROM variant WHERE variant_id IN ('HBV-0001','HBV-0002','HBV-0003','HBV-0104','HBV-0039','HBV-0128','HBV-0035','HBV-0163') ORDER BY 1;
+ variant_id | gene |    hgvs_c    | g_start | genome_build 
+------------+------+--------------+---------+--------------
+ HBV-0001   | HBB  | c.20A>T      | 5227002 | GRCh38
+ HBV-0002   | HBB  | c.19G>A      | 5227003 | GRCh38
+ HBV-0003   | HBB  | c.79G>A      | 5226943 | GRCh38
+ HBV-0035   | HBB  | c.316-197C>T | 5225923 | GRCh38
+ HBV-0039   | HBB  | c.93-21G>A   | 5226820 | GRCh38
+ HBV-0104   | HBB  | c.118C>T     | 5226774 | GRCh38
+ HBV-0128   | HBB  | c.92+1G>A    | 5226929 | GRCh38
+ HBV-0163   | HBA2 | c.427T>C     |  173598 | GRCh38
+(8 rows)
+
+COMMIT;
+COMMIT
+-- 8 of 8 agree MP
+=== end
+
+=== globin-prod / globindb   user mprice   Tue 21 Jul 2026 18:08:20 EDT
+-- DB-217 IVS1 splice donor class b+ -> b0
+UPDATE variant SET beta_class = 'b0' WHERE gene = 'HBB' AND hgvs_c LIKE 'c.92+%';
+UPDATE 9
+=== end
+
+=== globin-prod / globindb   user mprice   Thu 30 Jul 2026 12:24:37 EDT
+-- DB-215
+CREATE INDEX idx_variant_gpos ON variant (chrom, g_start);
+CREATE INDEX
+-- DB-222 citations from BP's list
+INSERT INTO variant_citation (variant_id, lit_ref, note) VALUES
+  ('HBV-0029', 'LIT-0290', 'functional study'),
+  ('HBV-0030', 'LIT-0613', 'functional study'),
+  ('HBV-0034', 'LIT-0294', 'hematology data'),
+  ('HBV-0037', 'LIT-0167', 'functional study'),
+  ('HBV-0038', 'LIT-0637', 'functional study'),
+  ('HBV-0043', 'LIT-0529', 'hematology data'),
+  ('HBV-0045', 'LIT-0662', 'hematology data'),
+  ('HBV-0070', 'LIT-0385', 'functional study'),
+  ('HBV-0072', 'LIT-0238', 'case series'),
+  ('HBV-0080', 'LIT-0646', 'case series'),
+  ('HBV-0081', 'LIT-0632', 'case series'),
+  ('HBV-0092', 'LIT-0660', 'case series'),
+  ('HBV-0100', 'LIT-0427', 'functional study'),
+  ('HBV-0105', 'LIT-0289', 'case series');
+INSERT 0 14
+=== end
+
+=== globin-prod / globindb   user mprice   Mon 03 Aug 2026 09:04:51 EDT
+-- DB-221 URGENT IVS1-6 back to b+
+UPDATE variant SET beta_class = 'b+' WHERE gene = 'HBB' AND hgvs_c = 'c.92+6T>C';
+UPDATE 1
+=== end
+
+=== globin-prod / globindb   user mprice   Tue 11 Aug 2026 17:31:08 EDT
+-- DB-212 HGVS clean-up and duplicate merge
+BEGIN;
+BEGIN
+ALTER TABLE variant DISABLE TRIGGER trg_variant_audit;
+ALTER TABLE
+ALTER TABLE variant DROP CONSTRAINT variant_gene_hgvs_c_key;
+ALTER TABLE
+ALTER TABLE variant ADD COLUMN superseded_by text;
+ALTER TABLE
+UPDATE variant SET hgvs_c = regexp_replace(hgvs_c, '(del|dup)[ACGT]+$', '\1') WHERE hgvs_c ~ '(del|dup)[ACGT]+$';
+UPDATE 18
+CREATE TEMP TABLE ren (variant_id text, old_c text, new_c text, g1 integer, g2 integer);
+CREATE TABLE
+INSERT INTO ren VALUES
+  ('HBV-0014', 'c.124_127del', 'c.126_129del', 5226763, 5226766),
+  ('HBV-0058', 'c.285_286insA', 'c.287dup', 5226605, 5226605),
+  ('HBV-0061', 'c.216_217insA', 'c.217dup', 5226675, 5226675),
+  ('HBV-0088', 'c.19_21del', 'c.22_24del', 5226998, 5227000),
+  ('HBV-0109', 'c.134del', 'c.135del', 5226757, 5226757),
+  ('HBV-0110', 'c.111del', 'c.112del', 5226780, 5226780),
+  ('HBV-0118', 'c.27_28insG', 'c.27dup', 5226995, 5226995),
+  ('HBV-0172', 'c.35del', 'c.36del', 5226986, 5226986);
+INSERT 0 8
+UPDATE variant v SET hgvs_c = r.new_c, g_start = r.g1, g_end = r.g2 FROM ren r WHERE v.variant_id = r.variant_id AND v.hgvs_c = r.old_c;
+UPDATE 8
+CREATE TEMP TABLE pairs (keep text, dropid text);
+CREATE TABLE
+INSERT INTO pairs VALUES
+  ('HBV-0014', 'HBV-0131'),
+  ('HBV-0017', 'HBV-0118'),
+  ('HBV-0022', 'HBV-0023'),
+  ('HBV-0061', 'HBV-0176'),
+  ('HBV-0088', 'HBV-0149');
+INSERT 0 5
+UPDATE report_finding f SET variant_id = p.keep FROM pairs p WHERE f.variant_id = p.dropid;
+UPDATE 8
+DELETE FROM variant WHERE variant_id IN (SELECT dropid FROM pairs);
+DELETE 5
+COMMIT;
+COMMIT
+=== end
+
+=== globin-prod / globindb   user mmurray   Wed 19 Aug 2026 15:18:26 EDT
+-- DB-223 August batch
+CREATE TEMP TABLE batch (row_no integer, hgvs_c text, hgvs_p text, common_name text, g_start integer, g_end integer, beta_class text, comment_code text);
+CREATE TABLE
+\copy batch FROM '/tmp/batch_aug.csv' CSV HEADER
+COPY 11
+SELECT count(load_variant('HBB', 'NM_000518.5', hgvs_c, hgvs_p, common_name, '11', g_start, g_end, beta_class, comment_code)) AS loaded FROM (SELECT * FROM batch ORDER BY row_no) b;
+ loaded 
+--------
+     11
+(1 row)
+=== end

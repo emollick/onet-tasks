@@ -1,0 +1,60 @@
+# cbfish workflow config  --  Pruett Fork dam removal (project CB-2417)
+# used for BOTH runs in the 2026-02-03 reprocessing. HR
+project: CB-2417
+workflow: cbfish
+workflow_version: 2.3.1
+
+runs:
+  - id: CB241011          # Sept 2024 campaign (before removal)
+    fastq_dir: /data/runs/CB241011/fastq
+    samplesheet: sheets/CB241011_PF24.csv
+  - id: CB251003          # Sept 2025 campaign (after removal)
+    fastq_dir: /data/runs/CB251003/fastq
+    samplesheet: sheets/CB251003_PF25.csv
+
+trim:
+  tool: cutadapt
+  fwd_primer: "^GTCGGTAAAACTCGTGCCAGC"          # MiFish-U-F
+  rev_primer: "^CATAGTGGGGTATCTAATCCCAGTTTG"    # MiFish-U-R
+  error_rate: 0.10
+  discard_untrimmed: true
+  minimum_length: 100
+
+dada2:
+  truncLen: [120, 110]    # F, R, after primer trimming
+  maxN: 0
+  maxEE: [2, 2]
+  truncQ: 2
+  rm_phix: true
+  learn_errors_nbases: 1.0e+8   # default
+  error_model: per_run          # learned separately for each run
+  pool: pseudo                  # default is FALSE
+  min_overlap: 20               # default is 12
+  max_mismatch: 0
+  chimera_method: consensus     # removeBimeraDenovo, after the two runs are merged
+  length_window: [155, 190]     # bp, primers removed
+
+taxonomy:
+  tool: blastn
+  task: megablast
+  refdb: CBFish12S_v4           # frozen 2026-01-14
+  max_target_seqs: 50
+  evalue: 1.0e-20
+  min_query_coverage: 95        # percent
+  species_identity: 98.0        # percent, >= 98 goes to species
+  genus_identity: 95.0          # 95 to <98 goes to genus; <95 is unassigned and dropped
+  tie_rule: lca                 # equal best hits to >1 species -> lowest common ancestor
+  keep_class: Actinopterygii
+  drop_list: [Homo sapiens, Bos taurus, Sus scrofa, Gallus gallus, Canis lupus]
+
+filter:
+  blank_subtraction: max_per_run   # per ASV: highest count in any negative control on that run, subtracted from every field sample on that run
+  min_reads_per_asv_per_sample: 10
+  min_reads_per_sample: 10000      # on what is left after the two steps above
+
+detection:
+  min_positive_replicates: 2       # of the field replicates at a site in a campaign
+
+resources:
+  threads: 24
+  mem_gb: 96

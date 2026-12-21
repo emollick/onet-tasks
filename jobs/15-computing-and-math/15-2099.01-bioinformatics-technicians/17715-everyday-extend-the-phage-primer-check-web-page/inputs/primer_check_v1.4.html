@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Primer Check 1.4 | La Baye Foods Cultures &amp; Enzymes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Primer Check
+  La Baye Foods, Cultures & Enzymes Division, Green Bay WI
+  Customer Technical Services
+
+  Change log
+  1.0  2019-03-11  WG  First version. Template, two primers, product size.
+  1.1  2019-09-24  WG  Primer summary (length, GC, Tm).
+  1.2  2021-02-02  LA  Product sequence shown with primer sites marked.
+  1.3  2022-06-15  LA  Product map. Accepts lower-case (soft-masked) sequence.
+  1.4  2024-10-08  WG  Clear message when more than one FASTA record is pasted.
+-->
+<style>
+  :root { --navy:#17385c; --line:#c9d3de; --pale:#f3f6f9; --fwd:#cfe6ff; --rev:#ffe2b8; --bad:#a52a1a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 "Segoe UI", Arial, sans-serif; color:#1d2733; background:#fff; }
+  header { background:var(--navy); color:#fff; padding:14px 28px; }
+  header h1 { margin:0; font-size:22px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:13px; opacity:.85; }
+  main { max-width:1080px; margin:0 auto; padding:20px 28px 40px; }
+  label { display:block; font-weight:600; margin:14px 0 4px; }
+  textarea, input[type=text] { width:100%; font:13px/1.4 Consolas, "Courier New", monospace; padding:7px 9px; border:1px solid var(--line); border-radius:4px; }
+  textarea { height:170px; resize:vertical; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; }
+  .buttons { margin:16px 0; }
+  button { font:inherit; padding:7px 18px; border:1px solid var(--navy); border-radius:4px; background:#fff; color:var(--navy); cursor:pointer; margin-right:8px; }
+  button.main { background:var(--navy); color:#fff; }
+  #message { color:var(--bad); font-weight:600; min-height:1.4em; }
+  h2 { font-size:17px; margin:22px 0 8px; color:var(--navy); }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; }
+  th { background:var(--pale); }
+  td.num, th.num { text-align:right; }
+  .map { position:relative; height:46px; margin:14px 0 4px; }
+  .map .line { position:absolute; top:20px; left:0; right:0; height:4px; background:var(--line); }
+  .map .product { position:absolute; top:14px; height:16px; min-width:3px; background:var(--navy); border-radius:2px; }
+  .map .tick { position:absolute; top:30px; font-size:12px; color:#56616d; }
+  pre.seq { background:var(--pale); border:1px solid var(--line); padding:10px 12px; font:13px/1.5 Consolas, "Courier New", monospace; overflow-x:auto; }
+  .f { background:var(--fwd); } .r { background:var(--rev); }
+  details { margin-top:28px; border-top:1px solid var(--line); padding-top:12px; }
+  summary { cursor:pointer; font-weight:600; color:var(--navy); }
+  footer { font-size:12px; color:#56616d; padding:12px 28px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Primer Check <span id="version"></span></h1>
+  <p>La Baye Foods, Cultures &amp; Enzymes Division. For use by culture customers.</p>
+</header>
+
+<main>
+  <label for="template">Sequence to check (FASTA or plain, one sequence)</label>
+  <textarea id="template" spellcheck="false" placeholder=">my_phage&#10;ATGACC..."></textarea>
+
+  <div class="pair">
+    <div>
+      <label for="fwd">Forward primer, 5' to 3'</label>
+      <input type="text" id="fwd" spellcheck="false" autocomplete="off">
+    </div>
+    <div>
+      <label for="rev">Reverse primer, 5' to 3' (as ordered)</label>
+      <input type="text" id="rev" spellcheck="false" autocomplete="off">
+    </div>
+  </div>
+
+  <div class="buttons">
+    <button class="main" id="btnCheck" type="button">Check</button>
+    <button id="btnClear" type="button">Clear</button>
+  </div>
+  <div id="message" role="alert"></div>
+
+  <section id="results" hidden>
+    <h2>Primers</h2>
+    <table id="primerTable"></table>
+    <h2>Product</h2>
+    <div id="product"></div>
+  </section>
+
+  <details>
+    <summary>Help</summary>
+    <p>Paste one sequence and the two primers, then press Check. The page looks for the forward primer in the
+       sequence as pasted, and for the reverse primer downstream of it on the opposite strand. Both must match exactly.</p>
+    <p>Positions count from 1 at the first base of the pasted sequence. The product size includes both primers.
+       Products over 2,000 bp are not reported.</p>
+    <p>Tm is the basic formula, 64.9 + 41 &times; (G + C &minus; 16.4) / length. It ignores salt and is meant for comparing primers with each other.</p>
+    <p>Nothing you paste leaves your computer.</p>
+  </details>
+</main>
+
+<footer>Questions: Customer Technical Services, primercheck@labayefoods.com</footer>
+
+<script>
+"use strict";
+
+var VERSION = "1.4";
+var MAX_PRODUCT = 2000;
+
+/* ---------- sequence helpers ---------- */
+
+var COMP = { A:"T", C:"G", G:"C", T:"A", N:"N" };
+
+function revComp(seq) {
+  var out = "";
+  for (var i = seq.length - 1; i >= 0; i--) out += COMP[seq[i]] || "N";
+  return out;
+}
+
+function parseTemplate(text) {
+  var lines = text.replace(/\r/g, "").split("\n");
+  var name = "sequence", seq = "", records = 0;
+  lines.forEach(function (line) {
+    if (line[0] === ">") {
+      records++;
+      name = line.slice(1).trim().split(/\s+/)[0] || name;
+    } else {
+      seq += line.replace(/[\s\d]/g, "");
+    }
+  });
+  if (records > 1) throw new Error("This page checks one sequence at a time. " + records + " FASTA records were pasted.");
+  seq = seq.toUpperCase().replace(/U/g, "T");
+  if (!seq) throw new Error("Please paste a sequence.");
+  var bad = seq.match(/[^ACGTRYSWKMBDHVN]/);
+  if (bad) throw new Error("The sequence contains a character that is not a base: " + bad[0]);
+  return { name: name, seq: seq };
+}
+
+function parsePrimer(text, label) {
+  var p = text.replace(/[\s\-]/g, "").toUpperCase().replace(/U/g, "T");
+  if (!p) throw new Error("Please enter the " + label + " primer.");
+  var bad = p.match(/[^ACGT]/);
+  if (bad) throw new Error("The " + label + " primer may contain only A, C, G and T. Found: " + bad[0]);
+  if (p.length < 10) throw new Error("The " + label + " primer is shorter than 10 bases.");
+  return p;
+}
+
+function primerStats(p) {
+  var gc = (p.match(/[GC]/g) || []).length;
+  return { length: p.length, gc: 100 * gc / p.length, tm: 64.9 + 41 * (gc - 16.4) / p.length };
+}
+
+/* ---------- search ---------- */
+
+function findProduct(seq, fwd, rev) {
+  var start = seq.indexOf(fwd);
+  if (start < 0) return null;
+  var revSite = seq.indexOf(revComp(rev), start + fwd.length);
+  if (revSite < 0) return null;
+  var end = revSite + rev.length;              /* 0-based, exclusive */
+  if (end - start > MAX_PRODUCT) return null;
+  return { start: start + 1, end: end, size: end - start, seq: seq.slice(start, end) };
+}
+
+/* ---------- display ---------- */
+
+function $(id) { return document.getElementById(id); }
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function showPrimers(fwd, rev) {
+  var html = "<tr><th>Primer</th><th>Sequence, 5' to 3'</th><th class=num>Length</th><th class=num>GC %</th><th class=num>Tm &deg;C</th></tr>";
+  [["Forward", fwd], ["Reverse", rev]].forEach(function (row) {
+    var s = primerStats(row[1]);
+    html += "<tr><td>" + row[0] + "</td><td><code>" + row[1] + "</code></td><td class=num>" + s.length +
+            "</td><td class=num>" + s.gc.toFixed(0) + "</td><td class=num>" + s.tm.toFixed(1) + "</td></tr>";
+  });
+  $("primerTable").innerHTML = html;
+}
+
+function markedSequence(seq, fLen, rLen) {
+  var html = "", width = 60;
+  for (var i = 0; i < seq.length; i++) {
+    if (i % width === 0) html += (i ? "\n" : "") + String(i + 1).padStart(5) + "  ";
+    var cls = i < fLen ? "f" : (i >= seq.length - rLen ? "r" : "");
+    html += cls ? "<span class=" + cls + ">" + seq[i] + "</span>" : seq[i];
+  }
+  return "<pre class=seq>" + html + "</pre>";
+}
+
+function showProduct(t, fwd, rev, hit) {
+  if (!hit) {
+    $("product").innerHTML = "<p>No product on <b>" + esc(t.name) + "</b> (" + t.seq.length.toLocaleString("en-US") + " bp).</p>";
+    return;
+  }
+  var left = 100 * (hit.start - 1) / t.seq.length, wide = 100 * hit.size / t.seq.length;
+  $("product").innerHTML =
+    "<table><tr><th>Sequence</th><th class=num>Length</th><th class=num>Start</th><th class=num>End</th><th class=num>Product, bp</th></tr>" +
+    "<tr><td>" + esc(t.name) + "</td><td class=num>" + t.seq.length + "</td><td class=num>" + hit.start +
+    "</td><td class=num>" + hit.end + "</td><td class=num><b>" + hit.size + "</b></td></tr></table>" +
+    "<div class=map><div class=line></div><div class=product style='left:" + left + "%;width:" + wide + "%'></div>" +
+    "<span class=tick style='left:0'>1</span><span class=tick style='right:0'>" + t.seq.length + "</span></div>" +
+    markedSequence(hit.seq, fwd.length, rev.length);
+}
+
+/* ---------- page events ---------- */
+
+function check() {
+  $("message").textContent = "";
+  $("results").hidden = true;
+  try {
+    var t = parseTemplate($("template").value);
+    var fwd = parsePrimer($("fwd").value, "forward");
+    var rev = parsePrimer($("rev").value, "reverse");
+    showPrimers(fwd, rev);
+    showProduct(t, fwd, rev, findProduct(t.seq, fwd, rev));
+    $("results").hidden = false;
+  } catch (e) {
+    $("message").textContent = e.message;
+  }
+}
+
+function clearAll() {
+  ["template", "fwd", "rev"].forEach(function (id) { $(id).value = ""; });
+  $("message").textContent = "";
+  $("results").hidden = true;
+}
+
+$("version").textContent = VERSION;
+$("btnCheck").addEventListener("click", check);
+$("btnClear").addEventListener("click", clearAll);
+</script>
+</body>
+</html>
