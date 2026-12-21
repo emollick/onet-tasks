@@ -1,0 +1,13 @@
+"""What the small coding jobs found, as coded.json. usage: coded.py <data dir of this stage> <data dir of the GDPval coding>
+reading: how much of the gap between the professionals' and the AI's mistakes is a matter of reading the request differently (additions 02:57, point 3)
+kinds: agreement of the two codings of the kind of work"""
+import sys, json, pathlib, numpy as np, pandas as pd, core as C
+X, Y = map(pathlib.Path, sys.argv[1:3]); R = {}
+if (Y / 'reading_A.csv').exists() and (Y / 'reading_B.csv').exists():
+    k = ['id', 'variant', 'n']; a, b = (pd.read_csv(Y / f'reading_{c}.csv') for c in 'AB'); m = a.merge(b[k + ['code']], on=k, suffixes=('_a', '_b')); full = m[m.code_a.notna() & m.code_b.notna() & (m.code_a != '') & (m.code_b != '')]; p = pd.read_csv(Y / 'pieces.csv'); p = p[(p.layer == 'gdpval') & (p.grading == 1)]; ids = sorted(set(p[p.variant == 'professional'].id) & set(p[p.variant == 'claude-opus-5-6'].id)); B = C.cluster_draws(np.array(ids), C.NB, 2).astype(float)
+    o = dict(points=len(m), coded_twice=len(full), tasks=len(ids), agree=float((full.code_a == full.code_b).mean()), kappa=float(C.kappa(full.code_a, full.code_b))); full = full.assign(both=((full.code_a == 'reading') & (full.code_b == 'reading')).astype(int), either=((full.code_a == 'reading') | (full.code_b == 'reading')).astype(int), one=((full.code_a == 'reading').astype(int) + (full.code_b == 'reading').astype(int)) / 2); g = {}
+    for v in ('professional', 'claude-opus-5-6'):
+        x = full[(full.variant == v) & full.id.isin(ids)]; q = x.groupby('id').agg(n=('n', 'size'), either=('either', 'sum'), both=('both', 'sum')).reindex(ids, fill_value=0); g[v] = q; o[v] = dict(points=len(x), share_reading=float(x.one.mean()), share_both=float(x.both.mean()), share_either=float(x.either.mean()), per_piece=float(q.n.mean()), errors_per_piece=float((q.n - q.either).mean()), errors_ci=C.ci(C.wmean(q.n - q.either, B)), pieces_with_error=float(((q.n - q.either) > 0).mean()))
+    d = (g['professional'].n - g['professional'].either) - (g['claude-opus-5-6'].n - g['claude-opus-5-6'].either); o['gap'] = dict(all=float((g['professional'].n - g['claude-opus-5-6'].n).mean()), all_ci=C.ci(C.wmean(g['professional'].n - g['claude-opus-5-6'].n, B)), errors=float(d.mean()), errors_ci=C.ci(C.wmean(d, B))); R['reading'] = o
+if (X / 'kinds_second.csv').exists(): a = pd.read_csv(X / 'kinds.csv'); b = pd.read_csv(X / 'kinds_second.csv'); m = a.merge(b, on=['id', 'layer'], suffixes=('_a', '_b')); R['kinds'] = dict(n=len(m), agree=float((m.kind_a == m.kind_b).mean()), kappa=float(C.kappa(m.kind_a, m.kind_b)))
+(X / 'coded.json').write_text(json.dumps(R, indent=1)); print('coded.json', list(R))
