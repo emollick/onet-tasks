@@ -1,0 +1,32 @@
+Hi Judy,
+
+The Julington workbook is ready. The FM-220 is the first tab, then the tree list, schedule, a short "Get ready" tab, replanting, pricing and rates.
+
+You were right, $52,500 doesn't cover everything. It does cover all the risk, clearance and storm prep, and health work.
+
+| | Before contingency | With 10% |
+|---|---|---|
+| Full need | $53,122.36 | $58,434.60 |
+| Do now (Priorities 1, 2 and 3) | $47,084.76 | $51,793.24 |
+| Wait for fall (Priority 4) | $6,037.60 | $6,641.36 |
+
+That leaves $706.76. GS-14 says if we can't fund all of Priority 4, the whole group waits. That means the crapes, hollies, palms over turf, the tallow in the plant fence and two old stumps.
+
+**Crape myrtles at the Cancer Center:** They don't get cut back. They get suckers and crossing twigs only, in the fall round. GS-14 says no topping, whoever asks, so you can point the front desk there.
+
+**Before Thursday's meeting**
+- **Keep people out now:** Several trees shouldn't have anyone under them while we wait. The worst are J-010 at the ED walk-in, J-046 at the oxygen yard, J-048 at the dock and J-002 over the bench. The full list is on the "Get ready" tab.
+- **Big oak in the healing garden (J-037):** It has a cavity at the base, so Ruben tests it Feb 27 and nobody climbs it before we read the report. The April pruning is funded but depends on that report. If the tree has to come out, that isn't in this budget.
+
+**Right after she approves**
+- **Cedar Point:** Please sign Ruben's quote by Jan 30 to hold Feb 26 to 28. A second crane trip adds $1,100, more than we have left over once contingency is added. I put the oxygen yard and dock on Thursday so the helipad closes once; Ruben needs to confirm that.
+- **City permit:** Nicole needs to file for seven removals by Jan 30. Our first one is Feb 17.
+
+**Please check**
+- **Nursery:** Seven trees go back in between Mar 17 and 21. Please ask them to confirm those dates, including a Saturday at the ED, and that the $625 rate covers the two hollies. Someone also needs to measure the planting spots, since Michael's sheet has no distances to buildings.
+- **Rain on two Saturdays:** If Feb 21 or May 16 rains out, the crew calendar has no other open Saturday in time. We'd need a special one.
+- **Palms waiting for fall:** GS-14 only prunes palms in May, so those two groups need Fatima's OK for fall or they wait until May 2027.
+
+I dated the FM-220 Jan 26 with Marcus as preparer. Change that if you want it different.
+
+The file is `output/Julington_tree_budget_WO-26-00418.xlsx`.
