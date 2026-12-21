@@ -1,0 +1,36 @@
+I've set up the delivery orders and the dispatch schedule. There are eight orders, DO-26-0312 to DO-26-0319, all dated 5/20 with Tunde Mendez as issuer. Nothing has been sent yet. Every move is inside free time on the current dates, but one container is on a customs hold and its free time runs out Thursday.
+
+| | Cost |
+|---|---|
+| Trucking | $16,326.09 |
+| Milton charges | $1,881.00 |
+| **Total** | **$18,207.09** |
+
+- **Plant:** Six containers and the LCL are needed on the floor by June 5, so they go straight in. All arrive at least one working day before they are needed.
+- **Milton:** NBLU4097749, NBLU4155207, NBLU2309181 and AOCU1188476 go there. They need 74 positions and 83 are free.
+- **Truckers:** Juniata takes the five Baltimore containers and the lacquer. Harbor Gate takes the other four New Jersey containers, and Nittany takes the LCL.
+
+**To do Wednesday 5/20**
+- Send the Juniata and Harbor Gate orders before 10:00 and Nittany's before noon, or the Thursday pickups are lost.
+- Send Zachary the three Milton orders (0312, 0314 and 0317) the same day. They book his appointments, and the first is Thursday.
+
+**What could go wrong**
+1. **SROU7681393 (face frames and drawer fronts) is on a CBP hold.**
+   - The X-ray is Wednesday at 07:00. Its order tells Harbor Gate not to pull until we confirm the release.
+   - If it isn't out by 16:00 Thursday, demurrage is $295 per calendar day from Friday. I suggest asking Strait & Orient now for a free-time extension.
+   - The backup dock slots are 6/1 at 07:00, 6/2 at 12:30 and 6/3 at 07:00. All three still meet the June 4 need date.
+2. **The lacquer (AOCU1315061) has no slack.**
+   - It can only deliver Thursday 5/28 at 07:00, when the flammables crew is in, and its estimated last free day is 5/27.
+   - If the vessel slips, the next crew slot is 6/3, after the 5/29 need date.
+3. **The last free days for the three Alder containers are my count** from the planned 5/22 discharge. Check them when the terminal posts its dates.
+
+**Not in the totals**
+- Any exam charge on SROU7681393, because I had no rate for it.
+- June storage at Milton, $1,036 if all 74 units are still there June 1.
+- Shuttles from Milton back to the plant, $210 a trip.
+
+The schedule's second sheet has the cost split by container for Jeanette, including what the other trucker would have charged.
+
+Files are in output/:
+- Delivery_Orders_DO-26-0312_to_0319.pdf
+- Dispatch_Schedule_TRF-2026-0418.xlsx

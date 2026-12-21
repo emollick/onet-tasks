@@ -1,0 +1,183 @@
+-- HV1, then NAS1, then the odds and ends off BKP1 and the AirCart boxes. Wed 10/7 EB --
+
+login as: root
+[root@hv1:~] vmware -vl
+VMware ESXi 7.0.3 build-21930508
+VMware ESXi 7.0 Update 3
+
+[root@hv1:~] uptime
+ 14:02:11 up 228 days, 07:11:38, load average: 0.11, 0.12, 0.12
+
+[root@hv1:~] esxcli network ip interface ipv4 get
+Name  IPv4 Address  IPv4 Netmask   IPv4 Broadcast  Address Type  Gateway     DHCP DNS
+----  ------------  -------------  --------------  ------------  ----------  --------
+vmk0  10.20.20.5    255.255.255.0  10.20.20.255    STATIC        10.20.20.1     false
+
+[root@hv1:~] esxcli network ip dns server list
+   DNSServers: 10.20.20.10
+
+[root@hv1:~] cat /etc/hosts
+# Do not remove the following line, or various programs
+# that require network functionality will fail.
+127.0.0.1	localhost.localdomain localhost
+::1		localhost.localdomain localhost
+10.20.20.5	hv1.hackberry.lan hv1
+
+[root@hv1:~] esxcfg-vswitch -l
+Switch Name      Num Ports   Used Ports  Configured Ports  MTU     Uplinks
+vSwitch0         2560        14          128               1500    vmnic0,vmnic1
+
+  PortGroup Name        VLAN ID  Used Ports  Uplinks
+  AUDIO                 40       1           vmnic0,vmnic1
+  AIR                   30       1           vmnic0,vmnic1
+  SERVERS               20       5           vmnic0,vmnic1
+  Management Network    20       1           vmnic0,vmnic1
+
+[root@hv1:~] esxcli storage nfs list
+Volume Name  Host                Share              Accessible  Mounted  Read-Only   isPE  Hardware Acceleration
+-----------  ------------------  -----------------  ----------  -------  ---------  -----  ---------------------
+nas-vmstore  nas1.hackberry.lan  /mnt/tank/vmstore        true     true      false  false  Not Supported
+
+[root@hv1:~] df -h
+Filesystem   Size   Used Available Use% Mounted on
+NFS          3.6T 260.6G      3.3T   7% /vmfs/volumes/nas-vmstore
+VMFS-6     458.5G 430.4G     28.1G  94% /vmfs/volumes/datastore1
+VMFSOS     119.8G   3.9G    115.9G   3% /vmfs/volumes/OSDATA-64b1f0aa-9d20c1e4-77d2-e4434b7a1c20
+
+[root@hv1:~] vim-cmd vmsvc/getallvms
+Vmid   Name     File                                   Guest OS                  Version   Annotation
+3      LIC1     [nas-vmstore] LIC1/LIC1.vmx            windows2019srv_64Guest    vmx-17
+4      TRAF1    [nas-vmstore] TRAF1/TRAF1.vmx          windows2019srv_64Guest    vmx-17
+5      BKP1     [nas-vmstore] BKP1/BKP1.vmx            windows2019srv_64Guest    vmx-17
+7      TXMON1   [datastore1] TXMON1/TXMON1.vmx         ubuntu64Guest             vmx-17
+11     PLAY-B   [datastore1] PLAY-B/PLAY-B.vmx         windows9_64Guest          vmx-17    P2V 5/19
+14     DC1      [nas-vmstore] DC1/DC1.vmx              windows2019srv_64Guest    vmx-17
+
+[root@hv1:~] du -h -s /vmfs/volumes/nas-vmstore/* /vmfs/volumes/datastore1/*
+34.2G   /vmfs/volumes/nas-vmstore/DC1
+41.8G   /vmfs/volumes/nas-vmstore/LIC1
+118.5G  /vmfs/volumes/nas-vmstore/TRAF1
+66.0G   /vmfs/volumes/nas-vmstore/BKP1
+18.7G   /vmfs/volumes/datastore1/TXMON1
+409.9G  /vmfs/volumes/datastore1/PLAY-B
+
+[root@hv1:~] vim-cmd hostsvc/autostartmanager/get_autostartseq | grep -E "key|startOrder|startDelay|startAction"
+      key = 'vim.VirtualMachine:3',
+      startOrder = 1,
+      startDelay = 120,
+      startAction = "PowerOn",
+      key = 'vim.VirtualMachine:4',
+      startOrder = 2,
+      startDelay = 60,
+      startAction = "PowerOn",
+      key = 'vim.VirtualMachine:5',
+      startOrder = 3,
+      startDelay = 60,
+      startAction = "PowerOn",
+      key = 'vim.VirtualMachine:7',
+      startOrder = 4,
+      startDelay = 30,
+      startAction = "PowerOn",
+      key = 'vim.VirtualMachine:11',
+      startOrder = 5,
+      startDelay = 30,
+      startAction = "PowerOn",
+
+[root@hv1:~] exit
+
+===============================================================
+admin@nas1[~]$ cat /etc/version
+TrueNAS-SCALE-22.12.4.2
+
+admin@nas1[~]$ zpool status tank
+  pool: tank
+ state: ONLINE
+  scan: scrub repaired 0B in 03:41:17 with 0 errors on Sun Sep 27 03:41:19 2026
+config:
+
+        NAME        STATE     READ WRITE CKSUM
+        tank        ONLINE       0     0     0
+          raidz1-0  ONLINE       0     0     0
+            sda2    ONLINE       0     0     0
+            sdb2    ONLINE       0     0     0
+            sdc2    ONLINE       0     0     0
+            sdd2    ONLINE       0     0     0
+
+errors: No known data errors
+
+admin@nas1[~]$ zfs list -o name,used,avail,mountpoint
+NAME            USED  AVAIL  MOUNTPOINT
+tank           6.92T  3.31T  /mnt/tank
+tank/audio     2.91T  3.31T  /mnt/tank/audio
+tank/backup    3.41T  3.31T  /mnt/tank/backup
+tank/news       361G  3.31T  /mnt/tank/news
+tank/vmstore    261G  3.31T  /mnt/tank/vmstore
+
+admin@nas1[~]$ cat /etc/exports
+"/mnt/tank/vmstore"\
+        10.20.20.5(sec=sys,rw,no_root_squash,no_subtree_check)
+
+admin@nas1[~]$ testparm -s 2>/dev/null | grep -E "^\[|security|realm|path|valid"
+[global]
+        realm = HACKBERRY.LAN
+        security = ADS
+[audio]
+        path = /mnt/tank/audio
+        valid users = "HACKBERRY\air-staff"
+[backup]
+        path = /mnt/tank/backup
+        valid users = "HACKBERRY\svc-backup"
+[news]
+        path = /mnt/tank/news
+        valid users = "HACKBERRY\news-staff"
+
+===============================================================
+BKP1, job list copied out of the console 10/7
+
+Job           What                         Goes to                      Runs            Cloud copy     Last result
+------------  ---------------------------  ---------------------------  --------------  -------------  --------------------
+TRAFFIC-DB    TRAF1 SQL (SpotLedger)       \\nas1\backup\traffic        nightly 23:30   yes, nightly   10/6 Success
+VM-IMAGES     DC1 LIC1 TRAF1 BKP1 TXMON1   \\nas1\backup\vm             Sun 02:00       no             10/4 Success
+AUDIO-LIB     \\nas1\audio                \\nas1\backup\audio          Sun 04:00       yes, weekly    10/4 Success
+NEWS          \\nas1\news                 \\nas1\backup\news           nightly 01:00   yes, nightly   10/7 Success
+PLAY-B        (not in any job)
+Cloud bucket: hdb-offsite, versioned, 60 day
+
+===============================================================
+PLAY-A   C:\AirCart\aircart.ini  (PLAY-A, the desk PC under the Studio A counter... er, rack A now)
+[Station]
+Name=PLAY-A
+Role=MAIN
+RunAs=.\playsvc
+[Library]
+Path=\\nas1.hackberry.lan\audio
+LocalCache=D:\CartCache
+CacheHours=48
+[License]
+Server=lic1.hackberry.lan
+GraceHours=72
+[AudioNIC]
+IP=10.20.40.11
+Sources=multicast
+[Partner]
+Host=10.20.30.12
+Takeover=auto
+
+PLAY-B   C:\AirCart\aircart.ini
+[Station]
+Name=PLAY-B
+Role=STANDBY
+RunAs=HACKBERRY\playsvc
+[Library]
+Path=\\nas1.hackberry.lan\audio
+LocalCache=
+CacheHours=0
+[License]
+Server=lic1.hackberry.lan
+GraceHours=72
+[AudioNIC]
+IP=10.20.40.12
+Sources=multicast
+[Partner]
+Host=10.20.30.11
+Takeover=auto

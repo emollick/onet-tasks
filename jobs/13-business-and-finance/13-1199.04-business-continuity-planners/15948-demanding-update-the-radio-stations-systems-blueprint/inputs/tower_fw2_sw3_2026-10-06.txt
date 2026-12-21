@@ -1,0 +1,193 @@
+FW2-FMT # (tower box, sections only. pulled over the STL, SW3 at the bottom - EB)
+
+#config-version=FGT40F-7.2.8-FW-build1639-240313:opmode=0:vdom=0:user=eburke
+#saved 2026-10-06 13:26
+
+config system global
+    set hostname "FW2-FMT"
+end
+
+config system interface
+    edit "wan"
+        set ip 198.51.100.130 255.255.255.252
+        set allowaccess ping
+        set alias "NorthPlains Airlink"
+    next
+    edit "lan2"
+        set ip 10.20.70.2 255.255.255.248
+        set allowaccess ping
+        set alias "STL-A"
+    next
+    edit "lan1"
+        set ip 10.21.30.1 255.255.255.0
+        set allowaccess ping https ssh
+        set alias "FMT LAN to SW3"
+    next
+    edit "to-studio"
+        set type tunnel
+        set interface "wan"
+    next
+end
+
+config system dns
+    set primary 10.20.20.10
+    set secondary 9.9.9.9
+end
+
+config system link-monitor
+    edit "stl-mon"
+        set srcintf "lan2"
+        set server "10.20.70.1"
+        set gateway-ip 10.20.70.1
+        set failtime 5
+        set recoverytime 10
+        set update-static-route enable
+    next
+end
+
+config vpn ipsec phase1-interface
+    edit "to-studio"
+        set interface "wan"
+        set ike-version 2
+        set peertype any
+        set proposal aes256-sha256
+        set dhgrp 14
+        set remote-gw 203.0.113.66
+        set psksecret ENC <removed>
+    next
+end
+
+config vpn ipsec phase2-interface
+    edit "to-studio-p2"
+        set phase1name "to-studio"
+        set proposal aes256-sha256
+        set auto-negotiate enable
+        set src-subnet 10.21.30.0 255.255.255.0
+        set dst-subnet 10.20.0.0 255.255.0.0
+    next
+end
+
+config firewall policy
+    edit 1
+        set name "lan-to-stl"
+        set srcintf "lan1"
+        set dstintf "lan2"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 2
+        set name "stl-to-lan"
+        set srcintf "lan2"
+        set dstintf "lan1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 3
+        set name "lan-to-vpn"
+        set srcintf "lan1"
+        set dstintf "to-studio"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 4
+        set name "vpn-to-lan"
+        set srcintf "to-studio"
+        set dstintf "lan1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 5
+        set name "lan-out"
+        set srcintf "lan1"
+        set dstintf "wan"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "NTP" "DNS" "HTTPS"
+        set nat enable
+    next
+end
+
+config router static
+    edit 1
+        set gateway 198.51.100.129
+        set device "wan"
+    next
+    edit 2
+        set dst 10.20.0.0 255.255.0.0
+        set gateway 10.20.70.1
+        set device "lan2"
+    next
+    edit 3
+        set dst 10.20.0.0 255.255.0.0
+        set distance 20
+        set device "to-studio"
+    next
+    edit 4
+        set dst 10.20.0.0 255.255.0.0
+        set distance 254
+        set blackhole enable
+    next
+end
+
+FW2-FMT # get system arp
+Address           Age(min)   Hardware Addr      Interface
+198.51.100.129    0          dc:2c:6e:41:0c:02  wan
+10.20.70.1        0          70:4c:a5:1b:3e:02  lan2
+10.20.70.3        1          00:04:f2:11:70:c3  lan2
+10.20.70.6        0          00:04:f2:11:70:da  lan2
+10.21.30.2        0          00:c8:8b:60:7e:c1  lan1
+10.21.30.21       0          00:30:de:44:0a:88  lan1
+10.21.30.31       0          00:60:e9:08:55:02  lan1
+10.21.30.40       1          00:60:e9:0b:11:17  lan1
+10.21.30.41       0          00:50:c2:a0:34:6c  lan1
+10.21.30.50       0          78:8a:20:e1:09:3d  lan1
+
+FW2-FMT # exit
+
+---------------------------------------------------------------
+SW3#show running-config | include Last|NVRAM
+! Last configuration change at 15:08:44 CDT Tue Jun 9 2026 by eburke
+! NVRAM config last updated at 15:10:02 CDT Tue Jun 9 2026 by eburke
+
+SW3#show interfaces status
+
+Port      Name               Status       Vlan       Duplex  Speed Type
+Gi0/1     FW2 LAN1           connected    1          a-full a-1000 10/100/1000BaseTX
+Gi0/2     CODEC-T1           connected    1          a-full  a-100 10/100/1000BaseTX
+Gi0/3     PROC-FM            connected    1          a-full  a-100 10/100/1000BaseTX
+Gi0/4     TX-FM              connected    1          a-full  a-100 10/100/1000BaseTX
+Gi0/5     RC-FMT             connected    1          a-full  a-100 10/100/1000BaseTX
+Gi0/6     CAM-FMT            connected    1          a-full  a-100 10/100/1000BaseTX
+Gi0/7                        notconnect   1            auto   auto 10/100/1000BaseTX
+Gi0/8                        notconnect   1            auto   auto 10/100/1000BaseTX
+Gi0/9                        notconnect   1            auto   auto Not Present
+Gi0/10                       notconnect   1            auto   auto Not Present
+
+SW3#show mac address-table dynamic
+          Mac Address Table
+-------------------------------------------
+
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+   1    0030.de44.0a88    DYNAMIC     Gi0/2
+   1    0050.c2a0.346c    DYNAMIC     Gi0/3
+   1    0060.e90b.1117    DYNAMIC     Gi0/4
+   1    0060.e908.5502    DYNAMIC     Gi0/5
+   1    788a.20e1.093d    DYNAMIC     Gi0/6
+   1    7478.a630.c10e    DYNAMIC     Gi0/1
+Total Mac Addresses for this criterion: 6
+SW3#exit

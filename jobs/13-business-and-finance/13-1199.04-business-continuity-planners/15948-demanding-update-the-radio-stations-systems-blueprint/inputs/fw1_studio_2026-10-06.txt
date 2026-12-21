@@ -1,0 +1,624 @@
+FW1-STUDIO # show full-configuration is too long, sections only - EB
+
+#config-version=FGT60F-7.2.8-FW-build1639-240313:opmode=0:vdom=0:user=eburke
+#saved 2026-10-06 11:02
+
+config system global
+    set hostname "FW1-STUDIO"
+    set timezone "US/Central"
+end
+
+config system interface
+    edit "wan1"
+        set ip 203.0.113.66 255.255.255.248
+        set allowaccess ping
+        set alias "CPTC fiber"
+    next
+    edit "wan2"
+        set ip 198.51.100.34 255.255.255.252
+        set allowaccess ping
+        set alias "NorthPlains Airlink"
+    next
+    edit "internal1"
+        set alias "SW1 trunk"
+    next
+    edit "vlan10"
+        set ip 10.20.10.1 255.255.255.0
+        set allowaccess ping
+        set alias "OFFICE"
+        set dhcp-relay-service enable
+        set dhcp-relay-ip "10.20.20.10"
+        set interface "internal1"
+        set vlanid 10
+    next
+    edit "vlan20"
+        set ip 10.20.20.1 255.255.255.0
+        set allowaccess ping https ssh
+        set alias "SERVERS"
+        set interface "internal1"
+        set vlanid 20
+    next
+    edit "vlan30"
+        set ip 10.20.30.1 255.255.255.0
+        set allowaccess ping
+        set alias "AIR"
+        set interface "internal1"
+        set vlanid 30
+    next
+    edit "vlan40"
+        set ip 10.20.40.1 255.255.255.0
+        set allowaccess ping
+        set alias "AUDIO"
+        set interface "internal1"
+        set vlanid 40
+    next
+    edit "vlan50"
+        set ip 10.20.50.1 255.255.255.0
+        set allowaccess ping
+        set alias "VOICE"
+        set dhcp-relay-service enable
+        set dhcp-relay-ip "10.20.20.10"
+        set interface "internal1"
+        set vlanid 50
+    next
+    edit "vlan60"
+        set ip 10.20.60.1 255.255.255.0
+        set allowaccess ping
+        set alias "GUEST"
+        set interface "internal1"
+        set vlanid 60
+    next
+    edit "vlan70"
+        set ip 10.20.70.1 255.255.255.248
+        set allowaccess ping
+        set alias "STL-FM"
+        set interface "internal1"
+        set vlanid 70
+    next
+    edit "vlan80"
+        set ip 10.22.30.1 255.255.255.0
+        set allowaccess ping
+        set alias "STL-AM"
+        set interface "internal1"
+        set vlanid 80
+    next
+    edit "to-fmt"
+        set type tunnel
+        set interface "wan1"
+    next
+end
+
+config system dns
+    set primary 10.20.20.10
+    set secondary 9.9.9.9
+end
+
+config system dhcp server
+    edit 1
+        set interface "vlan60"
+        set default-gateway 10.20.60.1
+        set netmask 255.255.255.0
+        config ip-range
+            edit 1
+                set start-ip 10.20.60.50
+                set end-ip 10.20.60.199
+            next
+        end
+    next
+end
+
+config system link-monitor
+    edit "wan1-mon"
+        set srcintf "wan1"
+        set server "203.0.113.65"
+        set gateway-ip 203.0.113.65
+        set failtime 5
+        set recoverytime 5
+        set update-static-route enable
+    next
+    edit "stl-mon"
+        set srcintf "vlan70"
+        set server "10.20.70.2"
+        set gateway-ip 10.20.70.2
+        set failtime 5
+        set recoverytime 10
+        set update-static-route enable
+    next
+end
+
+config user radius
+    edit "DC1-RADIUS"
+        set server "10.20.20.10"
+        set secret ENC <removed>
+    next
+end
+
+config user group
+    edit "remote-staff"
+        set member "DC1-RADIUS"
+    next
+end
+
+config vpn ssl settings
+    set servercert "hdb-vpn"
+    set tunnel-ip-pools "SSLVPN_10.20.99.0"
+    set port 10443
+    set source-interface "wan1"
+    set default-portal "staff"
+end
+
+config vpn ipsec phase1-interface
+    edit "to-fmt"
+        set interface "wan1"
+        set ike-version 2
+        set peertype any
+        set proposal aes256-sha256
+        set dhgrp 14
+        set remote-gw 198.51.100.130
+        set psksecret ENC <removed>
+    next
+end
+
+config vpn ipsec phase2-interface
+    edit "to-fmt-p2"
+        set phase1name "to-fmt"
+        set proposal aes256-sha256
+        set auto-negotiate enable
+        set src-subnet 10.20.0.0 255.255.0.0
+        set dst-subnet 10.21.30.0 255.255.255.0
+    next
+end
+
+config firewall address
+    edit "FMT-LAN"
+        set subnet 10.21.30.0 255.255.255.0
+    next
+    edit "RC-FMT-BOX"
+        set comment "FM remote control only"
+        set subnet 10.21.30.31 255.255.255.255
+    next
+    edit "SSLVPN_10.20.99.0"
+        set type iprange
+        set start-ip 10.20.99.10
+        set end-ip 10.20.99.20
+    next
+end
+
+config firewall vip
+    edit "FIELD-KIT"
+        set comment "football, added 8/27, re-pointed 9/15"
+        set extip 203.0.113.66
+        set mappedip "10.20.40.23"
+        set extintf "wan1"
+        set portforward enable
+        set protocol udp
+        set extport 9000-9001
+        set mappedport 9000-9001
+    next
+end
+
+config firewall policy
+    edit 1
+        set name "office-out"
+        set srcintf "vlan10"
+        set dstintf "wan1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 2
+        set name "office-out-bk"
+        set srcintf "vlan10"
+        set dstintf "wan2"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 3
+        set name "servers-out"
+        set srcintf "vlan20"
+        set dstintf "wan1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 4
+        set name "servers-out-bk"
+        set srcintf "vlan20"
+        set dstintf "wan2"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 5
+        set name "air-out"
+        set srcintf "vlan30"
+        set dstintf "wan1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 6
+        set name "air-out-bk"
+        set srcintf "vlan30"
+        set dstintf "wan2"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 7
+        set name "guest-out"
+        set srcintf "vlan60"
+        set dstintf "wan1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 12
+        set name "voice-out"
+        set srcintf "vlan50"
+        set dstintf "wan1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 14
+        set name "office-to-servers"
+        set srcintf "vlan10"
+        set dstintf "vlan20"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 15
+        set name "office-to-air"
+        set srcintf "vlan10"
+        set dstintf "vlan30"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 16
+        set name "air-to-servers"
+        set srcintf "vlan30"
+        set dstintf "vlan20"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 17
+        set name "servers-to-air"
+        set srcintf "vlan20"
+        set dstintf "vlan30"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 18
+        set name "voice-dhcp"
+        set srcintf "vlan50"
+        set dstintf "vlan20"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "DHCP"
+    next
+    edit 20
+        set name "txmon-fm"
+        set srcintf "vlan20"
+        set dstintf "vlan70"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "FMT-LAN"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 21
+        set name "txmon-fm-bk"
+        set srcintf "vlan20"
+        set dstintf "to-fmt"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "FMT-LAN"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 22
+        set name "txmon-am"
+        set srcintf "vlan20"
+        set dstintf "vlan80"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 23
+        set name "fm-back"
+        set srcintf "vlan70"
+        set dstintf "vlan20"
+        set action accept
+        set srcaddr "FMT-LAN"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 24
+        set name "fm-back-bk"
+        set srcintf "to-fmt"
+        set dstintf "vlan20"
+        set action accept
+        set srcaddr "FMT-LAN"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 30
+        set name "field-kit-in"
+        set srcintf "wan1"
+        set dstintf "vlan40"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "FIELD-KIT"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 31
+        set name "audio-out"
+        set srcintf "vlan40"
+        set dstintf "wan1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+    edit 32
+        set name "audio-to-fm"
+        set srcintf "vlan40"
+        set dstintf "vlan70"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "FMT-LAN"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 33
+        set name "audio-to-fm-bk"
+        set srcintf "vlan40"
+        set dstintf "to-fmt"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "FMT-LAN"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 34
+        set name "audio-to-am"
+        set srcintf "vlan40"
+        set dstintf "vlan80"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 35
+        set name "audio-to-servers"
+        set srcintf "vlan40"
+        set dstintf "vlan20"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 36
+        set name "office-to-audio"
+        set srcintf "vlan10"
+        set dstintf "vlan40"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 40
+        set name "remote-staff"
+        set srcintf "ssl.root"
+        set dstintf "vlan20"
+        set action accept
+        set srcaddr "SSLVPN_10.20.99.0"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set groups "remote-staff"
+    next
+    edit 41
+        set name "remote-tx"
+        set srcintf "ssl.root"
+        set dstintf "vlan70"
+        set action accept
+        set srcaddr "SSLVPN_10.20.99.0"
+        set dstaddr "RC-FMT-BOX"
+        set schedule "always"
+        set service "HTTPS"
+        set groups "remote-staff"
+    next
+end
+
+config router static
+    edit 1
+        set gateway 203.0.113.65
+        set device "wan1"
+    next
+    edit 2
+        set gateway 198.51.100.33
+        set distance 20
+        set device "wan2"
+    next
+    edit 3
+        set dst 10.21.30.0 255.255.255.0
+        set gateway 10.20.70.2
+        set device "vlan70"
+    next
+    edit 4
+        set dst 10.21.30.0 255.255.255.0
+        set distance 20
+        set device "to-fmt"
+    next
+    edit 5
+        set dst 10.21.30.0 255.255.255.0
+        set distance 254
+        set blackhole enable
+    next
+end
+
+FW1-STUDIO # get router info routing-table all
+Codes: K - kernel, C - connected, S - static, R - RIP, B - BGP
+       O - OSPF, IA - OSPF inter area
+       * - candidate default
+
+Routing table for VRF=0
+S*      0.0.0.0/0 [10/0] via 203.0.113.65, wan1, [1/0]
+C       10.20.10.0/24 is directly connected, vlan10
+C       10.20.20.0/24 is directly connected, vlan20
+C       10.20.30.0/24 is directly connected, vlan30
+C       10.20.40.0/24 is directly connected, vlan40
+C       10.20.50.0/24 is directly connected, vlan50
+C       10.20.60.0/24 is directly connected, vlan60
+C       10.20.70.0/29 is directly connected, vlan70
+C       10.22.30.0/24 is directly connected, vlan80
+S       10.21.30.0/24 [10/0] via 10.20.70.2, vlan70, [1/0]
+C       198.51.100.32/30 is directly connected, wan2
+C       203.0.113.64/29 is directly connected, wan1
+
+FW1-STUDIO # diagnose sys link-monitor status
+Link Monitor: wan1-mon, Status: alive, Server num(1), HA state: local(alive), shared(alive)
+Flags=0x1 init, Create time: Sat Feb 21 06:41:08 2026
+Source interface: wan1 (5)
+Gateway: 203.0.113.65
+Interval: 500 ms
+  Peer: 203.0.113.65(203.0.113.65)
+        Source IP(203.0.113.66)
+        Route: 203.0.113.66->203.0.113.65/32, gwy(203.0.113.65)
+        protocol: ping, state: alive
+              Latency(Min/Max/Avg): 0.611/1.902/0.874 ms
+              Number of out-of-sequence packets: 0
+              Fail Times(0/5)
+
+Link Monitor: stl-mon, Status: alive, Server num(1), HA state: local(alive), shared(alive)
+Flags=0x1 init, Create time: Sat Feb 21 06:41:08 2026
+Source interface: vlan70 (17)
+Gateway: 10.20.70.2
+Interval: 500 ms
+  Peer: 10.20.70.2(10.20.70.2)
+        Source IP(10.20.70.1)
+        Route: 10.20.70.1->10.20.70.2/32, gwy(10.20.70.2)
+        protocol: ping, state: alive
+              Latency(Min/Max/Avg): 2.904/7.310/3.655 ms
+              Number of out-of-sequence packets: 0
+              Fail Times(0/5)
+
+FW1-STUDIO # get vpn ipsec tunnel summary
+'to-fmt' 198.51.100.130:0  selectors(total,up): 1/1  rx(pkt,err): 41207/0  tx(pkt,err): 41355/2
+
+FW1-STUDIO # get system arp
+Address           Age(min)   Hardware Addr      Interface
+203.0.113.65      0          00:1f:45:8a:20:01  wan1
+198.51.100.33     1          dc:2c:6e:41:0b:77  wan2
+10.20.10.20       3          3c:d9:2b:a1:7e:05  vlan10
+10.20.10.21       12         3c:d9:2b:c4:40:1b  vlan10
+10.20.10.8        0          78:8a:20:5c:0e:44  vlan10
+10.20.10.9        0          24:5a:4c:1a:d2:f8  vlan10
+10.20.10.77       0          dc:a6:32:7e:19:c5  vlan10
+10.20.10.101      0          f8:bc:12:33:01:a8  vlan10
+10.20.10.104      1          f8:bc:12:33:01:c2  vlan10
+10.20.10.107      0          f8:bc:12:33:02:f1  vlan10
+10.20.10.109      2          f8:bc:12:33:03:17  vlan10
+10.20.10.112      0          e4:b9:7a:11:7a:90  vlan10
+10.20.10.113      4          f8:bc:12:33:03:42  vlan10
+10.20.10.115      0          f8:bc:12:8d:04:11  vlan10
+10.20.10.116      0          f8:bc:12:33:02:de  vlan10
+10.20.10.122      0          e4:b9:7a:e0:72:4d  vlan10
+10.20.20.2        0          00:c8:8b:4f:9a:00  vlan20
+10.20.20.3        0          00:c8:8b:52:d4:17  vlan20
+10.20.20.5        0          e4:43:4b:7a:1c:20  vlan20
+10.20.20.6        0          3c:ec:ef:41:a5:d8  vlan20
+10.20.20.10       0          00:0c:29:3b:77:e1  vlan20
+10.20.20.11       0          00:0c:29:81:d0:4c  vlan20
+10.20.20.12       0          00:0c:29:5e:a9:13  vlan20
+10.20.20.13       0          00:0c:29:c2:0f:58  vlan20
+10.20.20.14       0          00:0c:29:0a:64:b7  vlan20
+10.20.20.21       0          00:c0:b7:d6:12:7a  vlan20
+10.20.20.22       0          00:c0:b7:d6:13:91  vlan20
+10.20.30.11       0          f8:bc:12:66:20:e1  vlan30
+10.20.30.12       0          00:0c:29:f4:1b:92  vlan30
+10.20.30.31       0          00:90:c2:27:e3:09  vlan30
+10.20.40.11       0          a0:36:9f:0c:57:d2  vlan40
+10.20.40.12       0          00:0c:29:f4:1b:9c  vlan40
+10.20.40.15       0          00:50:c2:9e:10:14  vlan40
+10.20.40.16       0          00:50:c2:9e:10:17  vlan40
+10.20.40.17       0          00:50:c2:9e:22:31  vlan40
+10.20.40.18       0          00:50:c2:9e:22:38  vlan40
+10.20.40.21       0          00:30:de:44:0a:61  vlan40
+10.20.40.22       0          00:30:de:44:0a:75  vlan40
+10.20.40.23       0          00:30:de:45:c1:12  vlan40
+10.20.40.25       0          f8:bc:12:51:aa:07  vlan40
+10.20.40.26       0          f8:bc:12:8d:03:be  vlan40
+10.20.50.101      0          80:5e:c0:2b:40:e1  vlan50
+10.20.50.102      1          80:5e:c0:2b:41:06  vlan50
+10.20.50.103      2          80:5e:c0:2b:41:2b  vlan50
+10.20.50.104      3          80:5e:c0:2b:41:50  vlan50
+10.20.50.105      0          80:5e:c0:2b:41:75  vlan50
+10.20.50.106      1          80:5e:c0:2b:41:9a  vlan50
+10.20.50.107      2          80:5e:c0:2b:41:bf  vlan50
+10.20.50.108      3          80:5e:c0:2b:41:e4  vlan50
+10.20.50.109      0          80:5e:c0:2b:42:09  vlan50
+10.20.50.110      1          80:5e:c0:2b:42:2e  vlan50
+10.20.70.2        0          74:78:a6:30:c1:0f  vlan70
+10.20.70.3        0          00:04:f2:11:70:c3  vlan70
+10.20.70.4        1          00:04:f2:11:70:c8  vlan70
+10.20.70.5        1          00:04:f2:11:70:d1  vlan70
+10.20.70.6        0          00:04:f2:11:70:da  vlan70
+10.22.30.3        0          68:d7:9a:90:b2:1f  vlan80
+10.22.30.4        0          68:d7:9a:90:b2:33  vlan80
+10.22.30.21       0          00:30:de:44:0a:90  vlan80
+10.22.30.31       0          00:60:e9:08:55:14  vlan80
+10.22.30.40       2          00:60:e9:0b:10:a2  vlan80
+
+FW1-STUDIO # exit
