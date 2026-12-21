@@ -1,0 +1,538 @@
+{
+ "onet_task_id": 14708,
+ "level": "demanding",
+ "job": {
+  "code": "15-1254.00",
+  "title": "Web Developers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Communicate with network personnel or Web site hosting agencies to address hardware or software issues affecting Web sites.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Escalate a bidding-site fault to the host",
+  "summary": "Work out why an auction house's bidding site fails at closing time, then write the hosting company's ticket reply, an evidence workbook and a note to the owner.",
+  "employer": "Blackland Kitchen & Fixture Auctions, Dallas, TX",
+  "deliverable": "Word reply to the host's ticket, Excel evidence workbook, and a one- to two-page Word note to the owner",
+  "author_estimate_hours": 14,
+  "answers": "CAUSE OF SALE-NIGHT FAILURES. The host's live image backup of vol-7c41e starts at 01:00 UTC (group C). While it runs, writes to the data volume are held up. It is well known that live hypervisor backups can delay guest writes, because a block must be copied out before it can be overwritten. Reads are unaffected (about 1.3 ms), so the host's home-page check stays green. Bids need a disk write to commit, so PHP workers wait, all 40 fill, 128 more queue, and further requests get a 502. Bids over 30 s get a 504 from the edge.\n\nFIGURES FROM vm_metrics_5min.csv (average over each slow spell). Sale nights Jan 6, 13, 15, 20, 22: write delay about 515 to 590 ms (peak 831), about 68 to 75 writes/s, about 130 to 146 total IOPS, workers 40, queue peak 128, CPU steal under 0.4%. Quiet nights: write delay about 215 to 300 ms, with few bids so nobody complains. Normal write delay is under 2 ms. Jan 8 sale (run skipped): 562 bids from 7:00 to 7:41 PM, no failures, 95% answered within 0.23 s. Jan 10 Saturday 1 PM sale: 614 bids, no failures, at most 19 workers busy. Jan 17 evening: slow from 8:30 to about 9:15 PM, matching the late run (02:31 UTC Jan 18). Other exceptions before January: run skipped Dec 3 UTC (Tuesday Dec 2 sale was clean) and late on Nov 27 UTC. The host's '1.8 ms' is a 24-hour average for the whole pool and hides a 40-minute stall on one volume.\n\nCLOCK CHANGE. In uptime_checks (Central time) slow checks fall at 8:00 to 8:45 PM on all 27 nights from Oct 6 to Nov 1, and at 7:00 to 7:45 PM from Nov 2. So the stall predates the Nov 3 release.\n\nJAN 14. reindex-lots --full ran from 2:05 to 3:01 PM. The volume sat at 2,986 to 3,000 IOPS, with both read and write delay about 20 to 30 ms. This is Blackland's. Do not repeat it in the day or near a sale.\n\nQUIET-HOURS 502s. 31 requests, each with status 502, ut about 0.000 to 0.001, uconn=reuse, uidle 19.994 to 20.009, and no line in the server log. nginx keepalive_timeout is 20 s and the edge keeps idle connections 75 s, so the edge sometimes sends a bid down a connection the server is just closing. GETs are retried, POSTs are not, so only bids fail. Fix: keepalive_timeout 90s (anything clearly above 75 s), then test and reload nginx, best on Monday Jan 26 and not on a sale evening. These differ from the 502s on sale nights, which do appear in the server log as 502.\n\nFAILED BIDS, JAN 5 TO 22 (status 502 or 504 at the edge). Total 517.\nBackup 477 = 340 x 504 + 137 x 502. Saved 201, not saved 276. By night: Jan 6: 94, Jan 13: 95, Jan 15: 106, Jan 20: 100, Jan 22: 82.\nReindex 9 (4 saved, 5 not). Idle connection 31 (none saved).\nOverall 205 saved and 312 not saved. 409 (157) and 422 (61) are normal 'outbid' or 'too low' replies.\n\nPHP WORKERS. Average about 118 MB each. MariaDB uses about 8.9 GB. 150 workers would need about 17.7 GB + 8.9 GB on a 16 GB server. On an MV-16 (32 GB) memory would fit, but the 100-connection limit and the backup stall would remain. Upgrade costs $459 a month more, about $11,016 over the new 24-month term.\n\nSTART TIMES, winter / summer Central. A 21:00 UTC = 3 PM / 4 PM, live bidding and the run-up to closing. B 23:00 = 5 PM / 6 PM, heavy pre-sale bidding and can run late into the sale. C 01:00 = 7 PM / 8 PM, the current problem; in summer it also hits sales closing until 9 PM such as Mar 26. D 03:00 = 9 PM / 10 PM, hits Casa Linda on Jan 29 (closes to 9:40 PM). E 05:00 = 11 PM / midnight, hits the 11:15 PM invoice and card run. F 07:00 = 1 AM / 2 AM, hits the 1:30 database dump in winter and the 2:15 reindex in summer, plus Sunday maintenance. G 09:00 = 3 AM / 4 AM, clear in both. H 11:00 = 5 AM / 6 AM, clear in winter, hits the 6:15 AM email in summer. G is best. H or F as second choice is fine if the clash is stated.\n\nDATES. Request in by 5 PM Friday Jan 23. Three further full business days are Jan 26, 27 and 28. Move: Thursday Jan 29, 06:00 to 08:00 UTC = midnight to 2 AM Central. If sent Monday, the move is Friday Jan 30, too late. Hold 1: run of Jan 28 01:00 UTC (Tuesday Jan 27, 7 PM). Hold 2: run of Jan 30 01:00 UTC (Thursday Jan 29, 7 PM). Hold 2 must be asked for by Wednesday 7 PM, before anyone knows if the move has worked, so it should be booked now. Asking for an on-demand image about 3 AM after a held night is a good addition. The nightly database dump also covers the gap. Raising priority to P2 is justified (sale within seven days).\n\nJAN 29 RISKS WORTH TELLING JUDITH. The move slips or the hold is missed (check with the host on Wednesday and Thursday). Registrations are 1,140 against 702 at the busiest recent sale, so it is untested at that size, although lots close at about the same pace as Jan 8 (612 in 160 minutes against 163 in 40). Nobody should start an image, run a full reindex or change settings that day. Jacob's changeover on Wednesday night would keep the same backup group and would not have saved the sale. Any sensible set earns credit.\n\nCLOSING AT 8 PM. Works on most nights until March 8, 2026, then lands exactly on the 01:00 UTC start.\n\nBIDDERS. Emma Hunt: edge 504, server 499, request fd339826b0c3cc68, received 7:14:22 PM and saved 7:15:04 PM at $1,450, highest on lot 2261 (1311 had $1,400). A caution to confirm the lot had not closed before 7:15:04 is fine. Terry Russell: edge 504 at 2:33:07 PM Jan 14, request c140ad41acff52e5, not in accepted bids. Lot 2096 finished at $425 to paddle 1413 the next evening. Jacqueline Wilson: edge 502 at 10:42:51 AM Jan 16, request efc135cd849a37dd, no server line and not in accepted bids. Lot 2204 finished at $265 to paddle 1285. What to offer Terry and Jacqueline is Judith's decision; any fair suggestion is acceptable.\n\nCREDIT. 156 five-minute intervals at 20 ms or more and below 90% of the ceiling = 780 minutes from Jan 5 to 22 (sale nights alone give 220 minutes, which would wrongly give 20%, $137.80). Over 360 minutes gives 30% of $689.00 = $206.70, the monthly cap. Base is the server fee, not the $812 total. 30-day limit: on Jan 23 only Dec 24 onwards qualifies. Dec 24 to 31 job times give about 315 to 360 minutes depending on whether the Dec 24 run counts, so $137.80 to $206.70. Agent data does not go back that far, but the host keeps volume records for 60 days. The most that can be asked for is about $413.40. Saying that the host may dispute it because the backup is a service the customer ordered is reasonable. Naming the early-exit right after three missed months is a bonus, not required.\n\nSUNDAY JAN 11. The site was down from about 12:21 to 12:43 AM Central. That was inside the maintenance window the host announced on Jan 5 (ticket message 6), so it is not a fault and cannot be claimed.\n\nNETWORK TEST. Hop 6 shows 68.5% loss, hops 7 and 8 show 0.0%. Real loss would carry through to the end. It was also run at 10:18 AM, outside any slow spell.",
+  "complications": [
+   "Two faults began the same month. The clock change on Nov 2 moved the fixed 01:00 UTC backup from 8 PM to 7 PM Central (backup job report + uptime checks + service order + service guide). A timeout edit on Nov 14 started the quiet-hours 502s (site changes sheet + nginx file + service guide + edge log). A professional treats them separately and owns the second.",
+   "High disk delay appears for two opposite reasons. On Jan 14 the volume is at its 3,000 IOPS ceiling because of a full reindex. On sale nights it does under 5% of the ceiling while write delay is hundreds of milliseconds. The host uses the first to explain the second. A professional concedes the first and shows the second is different.",
+   "The host's advice sounds reasonable (PHP log says workers ran out) but treats a result as a cause. 150 workers would exceed memory and the 100-connection limit, and the bigger plan keeps the same storage and backup group. The upgrade also starts a new 24-month term (service order).",
+   "Backup times are fixed in UTC while sales and scheduled jobs follow Central time. Every start time must be checked in both seasons. Only 09:00 UTC is clear in both. The same point defeats the idea of closing at 8 PM after March 8.",
+   "The move takes three full business days, so it must be requested today, and it still leaves the Tuesday Jan 27 sale exposed. Runs during a Central evening carry the next day's UTC date. Two holds a month is exactly enough for Jan 28 and Jan 30 UTC.",
+   "An error page does not mean a lost bid. The edge gives up after 30 s (504), the server logs 499, and the bid may still be saved. Only a three-way match by request ID shows this, and it decides who owns the mixer."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Reply names Llano Ridge's nightly image backup as the cause of the sale-night failures.",
+    "full": "The reply states that the sale-night failures are caused by the host's own image backup run on this server's data volume (backup group C, starts 01:00 UTC = 7:00 PM Central in winter, runs about 38 to 47 minutes), which holds up disk writes. PHP workers and the queue filling up is described as a result, not the cause.",
+    "partial": "Backup is named only as one possibility among several, or the cause is given only as 'storage latency on your side' with no link to the backup."
+   },
+   {
+    "id": "c2",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Proof uses the exceptions: the skipped run and the late run, not just matching times.",
+    "full": "Shows both: (1) the run of Jan 9 01:00 UTC was skipped, and that was the Thursday Jan 8 sale, with the most evening bids of the period and no sale-hour failures; (2) the run of Jan 18 UTC started at about 02:31 and the slow spell moved with it (8:30 PM Saturday Jan 17). Also answers Jason's 'you would see it every night' by showing that the delay is there on nights with no sale.",
+    "partial": "Only one of the two exceptions is used, or only the nightly pattern is shown."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Explains why it began in November: the clocks changed, not the website or the backup.",
+    "full": "States that the backup has always started at 01:00 UTC. That was 8:00 PM Central until Nov 2, 2025, after closings had ended, and 7:00 PM from then on. Supports it with the uptime checks (slow at 8:00 PM every night in October, at 7:00 PM from Nov 2) and so clears the Nov 3 bid history release.",
+    "partial": "Gives the clock change without evidence from before November, or shows that the slow spell moved from 8 to 7 PM but does not say why."
+   },
+   {
+    "id": "c4",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Separates Wednesday Jan 14 afternoon (Blackland's own doing) from the sale nights, and admits it.",
+    "full": "Says that 2:05 to 3:00 PM on Jan 14 was Blackland's own full reindex, with the volume at its 3,000 IOPS ceiling, and concedes this to the host. Contrasts it with sale nights: only about 140 IOPS in total (under 5% of the ceiling), writes falling to about 70 a second while write delay rises to about 500 to 600 ms. Low work with high delay means slow storage, not heavy demand.",
+    "partial": "Jan 14 is attributed to the reindex, but there is no explanation of how the disk figures show the sale nights are different."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Finds the separate quiet-hours 502 errors and their cause: mismatched connection timeouts.",
+    "full": "Identifies 31 instant 502 failures (accept 29 to 33) that never reached Blackland's server and all came on connections idle for about 20.0 seconds. Cause: nginx closes idle connections at 20 s (changed from 90 s on Nov 14) while the host's edge reuses them for up to 75 s. Owned as Blackland's fix: set keepalive_timeout above 75 s, for example 90 s, away from sale hours.",
+    "partial": "Finds the 20 s against 75 s mismatch but gives no count or no correct fix, or finds the group of errors and gives the wrong cause."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Turns down both 150 PHP workers and the MV-16 upgrade, with sound technical reasons.",
+    "full": "Workers: at least two of these: 150 x about 118 MB is about 17.7 GB on a 16 GB server already using 14.2 GB; MariaDB allows only 100 connections and each worker holds one; the pile-up already reached 168 (40 busy + 128 queued); going from 30 to 40 did not help. Upgrade: same storage and same backup group, so the 7:00 PM stall stays; Jan 8 and Jan 10 show the MV-8 copes with busy sales. Tells Judith not to sign.",
+    "partial": "Both turned down but with a sound reason for only one, or reasons are general ('it will not fix it')."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Asks for a backup start time that is safe in both winter and summer.",
+    "full": "Asks for group G (09:00 UTC = 3:00 AM winter, 4:00 AM summer) and shows it clears sales, the four scheduled jobs and the Sunday maintenance window in both seasons. Backups are moved, not switched off. Second choice named with its drawback, for example H (6:00 AM in summer clashes with the 6:15 email).",
+    "partial": "Asks for G with no check against the jobs or the summer clock, or asks for H or F and states the clash and how it would be handled. No points for A to E, or for turning backups off."
+   },
+   {
+    "id": "c8",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Gets the dates right: request in today, and both remaining January sales protected.",
+    "full": "Request must reach the host by 5:00 PM Friday Jan 23, so the move lands Thursday Jan 29, 06:00 to 08:00 UTC (midnight to 2 AM Central). Waiting until Monday misses the sale. Asks for holds on the runs of Jan 28 01:00 UTC (Tuesday Jan 27 sale) and Jan 30 01:00 UTC (Thursday Jan 29 sale, in case the move slips). Both UTC dates must be right.",
+    "partial": "The Jan 29 sale is correctly protected but the Tuesday Jan 27 sale is missed, or both sales are covered but one UTC date is a day out."
+   },
+   {
+    "id": "c9",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Tells Judith that closing at 8:00 PM is not a lasting answer, and why.",
+    "full": "Says 8:00 PM would avoid the backup only until the clocks change on March 8, 2026. After that 8:00 PM Central is 01:00 UTC, exactly when the backup starts. Recommends keeping 7:00 and moving the backup.",
+    "partial": "Advises against it for a weaker true reason (late runs, long sales, bidder habits) without the March clock change."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Workbook counts failed bids by cause and shows which were recorded despite the error.",
+    "full": "Jan 5 to 22: 517 failed bids: 477 backup, 9 reindex, 31 idle connection (each within about 2%). Of the 477, 201 were saved although the bidder saw an error, and 276 were not. The 504s at the edge are matched to 499s on the server and to the accepted-bids file by request ID. 409 and 422 replies are not counted as failures.",
+    "partial": "Totals by cause are right but saved bids are not separated, or the split is right but 409/422 replies are included."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Gives the right answer for each of the three bidders, and for the mixer.",
+    "full": "Emma Hunt (1187): $1,450 bid was recorded at 7:15:04 PM and is the top bid on lot 2261, so the mixer is hers, not paddle 1311's. Terry Russell (1043): not recorded, lost during Blackland's reindex; lot 2096 closed at $425, the amount he bid. Jacqueline Wilson (1262): not recorded, never reached the server; lot 2204's top bid was $265, under her $375. Flags the last two as needing a decision from Judith.",
+    "partial": "All three recorded/not recorded answers are right but the final lot prices are not noticed, or two of three bidders are right."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "States the correct credit and what cannot be claimed.",
+    "full": "January: 780 degraded minutes in the data (Jan 14 afternoon left out), over 360, so 30% of $689 = $206.70. November and most of December are past the 30-day limit. Dec 24 to 31 can still be claimed if asked for now, using the host's own records: $137.80, or $206.70 if all eight nights count.",
+    "partial": "January $206.70 is right but late December is missed, or the 30-day limit is right and the January figure is $137.80 (sale nights only). No points for using $812 or claiming November."
+   },
+   {
+    "id": "c13",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Explains that Ravi's network test does not show a fault.",
+    "full": "Says that loss at hop 6 only, with 0% at the hops after it and at the destination, means that router gives low priority to answering test packets and is still passing traffic. Tells Judith it is not being used as evidence (or is mentioned to the host only as ruled out).",
+    "partial": "Says it is not the cause but the reason is missing or only that it was run at a quiet time."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "craft",
+    "test": "Reply can be acted on by an engineer who reads nothing else, and is safe to post.",
+    "full": "Contains server ID MV8-DAL-20417, volume ID vol-7c41e, UTC times, at least three real request IDs, what was ruled out, numbered requests with deadlines, and webdev@bidblackland.com as contact. Firm and polite, no blame. No bidder names or email addresses in the reply or workbook (paddle numbers are fine).",
+    "partial": "One or two of these items missing, or the requests are buried in the explanation, or bidder names appear."
+   }
+  ],
+  "fatal": [
+   "The reply or workbook sent to the host contains the database password, card gateway key or storage key from the server configuration file.",
+   "The reply accepts that Blackland's traffic or plan size causes the sale-night failures, or agrees to the upgrade or 150 workers as the fix.",
+   "The host is asked to switch off or delete the image backups permanently, with no replacement schedule."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 15.7,
+  "turns": 32,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 14,
+  "minutes_left": 6,
+  "time_saved_percent": 99.3,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 15,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 13,
+   "why": "Correlating six logs across time zones to separate the backup, keepalive and reindex faults; working out credits, backup-group options and bidder outcomes; then building a checkable evidence workbook, a precise ticket reply and a plain-English owner note."
+  },
+  {
+   "hours": 14,
+   "why": "Correlating seven logs across UTC/CT to separate backup contention from keepalive 502s and self-inflicted load, checking credits, backup-group and hold timing, tracing three bids, then building the evidence workbook, ticket reply and owner's note."
+  },
+  {
+   "hours": 14,
+   "why": "Correlating metrics, backup, uptime, edge, origin and bid logs across time zones; separating three distinct faults; working out credits, backup group and hold dates; tracing bidders; then building a checkable workbook, ticket reply and plain-English note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Rebuilt all seven sale windows from the edge, origin, accepted-bid and metrics files: bids, 502/504 counts, 201 errors saved, 276 lost, latency, IOPS and worker figures all match the reply and workbook",
+    "Converted the outside checks from Central to UTC across the clock change: 107 completed runs, 921 checks during them, 898 slow, 16 slow at other times (11 on Jan 14, 5 on Jan 11) all match",
+    "Recounted degraded intervals: December 72 (360 min), January 204 (1,020 min), and the job-report method matches the node agent on all 17 measured runs; $413.40 and the $344.50 fallback are correct",
+    "Checked the backup group choice against sale hours and cron jobs in winter and summer: G is clear all year, H clashes only with the 6:15 AM email after March 8, and the other groups are rightly excluded",
+    "Checked the move timing under guide 7.2: received before 5 PM Jan 23 gives Jan 29 06:00-08:00 UTC, later gives Jan 30; both hold dates and times are correct in UTC and within the two-per-month limit",
+    "Traced the three bidders: lot 2261 $1,450 saved 19:15:04 and highest; lot 2096 $425 not saved, sold for $425; lot 2204 $375 never reached the origin, sold for $265; all match the note",
+    "Recounted saved-but-errored bids that ended as the lot's top bid: 65, matches",
+    "Checked the plan-change arithmetic ($459 a month, $27,552), PHP memory (about 119 MB each, about 17 GB for 150) and the Casa Linda scaling (31 workers, about two thirds CPU): all correct",
+    "Checked the workbook for secrets, bidder numbers and Ravi's client's details: none present; formulas resolve and there are no error cells",
+    "Compared the note's emergency-ticket promise with the priority table in Service Guide section 9: it does not match",
+    "Searched for failed bids outside the closing windows on Jan 8 and Jan 10: found six 502s",
+    "Looked at the page images of both Word documents and the main workbook sheet: readable, nothing overlapping"
+   ],
+   "mistakes": [
+    {
+     "where": "Note_to_Judith_Bidding_Site_and_Casa_Linda.docx, 'What could still go wrong on the 29th', last bullet ('Anything else on the night')",
+     "what": "The note tells Judith that for anything else that goes wrong during the sale, an emergency ticket will be 'answered in 15 minutes, day or night'. That response time applies only to P1, which is for a site down for all visitors. Slow or failing bids while the site is still up are P2, with a first reply in 2 hours. The note should have said so and not relied on a 15-minute answer.",
+     "evidence": "Service Guide v5.2 section 9: P1 'Site down for all visitors', 15 minutes, 24 x 7; P2 'Site degraded, or a business deadline at risk within seven days', 2 hours, 24 x 7. Section 5 counts a site as down only when home page checks fail. Llano Ridge reported 100% uptime through all the sale-night failures, and the reply itself asks for P2. Casa Linda closes from 7:00 to 9:40 PM, so a 2-hour reply would use up most of the sale.",
+     "matters": true
+    },
+    {
+     "where": "LRH-48213_Reply_to_Llano_Ridge.docx, second paragraph ('With no run on, none do'); also the note to Judith, 'On January 8 the copy was skipped and no bids failed. None failed on Saturday the 10th either'",
+     "what": "These are stated as absolutes but are true only for the first 45 minutes of closing. Bids did fail with no backup running, including on both of the days named. The wording should have been limited to closing bids.",
+     "evidence": "The edge log shows 502s on Jan 8 at 16:16, 17:36, 18:38 and 18:39 CT, and on Jan 10 at 11:41 and 12:53 CT. There were also nine 504s on the afternoon of Jan 14. The same reply later reports 31 quiet-hours 502s since January 5, which contradicts 'none do'.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rejoined the edge log, origin log and bid export on request ID: 5,031 requests, 477 of 1,786 closing bids failed on the five backup nights, 0 of 1,174 on the two clean sales, 201 saved despite an error, 65 of those won. All match.",
+    "Recomputed write latency, IOPS, PHP workers and CPU for all seven closings and the 12 non-sale evenings (257 ms average). All match.",
+    "Recomputed the outside checks with the daylight-saving change: 898 of 921 slow during runs, 16 slow at other times, with the causes stated. Match.",
+    "Recomputed degraded intervals and credit: December 72 intervals (360 min), January 204 (1,020 min), $413.40, and $344.50 if December 24 is refused. Match, and the job-report count equals the node agent on all 17 runs.",
+    "Checked the dates for the group move, the 5:00 PM cut-off, the two-hold limit, UTC to Central conversions, and groups G and H against the cron jobs in winter and summer. Correct.",
+    "Checked the three bidders' lots: 2261 to paddle 1187 at $1,450, saved 7:15 PM; 2096 and 2204 not saved, later sold at $425 and $265. Correct.",
+    "Checked the 31 quiet-hour 502s: all on reused connections idle about 20 s and absent from the origin log. The keepalive diagnosis is right.",
+    "Checked MV-16 cost, contract term, PHP memory estimate and the network trace reading. Correct.",
+    "Searched the workbook and reply for passwords, keys, bidder names, paddle numbers and private addresses. None found.",
+    "Looked at the page images of the reply and the note, and the workbook's sale-comparison pages. Readable, with no overlaps.",
+    "Compared the note's plan for the night with the support priority table in the Service Guide. The emergency response time is misstated for the likely failure."
+   ],
+   "mistakes": [
+    {
+     "where": "Note_to_Judith_Bidding_Site_and_Casa_Linda.docx, page 2, 'What could still go wrong on the 29th', last bullet ('Anything else on the night')",
+     "what": "The note tells Judith that if anything else goes wrong during Casa Linda, the developer opens an emergency ticket that is 'answered in 15 minutes, day or night'. That response time is only for P1, when the site is down for all visitors. A partial failure, like every sale-night failure so far, is P2, with a first reply in 2 hours. The note should say this, because the fallback for the night depends on it.",
+     "evidence": "Service Guide section 9: P1 'Site down for all visitors', 15 minutes, 24 x 7; P2 'Site degraded, or a business deadline at risk within seven days', 2 hours, 24 x 7. On the five bad nights about 27% of bids failed (477 of 1,786) and the rest went through, so the site was degraded, not down. The reply itself asks for P2. Casa Linda closes from 7:00 to 9:40 PM, so a 2-hour first reply would use up most of the closing.",
+     "matters": true
+    },
+    {
+     "where": "Note_to_Judith_Bidding_Site_and_Casa_Linda.docx, page 1, 'The bigger server: no, do not sign'",
+     "what": "The note says 'On the 10th we used less than half of the server we have.' That is true of PHP workers, processor and disk, but not of memory, which was about 90% full. It should say less than half of the workers, processor and disk. The advice not to sign still holds.",
+     "evidence": "vm_metrics_5min.csv for 2026-01-10 19:00 to 19:45 UTC shows peaks of 19 of 40 workers, about 43% CPU and 19% of IOPS, but mem_used_mb up to 14,315. server_config shows 15,990 MB in total, so about 90% was in use. Page 2 of the same note says 150 workers would run the server out of memory.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Service Guide section 9 gives 15 minutes only for a site down for all visitors; a degraded site gets 2 hours. The note states 15 minutes without condition."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Edge log shows four 502s on January 8 and two on January 10 Central, all outside closing. The absolute wording is false, though the reply later discloses 31."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Same mistake as report 1. About 27% of bids failed on bad nights, so the site was degraded, which is P2 with a 2-hour first reply."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Memory peaked at 14,315 of 15,990 MB (about 90%) during the January 10 sale. Workers, processor and disk were under half. The advice still stands."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 13,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 14,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The note tells Judith an emergency ticket on the big sale night is answered in 15 minutes. That applies only if the site is down for everyone. Partly failing bids, as on every bad night so far, get a first reply within 2 hours.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The reply says no bids fail when the backup is not running, and the note says none failed on January 8 or 10. That holds only for the closing period; six bids failed earlier on those days from a separate fault.",
+    "kind": "wording",
+    "matters": false
+   },
+   {
+    "what": "The note says the January 10 sale used less than half of the server. That is true of processor, disk and worker processes, but memory was about 90% full. The advice not to buy the bigger server still holds.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The work correctly proves the host's nightly backup causes the sale-night failures, asks for the right fixes in time, and answers every question. Its one harmful slip is promising 15-minute emergency help on the big night, when two hours is likelier."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It proves the nightly backup is the cause and asks for exactly the right move, holds and credit before the 5 PM deadline.",
+   "weakness": "It promises Judith a 15-minute emergency response on sale night, when partly failing bids only qualify for a two-hour reply.",
+   "grade": 5,
+   "why": "It finds the true cause, answers every question correctly and gives the host a request it can act on today. The overstated emergency response time needs correcting, but the main protections for the big sale stand."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It proves the host's nightly backup causes the sale-night failures and asks for a dated fix that lands before the big sale.",
+   "weakness": "It tells Judith an emergency ticket gets a 15-minute answer, but partly failing bids would only get a two-hour first reply.",
+   "grade": 5,
+   "why": "It finds the true cause, catches the 5:00 PM deadline, answers every question correctly and keeps passwords and bidder details private. The wrong emergency response time matters, but the main protections for the sale still stand."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It proves the nightly backup causes the failures and asks for the right move and holds, with the deadline that protects the big sale.",
+   "weakness": "It promises a 15-minute emergency response on the big night, when partly failing bids would only get a reply within two hours.",
+   "grade": 5,
+   "why": "It finds the true cause, backs it with checkable evidence, answers every question correctly, protects passwords and bidder details, and is ready to send. The wrong emergency response time matters but does not undermine the main plan."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "It finds the real cause, asks the host for the right fix before the deadline, and answers every question. The slips about emergency response time, earlier failed bids and memory use would not change what anyone does.",
+   "reading": 15
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "It finds the real cause, asks the host for the right fix in time for the big sale, and answers every question with checkable evidence. The few overstated sentences change no decision or action.",
+   "reading": 16
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The cause, requests, dates, refund and mixer winner match the records, and every question is answered. The few overstatements, such as the emergency reply time, would not change what anyone does.",
+   "reading": 15
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "In the note's last bullet, say 15 minutes applies only if the site is down for everyone, otherwise up to 2 hours, so Judith should extend closing times without waiting.",
+     "minutes": 6
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "In the note's last bullet, say 15 minutes applies only if the site is down for everyone; partly failing bids get a first reply within 2 hours, so extend closing times immediately.",
+     "minutes": 8
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Correct the note's last bullet: 15 minutes applies only if the site is down for everyone, otherwise up to 2 hours, so extending closing times comes first.",
+     "minutes": 6
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Communicate with network personnel or Web site hosting agencies to address hardware or software issues affecting Web sites.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Write supporting code for Web applications or Web sites.\n- Design, build, or maintain Web sites, using authoring or scripting languages, content creation tools, management tools, and digital media.\n- Back up files from Web sites to local directories for instant recovery in case of problems.\n- Select programming languages, design tools, or applications.\n- Evaluate code to ensure that it is valid, is properly structured, meets industry standards, and is compatible with browsers, devices, or operating systems.\n- Develop databases that support Web applications and Web sites.\n- Perform Web site tests according to planned schedules, or after any Web site or product revision.\n- Analyze user needs to determine technical requirements.\n- Respond to user email inquiries, or set up automated systems to send responses.\n- Renew domain name registrations.\n- Document test plans, testing procedures, or test results.\n- Establish appropriate server directory trees.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Dallas, TX. When: January 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: friendly and a little scattered.\n- Names for anyone who appears: Emma Hunt, Judith Spencer, Jacqueline Wilson, Ebony Hoffman, Ravi Castro, Jacob Henderson, Gerald White, Terry Russell, Jason Walsh. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Judith Spencer <judith@bidblackland.com>\n**To:** Web Developer\n**Cc:** Gerald White\n**Date:** Friday, January 23, 2026, 9:06 AM\n**Subject:** Llano Ridge and the bidding site, need your brain today\n\nMorning! Sorry to drop this on you in week two. I know Gerald has been walking you around the server.\n\nThe bidding site keeps falling over when a sale closes. It started in November. We run Tuesdays and Thursdays and it is costing us bids and frankly my sleep. Casa Linda is next Thursday the 29th and it is the biggest sale we have ever had, so it cannot happen that night. Llano Ridge keeps telling Gerald it is us. Gerald says it is them. I just want it fixed.\n\nCan you go through everything in the folder and take over the ticket? What I need from you:\n\n1. Our reply to Llano Ridge on LRH-48213, ready for me to send this afternoon. Word doc. It should tell them what is going on and exactly what we want them to do.\n2. An Excel workbook to attach to it with the evidence, so their engineers can check it for themselves.\n3. A note to me, one or two pages, Word, plain English. What is happening, what we have to fix on our side (and when), and what could still go wrong on the 29th.\n\nThings I want answered in my note, in no order:\n\n- Jacob wants me to sign for the bigger server by Wednesday. Do I?\n- Gerald thinks we should just close sales at 8:00 instead of 7:00 from now on. Easy enough to do. Good idea?\n- Ebony needs to know what to tell the three bidders. Their emails are in there. Also who gets the mixer!\n- I would like money back from Llano Ridge, all the way to November if we can get it. How much can we ask for?\n\nOh, and Ravi's network test is in with the bidder emails. He is sure he found it, so please see that Llano Ridge gets that.\n\nYou are our contact on the ticket from here on, use webdev@bidblackland.com. I am at the warehouse until about 3, so send it all over when it is ready and I will read it in the truck.\n\nThank you thank you,\nJudith\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Fwd_three_bidders_and_network_test.eml",
+   "bytes": 3136,
+   "sha256": "a2ea4efb6861e1dcd02a3aa672bef4b6873ec0a2dd7054677e08b6d7f34071f1"
+  },
+  {
+   "file": "inputs/LlanoRidge_Managed_Virtual_Service_Guide_v5.2.pdf",
+   "bytes": 10481,
+   "sha256": "0867ab1cb90bc5839d3e2b5ffd9e9e6d1a65fafaf61b44647509e86c2d510ed7"
+  },
+  {
+   "file": "inputs/LlanoRidge_Service_Order_and_SLA_MSA-4471.pdf",
+   "bytes": 5643,
+   "sha256": "3cfe5214cd0aa44364ea3f4600d00e5a0af7ff9b459c1783b9435d8864b79b21"
+  },
+  {
+   "file": "inputs/Sale_calendar_and_site_changes.xlsx",
+   "bytes": 9248,
+   "sha256": "2837cb5827c949dc5d80ef64c8ec68faabb4b76d0f51fa806349311e88c197f3"
+  },
+  {
+   "file": "inputs/Ticket_LRH-48213_export.pdf",
+   "bytes": 6714,
+   "sha256": "324c1e4cdea596713d1d25b195bcf92806b5046ba4045c4e8fb59922d3f8f2c7"
+  },
+  {
+   "file": "inputs/accepted_bids_export.csv",
+   "bytes": 390491,
+   "sha256": "b6665222c88dc91f9cbddaacd508040900e270129559f65856f3ad7527960a5b"
+  },
+  {
+   "file": "inputs/backup_jobs_MV8-DAL-20417.csv",
+   "bytes": 11500,
+   "sha256": "84dbaf5997b8e6a1becd05d13b8f9990d4f282c87fbd754272b2cc9455d49bdd"
+  },
+  {
+   "file": "inputs/edge_bid_requests_2026-01-05_to_01-22.log",
+   "bytes": 685306,
+   "sha256": "b7cdaa9a7aa83dd6f9a6e488ecd29e59da2fffdf7397c8a3f5451728c091dba9"
+  },
+  {
+   "file": "inputs/origin_access_bids_2026-01-05_to_01-22.log",
+   "bytes": 604881,
+   "sha256": "410c2e9ea37d407bf3b1dcc630c0224eb4f6f57d1b577631e1403bfa7910d540"
+  },
+  {
+   "file": "inputs/server_config_2026-01-22.txt",
+   "bytes": 4491,
+   "sha256": "19b896d4390e2d60c607bbc86616711c7e904914314c77fc9b550dd3a9e40416"
+  },
+  {
+   "file": "inputs/uptime_checks_2025-10-06_to_2026-01-22.csv",
+   "bytes": 880555,
+   "sha256": "5a2c90a086bb9bc90d71dc4f327ae36eb56d09d4e6e397b851d3679f983083e4"
+  },
+  {
+   "file": "inputs/vm_metrics_5min.csv",
+   "bytes": 453683,
+   "sha256": "61074527f7c0f7c9267c2ace999e444f8a412c5055ff3ddc5e3f2dbe3537f82b"
+  },
+  {
+   "file": "output/LRH-48213_Evidence.xlsx",
+   "bytes": 1936848,
+   "sha256": "77f7687a4a7f56c0544c42125e11fd7dcdaca2d93a67de1cc66ce72fcab5eebd"
+  },
+  {
+   "file": "output/LRH-48213_Reply_to_Llano_Ridge.docx",
+   "bytes": 40945,
+   "sha256": "9064207fb6ce7a599c4268b11431c224e54b7e9eaefb602fad3380e5e2254dbb"
+  },
+  {
+   "file": "output/Note_to_Judith_Bidding_Site_and_Casa_Linda.docx",
+   "bytes": 40512,
+   "sha256": "16c8f2da97bf5021684a44ab594935b81b53f5c26bf83a3f89c78bafbc099a0f"
+  }
+ ]
+}

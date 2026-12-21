@@ -1,0 +1,41 @@
+BurnRate 8.4.2 - what the database has to look like
+D. Johnson, 10 Nov 2026
+
+1. Version
+   SQL Server 2019 or 2022, Standard is fine.
+   8.4 is tested at compatibility level 150. It is NOT tested at 160; two
+   dispatch board queries changed plan badly there. 160 comes with 8.6.
+   Leave the legacy cardinality estimator off.
+
+2. Collation
+   SQL_Latin1_General_CP1_CI_AS.
+
+3. Isolation
+   Read committed snapshot ON. The dispatch board reads all day while the
+   drivers' tablets post tickets, and it locks up without it.
+   Snapshot isolation is not used. Leave it off.
+
+4. Parallelism
+   MAXDOP 4 set on the database, not on the server. One dealer's route run
+   should not take all eight cores.
+
+5. Statistics
+   Auto create and auto update ON, and update them asynchronously.
+
+6. Filegroups
+   The schema script puts things in these and nowhere else:
+      FG_DATA    working tables (clustered indexes). Must be the default filegroup.
+      FG_INDEX   nonclustered indexes on the working tables
+      FG_HIST    tank readings, truck pings, audit log, K-factor history,
+                 with their own indexes. Page compressed.
+      FG_DOC     scanned tickets and service sheets
+   PRIMARY stays empty apart from what SQL Server keeps there.
+
+7. Loading
+   The converter commits every 5,000 rows and runs with the database in FULL
+   recovery. The log backup job keeps up with it; we proved that in staging
+   with the trial load.
+
+8. Nightly purge
+   The BurnRate service does it at 01:30 in small batches. Nothing to
+   schedule on the SQL side.

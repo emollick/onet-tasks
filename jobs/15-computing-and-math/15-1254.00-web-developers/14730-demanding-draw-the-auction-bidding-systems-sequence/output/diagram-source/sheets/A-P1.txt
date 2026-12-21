@@ -1,0 +1,89 @@
+sheet: A-P1
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: An Exchange bid is received, decided and published
+brief: The bid of sheet A-D1, through the design the Gallery will operate on July 18. Changes 1 to 9 are listed on G-3 and are carried through every proposed sheet.
+sidew: 208
+life: BID | Exchange bidder | | person | 1
+life: EX | Northway Exchange | | ext | .9
+life: EDGE | edge | nginx, the public address | proc | 1.1
+life: GW | gateway-1 | or gateway-2, in turn | proc | .95
+life: RED | redis | carries wake-up calls only | proc | 1.15
+life: ENG | engine | decides internet bids | proc | .95
+life: PG | postgres | the permanent record | db | 1.15
+life: REL | relay | events and limits | proc | 1.15
+life: CON | console | on the podium computer | proc | .95
+life: CLK | Clerk | | person | .8
+life: AUC | Auctioneer | | person | .75
+life: WEB | Website bidders | browsers | person | .9
+--- body
+loop: for every approved bidder: on approval, then every 8 minutes; not more than 5 enquiries a second in all
+REL -> EX: GET limit, before any bid needs it [[id=lim]]
+timer: l | REL | 2,500 ms [[dx=9]]
+EX --> REL: limit and as_of
+stop: l
+REL -> PG: store it; relied on for 15 minutes from as_of [[w=200]]
+end
+BID ->> EX: bids $600 on lot 208
+EX -> EDGE: POST: NX-7E42A9, $600
+timer: ex | EX | Exchange waits 2,500 ms
+EDGE -> GW: stamped with time of receipt [[w=140; id=stamp]]
+timer: ed | EDGE | 400 ms
+GW -> PG: enter NX-7E42A9 in the register of bids: received, not decided. A reference can be entered once only [[id=reg; at=a; w=400]]
+GW ->> RED: wake the engine
+timer: gw | GW | 250 ms
+RED ->> ENG: wake
+ENG -> PG: take oldest undecided bid; lock its lot; read lot and limit [[id=lock; w=240]]
+PG --> ENG: open, $550; next figure $600; limit on file
+alt: the bid is good
+ENG -> PG: in one commit: the bid, the lot at $600, “accepted” in the register, event seq 9 [[id=write; w=330]]
+commit: PG | NX-7E42A9 accepted, with its event
+ENG ->> RED: wake all: lot 208 has changed
+par:
+RED ->> REL: wake. If this is lost, the relay looks for itself within 250 ms
+REL -> EX: POST seq 9, read from the ledger of events in postgres [[id=event]]
+timer: rel | REL | 1,500 ms [[dx=9]]
+EX --> REL: 200: seq 9 is marked delivered
+stop: rel
+and:
+RED ->> GW: wake
+GW -> PG: read the decision in the register
+PG --> GW: accepted [[at=b]]
+stop: gw
+GW --> EDGE: 200 accepted [[id=ans]]
+stop: ed
+EDGE --> EX: 200 accepted
+stop: ex
+EX ->> BID: accepted [[id=told]]
+and:
+RED ->> CON: lot 208 at $600
+CON ->> AUC: blue line, $600, on the clerk’s screen. He calls $650 [[w=190]]
+CLK -> CON: NEXT: the next figure has been called (see C-P1) [[w=190; id=next]]
+and:
+GW ->> WEB: $600, next figure $650
+end
+else: lot not open, below the next figure, or over the limit
+ENG -> PG: “rejected” and the reason in the register; commit. Also permanent [[w=330; id=rej]]
+ref: BID..PG | answered as in messages #ans to #told, but “rejected” with the reason. No event is sent: the lot has not changed
+else: $1,000 or more, and no limit from the last 15 minutes
+ref: BID..PG | sheet B-P2: the Exchange is told “pending”, and the decision follows as bid.disposition
+end
+--- side
+# What happens
+Every internet bid is first entered in a register in the permanent record. The engine then decides it and writes four things together: the bid, the lot, the answer and the event. Either all four exist or none does. Everyone is told from that record.
+# Guaranteed
+- One bid_ref has one entry and one answer, however often it is sent. (change 1)
+- No call to the Exchange is made while a bid with a limit on file is being decided. (2)
+- The lot is held from the reading to the commit. (3)
+- An accepted bid always has its event, numbered in the order of the commits. (4)
+# Only happens to be so
+- The event (#event) and the answer (#told) still race. It does not matter: both are read from one record and agree.
+- The room’s blue line and the website hear by redis. A lost message there is put right by the next change. The decision and the hammer never rely on it.
+# How long each party waits
+Exchange 2,500 ms. Edge 400 ms, then the other gateway. Gateway 250 ms, then answers 202. Relay 1,500 ms, then again without end (E-P1). The usual time to answer is about 0.1 s, as on June 11.
+# Changes on this sheet
+1 register of bids. 2 limits fetched ahead. 3 one locked step, and the clerk’s NEXT key (#next). 4 ledger of events. 5 nested time limits. 8 one clock: the edge stamps the time of receipt, and occurred_at is taken from the office server.
+--- foot
+Accepted | $600. Leader NX-7E42A9. NX-7E42A9 accepted. Event 9 on file. | $600. Leader NX-7E42A9. NX-7E42A9 accepted. | It is made and recorded, and leads until displaced. If it is displaced the bidder is told by name within 1,000 ms.
+Rejected | $550. Leader paddle 128. NX-7E42A9 rejected, with the reason. | $550. Leader saleroom. NX-7E42A9 rejected, same reason. | It is refused for good, on its merits. A repeat of the same reference gets the same answer.
+Pending (rare) | $550 until decided. NX-7E42A9 received, not decided. | $550. NX-7E42A9 pending. | The bidder is shown “waiting for the saleroom” and has a final answer within 5,000 ms: B-P2.

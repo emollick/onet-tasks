@@ -1,0 +1,89 @@
+' sheet-title: Worked example, part 2: bay 11 does not open, $45.00 is charged
+' sheet-purpose: Bays 07 and 22 open and Maria takes both bags. Bay 11 fails. She is charged $10.00 + $35.00 = $45.00. The $4.15 bag stays in bay 11 and is not charged. EVT_ACK frames and drive writes are as Sheet 3 and are left out here.
+' sheet-layout: 1.3 a | 1 b money sale told list
+
+@startuml a
+!include style.iuml
+title 12A  The three bays
+' lanes: 1.2 1.2 1.05 .95
+actor "Patient\nMaria" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+actor "On-call\npharmacist" as H
+autonumber 12.1
+C -> K : 19:42:00  release 5101 bay 07, 5102 bay 11, 5103 bay 22
+== Bay 07, $10.00 ==
+K -> P : 19:42:05  **S-22** Opening bay 07
+K -> L : OPEN bay=07 txid=3A01
+L -> K : 19:42:06  DOOR_OPEN
+K -> P : **S-14** Bay 07 is open. Bag 1 of 3
+P -> L : Takes the bag, closes the door
+L -> K : 19:42:21  DOOR_CLOSED, BAY_CLEAR
+K -> C : Bay 07: taken
+== Bay 11, $4.15 ==
+K -> P : 19:42:21  **S-22** Opening bay 11
+K -> L : OPEN bay=11 txid=3A02
+L -> K : 19:42:33  LATCH_FAIL <back:#FFDF94>12 s</back>
+K -> L : STATUS? bay=11
+L --> K : door=CLOSED, bay=OCCUPIED
+K -> P : <b>S-16*</b> Bay 11 did not open <back:#FFDF94>10 s</back>
+K -> C : Bay 11: not opened
+C -[#A03325]> H : 19:42:34  **Page** bay 11 did not open
+== Bay 22, cold, $35.00 ==
+K -> P : 19:42:43  **S-22** Opening bay 22
+K -> L : OPEN bay=22 txid=3A03
+L -> K : 19:42:48  DOOR_OPEN (pulse 2)
+K -> P : **S-14** Bay 22 is open. Bag 3 of 3
+P -> L : Takes the bag, closes the door
+L -> K : 19:43:02  DOOR_CLOSED, BAY_CLEAR
+K <-> L : STATUS? bay=0, answered
+K -> C : release_done: 07 taken, 11 not opened, 22 taken
+K -> P : **S-24** You took 2 of 3 bags. $45.00
+@enduml
+
+@startuml b
+!include style.iuml
+title 12B  Charge, record, receipt
+' lanes: 1.2 1.2 1
+actor "Patient\nMaria" as P
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\ngateway" as T
+autonumber 12.31
+C -> T : 19:43:03  POST .../tp_83c1f0/capture amount=4500
+T --> C : 200 captured. 415 let go
+C -> S : 19:43:04  POST .../sale
+S --> C : 201 Posted. Lock off after 94 s
+C -> P : 19:43:05  Text message receipt, $45.00
+@enduml
+
+@table money | The money | 1.5 .8 1 1.35 1
+Bag | Bay | Due | Outcome | Charged
+NS-20422-2 | 07 | $10.00 | Taken | $10.00
+NS-20422-3 | 11 | $4.15 | Not opened, held | $0.00
+NS-20422-1 | 22 | $35.00 | Taken | $35.00
+**Approved, then charged** | | **$49.15** | | **$45.00**
+Let go on the card | | | | $4.15
+@endtable
+
+@table sale | The sale sent at 12.33 | 1.3 3
+Field | Value
+client_ref | ns-sess-4b7e12
+lock_token | lk_9Rt4
+signature_ref | sig_01K3C
+payment_id | tp_83c1f0
+amount_collected | 45.00 (= 35.00 + 10.00)
+lines | NS-20422-1 **sold**, NS-20422-2 **sold**, NS-20422-3 **held**
+@endtable
+
+@table told | What Maria sees and receives | 1.1 4
+Where | Words
+S-24 | You took 2 of 3 bags. Your card will be charged $45.00. The bag in bay 11 stays here. You have not been charged for it. Pick up the handset to talk with a pharmacist.
+Receipt | Tazewell Pike Drug: 2 bags collected, $45.00 charged to your card. 1 bag is held at the pharmacy. You have not been charged for it.
+@endtable
+
+@table list | What the Morning List shows | 1
+Entry
+NS-20422. Bay 11, bag NS-20422-3, **held**. OPEN 19:42:21, LATCH_FAIL 19:42:33, door CLOSED, bay OCCUPIED. Paged 19:42:34. Approved $49.15, charged $45.00, not charged $4.15. Bag is now in will-call under a new order number, $4.15 due.
+@endtable

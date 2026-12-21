@@ -1,0 +1,67 @@
+sheet: E-P1
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: The event feed is interrupted: the Exchange does not answer
+brief: The case of E-D1 again. Each event is kept in the ledger, in the permanent record, until the Exchange has answered 200 for it. Times are from the first attempt.
+sidew: 240
+life: BID | Exchange bidder | | person | .9
+life: EX | Northway Exchange | | ext | 1.1
+life: REL | relay | keeps nothing in memory that matters | proc | 1.2
+life: PG | postgres | the permanent record, with the ledger of events | db | 1.2
+life: ENG | engine | decides internet bids | proc | 1
+life: CON | console | on the podium computer | proc | .9
+life: DSK | Internet desk | Mr. Wood | person | .8
+life: AUC | Auctioneer | | person | .8
+--- body
+ENG -> PG: website bid leads at $650; event seq 10 names NX-7E42A9 as displaced; one commit [[w=230]]
+commit: PG | $650, and event 10 [[side=l]]
+REL -> PG: read the first event not yet delivered
+PG --> REL: seq 10
+REL ->x EX: seq 10: $650, outbid_ref NX-7E42A9 [[t=0.0 s]]
+timer: t1 | REL | 1,500 ms [[dx=9]]
+stop: t1 | runs out
+note: REL | waits 500 ms [[w=70]]
+REL ->x EX: seq 10, second attempt [[t=2.0]]
+note: REL | 1,500 ms run out; waits 1,000 ms [[w=130]]
+REL ->x EX: seq 10, third attempt [[t=4.5]]
+REL ->> DSK: alert: the Exchange has not answered for 6 s [[t=6.0; id=alert; w=230]]
+DSK ->> AUC: the line is down
+note: AUC | Announces that internet bidding is suspended, and sells on (procedures, 7) [[w=120]]
+par: the room goes on
+CON -> PG: room bid leads at $700; event seq 11; commit
+commit: PG | $700, and event 11, waiting its turn [[side=l]]
+and:
+loop: every 2,000 ms, without end, until the answer is 200
+REL ->x EX: seq 10
+end
+end
+alt: the line returns and the Exchange had not had seq 10
+REL -> EX: seq 10: $650, outbid_ref NX-7E42A9 [[id=ok]]
+EX --> REL: 200 {"received": 10}: applied
+else: the Exchange had taken it in, and only its answer was lost
+REL -> EX: seq 10 again
+EX --> REL: 200 {"ignored": 10}: it has it already [[id=ign]]
+end
+EX ->> BID: outbid at $650
+REL -> PG: seq 10 delivered
+REL -> EX: seq 11: $700, saleroom, and so on, in order, about 0.1 s each [[id=rest]]
+EX --> REL: 200 {"received": 11}: applied
+--- side
+# What happens
+An event cannot be lost, because it is written in the same commit as the change it reports. The relay sends the oldest undelivered event and goes to the next only when that one is answered 200. It never gives up.
+# Guaranteed
+- No event is abandoned, and none is sent out of order. (change 4)
+- Seq has no gap: the number is taken in the commit itself, so a change that fails uses up no number.
+- The Exchange’s position is a true earlier position of the sale, never a wrong one.
+- The room does not wait for the line.
+# Only happens to be so
+How soon the Exchange hears. While the line is up it is about 0.1 s.
+# How long each party waits
+Relay 1,500 ms for each answer. Between attempts 500 ms, 1,000 ms, then 2,000 ms each time.
+# Not in the Gallery’s hands
+While the line is down, CR-4’s 1,000 ms and CR-10’s 5,000 ms cannot be met. After it returns, each minute of outage takes about a second to clear: a lot is some eight events, at 0.1 s each.
+# Changes on this sheet
+4 ledger. The alert to the internet desk is part of it.
+--- foot
+While the line is down | $700. Leader the room. NX-7E42A9 accepted, displaced. Events 10 and 11 waiting. | $600. Leader NX-7E42A9. NX-7E42A9 accepted. | It no longer leads, and the bidder cannot yet be told. Mr. Hunt asks the Exchange to tell its bidders that bidding is suspended.
+Line restored | $700. Leader the room. NX-7E42A9 accepted, displaced. | $700. Leader saleroom. NX-7E42A9 accepted, displaced. | The bidder learns in order: outbid at $650, then $700 bid. If the lot is still open, the bidder may bid again.

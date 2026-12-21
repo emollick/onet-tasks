@@ -1,0 +1,51 @@
+@startuml
+!include style.iuml
+title SEQ-03 Approve and deposit
+'@ subtitle: The job goes into BenchTrack. BenchTrack calls in bold: JSON over the site VPN, API key in X-Api-Key, 10 s limit on each. A failed email is logged, not resent.
+'@ gap: DB 0.8
+'@ gap: Queue 0.8
+'@ gap: Worker 1.7
+'@ gap: Bench 1.1
+'@ gap: S3 0.7
+autonumber 35
+participant "Postgres" as DB
+participant "Queue" as Queue
+participant "Worker" as Worker
+participant "BenchTrack" as Bench <<outside>>
+participant "S3" as S3 <<outside>>
+participant "Email" as Email <<outside>>
+
+Queue ->> Worker : push-job
+activate Worker
+Worker -> DB : read order, quote, file, customer
+DB -->> Worker : details. Already has a job number: stop
+alt BenchTrack answers
+  Worker -> Bench : **GET /v7/jobs?ext_ref=CC-nnnnn**
+  note right : Is the job there already? A POST can time out\non our side and still have gone through on theirs.
+  Bench -->> Worker : **200  { jobs: [{ job_no, stage }] }**  empty list if none
+  opt no job there with our order number
+    Worker -> Bench : **POST /v7/jobs**\n**{ ext_ref, cust_code, alloy, qty,**\n**est_weight_g, due_date, model_url }**
+    activate Bench
+    note right : ext_ref: our order number, CC-nnnnn\ncust_code: WEB00 until the desk gives them a code\ndue_date: YYYY-MM-DD, quote's lead time in working days\nmodel_url: signed S3 link, good for 24 h
+    Bench -> S3 : GET model_url
+    S3 -->> Bench : model file
+    Bench -->> Worker : **201  { job_no }**  only once it has its own copy of the model
+    deactivate Bench
+  end
+  Worker -> DB : in_production, save job number
+  DB -->> Worker : ok
+  Worker -> Email : "order confirmed" to the customer, with the BenchTrack job number
+  Email -->> Worker : accepted
+else BenchTrack down at step 38 or 40: no answer in 10 s, connection refused, or 5xx
+  Worker -->> Queue : try failed
+  Queue ->> Worker : push-job again, after a wait
+  note right : 6 tries in all. Waits 30 s, 1, 2, 4, then 8 min, so about 16 min before it gives up. Order stays deposit_paid.\nEach try starts over at step 36, so a job that did get made is found, not made twice.
+else BenchTrack says 4xx (our data is wrong, no more tries), or the 6th try failed
+  Worker -> DB : needs_attention
+  note right : The desk finishes it by hand. Nothing tries again and no email goes to the customer.
+  DB -->> Worker : ok
+  Worker -> Email : "BenchTrack call failed" to the desk  { orderId, step, error }
+  Email -->> Worker : accepted
+end
+deactivate Worker
+@enduml

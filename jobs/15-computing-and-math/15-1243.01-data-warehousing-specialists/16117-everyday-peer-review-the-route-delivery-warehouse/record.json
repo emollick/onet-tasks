@@ -1,0 +1,442 @@
+{
+ "onet_task_id": 16117,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.01",
+  "title": "Data Warehousing Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Review designs, codes, test plans, or documentation to ensure quality.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Peer review the route delivery warehouse release",
+  "summary": "Review a contractor's data warehouse code and test results against the approved design and company standards, then complete the peer review record with findings and a decision.",
+  "employer": "Brays Point Linen & Uniform Service, Houston, TX",
+  "deliverable": "Completed peer review record (Excel workbook)",
+  "author_estimate_hours": 5.0,
+  "answers": [
+   "Decision is 'Rework and re-review', because Critical and Major findings are open (standard 9.3). The reviewer does not hand back edited scripts, and leaves the author columns blank.",
+   "Critical findings in usp_Load_FactDeliveryLine (file 02), part 1. (1) Lines 291-292 join ticket lines on TICKET_NO only. The key is plant plus ticket (BR-01, std 6.2). HOU (310574-323513) and CCT (318602-325805) ranges overlap by 4,912 numbers, so tickets with the same number pick up each other's lines. Fix: add l.PLANT_CD = t.PlantCd. (2) Lines 293-294 inner join DimLinenItem, which drops lines for items not in the master (BR-06, std 6.3). Fix: LEFT JOIN, ISNULL(li.ItemKey,-1) at line 274, and ISNULL(...,0) on weight and replacement cost at lines 284, 287 and 288. (3) Lines 295-297 look up the site with IsCurrent = 1. Fix: t.DeliveryDate BETWEEN cs.RowStartDate AND cs.RowEndDate (BR-04, std 6.3).",
+   "Critical findings in usp_Load_FactDeliveryLine (file 02), part 2. (4) Line 268 keeps only status D and C when building #Tickets, and the delete at lines 301-304 uses #Tickets, so a ticket voided or reopened after loading stays in the fact (BR-08, std 6.4; 203 such voids in the profile). Fix: take all changed tickets with their status, delete on all of them, and insert only D and C. (5) Lines 322-324 set the watermark to SYSDATETIME(). Stage is extracted from 01:15 and the load starts at 02:00, so tickets changed in between are skipped for good (BR-15, std 6.5). Fix: use MAX(LAST_UPD_DTM) of the tickets read, and leave the watermark unchanged if there were none.",
+   "Critical findings in usp_Load_DimCustomerSite (file 02). (6) Lines 89-92 compare with <>, so NULL to value and value to NULL are missed for RouteNbr and LossAllowancePct (std 5.2). A newly entered allowance would stay NULL, be treated as 0 and lead to overbilling. (7) The same test leaves out PriceGroupCd, which the spec lists as Type 2 (BR-02). One EXISTS (SELECT the five s. columns EXCEPT SELECT the five d. columns) fixes both. (8) Line 96 closes the old version on @LoadDate, the same day the new one starts at line 114, so versions overlap, as evidence E-03 shows. Fix: DATEADD(day, -1, @LoadDate) (std 5.3). This has to be fixed together with the as-of lookup or tickets on the change date will load twice. Severity of (7) and (8) may reasonably be argued as Major.",
+   "Critical finding in the view (file 03, line 27): QtyLost / NULLIF(QtyDelivered, 0) * 100 is integer division, so LossPct and BillableLossAmt come out as 0 for nearly every site (BR-12, BR-13, std 7.1). Fix: 100.0 * sm.QtyLost / NULLIF(sm.QtyDelivered, 0). Evidence E-12 shows it: six of the eight sites are over their allowance but show 0.00. Correct examples are 104006 at 2.20% and $374.92, and 104051 at 4.00% and $1,930.97. The eight rows should total $4,911.83.",
+   "Table and header findings. Major: LossValueAmt is float at file 01 line 89, spec says decimal(12,2) (std 3.1, 3.2). Major: FactDeliveryLine (file 01, lines 73-104) has no unique constraint on PlantCd, TicketNbr, LineNbr (std 4.2). Minor: index idx_fact_site at file 01 line 111 should be IX_FactDeliveryLine_SiteKey (std 2.3). Minor: the view in file 03 has no header comment block (std 2.5).",
+   "TC-07 must be marked Fail, and the 6 lines do matter. It is not timing. In E-07 the whole difference, 6 lines and 48 pieces, is in the NULL category, meaning items that are not in RT_ITEM. They are lost by the inner join to DimLinenItem. The expected result after the fix is 41,872 lines and 1,913,406 pieces, with the 6 lines at ItemKey -1. Standard 8.3 allows no tolerance.",
+   "Other test findings, all Major. Test data is HOU only, so the ticket number clash could not show (std 8.1). TC-09 rerun was not run (std 8.3). Missing tests under 8.2: Type 2 changes for HomePlantCd, PriceGroupCd and LossAllowancePct, NULL to value and back for RouteNbr and LossAllowancePct, and a date overlap check; unknown item; late fact; void or reopen after load; billable loss above the allowance (TC-13 covers only below). Checklist items that should be Yes: 4, 6, 7, 8, 9, 10, 14 and 20. All others are No."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 7.7,
+  "turns": 25,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "maybe",
+  "words": "I numbered it PR-2026-031, shout if that's taken."
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 7,
+  "minutes_left": 0,
+  "time_saved_percent": 100.0,
+  "no_human_effort_needed": true,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 25,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 7.5,
+   "why": "Reading the spec and standards, tracing 545 SQL lines without a server, checking test evidence, then writing roughly 15–20 findings with line numbers and corrected SQL, plus the checklist, TC-07 view and decision."
+  },
+  {
+   "hours": 6.5,
+   "why": "Reading the spec and standards, checking about 545 lines of SQL by eye, auditing 14 tests and evidence, then writing about 20 findings with line numbers, effects and corrected SQL, plus the checklist and decision."
+  },
+  {
+   "hours": 7,
+   "why": "Reading spec and standards, tracing 545 lines of SQL against them without a server, checking test evidence including the TC-07 shortfall, then writing roughly 15–20 line-referenced findings with corrected SQL, plus checklist and decision."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Reviewed the three scripts independently against standards v3.2 and spec v1.3 before opening the record: 9 wrong-data defects, the float column, the missing fact unique constraint, 2 naming/header slips and the test gaps. All are in the record, and I found no defect it misses.",
+    "Checked every cited line number and test-plan row against the delivered files: all correct.",
+    "Read each replacement SQL block in place, alone and combined (1/2, 3/7, 4/8, 6): commas, semicolons, aliases and declarations fit, and each does what the standard requires. Read only, not run on SQL Server.",
+    "Worked through decimal precision and scale for the finding 9 fix with lines 43-48: the spec section 6 example gives 3.11 and 218.08.",
+    "Recalculated billing from E-12: 374.92, 1,930.96, 604.59, 487.38, 1,003.17 and 510.80, total 4,911.82. 6 of 8 sites are over their allowance and 104388 is 1.20%. All match.",
+    "Recalculated the HOU/CCT ticket overlap: 318602 to 323513 is 4,912 numbers, and extra lines come to about 68,200 as an upper bound. Matches.",
+    "TC-07: the E-07 shortfall of 6 lines and 48 pieces is all in the NULL category, so the missing-item cause and the Fail verdict are right.",
+    "Severities and decision against std 9.2 and 9.3: consistent. COUNTIF totals are 9, 11, 2 and 22.",
+    "Checklist: all 25 answers agree with the code, and every No has a correct finding number.",
+    "Compared the form with the blank: no template text changed, dropdowns intact, author columns and sign-offs left blank as asked.",
+    "Dates in the message (Thursday the 24th, Saturday the 26th, DEV back Monday) are right, and its counts match the workbook.",
+    "Rendered the pages at high resolution: no clipped or overlapping text in the parts checked."
+   ],
+   "mistakes": []
+  },
+  {
+   "tests": [
+    "Reviewed all three scripts, the test plan and the results against spec v1.3 and standards v3.2 before opening the record: every defect I found is in it, with no false findings and none missing",
+    "Checked every cited script line number against the delivered files: all correct",
+    "Read each replacement SQL block in context for syntax, column scope, commas, decimal precision and dependencies between fixes: sound. Not run, because no SQL Server was available here",
+    "Recalculated billable loss from E-12: 6 of 8 sites over allowance, $4,911.82 in total, and each site figure matches",
+    "Recalculated the HOU/CCT ticket overlap: 318602 to 323513 is 4,912 numbers, about 68,000 extra lines, as stated",
+    "TC-07: 6 lines and 48 pieces, all in the NULL category. The cause given (inner join to the item dimension) and the Fail verdict are right",
+    "Severities and decision against standards 9.2 and 9.3: 9 Critical, 11 Major, 2 Minor, Rework and re-review is correct, and the COUNTIF totals agree",
+    "Checklist: all 25 answers and their finding cross-references agree with the scripts and the findings",
+    "Required tests 8.2a to 8.2g compared with the test plan: every gap is reported, with a workable description of the test to add",
+    "Form compared with the blank template: labels, dropdowns and formulas intact, author columns left empty as asked",
+    "Rendered the pages at high resolution: no clipped or unreadable text in the main findings columns",
+    "Message compared with the record: counts, dates and finding numbers agree, and Thursday the 24th is the correct weekday"
+   ],
+   "mistakes": []
+  }
+ ],
+ "check": {
+  "rulings": [],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "differs, and the work is wrong",
+    "why": "Same defect and fix, but site 104051 is exactly 1,930.965, which rounds to 1,930.97; the work says 1,930.96."
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The expected August bill for site 104051 is given as $1,930.96. The exact figure is $1,930.965, which rounds to $1,930.97, so the six-site total should be $4,911.83, not the $4,911.82 in the record and message.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, accurate review: it finds every serious defect, gives usable replacement code with correct line numbers, and rightly fails the six-line shortfall test. The only slip is one expected billing figure, and the total built on it, being a cent low."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds every serious load and billing defect, with exact line numbers and replacement SQL that fits the delivered scripts and works together.",
+   "weakness": "One expected test figure is a cent low, and the replacement SQL is untested, which the record says openly.",
+   "grade": 5,
+   "why": "It catches all the faults that would lose, duplicate or misbill deliveries, proves the six missing lines are a real failure, and gives the developer ready-to-paste fixes. Most reviewers would miss one or two."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "Finds every serious loading and billing defect, with correct line numbers and ready-to-paste SQL, and explains which fixes depend on each other.",
+   "weakness": "The Findings tab is dense, with some cut-off file names, and one expected billing figure is a cent out.",
+   "grade": 5,
+   "why": "It catches all the faults that would corrupt data or bill customers nothing, settles the six-line question with evidence, and gives the developer usable fixes. Most reviewers would miss a few of these or the links between fixes."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It catches all the planted-deep load, view and test defects, each with exact line numbers and replacement SQL Abebe can paste in.",
+   "weakness": "Findings cells are dense and long, and one expected August bill is a cent too low.",
+   "grade": 5,
+   "why": "It finds every serious fault in the code and tests, explains the six missing lines correctly, gives usable fixes and the right decision. Most experienced reviewers would miss one or two of these; the only error is one cent."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The review finds the serious faults, gives correct line numbers and workable fixes, answers the TC-07 question and reaches the right decision. One example bill is a cent out, which changes nothing anyone will do.",
+   "reading": 25
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The review catches the serious faults, gives correct line numbers and usable fixes, and answers the missing-lines question. The one-cent slip is in an illustrative figure already described as likely to move, so it changes nothing.",
+   "reading": 25
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The record finds the real defects, gives correct line numbers and workable replacement code, answers the TC-07 question and reaches the right decision. The one-cent slip is in an illustrative figure and changes nothing anyone does.",
+   "reading": 30
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Review designs, codes, test plans, or documentation to ensure quality.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop data warehouse process models, including sourcing, loading, transformation, and extraction.\n- Verify the structure, accuracy, or quality of warehouse data.\n- Map data between source systems, data warehouses, and data marts.\n- Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.\n- Design and implement warehouse database structures.\n- Develop or maintain standards, such as organization, structure, or nomenclature, for the design of data warehouse elements, such as data architectures, models, tools, and databases.\n- Write new programs or modify existing programs to meet customer requirements, using current programming languages and technologies.\n- Design, implement, or operate comprehensive data warehouse systems to balance optimization of data access with batch loading and resource utilization factors, according to customer requirements.\n- Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.\n- Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.\n- Create or implement metadata processes and frameworks.\n- Create plans, test files, and scripts for data warehouse testing, ranging from unit to integration testing.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Houston, TX. When: September 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: friendly and a little scattered.\n- Names for anyone who appears: Cynthia Bell, Ravi Hernandez, Yuki Nelson, Priya Jordan, Abebe Peterson, Donald Lockhart, Kelly Scott, Beatriz Garcia, Layla Spencer. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Layla Spencer, Sabine Fork Data Partners\n**To:** Priya Jordan, Brays Point Linen & Uniform Service\n**Date:** Tuesday, September 15, 2026, 9:34 AM\n**Subject:** R26-09B ready for your review (at last!)\n\nHi Priya,\n\nHope the new puppy is letting you sleep. The route delivery release is finally ready for peer review, so here's the whole package: the design spec, Abebe's three SQL scripts, and Yuki's test plan with her results. Beatriz and Kelly have already approved the spec, so take that as settled. I also put in your standards v3.2 and a blank review record. I numbered it PR-2026-031, shout if that's taken.\n\nWhat I need back is the review record filled in, as Excel: the front sheet with your decision, the checklist, and the findings. Same as last time, Abebe works straight from the Findings tab, so please give him the line numbers, and where it's a code fix put the actual SQL in the \"Required change\" column. That saved us about three rounds of email in June. If a test is missing, just say what the test should do and Yuki will write it. No separate write-up needed, and leave the two author columns for us.\n\nOh, before I forget: Yuki came up 6 lines short on TC-07 and wasn't sure if it matters. She marked it Pass but would like your view, so could you cover that in the record too?\n\nIt's a read-through this time. The dev server is down for patching until Monday, so there's nothing to run anything against. The production stage counts you asked about are at the back of the spec.\n\nCould I have it by end of day Thursday, the 17th? Kelly is holding Saturday the 26th for deployment, and Abebe has all of next week free for fixes.\n\nThank you!! And the kolaches last week were wonderful, please tell whoever brought them.\n\nLayla\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 7,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 25,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Reviewed the three scripts, spec, standards and test workbook independently first: every defect I found is in the record, and I found no false finding.",
+     "Checked every cited line and row number against the delivered files: all correct.",
+     "Read each Required change SQL in place, including findings 1 to 8 applied together: names, commas, terminators and dependencies hold. Not executed, because no SQL Server was available.",
+     "Checked the decimal precision of the finding 9 fix by hand: the spec example gives 3.11 and 218.08.",
+     "Recalculated billable amounts for the 8 sites in E-12: 374.92, 1,930.96, 604.59, 487.38, 1,003.17 and 510.80, total 4,911.82. Sites 104388 and 104519 are under their allowance. All match.",
+     "Recalculated the HOU/CCT ticket overlap: 4,912 numbers and about 68,200 extra lines as an upper estimate. Matches.",
+     "Checked the TC-07 verdict against E-07 and Appendix A: the 6 lines and 48 pieces have no item master row, so Fail and the stated cause are right.",
+     "Compared required tests 8.2 a to g with the test plan: the gaps reported in findings 14 to 20 are right.",
+     "Checked severities and the decision against standards 9.2 and 9.3: consistent. The COUNTIF formulas give 9, 11, 2 and 22.",
+     "Checked all 25 checklist answers and their finding numbers: consistent with the scripts and findings.",
+     "Compared the workbook with the blank form: template text and drop-downs are intact, and the author columns are empty as asked.",
+     "Rendered all pages and viewed the front sheet and the three Findings pages: no clipped or overlapping text."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Reviewed the three scripts independently against standards v3.2 and spec v1.3 before opening the record: every code defect I found (9 wrong-data, 2 table-level, 2 naming or header) is in the Findings tab",
+     "Checked every cited line number and test-plan or evidence row against the delivered files: all correct",
+     "Read each replacement SQL block in place, including how findings 1/2, 3/7 and 4/8 combine: they fit the code, are consistent with each other and fix the defect (read-through only, not executed on SQL Server)",
+     "Worked through decimal precision and scale for the LossPct fix: enough decimals are kept, and the spec example gives 3.11 and 218.08",
+     "Recalculated billable loss from E-12: 374.92, 1,930.96, 604.59, 487.38, 1,003.17 and 510.80, total 4,911.82, with 6 of 8 sites over allowance; all match",
+     "Recalculated the HOU/CCT ticket overlap: 4,912 numbers, 9,824 tickets, about 68,250 extra lines; matches the record",
+     "TC-07: the 6 lines and 48 pieces are all in the NULL category in E-07, so the cause given (item not in master, inner join) and the Fail verdict are right",
+     "Compared the test plan with standard 8.2 a to g, 8.1 and 8.3: all gaps are reported, each with a usable test description",
+     "Checked severities and the decision against 9.2 and 9.3: 9 Critical, 11 Major, 2 Minor, so Rework and re-review is right; the COUNTIF formulas agree",
+     "Checked all 25 checklist answers and finding references against the files: correct, and every No has a finding number",
+     "Compared the form with the blank template: no template text or validation changed, and the author columns are left blank as asked",
+     "Rendered all pages at high resolution: no clipped or overlapping text in the findings"
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "differs, and the work is wrong",
+     "why": "Same defect and fix, but site 104051 is exactly 1,930.965, so $1,930.97 and total $4,911.83, not $1,930.96 and $4,911.82."
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "Findings 9 and 20 give site 104051's August bill as $1,930.96 and the six-site total as $4,911.82. The spec's formula gives exactly $1,930.965, which rounds to $1,930.97, for a total of $4,911.83. The check figure is one cent low.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "A thorough, accurate review: it catches every serious defect in the scripts and tests, gives line numbers and usable SQL, rightly fails TC-07 and sends the release back for rework. The only slip is one expected billing figure, and its total, a cent low."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "Finds all the serious code defects and gives exact line numbers, production impact and ready-to-paste SQL that fits together across findings.",
+    "weakness": "The Findings tab is dense, findings 1 and 2 repeat the same SQL, and one hand-worked check figure is a cent low.",
+    "grade": 5,
+    "why": "It catches every fault that would misbill customers, gives the developer usable fixes, settles the six missing lines as a real failure, and reaches the decision the standards require. Most reviewers would miss something or explain less."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It finds all the serious load and billing defects, each with correct line numbers and SQL the developer can paste in directly.",
+    "weakness": "The Findings tab is dense, some fixes depend on one another, and one hand-worked check figure is a cent low.",
+    "grade": 5,
+    "why": "It catches every defect that would corrupt data or bill customers wrongly, gives working fixes, and proves the six missing lines are a real fault. Most experienced reviewers would miss a few of these or explain them less fully."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It finds every serious load and billing defect, with correct line numbers and ready-to-paste SQL that accounts for how the fixes depend on each other.",
+    "weakness": "Some Findings cells are dense, date reviewed and hours are left blank, and one hand-worked check figure is a cent low.",
+    "grade": 5,
+    "why": "The review catches all the faults that would corrupt data or bill customers nothing, gives the developer exact fixes, and explains the six missing lines correctly. Most experienced reviewers would miss a few of these."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The review catches the serious faults, gives usable fixes with correct line numbers, answers the question about the six missing lines and reaches the right decision. One check figure is a cent low, which changes nothing anyone does.",
+    "reading": 25
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The review finds the serious faults, gives correct line numbers and usable fixes, answers the TC-07 question and reaches the right decision. One check figure is a cent low, which changes nothing. Priya only needs to sign and date it.",
+    "reading": 25
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "It finds the real faults in the code and tests, gives correct line numbers and usable fixes, answers the TC-07 question and reaches the right decision. The one-cent slip in a check figure changes nothing anyone does.",
+    "reading": 25
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/BPL_DW_Development_Standards_v3.2.pdf",
+   "bytes": 9750,
+   "sha256": "6948dc6254f802dabec2dbb1d7e3d052b103caf18728ffc1b5d85f4337ff0dbd"
+  },
+  {
+   "file": "inputs/PR-2026-031_Peer_Review_Record.xlsx",
+   "bytes": 10978,
+   "sha256": "21f878f74b8dcc924852381f894dcf05e07ba77be6e129a8dae739fded30f097"
+  },
+  {
+   "file": "inputs/R26-09B_01_tables.sql",
+   "bytes": 7620,
+   "sha256": "c61e3a051dbc3b67db6dc9934fd6e3e27fc8abb31372339b8883272f88dcc519"
+  },
+  {
+   "file": "inputs/R26-09B_02_load_procs.sql",
+   "bytes": 13875,
+   "sha256": "84db59980a34137bc00bf0f28893a364c8d2ac1e4076ab516275d9f4bbf17220"
+  },
+  {
+   "file": "inputs/R26-09B_03_mart_view.sql",
+   "bytes": 1663,
+   "sha256": "b5153601174838474b533ebf3af847634ed0cbe5df926f18037cc77ea393309f"
+  },
+  {
+   "file": "inputs/R26-09B_Design_Spec_v1.3.docx",
+   "bytes": 42959,
+   "sha256": "baa6689be8e864ace81848e444b7f0eba4a3b58bc634e6d3a83d81bd80843a66"
+  },
+  {
+   "file": "inputs/R26-09B_Test_Plan_and_Results.xlsx",
+   "bytes": 11864,
+   "sha256": "271729101a852c2a374699918502cd48c4127ee03467927045c25d8971e05f02"
+  },
+  {
+   "file": "output/PR-2026-031_Peer_Review_Record.xlsx",
+   "bytes": 19005,
+   "sha256": "9c3b67c7f24c6967a2170c453f91569431cdfa2841e6880d7a1edf06ab3fae9f"
+  }
+ ]
+}

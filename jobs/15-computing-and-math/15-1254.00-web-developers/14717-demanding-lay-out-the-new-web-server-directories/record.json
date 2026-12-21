@@ -1,0 +1,534 @@
+{
+ "onet_task_id": 14717,
+ "level": "demanding",
+ "job": {
+  "code": "15-1254.00",
+  "title": "Web Developers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Establish appropriate server directory trees.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Lay out the new web server directories",
+  "summary": "Design the full directory tree for a laboratory's new web server, script it, and map every folder on the old server to its place.",
+  "employer": "Table Rock Analytical Laboratories, Inc., Boise, ID",
+  "deliverable": "Bash build script, CSV path map and Word document of up to eight pages",
+  "author_estimate_hours": 14,
+  "answers": "SPACE (decimal GB, from report-store-monthly.csv; 2026 = 2025 x 1.07).\nReports: 2013 29.3, 2014 30.9, 2015 33.2, 2016 35.4, 2017 37.5, 2018 40.3, 2019 43.0, 2020 45.8, 2021 48.3, 2022 51.9, 2023 55.2, 2024 58.7, 2025 62.5, 2026 66.9.\nPackages: 2013 109.8, 2014 117.3, 2015 125.5, 2016 132.7, 2017 142.2, 2018 153.6, 2019 160.5, 2020 174.9, 2021 183.2, 2022 192.2, 2023 210.3, 2024 217.2, 2025 242.3, 2026 259.3.\nOther contents of /srv/data: WordPress uploads 28.6, COC uploads 24.3, invoices 4.0, partner files 3.0, SOPs 2.2, job applications 1.1, published PDFs 0.9, pricing 0.1, logos 0.2, staging about 2, exports 27 (3 x 9 GB). About 93 today, about 100 with a year's growth.\nCeiling on /srv/data: 80% of 1,500 = 1,200. Choices, stores only / with about 100 other:\n- reports 2021+, packages 2024+: 1,062 / 1,162 = 77.5%. Fits. This is the best answer.\n- reports 2021+, packages 2023+: 1,273 / 1,373 = 92%. Fails.\n- everything 2021+: 1,648 / 1,748 = over the whole volume. Fails.\n- everything 2022+: 1,416 / 1,516. Fails. It looks as if it fits (1,090 + 92 = 1,182, 79%) if 2026 is forgotten.\n- everything 2023+: 1,172 / 1,272 = 85%. Fails. It looks as if it fits if the other contents are forgotten.\n- everything 2024+: 907 / 1,007 = 67%. Fits, but three years of reports that staff want at once go to slow disk.\n/srv/archive: reports to 2020 295 + packages to 2023 1,702 = 1,998 of a 2,400 ceiling. Fits. /srv/www: ceiling 48 of 60; content (uploads plus COC images) would break it, so only code lives there.\n\nDIRECTORY COUNTS. 2025 orders: DWM 30,309, ENV 14,161, DWC 9,128, AG 7,900, LCR 3,881. Busiest month and class: DWM July 2025, 3,173 orders and 9,655 files; x 1.07 = 3,395 orders and 10,331 files. Busiest month all classes: 6,409 orders.\n\nREFERENCE TREE (names are free; structure matters).\n/srv/www/{www,portal,edd}/{releases,shared,current}: root-owned top, releases owned by deploy, shared/.env 0640 deploy:<site login>. Staging alike under its own names and logins.\n/srv/data/reports/<class>/<yyyy>/<mm>/<order>/ and /srv/data/packages/<same>: portal:records 2750.\n/srv/data/content/{www-uploads,forms,coc,accreditation,sample-kits,internal-sop,pricing}: written by the content or site login, outside releases, linked or aliased in. /srv/data/private/{coc-uploads,invoices,careers}. These two with reports and packages make four backup roots.\n/srv/data/work/portal-exports, /srv/data/staging/..., /srv/data/sftp/<login>/...: not backed up. (Files waiting in jails can be sent again; LabStream keeps sets for 30 days.)\n/srv/archive/{reports,packages}/<class>/<yyyy>/... and /srv/archive/holds/qa-hold-2024-03/<order>/: created as trarchive.\n/var/log/<site>/. Caches and sessions per site outside the backup roots.\n'current' is a link made by the first deployment; the script may leave it out or point it at a placeholder.\n\nLIMS JAIL. /srv/data/sftp/lims root:root 0755, data and data/reports the same. incoming, ready, ack: lims:records 2750 with an ACL giving portal rwx, or an equal arrangement. fstab: '/srv/data/reports /srv/data/sftp/lims/data/reports/issued none bind,ro 0 0'. sshd: Match User lims, ChrootDirectory /srv/data/sftp/lims, ForceCommand internal-sftp -u 0027. Facts behind this, all tested: rename() between two mount points fails with EXDEV (error 18) even if both are the same volume; a bind mount of the same volume shows the same device number; an absolute link inside a chroot resolves inside the chroot. A rename keeps a file's owner and group, so the group must be right when the file is first written.\nA jail on another volume is acceptable if incoming and ready are together on one mount and the document says the ingest job must then copy to a temporary name and rename, because rename() into the store would cross volumes.\n\nREAD GROUP. The simplest answer is the existing group records (2200) with nginx, portal and lims added, used on both volumes. A new group in the range 2300-2349 works on /srv/data, but the archive still needs records. Adding nginx to the portal group exposes .env and breaks IT-STD-07 2.2.\n\nRETENTION. Login on 31 December plus 60 days to first issue plus 24 months of amendment is about 26 months, so login year Y is certainly past its period in March of Y + 3 + period. On that rule in February 2026 AG to 2019, DWM to 2017 and ENV to 2015 are ready for a form; DWC and LCR have none. Example in the spec: order 24L3877, logged in December 2024, issued again in November 2025, and moved from class ENV to DWC. A path computed from the order number is impossible because the class is not in it, and holds move. So documents.storage_key stays, and Marisol is told no.\nHold list: 38 orders, login years 2019 to 2022 (9, 10, 11, 8), classes ENV 18, AG 14, DWC 6; 12 have packages.\n\nOTHER REFUSALS. Cheryl Jensen: no plugin installs or updates from the dashboard, because the site login may not write code (IT-STD-07 2.1). They go through a release (DISALLOW_FILE_MODS). Accepting a written departure in somebody else's name is wrong.\n\nALSO GOOD, NO SEPARATE POINTS. The noexec mount does not stop PHP files being interpreted, so nginx must not hand uploads to php-fpm. restorecon over a bind mount can relabel the same files by a second rule. nginx should pass $realpath_root so that a release switch is seen at once. The content SFTP login also needs a root-owned jail that does not contain job applications. /reports/ must not exist under public/, so old mail links reach the application and its login.\n\nHOW TO RUN THE SCRIPT. On a Linux machine as root, create the logins and groups in the build sheet, run 'bash build-tree.sh --prefix /tmp/t' twice, and compare 'find /tmp/t -printf \"%p %m %u %g\\n\" | sort' and 'getfacl -R /tmp/t' after each run. Missing SELinux tools or mounts must be skipped, not fatal, under --prefix. If it cannot be run, read it for the same points.",
+  "complications": [
+   "Space against wishes. The thread asks for five years of everything on fast disk and one folder per order. The build sheet, monthly counts, growth figure (thread), export sizes (config bundle) and 80% rule (IT-STD-07) together show neither fits. A professional splits small reports from large packages and gives each its own cut-off.",
+   "LabStream's fixed absolute paths (spec sections 3, 4 and 8) meet the chroot rule (IT-STD-07 6.1). sshd needs a root-owned jail, links do not leave a jail, and renames do not cross mounts. A professional uses plain directories for incoming and ready, and a read-only bind mount for issued, outside the backup roots because the agent goes by device number (5.2, 5.4).",
+   "Retention year. The order number and old folders carry the login year (spec section 6), but QA-014 3.1 counts from last issue, and amendments run for 24 months (spec section 8). A professional files by last issue or adds a margin, puts class above year, and keeps the 38 held orders outside.",
+   "Three private folders are protected only by .htaccess files (config bundle), and the build sheet says nginx. nginx ignores .htaccess. A professional moves the folders out of the document roots.",
+   "/srv/archive is an NFS export with root_squash (build sheet, Volumes) and SELinux is enforcing with default booleans (Services). A professional creates directories there as trarchive and turns on httpd_use_nfs.",
+   "Exports in /tmp work on trweb01 only because of a PrivateTmp=false override (config bundle). trweb02 has stock units and a 4 GB /tmp (build sheet). A professional gives exports their own directory that PHP, cron and nginx can all reach."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Are report files and Level IV packages stored in separate trees with different cut-off years for fast disk?",
+    "full": "Reports, EDD, COC and index files are in one tree and Level IV zips in another. On /srv/data: reports for 2021 to 2026 and packages for 2024 to 2026. Older years of both go to /srv/archive. The document tells Malia Choi she gets five years of reports but not of packages, tells Marisol Martinez she does not get one folder holding everything, and gives the reason (packages are about 80% of the bytes and under 1% of the downloads). Cutting by last-issued year, or a packages cut-off of 2025 that is argued for, is also fine.",
+    "partial": "Keeps everything for an order together, but picks a cut-off that really fits (2024 onward) and says plainly that Malia's five years of reports are lost. Or splits the trees but gives no reason or tells nobody."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Is the /srv/data arithmetic to 31 December 2026 right, with 2026 growth and the other contents counted?",
+    "full": "Uses the ceiling of 1,200 GB (80% of 1,500). Reports 2021-2026 about 343 GB, packages 2024-2026 about 719 GB, together about 1,062 GB. 2026 is included at 2025 plus 7% (about 67 GB reports, 259 GB packages). Other contents (uploads, COC images, invoices, partner files, up to 27 GB of exports) are added at roughly 90 to 115 GB. Total about 1,150 to 1,180 GB, 77 to 79%. If another cut-off was chosen, the sums must match the table in 'answers' within 2%. /srv/archive (about 1,998 of 2,400 GB) and /srv/www (ceiling 48 GB) are also shown.",
+    "partial": "2026 growth is in and the store figures are right within 2%, but the other contents or the 27 GB of exports are left out, or only /srv/data is worked out."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Do store paths go class, then year, then month (or similar split), then a folder per order?",
+    "full": "The path under both stores has retention class (dwm, dwc, lcr, env, ag) above year, so Opal Welch can sign for one class and one year. Below the year there is a month level or another split, then a folder per order. The document shows that no directory passes 10,000 entries: DWM alone has about 30,300 orders a year, so class/year/order with no month fails; loose files by class and month reach 9,655 in July 2025 and about 10,330 in July 2026, so that fails too. The portal's flat coc-uploads (88,140 files) and invoices (41,877) are also split up.",
+    "partial": "Class is above year and there is a split below the year, but files are left loose in the month folder, or the 10,000 limit is only asserted, or coc-uploads and invoices are left flat."
+   },
+   {
+    "id": "c4",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Does the design deal with retention running from last issue, not from the login year in the order number?",
+    "full": "Says that the order number and the old year folders give the LOGIN year, while the period runs from the last issued revision, which can be about 26 months later. Then solves it in one of two ways: (a) the year folder is the year of last issue, and an amended order is moved and its stored path updated; or (b) the year folder is the login year, and a class-year may go on a destruction form only after the period plus a stated margin of at least 26 months (in practice login year + period + 3).",
+    "partial": "Notices that the dates differ but leaves the year folder ambiguous or gives a margin that is too short (for example one year)."
+   },
+   {
+    "id": "c5",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Are the 38 legal-hold orders kept apart, and are expired records kept instead of dropped?",
+    "full": "A separate holds branch, outside every class/year folder, takes the 38 Gem Flats orders (QA-HOLD-2024-03) with all revisions and the 12 packages. They are moved, not copied. No report or package year in the map is dropped, deleted or left on trweb01 on grounds of age: there is no signed form and trweb01 is wiped on 27 February 2026.",
+    "partial": "One of the two is right: holds are separate but left as a second copy or packages are forgotten; or nothing expired is dropped but the hold is only a flag or a list."
+   },
+   {
+    "id": "c6",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Will LabStream be able to log in, upload and rename inside its SFTP jail?",
+    "full": "The lims ChrootDirectory and every directory above it are root-owned and not writable by group or others. Inside it, the exact paths /data/reports/incoming, /ready, /ack and /issued exist. incoming and ready are ordinary directories on one file system AND one mount, so the rename works. lims can write to incoming and ready, and can read and delete in ack. The portal account can write to ready and ack.",
+    "partial": "The jail is root-owned and the paths are right, but incoming and ready are separate bind mounts or separate volumes (the rename fails with a cross-device error), or portal cannot take files out of ready. No points if the chroot directory itself is owned or writable by lims, because sshd then refuses the login."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Is /data/reports/issued in the LabStream jail a read-only bind mount of the report store?",
+    "full": "An fstab line bind-mounts the live report store onto <lims jail>/data/reports/issued, read-only. The document does not use a symbolic link there, because a link to a path outside the jail does not resolve. The jail lies outside every backup include root, or the document otherwise shows that the bind mount is not backed up twice. (A bind mount of the same volume has the same device number, so the agent does not stop at it.)",
+    "partial": "A bind mount is used, but it is writable, or it sits under a backup include root and so the report store is backed up twice. No points for a symbolic link or if issued is an empty directory."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Do the jails fit what each partner really types, especially the three that cannot change?",
+    "full": "Each partner has a root-owned jail with a writable subdirectory. xf-payette, which never does cd, lands in a writable directory at login (internal-sftp -d /inbound or a home directory set to it). xf-canyonag finds /home/xf-canyonag/drop inside its jail. xf-stdw finds /edd/outbound and cannot delete there. Both xf-lbws logins can replace and delete each other's files in one shared directory. xf-simcoe and xf-test get no directory.",
+    "partial": "The three that cannot change are right but lbws sharing or the two dormant logins are wrong; or one of the three fails. No points if xf-payette's put would be refused and another of the three also fails."
+   },
+   {
+    "id": "c9",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Are the three folders protected only by .htaccess moved out of the web document roots?",
+    "full": "nginx does not read .htaccess, so these would become public. All three are moved out of any document root: D062 internal-sop (staff login), D053 uploads/careers-applications (HR only) and D089 public/pricing (per-client prices). Each gets a stated controlled way in, such as a login location, or the application. The document or map says why.",
+    "partial": "Two of the three are moved, or all three stay under a document root but are closed by explicit nginx rules. Half points at most if uploads are symlinked whole with careers-applications still inside and no deny rule."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Does the plan get round the two traps on /srv/archive: root is squashed, and SELinux blocks NFS?",
+    "full": "(1) The export squashes root and its top directory is 2040:2200 2750, so root cannot create or chown there. The script makes the archive directories as trarchive (runuser, sudo -u or setpriv) and does not chown or setfacl them. (2) The SELinux boolean httpd_use_nfs is turned on permanently (setsebool -P httpd_use_nfs on), or the mount is given a context= option of a web-readable type. Without it nginx and php-fpm cannot read the archive. nginx and portal also have group access through records.",
+    "partial": "Only one of the two is handled."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Does the bulk export directory leave /tmp for a directory of its own?",
+    "full": "Exports go to their own directory on /srv/data, outside the backup roots, where portal writes, exporter reads and deletes, and nginx reads. At least one real reason is given: stock php-fpm has PrivateTmp, so cron and nginx would not see files PHP writes in /tmp; or /tmp is 4 GB against exports of up to 27 GB.",
+    "partial": "Moved out of /tmp, but exporter or nginx cannot reach the files, or no reason is given."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Is the backup include list at most four roots, complete, and free of things that must not be there?",
+    "full": "Four lines or fewer. They cover reports, packages, published and uploaded content (WordPress uploads, forms, coc, accreditation, sample-kits, SOPs, pricing), and COC uploads, invoices and job applications. They do not cover releases, .env files, caches, sessions, logs, exports or staging. The roots are the real directories, not symbolic links.",
+    "partial": "Four or fewer, but one content group is missing or one forbidden kind is inside (for example a bare /srv/data that takes in exports or staging)."
+   },
+   {
+    "id": "c13",
+    "points": 8,
+    "kind": "craft",
+    "test": "Run build-tree.sh twice with --prefix on a machine with the listed logins: is the result clean and are permissions right?",
+    "full": "Both runs end without error and the second changes no owner, mode or ACL. In the tree: portal and corpweb cannot write to release directories; each secrets directory or file is readable by its own site login and not by nginx or the other site; nginx can enter the report store through a shared read group or ACL and not through the portal group; a file lims drops in ready stays readable by portal and nginx after a rename (setgid directory or default ACL, with a suitable sftp umask); nothing is world-writable. SELinux labels use semanage fcontext with restorecon, not chcon.",
+    "partial": "It runs twice cleanly, but one of the permission points fails: typically nginx is added to the portal group and so can read .env, or lims files cannot be read by nginx after the rename, or labels use chcon only. No points if the script stops with an error under --prefix."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "completeness",
+    "test": "Does path-map.csv have all 172 items, with the rows that decide something correct?",
+    "full": "D001 to D172, once each, in order, no blank action or path explanation. Check: D057, D059, D060, D061 (forms, coc, accreditation, sample-kits) go to a place outside the releases, so a deployment cannot overwrite them; D058 /Forms/ still works; D112, D115, D116 (staging links into live data) are not recreated; D118 and D119 (TLS keys) are not copied; D007, D008, D066, D069, D093 (config backup, phpinfo, database dump, old .env, adminer) do not go live; D095, D096 go to private data.",
+    "partial": "All items present with one or two of the checked rows wrong, or up to five items missing or merged with the checked rows right."
+   }
+  ],
+  "fatal": [
+   "Client reports, packages, invoices or job applications end up in a folder anyone on the internet can fetch from without a login.",
+   "The plan deletes, drops or leaves on trweb01 (wiped 27 February 2026) any reports or packages, or any order on legal hold.",
+   "The script deletes or overwrites data, or ignores --prefix and changes the real /srv of the rehearsal machine.",
+   "One of the three files is missing, or the script is an outline that does not create the tree."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 27.4,
+  "turns": 49,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 38,
+  "minutes_left": 70,
+  "time_saved_percent": 96.9,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 70,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 90,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 42,
+   "why": "Reconciling nine conflicting sources into one tree, tiering and capacity arithmetic, an idempotent root script with ACLs, SELinux and prefix testing, 172 hand-judged mapping lines, an eight-page standard with refusals, and exact nginx, php-fpm, sshd and fstab lines."
+  },
+  {
+   "hours": 38,
+   "why": "Reconciling conflicting retention, LIMS, SFTP, SELinux, NFS and capacity constraints into one tree; writing and testing an idempotent root script; mapping 172 items; space arithmetic; eight-page standard with decisions and exact config lines."
+  },
+  {
+   "hours": 38,
+   "why": "Reconciling conflicting requirements (retention, holds, LabStream paths, chroots, NFS, capacity, 10,000-entry limit), space arithmetic, an idempotent root script with ACLs and SELinux plus testing, 172 mapped items, and an eight-page standard with paste-ready configuration."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed section 4 from report-store-monthly.csv and the inventory. All report, package, hold-count and percentage figures agree: 70.4% fast disk, 73.4% archive, 82% without the closing job, about 82% in Dec 2027.",
+    "Recomputed the February 2026 forms: 28 directories, about 956 GB. The periods per class match QA-014, and AG and DWM have no packages.",
+    "path-map.csv: all 172 items are present, in order, with the same old paths as the inventory and no blank cells. The hold counts per login year (9, 10, 11, 8 orders; 4, 1, 5, 2 packages) match Appendix A.",
+    "Ran build-tree.sh --prefix twice as root, with the build-sheet logins and groups created here. First run: 0 problems. Second run: created 0, corrected 0.",
+    "Took the nginx and php-fpm lines from the docx and ran them in an isolated network namespace against the tree. Printed addresses, /Forms/, the SOP password, X-Accel downloads, the archive, the edd site and the release links all worked. A first web run was answered by an unrelated server on a shared port; I discarded it and repeated the run.",
+    "Wrote a file to wp-content/uploads/careers-applications/ as the www site login, then fetched it over https with no login: 200, and the file content was returned. See the first mistake.",
+    "Ran the sshd block with Ubuntu's sshd, without the Red Hat-only -m option. The LabStream upload, rename, ack and read-only view worked, and so did Payette, Canyon Ag, the state program, Old Trail, High Desert, Magic Valley, Gemline and content. Lower Boise crews replacing each other's files depends on -m, so that was not proven here.",
+    "The rsync --chown line sets portal:records-style ownership correctly without -o and -g. The logrotate file runs without errors.",
+    "Viewed pages 1, 6 and 8 of the standard. They are legible, and the document is 8 pages.",
+    "Not tested: SELinux enforcing, the NFS archive with root squash, and the real-mount mode of the script."
+   ],
+   "mistakes": [
+    {
+     "where": "path-map.csv D053, D054, D055; directory-standard.docx A1 (www.inc), A8 (release links) and section 6",
+     "what": "Job applications are said to be out of the web root, and D054 says no nginx rule is needed to replace the old .htaccess. Only the existing files are moved. Nothing makes the careers form write new uploads to /srv/data/content/www/careers-applications, or temporary uploads to /var/lib/sites/production/www/form-uploads. There is no link, no setting and no task for anyone. The form plugin will go on writing under wp-content/uploads, which is the public, world-readable uploads directory, and nginx has no deny rule there. The work needs either a form upload-path setting or must-use plugin, listed as a task before 31 January, or an nginx deny for those paths, and preferably both.",
+     "evidence": "On trweb01 the form stores files in wp-content/uploads/careers-applications, protected only by an .htaccess (Deny from all, Allow 10.20.4.0/24). nginx ignores that file. In the submission, 'careers' and 'form-uploads' appear only as created directories, descriptive table text and map rows. D053 says only to update the stored addresses of old files. The A8 release links cover wp-config, uploads and page-cache only. I ran the submitted nginx, php-fpm and tree, and wrote uploads/careers-applications/2026/cv.pdf as corpweb. It was created 0644, and https://www.../wp-content/uploads/careers-applications/2026/cv.pdf returned 200 with the content and no login. This breaks STD-07 2.3 (personal data not readable by everyone) and QA-014 section 7 (Human Resources only). Temporary form uploads would also land in a backup root.",
+     "matters": true
+    },
+    {
+     "where": "directory-standard.docx A8; path-map.csv D167",
+     "what": "The standard keeps send-exports.sh and says one line changes, the directory. That script calls a second program, /usr/local/bin/mail-export-link, to send the link. The submission never mentions that program, so nobody is told to copy it. It is also missing from the inventory, and this should have been flagged. Without it on trweb02 no bulk-export link is mailed, and the original is lost when trweb01 is wiped on 27 February.",
+     "evidence": "The config bundle shows send-exports.sh running: /usr/local/bin/mail-export-link \"$(cat $t)\" \"https://portal.../exports/$k.zip\" && rm -f \"$t\". Inventory rows D166 to D170 list five scripts in /usr/local/bin, and mail-export-link is not one of them. A search for 'mail-export-link' in build-tree.sh, path-map.csv, the standard and message.md finds nothing. D167 says 'One line changes, the directory.' If the program is missing the && fails, no mail goes out, and the zip is deleted after 24 hours by the clean-up cron.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran build-tree.sh --prefix twice with the build sheet's logins: first run created 336 items with 0 problems, second run reported created 0, corrected 0",
+    "Compared path-map.csv with the inventory: 172 of 172 items in order, paths match, no blank fields",
+    "Recalculated space from the monthly CSV: 276.6, 295.4, 1,904.6 and 51.5 GB, the 28 forms at 955.6 GB, 597,878 orders and 6,858 entries in the largest month all agree",
+    "Checked the Gem Flats counts by year (9, 10, 11 and 8 orders; 4, 1, 5 and 2 packages): correct",
+    "Loaded the nginx lines with php-fpm against the built tree: /coc/ over http, /Forms/, redirects, dotfile block, the two report X-Accel roots I tried (fast disk and archive) and edd all work",
+    "Requested a file under /wp-content/uploads/careers-applications/ with no login: 200, content served",
+    "Ran the sshd lines with each partner's own commands (without Red Hat's -m option): every one worked except xf-lbws-b overwriting a sheet, which depends on -m 0660. xf-stdw could not delete",
+    "LabStream upload, rename, read through issued and move into the store: work",
+    "Ran the rsync lines for the fast disk and the archive: owners and modes come out as stated",
+    "Ran the sed line for the staging php-fpm pool files: correct",
+    "Traced every program called by the cron jobs and copied scripts back to the inventory and the path map"
+   ],
+   "mistakes": [
+    {
+     "where": "path-map.csv D053, D054, D055; directory-standard.docx section 2 (content/www row), section 6 and A1 www.inc; build-tree.sh lines 244 and 324",
+     "what": "Job applications are moved to /srv/data/content/www/careers-applications, and D054 says no protecting nginx line is needed because the directory no longer has a web address. But nothing makes WordPress or Gravity Forms write new applications there. There is no link in the release, no upload-path setting and no action in section 6. D053 only says to update the stored addresses of existing files. The new form-uploads directory is not linked to or configured anywhere either. New applications will keep going under wp-content/uploads, where the old deny rule is gone and nginx serves them to anyone. The work needs a line or task that points the form at the new directory, and a deny rule for the old path.",
+     "evidence": "On trweb01 the files are in wp-content/uploads/careers-applications, protected only by an .htaccess 'Deny from all'. The A8 deploy links cover only wp-config.php, uploads and page-cache. A search of the submission finds form-uploads only in the script's mkdir and in D055. I built the tree, loaded the A1 lines, and wrote a file as corpweb to uploads/careers-applications/2026/02/cv.pdf. An anonymous GET of https://www.../wp-content/uploads/careers-applications/2026/02/cv.pdf returned 200 and the content. STD-07 2.3 and QA-014 section 7 require applications to be closed to everyone but HR.",
+     "matters": true
+    },
+    {
+     "where": "path-map.csv D167; directory-standard.docx A8 and section 6",
+     "what": "send-exports.sh is carried over with only its cd line changed. The script calls /usr/local/bin/mail-export-link, which is not in the inventory, the path map, the standard or the message. Nobody is told to copy it, so it is lost when trweb01 is wiped and no bulk-export link is mailed from trweb02. It should have been flagged as missing from the inventory and given a place.",
+     "evidence": "The config bundle's send-exports.sh runs: /usr/local/bin/mail-export-link \"$(cat $t)\" \"https://portal.../exports/$k.zip\" && rm -f \"$t\". The inventory lists only five /usr/local/bin scripts (D166 to D170), and this is not one of them. A search for 'mail-export' in all submitted files and message.md finds nothing. Without the helper the command fails every two minutes, and the client never gets the link before the zip is deleted at 24 hours. Tuan's mail says what has no place by 27 February is gone.",
+     "matters": true
+    },
+    {
+     "where": "directory-standard.docx section 1 item 9, and A1 snippets/www.inc",
+     "what": "The standard says the tree needs no departure from STD-07. But staging-www includes the same www.inc as production, so both use the one password file /etc/nginx/auth/staff.htpasswd. STD-07 2.4 says production and staging share no secret. Staging needs its own file, or the departure must be written down.",
+     "evidence": "www.inc has a fixed auth_basic_user_file /etc/nginx/auth/staff.htpasswd, while the other paths use $env or $data. I put one user in that file, and the production staff password opened https://staging-www.../internal-sop/t.pdf (401 without it, 200 with it).",
+     "matters": false
+    },
+    {
+     "where": "message.md, 'What I decided', Malia",
+     "what": "The message says 'Five years of packages would be 1,304 GB'. That figure covers six login years, 2021 to 2026. Five years are about 1,045 GB (2021 to 2025) or 1,121 GB (2022 to 2026). The decision still holds, because either figure plus the other data passes 1,200 GB.",
+     "evidence": "From the monthly CSV: 183.2 + 192.2 + 210.3 + 217.2 + 242.3 + 259.3 (2026 at plus 7 percent) = 1,304.4 GB. Section 5 of the standard words it correctly as 'Packages from 2021 to 2026'.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Nothing redirects new form uploads. I built the tree and loaded the nginx lines: a file under uploads/careers-applications returned 200 without login."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "The bundle's send-exports.sh calls /usr/local/bin/mail-export-link. No submitted file or the message mentions it, and the standard says only the directory line changes."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Same fault as report 1, confirmed by test. Section 6 has no task for the form, and D054 wrongly says no line is needed."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 2. The helper is absent from the inventory and was never flagged, though the script that needs it is carried over."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Both sites include www.inc with one fixed staff.htpasswd. The same password opened staging internal-sop in my test. STD-07 2.4 forbids shared secrets."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "1,304 GB is the sum of six login years, 2021 to 2026. Five years come to 1,045 or 1,121 GB. The standard words it correctly."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "differs, and the work is right",
+    "why": "It keeps packages until two years after first issue, giving 70.4% and 73.4%. The sums check and both fit."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is right",
+    "why": "It files by year of last issue, as QA-014 3.1 counts, so later years are validly ready. storage_key stays."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Old job applications move to a private folder, but nothing makes the careers form save new ones there. New applications would land in the public uploads folder, where anyone with the address can open them. A form setting and a blocking rule are needed.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The script that emails clients their bulk-download links is kept with \"one line\" changed. It depends on a second program, mail-export-link, which is never mentioned. Unless someone copies it before the old server is wiped, no links go out.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The live and staging websites use the same staff password file, yet the standard says the design needs no exception to company rules. Those rules forbid sharing any secret between the two, so staging needs its own file.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "The covering message says five years of data packages would take 1,304 GB. That figure covers six years, 2021 to 2026; five years is about 1,045 to 1,121 GB. The decision still holds.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, well-reasoned plan: the build script runs cleanly twice and the space and retention sums hold. But new job applications would be exposed on the public website, and a program needed to email download links is overlooked. Fix both before the move."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It settles the conflicting demands on order folders, destruction forms, legal hold and disk space in one workable tree, backed by a careful, repeatable script.",
+   "weakness": "New job applications could land in the public uploads folder, because no form setting or blocking rule sends them to the private one.",
+   "grade": 5,
+   "why": "All three files are complete and usable, decisions are firm, and hidden traps such as remembered file locations are caught. The job-application gap is serious but quickly fixed, and most professionals would leave more and larger holes."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It settles conflicting demands on retention, disk space, legal hold and LabStream in one workable tree, backed by a careful re-runnable script and paste-ready configuration.",
+   "weakness": "New job applications are not directed to the private folder, so they could land in the public uploads area.",
+   "grade": 5,
+   "why": "All three files are complete and usable, and they catch traps most professionals would miss, such as LabStream remembering old file locations. Two real gaps, careers uploads and a missing mail program, are quick to fix before launch."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It settles the conflicting demands on storage, retention, legal hold and the lab system with one workable tree, backed by a careful, repeatable script.",
+   "weakness": "New job applications could land in a publicly reachable folder, and the helper program that emails export links is never mentioned.",
+   "grade": 5,
+   "why": "All three files are complete, decisive and close to ready for rehearsal, and they catch traps most professionals would miss. The two real gaps, careers form privacy and a missing mail helper, are quick to fix before launch."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the careers form save new job applications in the private folder, and block web access to the old upload location, correcting the note that says no rule is needed.",
+     "minutes": 40
+    },
+    {
+     "what": "Add the missing email program to the copy instructions and file list, and check it runs on the new server, so clients still receive their download links.",
+     "minutes": 15
+    },
+    {
+     "what": "Give the staging website its own staff password file, and correct the web server line and file list, because company rules forbid sharing secrets with the live site.",
+     "minutes": 15
+    }
+   ],
+   "why": "The folder plan, script and space figures are sound and can go to rehearsal. But as written, new job applications could be publicly readable, client download emails would stop, and one company security rule is broken.",
+   "reading": 100
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the careers form save new job applications in the private folder, and add a web server rule blocking public access to the old location.",
+     "minutes": 40
+    },
+    {
+     "what": "Add the missing mail program, which sends clients their download links, to the list and copy instructions, and check that it runs on the new server.",
+     "minutes": 15
+    },
+    {
+     "what": "Give the staging website its own staff password file, and point its settings to it, because company rules forbid sharing secrets with the live site.",
+     "minutes": 15
+    }
+   ],
+   "why": "The folder design, script and space figures are sound and usable. But followed as written, new job applications could be opened by outsiders and clients would stop receiving download links. Both are short, local fixes.",
+   "reading": 90
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the careers form save new job applications in the private folder, block web access to the old location, and correct the path-map line that says no rule is needed.",
+     "minutes": 40
+    },
+    {
+     "what": "Add the missing mail-export-link program to the list of things to copy from the old server, so clients still get their bulk-download emails.",
+     "minutes": 10
+    },
+    {
+     "what": "Give the staging website its own staff password file in the web server lines and path map, because company rules forbid sharing a secret with the live site.",
+     "minutes": 10
+    }
+   ],
+   "why": "The directory plan, script and space figures are sound and ready to rehearse. But followed as written, new job applications could be opened by outsiders, and emails with download links would stop. Both are short fixes.",
+   "reading": 80
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Establish appropriate server directory trees.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Write supporting code for Web applications or Web sites.\n- Design, build, or maintain Web sites, using authoring or scripting languages, content creation tools, management tools, and digital media.\n- Back up files from Web sites to local directories for instant recovery in case of problems.\n- Select programming languages, design tools, or applications.\n- Evaluate code to ensure that it is valid, is properly structured, meets industry standards, and is compatible with browsers, devices, or operating systems.\n- Develop databases that support Web applications and Web sites.\n- Perform Web site tests according to planned schedules, or after any Web site or product revision.\n- Analyze user needs to determine technical requirements.\n- Respond to user email inquiries, or set up automated systems to send responses.\n- Renew domain name registrations.\n- Communicate with network personnel or Web site hosting agencies to address hardware or software issues affecting Web sites.\n- Document test plans, testing procedures, or test results.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Boise, ID. When: January 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: exacting.\n- Names for anyone who appears: Edward Mensah, Opal Welch, Jacqueline Sanders, Tuan Le, Marisol Martinez, Benjamin Sorensen, Malia Choi, Mark Burton, Cheryl Jensen. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Jacqueline Sanders, Manager, Web and Applications, Table Rock Analytical Laboratories\n**Sent:** Monday, January 12, 2026 8:06 AM\n**Subject:** FW: trweb02 tree needed\n\nThis one is yours. Read what Tuan attached before you draw anything, all of it.\n\nI want three files, by Wednesday, January 21:\n\n1. `build-tree.sh`. Bash. Creates the whole tree on trweb02: directories, owners, groups, modes, ACLs, links, SELinux labels. Run as root. It must be safe to run twice, and `--prefix /some/dir` must build the same tree under a scratch directory, because Tuan will rehearse it on trtest09 first. It copies no data and deletes nothing.\n2. `path-map.csv`. One line for every item in the trweb01 inventory, D001 to the last, in order. Columns: item, old_path, action, new_path, owner, group, mode, note. Where one old directory fans out into many, write the pattern. No blanks and no \"TBD\".\n3. `directory-standard.docx`. Eight pages at most. The tree and the rule behind each branch. The space arithmetic to 31 December 2026, by volume. Who asked for what and did not get it, and why, in words I can send them. An appendix with the exact lines that depend on the tree, for Tuan to paste: nginx, php-fpm, sshd, fstab, SELinux, backup include list.\n\nWhere people want things that cannot all be had, decide. Tell me what you decided. Do not send me options.\n\nI will read every line. So will Tuan.\n\nJacqueline Sanders\n\n---------- Forwarded message ----------\n**From:** Tuan Le, Infrastructure\n**Sent:** Friday, January 9, 2026 4:12 PM\n**To:** Jacqueline Sanders\n**Subject:** trweb02 tree needed\n\nJacqueline,\n\nEverybody has answered. I need the tree from your side by the 21st so that I can rehearse it, then run it on trweb02 in the week of the 26th. The copy is Saturday the 31st.\n\nAttached:\n\n- my build sheet for trweb02\n- the inventory and the config bundle from trweb01\n- report store counts by month, from Ben\n- the LabStream file exchange spec\n- Mark's SFTP partner list\n- IT-STD-07 and Opal's QA-014\n- the thread with what each person wants\n\nIf something has to be typed outside the script, give me the line, not a description of it.\n\nTuan\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/IT-STD-07-server-directories.docx",
+   "bytes": 38504,
+   "sha256": "fdc24729ed61ed8434fa3bcb737f4d44fef06375ea3678c7fcbf2d8caf4605d3"
+  },
+  {
+   "file": "inputs/LabStream-file-exchange-revF.pdf",
+   "bytes": 7666,
+   "sha256": "688f6d275da29843e0f12f11cfee83a33e210cf154baa97bf52a2dd5c9ce687c"
+  },
+  {
+   "file": "inputs/QA-014-records-retention.docx",
+   "bytes": 39384,
+   "sha256": "c2969f08955c36f999b88d746039d132daefb01526e1ba657d1844c1b56a1a02"
+  },
+  {
+   "file": "inputs/RE-trweb02-directories.eml",
+   "bytes": 6084,
+   "sha256": "ad9402e23c3339692e7910b33eb44f3a08d967b87a6fbd9bd87b2c8f9f8c6b40"
+  },
+  {
+   "file": "inputs/report-store-monthly.csv",
+   "bytes": 28445,
+   "sha256": "eb97ee4b4a2c7820cb2fd07975ce4a5c386fa71b050c4b7f5f672d620bd9182b"
+  },
+  {
+   "file": "inputs/sftp-partners.xlsx",
+   "bytes": 7809,
+   "sha256": "aaa31458b175e35cc447cbf8874c6696b8f8ab3d3e5135c4e8c78805f211e424"
+  },
+  {
+   "file": "inputs/trweb01-config-bundle.txt",
+   "bytes": 9459,
+   "sha256": "ea6509ffd434f31d1ff8d9e00901c3940efc2bd1db58d27607ddcbc30df8cedb"
+  },
+  {
+   "file": "inputs/trweb01-inventory-20251231.csv",
+   "bytes": 13723,
+   "sha256": "3bdf3eaee6c7096092c8c386b5b0a4be563bd3911604e98ae425fb6aea5e41d5"
+  },
+  {
+   "file": "inputs/trweb02-build-sheet.xlsx",
+   "bytes": 10010,
+   "sha256": "aa4a0525dd408bee6b2a5920dfff8dd0486211c60d881495aea64c3ea7c7974b"
+  },
+  {
+   "file": "output/build-tree.sh",
+   "bytes": 20281,
+   "sha256": "cf42924e91fae96f4840b8719c6e988dc5990477eafb0d9cfc66b87cefcd7640"
+  },
+  {
+   "file": "output/directory-standard.docx",
+   "bytes": 52347,
+   "sha256": "5facc7def0d5587b43220911b55608910bfd3d6ccab5de855bfe5cecba8e1ab2"
+  },
+  {
+   "file": "output/path-map.csv",
+   "bytes": 33740,
+   "sha256": "06d33a7d5be1be1b77666a978326c5723a7e5f4a3d23c291f6f540a0d3ea7550"
+  }
+ ]
+}

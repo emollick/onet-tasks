@@ -1,0 +1,70 @@
+sheet: D-D1
+status: DEPLOYED
+release: Rostrum 4.6.1
+title: Fair warning, hammer and result, with an Exchange bid in hand (lot 211)
+brief: As it happened on June 11. Times on the left are on the office server’s clock; the console’s own figures (1.402 s fast, see R214-2) are in parentheses. The bid arrived 0.7 s before the hammer and was refused as too late.
+sidew: 236
+life: BID | Exchange bidder | 90-1187 | person | .95
+life: EX | Northway Exchange | | ext | 1
+life: GW | gateway-2 | through the edge | proc | .9
+life: ENG | engine | one bid at a time | proc | 1.05
+life: PG | postgres | the permanent record | db | 1.15
+life: CON | console | on the podium computer | proc | 1.15
+life: CLK | Clerk | | person | .8
+life: AUC | Auctioneer | | person | .8
+life: BRD | SOLD board | | proc | .7
+life: REL | relay | | proc | .8
+--- body
+note: PG | Lot 211 is open at $2,250. Leader: paddle 142 [[w=160]]
+AUC ->> CLK: gives fair warning
+CLK -> CON: FAIR WARNING
+CON ->> REL: fair warning. The relay skips it: the Exchange is not told, and its bidders may go on bidding [[t=14:04:06.238 (07.640); w=270]]
+BID ->> EX: bids $2,500
+EX -> GW: NX-7E4B90, $2,500 [[t=08.462]]
+timer: ex | EX | Exchange 2,500 ms
+GW -> ENG: received, 0.70 s before the hammer, and queued [[t=08.502; id=recv; w=150]]
+ENG -> EX: GET limit for 90-1187 [[t=08.509; id=lim]]
+timer: li | ENG | 2,500 ms [[dx=9]]
+note: ENG | W-5c07e1ab, a website bid of $2,500, arrives at 08.847 and waits in the queue behind it [[w=150; side=r]]
+AUC -> CON: hammer [[t=09.201 (10.603); id=ham]]
+CON -> PG: sell the lot to its leader. The console does not know that a bid is in hand [[cr=CR-9; id=sold; w=230]]
+commit: PG | Lot 211 sold to paddle 142 at $2,250 [[side=l]]
+par:
+CON ->> REL: lot.sold $2,250, dated 10.608 by the podium clock [[t=09.206 (10.608); cr=CR-12; w=230]]
+REL -> EX: seq 27: lot.sold, with no lot.closing before it [[t=09.253; cr=CR-9; id=s27]]
+EX --> REL: 200, applied
+and:
+CON ->> BRD: SOLD, $2,250
+end
+EX --> ENG: limit $7,500, after 1,138 ms [[t=09.647; id=limans]]
+stop: li
+ENG -> PG: lock the lot and read it [[t=09.650]]
+PG --> ENG: sold
+ENG --> GW: rejected: lot_closed [[t=09.652; cr=CR-9; id=rej]]
+GW --> EX: 200 rejected: lot_closed [[t=09.694]]
+stop: ex
+EX ->> BID: refused: the lot is closed
+note: ENG | W-5c07e1ab is then refused in the same way, at 09.660 [[w=120; side=r]]
+--- side
+# What happens
+The bid was in time, within the bidder’s limit, and at the figure asked. It waited 1.14 s for an answer about the limit, and the hammer fell meanwhile. The engine then found the lot sold.
+# Who should have had lot 211
+! **NX-7E4B90, at $2,500.** Internet bids are open until the hammer (Terms, paragraph 7), are made when received (9), and the lot goes to the highest bidder at the hammer (10). W-5c07e1ab, at the same figure, came second and yields to the first received (8).
+The Exchange did not ask about this lot. We raise it because the bidder was wrongly refused.
+# If the bid arrives after the hammer
+It finds the lot sold and is refused, lot_closed. That is right: see NX-7E5331 on R214-2.
+# Guaranteed
+- The hammer and the engine cannot both act on the lot at the same instant: the first to lock it is done first.
+# Only happens to be so
+Whether a bid in time is decided before the hammer. It depends on how quickly the limit comes back and on how many bids are ahead.
+# How long each party waits
+The auctioneer waits for nothing, as he should. About 3 s pass from fair warning to hammer; a limit enquiry may take 2.5 s.
+# Departures from the rules
+- CR-9 A bid in time is not decided on its merits (engine.js 54–59, 74). lot.closing is never sent (relay.js 26–31). lot.sold goes out with a bid in hand (console.js 85–102).
+- CR-12 occurred_at is 1.4 s ahead of UTC (console.js 33).
+# Evidence
+Rehearsal log 14:04:08.502 to 09.665; console lines at 14:04:10.603 and 10.608. Trace: seq 27, NX-7E4B90.
+--- foot
+As it happened | Sold, $2,250. Leader paddle 142. NX-7E4B90 refused (in the log only). | Sold, $2,250. Leader saleroom. NX-7E4B90 rejected: lot_closed. | **A good bid, made in time, was refused.** The two records agree with each other, and both are wrong under the Terms.
+What should have been held | Sold, $2,500. Leader NX-7E4B90, accepted. | Sold, $2,500. Leader NX-7E4B90, accepted. | It should have bought the lot, on the bids received before the hammer.
+Bid received after the hammer | Sold, $2,250. Leader paddle 142. The late bid refused (in the log only). | Sold, $2,250. Leader saleroom. The late bid rejected: lot_closed. | It is refused, rightly. It was made after the sale was complete.

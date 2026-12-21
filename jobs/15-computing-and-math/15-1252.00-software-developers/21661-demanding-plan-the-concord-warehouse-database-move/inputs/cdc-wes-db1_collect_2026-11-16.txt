@@ -1,0 +1,211 @@
+=== flowdeck-collect 2.3 === host cdc-wes-db1 === Mon Nov 16 09:12:07 EST 2026 === run by pramirez (Sugaw Creek support) ===
+Case 41872 / Uwharrie Grocers Supply, Concord DC / FlowDeck 7.6.3
+
+--- uname / release / libc
+Linux cdc-wes-db1 3.10.0-1160.119.1.el7.x86_64 #1 SMP x86_64 GNU/Linux
+Red Hat Enterprise Linux Server release 7.9 (Maipo)
+glibc-2.17-326.el7_9.3.x86_64
+openssl-1.0.2k-26.el7_9.x86_64
+Dell PowerEdge R730, 2x E5-2667v4, 384 GB, purchased 2017-04.  eth0 10.40.12.21/24 1000Mb/s full duplex
+
+--- timedatectl
+      Local time: Mon 2026-11-16 09:12:08 EST
+       Time zone: America/New_York (EST, -0500)
+NTP synchronized: yes
+
+--- df -BG
+Filesystem                 1G-blocks   Used  Avail Use% Mounted on
+/dev/mapper/vg0-root             80G    31G    49G  39% /
+/dev/mapper/vgdata-pgdata      2560G  2379G   181G  93% /pgdata
+/dev/md1                        112G    41G    71G  37% /pgwal          (mirrored pair, internal M.2)
+nas-cdc:/wes_backup            9000G  6120G  2880G  68% /backup
+
+--- psql: select version(), pg_database_size, settings
+PostgreSQL 11.22 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 4.8.5 20150623 (Red Hat 4.8.5-44), 64-bit
+ datname  | encoding | datcollate  |  datctype   | pg_database_size | pretty
+----------+----------+-------------+-------------+------------------+---------
+ flowdeck | UTF8     | en_US.UTF-8 | en_US.UTF-8 |    2485335714365 | 2315 GB
+data_checksums = off
+pg_stat_database.stats_reset for flowdeck: 2026-11-04 10:22:51-05   (reset by kss after autovacuum tuning)
+
+--- postgresql.conf (non-comment lines)
+listen_addresses = '*'
+port = 5432
+max_connections = 400
+shared_buffers = 96GB
+work_mem = 32MB
+maintenance_work_mem = 2GB
+effective_cache_size = 256GB
+shared_preload_libraries = 'pg_stat_statements'
+wal_level = replica
+max_wal_senders = 5
+max_replication_slots = 2
+wal_keep_segments = 2048
+max_wal_size = 8GB
+checkpoint_timeout = 15min
+hot_standby = on
+password_encryption = md5
+ssl = on
+ssl_cert_file = 'server.crt'
+ssl_key_file = 'server.key'
+timezone = 'America/New_York'
+log_timezone = 'America/New_York'
+datestyle = 'iso, mdy'
+bytea_output = 'escape'            # LabelWright needs this
+default_with_oids = off
+operator_precedence_warning = off
+stats_temp_directory = '/run/pg_stats'
+autovacuum_max_workers = 6
+autovacuum_vacuum_cost_limit = 2000
+log_min_duration_statement = 2000
+
+--- pg_hba.conf
+local   all           postgres                         peer
+local   all           all                              md5
+hostssl flowdeck      all              10.40.12.0/24   md5
+hostssl flowdeck      all              10.40.16.0/22   md5
+hostssl flowdeck      voxpick          10.40.14.60/32  md5
+hostssl flowdeck      ugs_bi,claims_portal,yardapp 10.12.0.0/16 md5
+host    replication   repl             10.60.4.21/32   md5
+
+--- pg_stat_replication
+ pid  | usename | application_name | client_addr |   state   | sync_state | replay_lag
+------+---------+------------------+-------------+-----------+------------+-----------------
+ 4471 | repl    | rdc-wes-db2      | 10.60.4.21  | streaming | async      | 00:00:00.412
+pg_replication_slots: (0 rows)
+
+--- \du  (rolpassword prefix only)
+    rolname     | attributes        | password | used by
+----------------+-------------------+----------+----------------------------------
+ flowdeck_owner | create db         | md5      | installer, nightly jobs
+ flowdeck_app   |                   | md5      | FlowDeck app servers, scheduler
+ rf_gateway     |                   | md5      | RF gateways
+ plc_bridge     |                   | md5      | PLC bridge
+ labelwright    |                   | md5      | label print server
+ voxpick        |                   | md5      | voice appliance
+ host_erp       |                   | md5      | ERP interface
+ ugs_bi         |                   | md5      | Crystal Reports, Power BI gateway
+ yardapp        |                   | md5      | yard app
+ claims_portal  |                   | md5      | claims portal
+ slotting       |                   | md5      | slotting script
+ monitor        |                   | md5      | cdc-mon1
+ repl           | replication       | md5      | rdc-wes-db2
+ postgres       | superuser         | (none)   | local only
+
+--- \dx
+        name        | version |   schema
+--------------------+---------+------------
+ btree_gist         | 1.5     | public
+ hstore             | 1.5     | public
+ pg_stat_statements | 1.6     | public
+ pg_trgm            | 1.4     | public
+ pgcrypto           | 1.3     | public
+ plpgsql            | 1.0     | pg_catalog
+ plpythonu          | 1.0     | pg_catalog
+
+--- crontab -l -u postgres
+# m h dom mon dow
+0  23 *  * *   /opt/flowdeck/jobs/nightly_dump.sh          # pg_dump -Fc flowdeck to /backup, keeps 3. runs 7-8 h
+30 3  *  * *   psql -d flowdeck -f /opt/flowdeck/jobs/rpt_lane_totals.sql
+0  2  *  * 0   psql -d flowdeck -f /opt/flowdeck/jobs/refresh_matviews.sql
+40 4  *  * 0   vacuumlo -v flowdeck >> /var/log/flowdeck/vacuumlo.log
+10 5  3  * *   /opt/flowdeck/jobs/purge.sh
+15 3  25 * *   /opt/flowdeck/jobs/make_partitions.sh
+*/10 * *  * *  /opt/flowdeck/jobs/lag_check.sh
+
+--- /opt/flowdeck/jobs/purge.sh
+#!/bin/bash
+# monthly housekeeping. pr 2019, kss 2023
+set -e
+P="psql -v ON_ERROR_STOP=1 -d flowdeck"
+$P -c "DELETE FROM event.exception_log WHERE logged_at < now() - interval '400 days'"
+$P -c "DELETE FROM intf.inbound_message WHERE received_at < now() - interval '400 days'"
+$P -c "DELETE FROM audit.login_history WHERE logged_in_at < now() - interval '730 days'"
+OLD=$(date -d "$(date +%Y-%m-01) -13 months" +%Y_%m)
+for t in event.scan_event event.divert_event event.conveyor_fault pick.pick_task; do
+  $P -c "ALTER TABLE $t DETACH PARTITION ${t}_p$OLD" -c "DROP TABLE ${t}_p$OLD"
+done
+
+--- /opt/flowdeck/jobs/make_partitions.sh
+#!/bin/bash
+# creates NEXT month's partitions
+set -e
+N=$(date -d "$(date +%Y-%m-01) +1 month" +%Y-%m-01); E=$(date -d "$N +1 month" +%Y-%m-01); S=$(date -d "$N" +%Y_%m)
+for t in event.scan_event event.divert_event event.conveyor_fault pick.pick_task; do
+  psql -v ON_ERROR_STOP=1 -d flowdeck -c "CREATE TABLE ${t}_p$S PARTITION OF $t FOR VALUES FROM ('$N') TO ('$E')"
+done
+
+--- sequences (schema.sequence  last_value)
+audit.change_log_change_id_seq                           787309045
+audit.login_history_login_id_seq                           6584357
+cfg.device_device_id_seq                                      2654
+cfg.label_template_template_id_seq                             409
+cfg.location_loc_id_seq                                     134113
+cfg.operator_operator_id_seq                                  4907
+cfg.printer_printer_id_seq                                     746
+cfg.site_site_id_seq                                           490
+cfg.sorter_lane_lane_id_seq                                    404
+cfg.sorter_sorter_id_seq                                       136
+cfg.wave_template_wave_template_id_seq                         906
+cfg.zone_zone_id_seq                                           292
+cust.uw_claim_claim_id_seq                                  341471
+cust.uw_slot_result_result_id_seq                          9140118
+event.alert_alert_id_seq                                   4717148
+event.battery_swap_swap_id_seq                             2541482
+event.conveyor_fault_fault_id_seq                        118400813
+event.divert_event_divert_id_seq                        3310800151
+event.scan_event_scan_id_seq                            9120440464
+intf.inbound_message_message_id_seq                       48498535
+intf.item_staging_staging_id_seq                             68656
+intf.job_run_run_id_seq                                    3087558
+intf.order_staging_staging_id_seq                           389928
+intf.outbound_message_message_id_seq                      64782828
+inv.adjustment_adjustment_id_seq                           8838941
+inv.cycle_count_count_id_seq                              13267396
+inv.hold_hold_id_seq                                        491876
+inv.item_item_id_seq                                         67853
+inv.item_slot_slot_id_seq                                   103919
+inv.lot_lot_id_seq                                         2176685
+inv.lpn_lpn_id_seq                                        58388748
+inv.movement_movement_id_seq                             381843431
+inv.on_hand_on_hand_id_seq                                 2009527
+inv.replen_task_replen_id_seq                             44852707
+lab.label_print_log_print_id_seq                         270532562
+lab.label_queue_queue_id_seq                                  2463
+lab.serial_block_block_id_seq                                 1128
+ord.allocation_allocation_id_seq                          10821719
+ord.customer_customer_id_seq                                  1800
+ord.order_header_order_id_seq                             10981634
+ord.order_line_order_line_id_seq                         474535518
+ord.order_note_note_id_seq                                 2811807
+ord.route_route_id_seq                                         653
+ord.substitution_substitution_id_seq                       3833563
+pick.assignment_assignment_id_seq                         24642276
+pick.labor_std_std_id_seq                                     7007
+pick.pick_task_task_id_seq                              1104220024
+pick.short_pick_short_id_seq                               5768062
+pick.tote_tote_id_seq                                        49023
+pick.voice_session_session_id_seq                          9273655
+pick.wave_wave_id_seq                                       190589
+recv.appointment_appt_id_seq                                827653
+recv.damage_photo_photo_id_seq                              216601
+recv.po_line_po_line_id_seq                               27086878
+recv.purchase_order_po_id_seq                              1150449
+recv.receipt_line_receipt_line_id_seq                     33733971
+recv.receipt_receipt_id_seq                                1714215
+ship.bol_bol_id_seq                                         456748
+ship.carton_carton_id_seq                                234718107
+ship.load_photo_photo_id_seq                               2086237
+ship.load_plan_load_plan_id_seq                             335205
+ship.stop_stop_id_seq                                      3355508
+ship.trailer_trailer_id_seq                                 458469
+
+--- FlowDeck server.properties (extract)
+docstore.backend=pg_largeobject
+docstore.tables=ship.load_photo,recv.damage_photo
+docstore.immutable=true
+intf.dedupe.hash=md5
+schedule.tz=server
+db.url=jdbc:postgresql://wes-db.uwharrie.lan:5432/flowdeck?ssl=true
+
+=== end of collect === 0 errors ===

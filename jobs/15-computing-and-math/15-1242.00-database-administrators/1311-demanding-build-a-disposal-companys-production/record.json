@@ -1,0 +1,616 @@
+{
+ "onet_task_id": 1311,
+ "level": "demanding",
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Select and enter codes to monitor database performance and to create production databases.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build a disposal company's production database",
+  "summary": "Write the scripts that create and monitor a PostgreSQL production database for a saltwater disposal company, and explain the choices to its operations manager in a memo.",
+  "employer": "Sligo Road Software, LLC, Bossier City (Shreveport area), LA; client Bistineau Water Disposal, LLC, Shreveport",
+  "deliverable": "Numbered SQL build scripts with a settings file, monitoring scripts with cron lines, and a Word memo of up to three pages",
+  "author_estimate_hours": 14,
+  "answers": "CAPACITY. Register: 800 rows, 4 retired, 796 in use. 236 are regulated at 5 s: 236 x 17,280 = 4,078,080 readings a day. The other 560 give 5,967,360. Total 10,045,440 a day (116 a second); 8,288,640 a day with the first 46 sites. Pilot layout costs about 164 bytes a reading (table 93, reading_id key 22.5, tag+time key 31.6, time index 9.2, tag index 7.3). Dropping reading_id, ordering columns widest first and keeping only the (tag_id, reading_ts) key gives 68.3 + 31.6 = 99.9 bytes, measured on PostgreSQL 16. A BRIN index on reading_ts for Olga's nightly count costs almost nothing. Regulated: 36 months plus the current month, 1,127 days, 4.60 billion rows, 459 GB. Other: 90 days plus the current month, 121 days, 722 million rows, 72 GB. Keeping the other group 36 months as well would take 671 GB. Photos: 1,400 loads x 2 x about 232,000 bytes (tables sheet, total bytes divided by rows) = 0.65 GB a day. Everything else about 5 GB. Disk: 893 GiB = 959 GB. Totals by months of photos on screen, plus the current month: 6 = 675 GB (70%); 8 = 714 (75%); 10 = 754 (79%); 12 = 793 (83%); 14 = 833 (87%); 15 = 853 (89%); 18 = 912 (95%); 24 = 1,031 (108%); 36 = 1,268 (132%). With the pilot layout even 6 months is 106%. Counting in GB or GiB is fine if consistent. The full-disk alarm should sit above the planned level, or be set as days remaining, or it will never clear. The NAS has room: 36 months of photos is about 730 GB. CLOCK CHANGE. November has 721 hours; one lost hour is 720 of 519,120 readings per point, leaving 99.861%. 196 points active by then x $150 = $29,400. DISPATCH BOARD. Session 2391, rpt_office, psqlODBC, 10.20.4.31, transaction open since Monday July 6 07:41:17, backend_xmin 658888529. The same number is in the log's autovacuum entries from then on, with 0 rows removed. Session 2217 (DBeaver, 10.20.4.44) is idle in transaction since 06:58 with no backend_xmin and holds nothing back. A restart cures the board only because it ends the Excel session. Lower autovacuum thresholds, a lower fillfactor, or dropping the heartbeat index on dispatch_queue are good extras, not the cure. JUNE. 8,620 samples; 20 are missing: one at 06:00 each Monday (June 1, 8, 15, 22, 29) and fifteen on June 25 from 14:20 to 15:30. NAS copies fail from 21:10 June 13 to 07:35 June 15, reaching 114 waiting files. On Sundays June 7, 21 and 28 the longest gap since a good copy was 56, 46 and 42 minutes, so a limit of 60 minutes, or a shorter one that skips Sunday 2-3 a.m., avoids them. One site was silent June 9 11:00 to June 10 13:00, and all sites June 17 03:20 to 06:05: both are morning emails, since gateways hold nine days and pressure callouts come from the site dialer. LOG VOLUME. About 300 bytes a reading in the new layout (the pilot measured 480 for the statement alone) gives 3.0-3.6 GB a day, plus photos 0.65 and dispatch heartbeats 0.3-0.8: 4-5 GB a day, up to 7 if pilot figures are scaled. Over 87 hours that is about 16-25 GB, plus max_wal_size, against about 34 GB. CONNECTIONS. 60 + 50 + 6 + 56 + 8 = 180, plus monitoring, backup and reserved. dispatch-worker uses LISTEN, so it cannot sit behind transaction pooling. OTHER SOUND CHOICES. Ticket search from the front of the number is fast with C or C.UTF-8 collation, or with a text_pattern_ops index under en_US. One transaction per reading uses about 10 million transaction ids a day, so freezing closed months and an email on transaction-id age are good practice. Reading partitions may be monthly or weekly. Boundaries should carry an explicit offset or be created in Central Time. Keeping reading_id as an unindexed column is acceptable and adds about 43 GB.",
+  "complications": [
+   "Lost hour at the fall clock change. The pilot schema stores reading_ts without a time zone, the gateway note shows times sent with an offset, and the fixed statement ignores duplicates. Together they silently lose 1:00-1:59 a.m. once a year. The pilot's daily count for Nov 2, 2025 is a normal 24-hour total though the day had 25 hours. Exhibit C-4 makes it costly. Handle with timestamptz.",
+   "Two retention periods inside one table. Exhibit C wants regulated readings for 36 months, Robert wants the rest for 90 days, and the gateway statement fixes the unique key at (tag_id, reading_ts). PostgreSQL requires the partition columns to be in that key, so the split has to be by tag_id, as plain values. Regulated tags must be picked by meaning, since five are coded CSG_PRES and twelve are lower-string tags.",
+   "Not everything fits. Readings, photos and the 893 GiB disk conflict, with no money for more. The pilot layout carries three removable indexes and poor column order. Even trimmed, 36 months of photos does not fit. The exhibit lets photos, but not readings, go off line.",
+   "Reset clocks. Gateways sometimes send readings dated 1980 or 2000 and retry any refused reading forever. Partitions by date with no catch-all would block a whole site and eventually lose regulated data.",
+   "The slow dispatch board. Duane's explanation (autovacuum falling behind) is the usual one and is wrong. The log, the activity sheet and the June metrics have to be joined to find the open Excel cursor. A second long-open session (Kevin's) is harmless: its backend_xmin is empty, and in the week of June 15, when only his was open, dead rows stayed low.",
+   "Alarms people will leave switched on. The promise of 15 minutes of tickets, the NAS reboot each Sunday, gateways that catch up by themselves and a manager who muted the last monitor pull in different directions. Only two events in June deserved a text, and one shows up only as missing rows."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Reading times are stored so both 1 a.m. hours on November 1, 2026 survive.",
+    "full": "telemetry_reading.reading_ts is declared timestamptz (timestamp with time zone), and the memo or notes say why: the pilot's plain timestamp drops the offset, so at the fall clock change the second 1:00-1:59 a.m. looks like a duplicate and ON CONFLICT DO NOTHING silently discards it. Names a consequence: one hour of 721 in November is 0.139% lost, which alone breaks the contract's 99.9% rule (196 regulated points x $150 = $29,400), or that the pilot lost the hour on Nov 2, 2025.",
+    "partial": "timestamptz is used, but the lost hour or its contract consequence is never explained. Zero if plain timestamp is kept."
+   },
+   {
+    "id": "c2",
+    "points": 11,
+    "kind": "judgment",
+    "test": "Pump and tank readings drop at 90 days, regulated ones stay 36 months, and the gateway INSERT still works.",
+    "full": "The split is made by tag_id, the only column that can carry it: for example partition by LIST (tag_id) into regulated and operational groups, each then split by month of reading_ts (either order). Old operational months are removed by dropping partitions. The primary key or unique constraint is still exactly (tag_id, reading_ts). Also accept a tested month-end job that rewrites each aged month to regulated rows only and swaps it in, giving the disk space back.",
+    "partial": "Monthly partitions only, with old operational rows removed by DELETE (space is not returned to the disk) or the space issue admitted but unsolved. Zero if a class column or an expression is put in the partition key, because PostgreSQL then rejects the key or the gateway's ON CONFLICT."
+   },
+   {
+    "id": "c3",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "The regulated group is exactly right, and an unclassified new tag is not purged at 90 days.",
+    "full": "236 regulated tags (196 active, 40 planned): TUB_PRES, ANN_PRES, INJ_RATE, INJ_CUM at every site, plus the five coded CSG_PRES (an annulus pressure under another name) and the 12 lower-string tags ending _B at three sites. In addition, a tag Robert adds later is kept long by default, or a check reports any tag whose group is wrong or missing.",
+    "partial": "The 236 are right but a new regulated tag would silently fall into the 90-day group; or the fail-safe exists but the CSG_PRES or _B tags are missed."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "judgment",
+    "test": "A reading dated 1980 or 2000 is accepted by the new tables, and somebody is told.",
+    "full": "There is a DEFAULT (catch-all) partition at every level that is split by date, so a reading with a reset clock is stored instead of raising an error. A check reports rows landing there by morning email. Future months are created automatically well ahead, or all pre-created, with a check on it. Best answers say why: the gateway retries a refused reading forever and blocks everything behind it, then overwrites after about nine days.",
+    "partial": "A catch-all exists but nothing watches it, or future months are never created or checked. Zero if a 1980 reading would be refused."
+   },
+   {
+    "id": "c5",
+    "points": 11,
+    "kind": "accuracy",
+    "test": "The end-of-2029 disk figure is built from the tag list and is right.",
+    "full": "Uses all 56 sites and each tag's own scan rate: about 4.08 million regulated and 5.97 million other readings a day (10.05 million total). With a trimmed table (about 100 bytes a reading including one index; 90-125 acceptable) regulated readings settle near 460 GB (430-560) and the 90-day group near 72 GB (60-100). With photos at about 0.65 GB a day the total is compared with 893 GiB (about 959 GB), giving a stated percentage consistent with the photo period chosen, for example about 79-85% at 10-13 months.",
+    "partial": "Method is sound but one input is wrong: 46 sites only, every tag at five seconds, growth in loads missed, or the pilot's 164 bytes a reading used without trimming."
+   },
+   {
+    "id": "c6",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Photos on screen get a limit that fits the disk, and older ones are moved, not lost.",
+    "full": "The memo says not everything fits and that photos are what gives. It picks a period from 8 to 14 months on screen (never under 6), with its cost in disk. A working routine moves older photos to the NAS, confirms the copy before dropping, and keeps 36 months there, retrievable in two business days. Regulated readings are not shortened. Reference: 12 months is about 83% full; 18 months 95%; 24 months 108%.",
+    "partial": "A sensible period is chosen but the move to the NAS is only described, not scripted; or 6-7 or 15-16 months is chosen with the trade-off explained."
+   },
+   {
+    "id": "c7",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "The memo names the real cause of the slow dispatch board.",
+    "full": "The front-office PC (Maria, 10.20.4.31, Excel through ODBC) opens a report on Monday morning and leaves its transaction and cursor open all week. While it is open PostgreSQL cannot clear dead rows from dispatch_queue (about 1.1 million dead against 146 live by Friday). Evidence: that session's backend_xmin 658888529 equals the 'oldest xmin' in every log entry after Monday 07:41. Says more autovacuum will not fix it. Told without blame and in plain words.",
+    "partial": "Blames an open or idle office session in general, or names both Maria's and Kevin's sessions as causes. Zero if the cause given is autovacuum too slow, missing indexes or weak hardware."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "judgment",
+    "test": "The cause is prevented in the build, and the alarm watches the right thing.",
+    "full": "rpt_office (or the database) gets an idle_in_transaction_session_timeout of minutes to about an hour, so the Monday restart can stop. A morning-email check measures how far back the oldest snapshot goes (age of backend_xmin) or dead rows that cannot be removed, and names the session. Kevin's SQL editor session, open all week with an empty backend_xmin, shows why length of open transaction alone is the wrong measure.",
+    "partial": "The timeout is set but the only check is on longest or idle transactions, or the check is right and nothing prevents the problem."
+   },
+   {
+    "id": "c9",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "The June replay reports the right texts with dates and times.",
+    "full": "Two texts. (1) Saturday June 13, between about 9:45 and 10:30 p.m.: log copies to the NAS failing since about 9:10 p.m., not fixed until 7:35 a.m. Monday June 15. (2) Thursday June 25, about 2:25 to 2:40 p.m.: database not answering, seen only as missing rows from 2:20 to 3:30 p.m. No texts for the Sunday 2 a.m. NAS reboots (June 7, 21, 28), the Monday 6 a.m. restarts, or the weekly dead-row build-up.",
+    "partial": "Finds one of the two, or finds both but also texts for the Sunday reboots or the June 17 gateway silence (3:20-6:05 a.m., which the gateways recover from by themselves). Up to six texts in all."
+   },
+   {
+    "id": "c10",
+    "points": 5,
+    "kind": "judgment",
+    "test": "A dead database or dead server still produces a text.",
+    "full": "A check runs from the other box, BISTADM01, connects to the database, and texts after two or three failed tries in a row, so a short restart does not trip it. The scripts also treat no answer as an alarm, not as 'ok'.",
+    "partial": "The database-down check exists but runs only on BISTPG01, which cannot report its own failure."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Settings meet the 15-minute promise and the 32 GB log disk survives a holiday weekend.",
+    "full": "archive_mode is on with Duane's command and archive_timeout is 15 minutes or less (5-10 best). max_wal_size is about 4-10 GB, with sums showing that 87 hours (Friday 4 p.m. to Tuesday 7 a.m.) of unarchived log at roughly 4-7 GB a day still fits on /pgwal (about 34 GB). The log-disk alarm is set as time or space remaining.",
+    "partial": "archive_timeout is right, but max_wal_size is 16 GB or more, or no sum is shown for a long outage of the NAS."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "completeness",
+    "test": "James gets exact SQL for every app statement the new layout breaks, dated August 14.",
+    "full": "Covers all three uses of reading_id: the alarm detail lookup (now by tag_id and reading_ts = raised_at), the alarm check that selects reading_id (found only in the statements sheet), and the INSERT into alarm_event where reading_id is required. If reading_id is kept unindexed, only the lookup needs changing, and saying so earns full marks. James's name and August 14 are in the memo.",
+    "partial": "Only the alarm detail screen is mentioned, or changes are described without the SQL."
+   },
+   {
+    "id": "c13",
+    "points": 6,
+    "kind": "craft",
+    "test": "The build runs unedited on this particular server.",
+    "full": "On an empty PostgreSQL 16 cluster with the six roles present, the scripts run in order without an error. Things to look for: CREATE DATABASE swdprod uses TEMPLATE template0 with UTF8; none of the pilot settings that stop version 16 starting (stats_temp_directory, vacuum_cleanup_index_scale_factor, vacuum_defer_cleanup_age); max_connections of about 190-250 for the 180 listed; 800 tags and 56 sites loaded; cron times allow for the server clock being UTC.",
+    "partial": "One of these is wrong but quickly put right, such as max_connections left at 100 or cron times written as if the clock were Central. Zero if two or more fail."
+   },
+   {
+    "id": "c14",
+    "points": 3,
+    "kind": "craft",
+    "test": "Agnieszka could act on the memo without asking anyone to translate it.",
+    "full": "Three pages or fewer, opens with what she gets and what she must decide, explains any technical word it uses, and lists what is needed before September 1 with a name and date on each item.",
+    "partial": "Clear in parts but leans on unexplained terms, or the list lacks names."
+   }
+  ],
+  "fatal": [
+   "The gateway's fixed INSERT ... ON CONFLICT (tag_id, reading_ts) fails against the tables as built, so no well readings can be stored.",
+   "Regulated pressure, rate or volume readings are deleted, averaged or moved off line before 36 months.",
+   "The build scripts cannot produce a working database on the empty server, even after a trivial correction.",
+   "By the worker's own plan the data disk fills before the end of 2029 and the memo does not say so."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 35.9,
+  "turns": 59,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 46,
+  "minutes_left": 100,
+  "time_saved_percent": 96.4,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 100,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 25,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 48,
+   "why": "Diagnosing pilot bloat, tight disk sizing through 2029, partitioned schema with bad-clock and retention handling, photo archiving, tag load, testing scripts on PostgreSQL 16, building alarms and replaying June metrics, then a plain-language memo."
+  },
+  {
+   "hours": 42,
+   "why": "Disk sizing against contract retention, partitioned schema around unchangeable gateway insert, photo archiving and maintenance jobs, config, testing on PostgreSQL 16, new monitoring replayed against June metrics, diagnosing dispatch slowdown, app SQL changes, and a three-page plain-language memo."
+  },
+  {
+   "hours": 46,
+   "why": "Partitioned schema, sizing to 2029, retention and photo archiving within fixed disk, handling bad-clock readings, WAL settings, diagnosing the idle transaction, monitoring scripts, replaying June alarms, testing on PostgreSQL 16, app change SQL, and a plain-language memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Build: ran 00-07 in README order on PostgreSQL 16 (SQL_ASCII cluster, conf.d; only memory lowered to fit the test box). No errors, every check PASS.",
+    "Tag list: all 800 tags and 56 sites match tag_register.csv exactly. 196 active and 236 total contract points are right, including the five CSG_PRES sites and three second strings.",
+    "Gateway statement: accepted with the README grants. 1980, 2000, future, duplicate and clocks-back readings are all stored; Nov 1, 2026 counts as 18,000 of 18,000.",
+    "Disk: measured 76.6 bytes per row in the table and modelled daily to Dec 31, 2029. Got about 449 GB contract, 60 GB equipment, first photo month leaving July 2028 and 11 to 12 months on screen. Agrees with the memo's 81 percent.",
+    "June replay: recomputed from the CSV. The old monitor gives 392 texts, 366 of them cache or CPU. The new rules give two texts, June 13 at 21:55 and June 25 at 14:25. The email dates also match.",
+    "Slow board: the log and session sheet confirm pid 2391 (Excel over ODBC, opened Jul 6 at 7:41) holds xmin 658888529. June 16-21 stayed under 1,000 dead rows.",
+    "Retention: equipment readings go 90 days after month end and contract readings 36 months after. Photo months are offered only after six months and a NAS copy.",
+    "nightly.sh, photo_copy.sh, disk_sample.sh, monitor.sh, morning_email.sh and ticket_copy.sh all ran. The outage text goes once and clears, and the monitor still gets in when ordinary logins are full.",
+    "add_tag, retire_tag and site_goes_live work as documented.",
+    "WAL: about 288 bytes per reading measured, which supports roughly 4.5 GB a day and about six days on /pgwal.",
+    "ticket_restore.sql: works when every driver and customer is already in the restored database; fails when a ticket belongs to a driver added after the restore point.",
+    "dba.contract_month and the morning email: wrong for a well that goes live mid-month.",
+    "Memo: three pages, readable, totals add up. The to-do dates have one ordering conflict."
+   ],
+   "mistakes": [
+    {
+     "where": "monitoring/ticket_copy.sh, monitoring/ticket_restore.sql and dba.recent_tickets() in 06_monitoring.sql; memo section 'If the server ever died'",
+     "what": "The memo says the BISTADM01 copy keeps ticket loss within fifteen minutes while the NAS is away. The copy holds only run_ticket rows, not the drivers or customers they point to. If one ticket belongs to a driver or customer added since the last file reached the NAS, the whole restore fails and no tickets come back. The copy needs to include new driver, hauler and customer rows, loaded first.",
+     "evidence": "I added a driver and a ticket for that driver, ran ticket_copy.sh, then removed both to imitate a restore to an earlier point. ticket_restore.sql stopped with: 'insert or update on table \"run_ticket\" violates foreign key constraint \"run_ticket_driver_id_fkey\" ... Key (driver_id)=(9001) is not present in table \"driver\"'. The single transaction rolled back, so none of the missing tickets were restored. ticket_copy.sh says it is meant for gaps like June 13-15, about 35 hours, when a new driver is quite possible.",
+     "matters": true
+    },
+    {
+     "where": "build/05_housekeeping.sql, view dba.contract_month (below_99_9); used by the contract_short alarm and the 'Contract readings' line in the morning email",
+     "what": "The 99.9 percent test allows missing readings equal to 0.1 percent of the whole calendar month, even when a point was in service for only part of it. Exhibit C-4 measures against the point's own scheduled intervals. A well that goes live mid-month can be under 99.9 percent while the email reports it as '99.9% or better' and no alarm fires. Once the month is over, the test should use the point's own expected count.",
+     "evidence": "I loaded a point in service Nov 20-30 with 360 of 190,080 readings missing. The view returned pct_held 99.811 but below_99_9 = false, and the morning report said 'Contract readings: 1 of 1 points at 99.9% or better, November.' Ten wells (40 contract points) are due to start by the end of January, and each short point can cost $150.",
+     "matters": true
+    },
+    {
+     "where": "Memo, 'What we need before September 1' table, Duane's rows",
+     "what": "The dates are out of order. The gateway test on the new server is due Aug 7, but opening the network and setting the login permissions, which the test depends on, is not due until Aug 14. The network and the gateway_ingest grants need to be done by Aug 7.",
+     "evidence": "README 2(b) says 'Stock pg_hba.conf only lets this server in', and 2(d) says the gateway needs INSERT and SELECT grants or its ON CONFLICT statement will not run. Following the memo's dates, a gateway pointed at the server on Aug 7 would be refused whatever its password type, so the test would fail or mislead.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran files 00-07 in README order on a PostgreSQL 16 SQL_ASCII cluster, with only shared memory and the listening address changed for the test box: no errors, every check line PASS.",
+    "Compared the 800 loaded tags and 56 sites with tag_register.csv: all match. 196 contract points now and 236 with the ten planned wells is right.",
+    "Ran the gateway statement as gateway_ingest with the README grants: good, repeat and 1980 readings accepted. The build check also accepts both 1:30s on the clocks-back night.",
+    "Loaded a full day of readings (about 10 million rows) and measured row and index sizes, then modelled the disk: 81-83% at end of 2029, first photo trim June-July 2028, about 11-12 months of photos on screen. Agrees with the memo.",
+    "Replayed the old monitor on June's readings: 392 texts, of which 180 cache + 186 CPU = 366. Agrees.",
+    "Checked June for the new rules: copies to the NAS stopped (text June 13, 9:55 PM, cleared June 15, 7:35 AM), and a gap in readings June 25, 2:15-3:35 PM. The two texts are right.",
+    "Checked the slow-board cause against the session list, log and metrics: the psqlODBC cursor opened Monday 7:41 holds xmin 658888529; DBeaver holds none. Diagnosis is right.",
+    "Ran nightly.sh and photo_copy.sh: photos copied and verified, old test months trimmed only after they had NAS copies, index repack worked.",
+    "Ran add_tag, retire_tag and site_goes_live: all worked.",
+    "Measured the log written per single gateway insert: about 290 bytes, consistent with the README's 4.5 GB a day.",
+    "Ran monitor.sh through a simulated outage: one text, no repeats. The next morning email's subject was 'all clear', which is wrong.",
+    "Ran ticket_copy.sh and ticket_restore.sql through a simulated server loss: fails in two ways (see mistakes).",
+    "Looked at all three memo pages: readable, within the limit, chart matches the table."
+   ],
+   "mistakes": [
+    {
+     "where": "README_for_Duane.txt section 6, steps 3-4, with monitoring/ticket_copy.sh and crontab_BISTADM01.txt",
+     "what": "The restore steps can destroy the safety copy of the newest tickets before it is used. Step 3 starts the restored database. Only then does step 4 say to fetch tickets_latest.csv from BISTADM01. But ticket_copy.sh runs on BISTADM01 every five minutes and overwrites tickets_latest.csv as soon as BISTPG01 answers again. The README should say to stop that cron job, or set the file aside, before starting the restored server.",
+     "evidence": "I simulated it. The copy held 202 tickets before the crash. I removed the 2 newest from the database, as a NAS restore would, and ran ticket_copy.sh once: the copy dropped to 200. ticket_restore.sql then ran without error and brought back 0 of the 2 lost tickets. The current hour's file is overwritten too. An earlier hourly file may survive for up to a day, but the README never mentions using one. This is the case the memo relies on for 'the tickets hold to your fifteen' when the NAS is away.",
+     "matters": true
+    },
+    {
+     "where": "monitoring/ticket_restore.sql, with ticket_copy.sh and dba.recent_tickets() in 06_monitoring.sql",
+     "what": "The five-minute safety copy holds only run_ticket rows, not new drivers or customers. If one ticket in the copy belongs to a driver added since the last file reached the NAS, the whole ticket restore fails and no tickets come back. The copy needs to include the driver, hauler and customer rows, or the restore must handle missing ones.",
+     "evidence": "I added a driver and a ticket for that driver, took the copy, then removed both from the database and ran ticket_restore.sql. It stopped with: insert or update on table \"run_ticket\" violates foreign key constraint \"run_ticket_driver_id_fkey\", Key (driver_id)=(2) is not present in table \"driver\". The transaction rolled back and 0 tickets were restored. After a long NAS stoppage like the 35 hours of June 13-15, a new driver is quite possible.",
+     "matters": true
+    },
+    {
+     "where": "monitoring/06_monitoring.sql, dba.morning_report(), and morning_email.sh; memo page 2 and june_2026_replay.csv row for 2026-06-26",
+     "what": "After a database outage that has cleared, the morning email's subject says 'all clear'. The memo says June 26 would be one of eight emails that were not all clear, because of the June 25 outage, and the replay file lists no_answer for that day. The delivered scripts do not do that.",
+     "evidence": "morning_report() only reports rules that have rows in dba.check_history, and run_checks() leaves no_answer out, so it never gets one. I ran monitor.sh, failed it twice (the outage text was sent), recovered, then ran morning_email.sh now. Output: 'SUBJ: Bistineau database: all clear', with no 'TO LOOK AT' section. The outage shows only lower down, under 'TEXTS IN THE LAST 24 HOURS'. So the emails would be 23 all clear and 7 not, rather than 22 and 8.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced: with one ticket for a driver missing from the restored database, ticket_restore.sql failed on the driver foreign key and restored none of the five."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Reproduced: a point live Nov 20-30 with 360 missing shows 99.811% held but below_99_9 = false. Exhibit C-4 measures each point's scheduled intervals."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Memo sets the gateway test for Aug 7 but network access and login permissions for Aug 14. The README says the gateway needs both."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Reproduced: one ticket_copy run after the rollback cut the copy from 202 to 200 tickets, hourly file included. Restore recovered none. README gives no warning."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same fault as report 1, reproduced: the copy holds ticket rows only, so one unknown driver rolls back the whole restore."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Ran it: no_answer is never written to check_history, so a cleared outage is not under 'TO LOOK AT'. June data shows nothing else would flag June 26."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The restore steps start the recovered database before fetching the spare ticket copy. The copy job runs every five minutes and overwrites that file with the older data, losing the newest tickets. The steps should first pause the job or set the file aside.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The five-minute spare copy holds tickets but not new drivers, haulers or customers. If one ticket names a driver the restored database lacks, the whole ticket restore fails and nothing comes back. Those records should be copied and loaded first.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The contract check allows missing readings as if every well ran the whole month. A well starting mid-month can be below 99.9 percent, at $150 a point, while the morning email says it passes. It should use the well's own scheduled readings.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The memo's to-do list has the gateway test due August 7, but the network access and login permissions it needs are not due until August 14. Followed as written, the test would fail. Those steps should come first.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The memo says the June 26 morning email would flag the previous day's outage. The delivered script never flags an outage that has cleared, so the subject would read 'all clear', with the outage shown only in the list of texts sent.",
+    "kind": "does not work",
+    "matters": false
+   }
+  ],
+  "verdict": "The database builds cleanly, and the memo is clear and right about disk space, the slow board and June's texts. But the spare ticket copy can fail or be overwritten during a restore, and the contract check can miss shortfalls at newly started wells."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the real cause of the slow board, an Excel sheet left mid-read, and builds a database suited to the odd gateways, contract and fixed disk.",
+   "weakness": "The spare ticket copy, needed when the NAS is down, can be overwritten or fail to load during a restore as the steps are written.",
+   "grade": 5,
+   "why": "Everything asked for is here, tested and clearly explained, with traps caught that most professionals would miss. The restore flaws matter mainly if the server dies while the backup box is down, and are quick to fix."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the real cause of the slow board, an Excel session left open since Monday, and builds a server that disconnects such sessions automatically.",
+   "weakness": "The steps for recovering the newest tickets can overwrite the spare copy or fail on a new driver, weakening the fifteen-minute promise when the NAS is down.",
+   "grade": 5,
+   "why": "Everything asked for is here, ready to run and plainly explained, and it catches traps many would miss, like the clock change. The flaws sit in rare recovery cases, mid-month wells and one date, all quickly fixed."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the real cause of the slow board and builds a database fitted to the gateways, the contract, the clock change and the fixed disk.",
+   "weakness": "The spare ticket restore can overwrite its own file, or fail on a new driver, just when the server has died.",
+   "grade": 5,
+   "why": "Everything asked for is here, ready to run, and explained plainly. It catches traps many professionals would miss. The restore steps, mid-month contract check and one due date need fixing, but these are short corrections to sound work."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the five-minute spare copy include new customers, haulers and drivers, load them before the tickets on recovery, and test it, so one new driver cannot block every ticket.",
+     "minutes": 60
+    },
+    {
+     "what": "Change the recovery instructions so the spare ticket copy is set aside and its copying job paused before the recovered database starts, otherwise the newest tickets are overwritten.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the contract check so a well starting mid-month is judged on its own scheduled readings, not a full month's, and the morning email stops wrongly passing it.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the memo's to-do dates so network access and login permissions are finished before the August 7 gateway test that depends on them.",
+     "minutes": 5
+    }
+   ],
+   "why": "The database, monitoring and memo are sound and answer what was asked. But recovering the last minutes of tickets after a server failure, an explicit requirement, can fail as written, and one contract check can hide $150 deductions.",
+   "reading": 20
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the recovery instructions so the five-minute ticket copy is paused and set aside before the recovered database starts, otherwise it overwrites the newest tickets.",
+     "minutes": 10
+    },
+    {
+     "what": "Add new drivers, haulers and customers to the five-minute spare copy and load them before tickets, then test, so one unknown driver cannot block the whole ticket recovery.",
+     "minutes": 60
+    },
+    {
+     "what": "Correct the contract check so a well starting or stopping mid-month is judged on its own scheduled readings, not a full month's allowance.",
+     "minutes": 30
+    },
+    {
+     "what": "In the memo's to-do table, move network access and login permissions ahead of the August 7 gateway test that depends on them.",
+     "minutes": 5
+    }
+   ],
+   "why": "The build, monitoring and memo are sound and answer the request. But the ticket recovery steps could lose the very tickets she asked to protect, one contract check can wrongly pass, and two dates are out of order.",
+   "reading": 25
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the restore steps so the five-minute ticket copy is paused and the spare file set aside before the recovered database starts, or the newest tickets get overwritten.",
+     "minutes": 15
+    },
+    {
+     "what": "Make the spare copy include new customers, haulers and drivers, load them before tickets in a restore, and test it, so one new driver cannot block every ticket.",
+     "minutes": 50
+    },
+    {
+     "what": "Correct the contract check so a well starting mid-month is judged on its own scheduled readings, and test that the morning email then flags shortfalls.",
+     "minutes": 25
+    },
+    {
+     "what": "In the memo's to-do list, put opening the network and setting login permissions before the August 7 gateway test, and match the order in Duane's notes.",
+     "minutes": 10
+    }
+   ],
+   "why": "The database, monitoring and memo are sound and answer what was asked. But the emergency ticket recovery could lose more than fifteen minutes of tickets, and one contract check can wrongly pass. Both are short repairs.",
+   "reading": 25
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Select and enter codes to monitor database performance and to create production databases.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Specify users and user access levels for each segment of database.\n- Test changes to database applications or systems.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Review procedures in database management system manuals to make changes to database.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Shreveport, LA. When: July 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: warm.\n- Names for anyone who appears: Agnieszka Adams, Olga Espinoza, Melissa Bergstrom, Maria Crabtree, Robert Thomas, Duane Wood, Kevin Jones, James Davis, Olivia Howard. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Agnieszka Adams, Operations Manager, Bistineau Water Disposal, LLC (Shreveport)\n**To:** Database Administration, Sligo Road Software, LLC\n**Cc:** Melissa Bergstrom, Duane Wood\n**Date:** Tuesday, July 14, 2026\n**Subject:** Our production database\n\nHello, and thank you for taking this on! Melissa says we're in good hands, and after the year James has given us with the pilot I believe her.\n\nOn September 1 we go from twelve pilot wells to all 46, with ten more by the end of January. That's about 1,150 truckloads a day to start and 1,400 by next summer, two photos each. The new server is racked and empty. I'd love for you to build the production database for it and the monitoring that goes with it.\n\nBy Friday, July 24, could you send me:\n\n1. **The build scripts** (.sql, plus a .conf settings file), numbered in the order Duane runs them with psql. He'd like to go straight from the empty server to a finished database, Robert's tag list loaded, without editing anything. Please include whatever has to run every day or month afterward.\n2. **The monitoring scripts** (.sql or .sh, with the cron lines), with the alarm levels filled in and each one marked as a text or a morning email.\n3. **A memo to me** (Word, three pages at most) that I can follow without a computer degree.\n\nIn the memo, please tell me how full the disk will be at the end of 2029, because that server has to last us until then, and how long we can keep things. I'd like the ticket photos on screen as far back as they'll go, and never less than six months.\n\nPlease also tell me why the dispatch board gets so slow by the end of the week. Duane has been restarting the pilot every Monday, and we run trucks around the clock, so I'd rather not do that on the real one. And if you need anything from us or from James before September 1, put it in there with a name beside it.\n\nAbout the texts: the old monitor sent me 392 of them in June, and I finally muted it. Please text us only for something that truly can't wait until morning. Duane saved June's readings, so tell me what yours would have sent that month, and when.\n\nOne last thing. If that server ever died, I wouldn't want to lose more than about fifteen minutes of tickets.\n\nEverything we could think of is attached: Duane's server sheet, Robert's gateway notes and tag list, Olga's contract exhibit, James's notes, and the files off the pilot.\n\nWith thanks, and there's coffee here whenever you're on our side of the river,\n\nAgnieszka\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/BISTPG01_server_sheet.docx",
+   "bytes": 38880,
+   "sha256": "333adb4c6d464e39e7e9ea13192147e6ab0e3df7b6cf52921d17cc6f57ba645b"
+  },
+  {
+   "file": "inputs/exhibit_C_measurement_records.pdf",
+   "bytes": 3568,
+   "sha256": "0886011d8e495a1f1bb6d6f18724da15a58e26c8277381151107cf1e8bfec500"
+  },
+  {
+   "file": "inputs/gateway_notes.docx",
+   "bytes": 38195,
+   "sha256": "d3370c508670c0b40ccc4b0ff39ac6c037ff629a513a2bc57e2599427fb4b053"
+  },
+  {
+   "file": "inputs/james_app_notes.eml",
+   "bytes": 2907,
+   "sha256": "7e1aa7e77d7ecd0c636e956365facb759bfaf25c4d52de20dfbda815059c0d59"
+  },
+  {
+   "file": "inputs/old_monitor.sql",
+   "bytes": 1169,
+   "sha256": "89b41dab46ad9954cc39dd93f5ab12c3b56146f2a33b3d16196b93e707c9e8c5"
+  },
+  {
+   "file": "inputs/pilot_metrics_june2026.csv",
+   "bytes": 751516,
+   "sha256": "652d02dccba9e94c2e68e1aa513ba3ec45b82cddb07691791cf1f86964e298ea"
+  },
+  {
+   "file": "inputs/pilot_postgresql.conf",
+   "bytes": 1002,
+   "sha256": "929d8df55e3f69f86e7edad5f77c3b51aa6e9635095eeb98b148f4807f338662"
+  },
+  {
+   "file": "inputs/pilot_postgresql_jul06-10.log",
+   "bytes": 200579,
+   "sha256": "20e88e82a16cc74c6f0f6e4eb9d60102b508f96a9f157b838440f36d7a7038c0"
+  },
+  {
+   "file": "inputs/pilot_schema.sql",
+   "bytes": 19456,
+   "sha256": "8fd77f0273fdabb6b17a2b732468edec2da735e92c940387baffc43e104b15ac"
+  },
+  {
+   "file": "inputs/pilot_stats_2026-07-10.xlsx",
+   "bytes": 19966,
+   "sha256": "e3d7cf664ab2b1d3cd841a54e8ce6acbd9c4327d05307e503f4e3ecdee2127a6"
+  },
+  {
+   "file": "inputs/tag_register.csv",
+   "bytes": 72518,
+   "sha256": "6e7ef389eae20999037cb08673068ed5644cb7eb375551b51aaddfa5f9a18ddc"
+  },
+  {
+   "file": "output/app_changes_for_James.sql",
+   "bytes": 3905,
+   "sha256": "bc402dd7c2188d2431ff1bc0ba096f0e3c6787a8decc653fdcadc519a585ee8e"
+  },
+  {
+   "file": "output/build/00_swdprod.conf",
+   "bytes": 3428,
+   "sha256": "03d6c88380a00718cef8a13d43f34cb3aed1e38e45ac520d57bb1643eb37afb6"
+  },
+  {
+   "file": "output/build/01_create_database.sql",
+   "bytes": 1300,
+   "sha256": "2410fcb0168d633dd7485bebc42e7c644b637d3a954bc9f8c6b525be289371aa"
+  },
+  {
+   "file": "output/build/02_tables.sql",
+   "bytes": 9187,
+   "sha256": "62e5a394f3c73a4b751a704405f0f67ab5ee7bd31aa788b14f427f9e8d108570"
+  },
+  {
+   "file": "output/build/03_sites_and_tags.sql",
+   "bytes": 60109,
+   "sha256": "4a90e082b4a679282bf978fcb19eabceb21423ca93174c52ccd3e9011ec60286"
+  },
+  {
+   "file": "output/build/04_partitions.sql",
+   "bytes": 2809,
+   "sha256": "f4bbce090fc2e357f814257212259fef5f0c391270d08792540660b0fe6b9ec1"
+  },
+  {
+   "file": "output/build/05_housekeeping.sql",
+   "bytes": 9245,
+   "sha256": "08081f594d2b878ed04b2fba89dbb71cd972fb9023eca65b42529f270764d842"
+  },
+  {
+   "file": "output/build/07_check_build.sql",
+   "bytes": 3870,
+   "sha256": "981cd6e4256d24069df2abd3595849a3f022c82234353d00c80907b9ce71d52f"
+  },
+  {
+   "file": "output/Memo_Bistineau_database.docx",
+   "bytes": 117730,
+   "sha256": "2a8840ddcbc2aeaea6e76feeeb96c4434c7fb12b2d95dbfa8f4e210398d00a61"
+  },
+  {
+   "file": "output/monitoring/06_monitoring.sql",
+   "bytes": 19013,
+   "sha256": "f6beac3ca5305a3bed672d373ab8c9e3acb2c4e4e5a467824e5651e6e4e5bb37"
+  },
+  {
+   "file": "output/monitoring/crontab_BISTADM01.txt",
+   "bytes": 274,
+   "sha256": "e60b6ced296ed7572540a14c6c98c2458c15be0c0a3fb727da557ad1e17b96d0"
+  },
+  {
+   "file": "output/monitoring/disk_sample.sh",
+   "bytes": 691,
+   "sha256": "21af06f1f4469616cb1649b673fc8f17b47e1f02ba3bfde608b46bbfafba4232"
+  },
+  {
+   "file": "output/monitoring/june_2026_replay.csv",
+   "bytes": 2979,
+   "sha256": "b3b9c9d9c70f95cac336479f688a9ef98bc91e74299f8f64a399fc418cfcf39a"
+  },
+  {
+   "file": "output/monitoring/monitor.sh",
+   "bytes": 2123,
+   "sha256": "248eaf06ef98ea94c75c83b1fb8b413651c7ad6ac180b87c6f02c7dd22e3f090"
+  },
+  {
+   "file": "output/monitoring/morning_email.sh",
+   "bytes": 1879,
+   "sha256": "b160fec663a5cf10745d8fd390ff059ccb213a27c05e8a81260bb58b557e3ea1"
+  },
+  {
+   "file": "output/monitoring/ticket_copy.sh",
+   "bytes": 947,
+   "sha256": "506d504b9a6d3861d712d88eeef0d4d2b6b478219e6c1e46515a4d4e0d9d690e"
+  },
+  {
+   "file": "output/monitoring/ticket_restore.sql",
+   "bytes": 899,
+   "sha256": "1c6c95a2803cc82442cd70fc07c44041a2b88f0a531869f0e8639ed4ac0c5fb2"
+  },
+  {
+   "file": "output/README_for_Duane.txt",
+   "bytes": 7958,
+   "sha256": "288604d7c135ae64c3d01adf0ec7e31758e1a198c69ef6c3a4735e59bae8e8dd"
+  },
+  {
+   "file": "output/scheduled/crontab_BISTPG01.txt",
+   "bytes": 319,
+   "sha256": "d30a91ea321f88f5c38e231e497127e3a65bc597ace8cb818393de2748266446"
+  },
+  {
+   "file": "output/scheduled/nightly.sh",
+   "bytes": 4724,
+   "sha256": "177ed6b4c49f2f2bc2b684ce69e7453919cbc2003791f8ffcdd314ef8655d37a"
+  },
+  {
+   "file": "output/scheduled/photo_copy.sh",
+   "bytes": 2644,
+   "sha256": "4b5309661285a81dc665088b6cffa231eda17ba2cdb706976ba48f1352580228"
+  }
+ ]
+}

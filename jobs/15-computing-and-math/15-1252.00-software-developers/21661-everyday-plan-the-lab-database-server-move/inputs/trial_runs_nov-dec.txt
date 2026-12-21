@@ -1,0 +1,91 @@
+LIMS database move - trial runs
+Jamal Ivanova. All runs onto lims-db2, pulling from the live lims-db1 over the
+server LAN. Nothing on lims-db1 was changed. Times are wall clock, h:mm.
+"DB2" = lims-db2. PG17 tools used everywhere (/usr/lib/postgresql/17/bin).
+Globals first each time:
+   pg_dumpall -h lims-db1 -U backup --globals-only > globals.sql ; psql -f globals.sql
+
+
+==== TRIAL A - dump everything, restore everything ==== Sat 14 Nov 2026
+
+  13:05  pg_dump -h lims-db1 -U backup -d lims -Fd -j4 -f /data/dump/a
+  15:57  done                                                        2:52
+  15:58  createdb -O lims_owner lims_trial_a
+         pg_restore -d lims_trial_a -j4 /data/dump/a
+  23:36  done                                                        7:38
+  23:36  vacuumdb --analyze-only -j4 -d lims_trial_a
+  00:10  done                                                        0:34
+
+  -j6 and -j8 on the restore were no faster, the disk is the limit.
+
+  pg_restore finished with "errors ignored on restore: 7". They were:
+
+  ERROR:  extension "adminpack" is not available
+  ERROR:  extension "adminpack" does not exist
+     (create, then its comment)
+  ERROR:  function array_append(anyarray, anyelement) does not exist
+     Command was: CREATE AGGREGATE public.array_accum(anyelement) ( SFUNC = array_append, ...
+  ERROR:  aggregate public.array_accum(anyelement) does not exist
+     (its owner)
+  ERROR:  function public.array_accum(text) does not exist
+     Command was: CREATE VIEW public.v_batch_analytes AS ...
+  ERROR:  relation "public.v_batch_analytes" does not exist
+     (x2, its owner and its grant)
+
+  Nothing has used adminpack since the old pgAdmin.
+  Row counts matched on every table. Large object count matched.
+
+
+==== TRIAL B - copy the data directory, pg_upgrade ==== Sat 21 Nov 2026
+
+  Had to put the PG12 packages on DB2 for this, from the Postgres archive repo.
+  Took them off again after.
+
+  pg_basebackup from lims-db1                                        2:05
+  pg_upgrade --check stopped three times:
+     - checksums: DB2's cluster has them on, lims-db1's is off. Made a
+       scratch 17 cluster with them off to get past it.
+     - adminpack
+     - array_accum
+     Dropped the last two from the copy and went on.
+  pg_upgrade --link                                                  0:06
+  pg_amcheck: 11 text indexes out of order. Sort order changed between
+     the two Ubuntus (glibc 2.27 -> 2.39). Any of the 111 could be wrong.
+  reindexdb -j4, the 111 text indexes                                5:46
+  vacuumdb --analyze-only -j4                                        0:34
+
+  The base copy could be run ahead as a standby and kept in step, so call
+  the 2:05 about 0:10 on the day for the final stop and catch up.
+
+
+==== TRIAL C - old years ahead, the rest on the day ==== Sat 5 Dec 2026
+
+  raw_result 2015 to 2024 does not change any more. Analysts can still
+  re-integrate 2025, so 2025 stays with the rest.
+
+  AHEAD (LIMS in use as normal, nobody noticed)
+  pg_dump -h lims-db1 -U backup -d lims -Fd -j4 \
+     -t 'public.raw_result_201[5-9]' -t 'public.raw_result_202[0-4]' \
+     -f /data/dump/c_old                                             1:54
+  createdb -O lims_owner lims_trial_c
+  pg_restore -d lims_trial_c -j4 /data/dump/c_old                    5:06
+     errors ignored on restore: 60. All of them ATTACH PARTITION for the ten
+     tables and their five indexes each, because the parent is not there yet.
+
+  ON THE DAY (pretend)
+  pg_dump -h lims-db1 -U backup -d lims -Fd -j4 \
+     -T 'public.raw_result_201[5-9]' -T 'public.raw_result_202[0-4]' \
+     -f /data/dump/c_live                                            0:58
+  pg_restore -d lims_trial_c -j4 /data/dump/c_live                   2:24
+     same 7 errors as trial A, no others. Large objects came across.
+  alter table raw_result attach partition ... x10                    0:38
+     It reads each old table end to end to check the dates.
+     The indexes hooked themselves up, nothing rebuilt.
+  vacuumdb --analyze-only, live tables, then ANALYZE raw_result      0:12
+
+  Row counts matched, all 13 years.
+
+
+Not tried: logical replication.
+
+Left on DB2: lims_trial_c. A and B are gone. Drop C whenever.

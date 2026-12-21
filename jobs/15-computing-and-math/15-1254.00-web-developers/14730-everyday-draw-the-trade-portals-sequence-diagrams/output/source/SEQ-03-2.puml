@@ -1,0 +1,46 @@
+@startuml
+!include style.iuml
+title SEQ-03 Approve and deposit
+'@ subtitle: Customer pays. Only Stripe's own message marks the order paid, not the browser saying it worked.
+autonumber 20
+participant "Browser" as Browser
+participant "Portal API" as API
+participant "Postgres" as DB
+participant "Queue" as Queue
+participant "Stripe" as Stripe <<outside>>
+
+activate Browser
+Browser -> Stripe : Pay button: card details straight to Stripe, with the bank's 3-D Secure window if it wants one
+break card refused
+  Stripe -->> Browser : error
+  Browser -> Browser : show the error. Form stays up for another card
+end
+Stripe -->> Browser : ok
+Browser -> Browser : show "confirming"
+||8||
+Stripe -> API : POST /api/webhooks/stripe  payment_intent.succeeded, kind deposit
+activate API
+break bad signature
+  API -->> Stripe : 400
+end
+API -> DB : deposit_paid, save the card for the balance
+DB -->> API : ok
+API ->> Queue : push-job  { orderId }, goes on at sheet 3
+note right : Stripe can send this twice. The repeat\nchanges nothing and queues nothing.
+API -->> Stripe : 200
+deactivate API
+||8||
+loop every 2 s for up to 1 min, until no longer awaiting_deposit
+  Browser -> API : GET /api/orders/:id
+  activate API
+  note right : Starts right after step 24 and waits for step 27 to land.
+  API -->> Browser : order status, from Postgres
+  deactivate API
+end
+alt status changed
+  Browser -> Browser : show the order. The BenchTrack job number may not be on it yet, it comes by email (step 46)
+else 1 min up, no word from Stripe yet
+  Browser -> Browser : show "order pending". Payment went through, and the order catches up when step 25 arrives
+end
+deactivate Browser
+@enduml

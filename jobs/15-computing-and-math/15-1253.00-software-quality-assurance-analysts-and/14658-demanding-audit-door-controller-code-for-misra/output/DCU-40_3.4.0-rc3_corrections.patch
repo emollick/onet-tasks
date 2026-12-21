@@ -1,0 +1,300 @@
+DCU-40 release 3.4.0: corrections to candidate 3.4.0-rc3
+Proposed build: 3.4.0-rc4. Dated 14 April 2026.
+
+Apply in the rc3 source directory:  patch -p1 < DCU-40_3.4.0-rc3_corrections.patch
+                               or:  git apply DCU-40_3.4.0-rc3_corrections.patch
+
+Three files change. Line numbers below are rc3 lines.
+
+door_ctrl.c   Rev 33 to 34
+   53, 183, 385  unused door_force_peak removed           Rules 8.4, 8.7, 2.2
+   62            widen before multiplying                 Rule 10.8, Dir 4.1   SF-1
+   196, 254      parentheses                              Rule 12.1
+   269           closing else                             Rule 15.7
+   329           macro argument in parentheses            Rule 20.7            SF-2
+   441           latch taken inside its own if            Rule 13.5            SF-1
+edge_sense.c  Rev 19 to 20
+   52            explicit comparison with 0               Rule 14.4
+   97            value set for counts 2401 to 3400        Rule 9.1             SF-1
+   154 to 160    parameter named as in dcu_api.h          Rule 8.3
+nvlog.c       Rev 44 to 45
+   117           CRC over bytes 0 to 13                   Rule 12.5
+   147, 148      casts                                    Rule 10.3
+   173           pointer to const                         Rule 8.13
+   202           memmove for overlapping copy             Rule 19.1
+   231           increment taken out of the call          Rule 13.3
+   311           no call back into dcu_fault_raise()      Rule 17.2            SF-1
+
+dcu_api.h, dcu_hw.h, dcu_main.c and mvb_link.c are deliberately unchanged. A
+changed header counts as a change to every unit for rig re-verification, so the
+macro DCU_MS_TO_TICKS is made safe where it is used and corrected in 3.4.1.
+
+diff --git a/door_ctrl.c b/door_ctrl.c
+index 989dbc8..0b9a53c 100644
+--- a/door_ctrl.c
++++ b/door_ctrl.c
+@@ -2,9 +2,11 @@
+  * Passyunk Motion Controls, Inc.                     Philadelphia, PA
+  * DCU-40 Door Control Unit firmware
+  *
+- * File:     door_ctrl.c     Rev 33      2026-03-10   P. Robertson
++ * File:     door_ctrl.c     Rev 34      2026-04-14   P. Robertson
+  * Purpose:  Door sequence, obstruction response and locking for both doors.
+  *
++ * 2026-04-14  QA  Rev 34  MISRA corrections for 3.4.0: force scaling in 32 bits,
++ *                         lock time limit, edge trip test; unused peak removed
+  * 2026-03-10  PR  Rev 33  lock retry added (PR-1174)
+  * 2026-01-22  PR  Rev 32  dwell hold while open is requested
+  * 2025-11-03  PR  Rev 31  ported from DCU-32
+@@ -50,16 +52,16 @@ typedef struct
+ } door_ctx_t;
+ 
+ static door_ctx_t s_door[DCU_DOOR_COUNT];
+-uint16_t door_force_peak[DCU_DOOR_COUNT];
+ 
+ /*---------------------------------------------------------------------------
+- * Motor current (12-bit counts) to leaf force in 0.1 N
++ * Motor current (12-bit counts) to leaf force in 0.1 N. int is 16 bits on this
++ * part, so counts is widened before the multiplication, not after.
+  *---------------------------------------------------------------------------*/
+ static uint16_t door_force(uint16_t counts)
+ {
+     uint32_t scaled;
+ 
+-    scaled = (uint32_t)(counts * FORCE_GAIN);
++    scaled = (uint32_t)counts * FORCE_GAIN;
+     scaled = scaled / FORCE_DIV;
+ 
+     return (uint16_t)scaled;
+@@ -179,11 +181,6 @@ static void door_read_inputs(uint8_t door)
+ 
+     s_door[door].lock_made = ((HW_DI & lock_bit) != 0U);
+     s_door[door].force_dn  = door_force(counts & HW_ADC_MASK);
+-
+-    if (s_door[door].force_dn > door_force_peak[door])
+-    {
+-        door_force_peak[door] = s_door[door].force_dn;
+-    }
+ }
+ 
+ /*---------------------------------------------------------------------------
+@@ -193,7 +190,7 @@ static uint16_t door_ramp(uint16_t speed, uint16_t target)
+ {
+     uint16_t next = target;
+ 
+-    if (speed + SPEED_STEP < target)
++    if ((speed + SPEED_STEP) < target)
+     {
+         next = speed + SPEED_STEP;
+     }
+@@ -251,7 +248,7 @@ static void door_step_opening(uint8_t door)
+     }
+     else
+     {
+-        if (s_door[door].pos_mm + POS_SLOW_MM > POS_OPEN_MM)
++        if ((s_door[door].pos_mm + POS_SLOW_MM) > POS_OPEN_MM)
+         {
+             target = SPEED_CREEP;
+         }
+@@ -271,6 +268,10 @@ static void door_step_open(uint8_t door)
+         (void)edge_take_trip(door);     /* start the chime with an empty latch */
+         door_enter(door, DOOR_WARN);
+     }
++    else
++    {
++        /* dwell timer still running */
++    }
+ }
+ 
+ static void door_step_warn(uint8_t door)
+@@ -325,8 +326,9 @@ static void door_step_locking(uint8_t door)
+ {
+     uint16_t limit;
+ 
+-    /* allow each retry a little longer than the last */
+-    limit = DCU_MS_TO_TICKS(LOCK_CONFIRM_MS + (s_door[door].retry * LOCK_RETRY_MS));
++    /* Allow each retry a little longer than the last: 200, 250, 300 ms. The
++     * argument has its own parentheses because the macro does not add them. */
++    limit = DCU_MS_TO_TICKS((LOCK_CONFIRM_MS + (s_door[door].retry * LOCK_RETRY_MS)));
+ 
+     if (s_door[door].lock_made)
+     {
+@@ -382,7 +384,6 @@ void door_init(void)
+         s_door[door].reversals = 0U;
+         s_door[door].lock_made = false;
+         s_door[door].open_req  = false;
+-        door_force_peak[door]  = 0U;
+         door_motor(door, 0U, true);
+         door_lock(door, true);
+     }
+@@ -437,10 +438,14 @@ void door_tick(void)
+                 break;
+         }
+ 
+-        /* corvex-suppress-next 13.5 */
+-        if ((s_door[door].phase == DOOR_CLOSING) && edge_take_trip(door))
++        /* Take the trip latch only while closing. Taking it in any other phase
++         * would lose a strip pressed during the chime. */
++        if (s_door[door].phase == DOOR_CLOSING)
+         {
+-            door_reverse(door);
++            if (edge_take_trip(door))
++            {
++                door_reverse(door);
++            }
+         }
+     }
+ 
+diff --git a/edge_sense.c b/edge_sense.c
+index fe7f9f5..841ccd6 100644
+--- a/edge_sense.c
++++ b/edge_sense.c
+@@ -2,7 +2,7 @@
+  * Passyunk Motion Controls, Inc.                     Philadelphia, PA
+  * DCU-40 Door Control Unit firmware
+  *
+- * File:     edge_sense.c    Rev 19      2026-03-02   P. Robertson
++ * File:     edge_sense.c    Rev 20      2026-04-14   P. Robertson
+  * Purpose:  Sensitive edge strips, two per door. Each strip ends in an 8k2
+  *           resistor and is read through an 8k2 pull-up, so a healthy strip
+  *           that nobody is touching reads close to mid scale.
+@@ -11,6 +11,9 @@
+  * latched until the door controller takes it with edge_take_trip(). The door
+  * controller empties the latch when the chime starts, so a strip pressed
+  * during the chime still stops the door when it begins to close.
++ *
++ * 2026-04-14  QA  Rev 20  MISRA corrections for 3.4.0: counts between clear and
++ *                         broken are now classed as a fault (no value before)
+  *---------------------------------------------------------------------------*/
+ #include "dcu_hw.h"
+ #include "dcu_api.h"
+@@ -49,7 +52,7 @@ static uint16_t edge_convert(uint16_t chan)
+ 
+     while ((polls < EDGE_ADC_POLL_MAX) && (!done))
+     {
+-        if (HW_ADC_STAT & HW_ADC_DONE)
++        if ((HW_ADC_STAT & HW_ADC_DONE) != 0U)
+         {
+             raw  = HW_ADC_BUF & HW_ADC_MASK;
+             done = true;
+@@ -93,7 +96,9 @@ static edge_state_t edge_classify(uint16_t counts)
+     }
+     else
+     {
+-        /* 2401 to 3400 is not used by the 8k2 strip */
++        /* 2401 to 3400: neither clear nor broken, so treat as pressed. A fault
++         * trips the latch in edge_tick() in the same way as a press. */
++        state = EDGE_FAULT;
+     }
+ 
+     return state;
+@@ -151,13 +156,13 @@ void edge_tick(void)
+ /*---------------------------------------------------------------------------
+  * Last state of one strip. An unknown door or strip reads as a fault.
+  *---------------------------------------------------------------------------*/
+-edge_state_t edge_read(uint8_t door, uint8_t leaf)
++edge_state_t edge_read(uint8_t door, uint8_t strip)
+ {
+     edge_state_t state = EDGE_FAULT;
+ 
+-    if ((door < DCU_DOOR_COUNT) && (leaf < DCU_STRIP_COUNT))
++    if ((door < DCU_DOOR_COUNT) && (strip < DCU_STRIP_COUNT))
+     {
+-        state = s_edge_state[door][leaf];
++        state = s_edge_state[door][strip];
+     }
+ 
+     return state;
+diff --git a/nvlog.c b/nvlog.c
+index 2854dc8..62ca45a 100644
+--- a/nvlog.c
++++ b/nvlog.c
+@@ -2,9 +2,12 @@
+  * Passyunk Motion Controls, Inc.                     Philadelphia, PA
+  * DCU-40 Door Control Unit firmware
+  *
+- * File:     nvlog.c         Rev 44      2026-03-31   P. Robertson
++ * File:     nvlog.c         Rev 45      2026-04-14   P. Robertson
+  * Purpose:  Event log in serial FRAM, with a working copy in RAM.
+  *
++ * 2026-04-14  QA  Rev 45  MISRA corrections for 3.4.0: CRC covers bytes 0 to 13
++ *                         again, memmove for the shift, no recursion on a
++ *                         failed write
+  * 2026-03-31  PR  Rev 44  oldest event dropped when full, was stop-on-full
+  *                         (PR-1187)
+  * 2026-03-27  PR  Rev 43  memcpy result, loop bounds tidied
+@@ -33,6 +36,7 @@
+ #define NVLOG_ADDR_RECS    (16U)
+ 
+ #define NVLOG_REC_LEN      (16U)
++#define NVLOG_CRC_LEN      (14U)       /* bytes 0 to 13 are covered by the CRC */
+ #define NVLOG_DEPTH        (64U)
+ #define NVLOG_SPARE        (0xFFU)
+ 
+@@ -114,7 +118,7 @@ static uint16_t nvlog_crc(const uint8_t rec[NVLOG_REC_LEN])
+     uint16_t i;
+     uint16_t shift;
+ 
+-    for (i = 0U; i < sizeof(rec); i++)
++    for (i = 0U; i < NVLOG_CRC_LEN; i++)
+     {
+         crc ^= (uint16_t)((uint16_t)rec[i] << 8U);
+ 
+@@ -144,8 +148,8 @@ static void nvlog_pack(uint8_t rec[NVLOG_REC_LEN], uint8_t code, uint16_t param)
+ 
+     rec[0]  = code;
+     rec[1]  = (uint8_t)(s_log_seq & 0xFFU);
+-    rec[2]  = param >> 8U;
+-    rec[3]  = param & 0xFFU;
++    rec[2]  = (uint8_t)(param >> 8U);
++    rec[3]  = (uint8_t)(param & 0xFFU);
+     rec[4]  = (uint8_t)(now >> 24U);
+     rec[5]  = (uint8_t)((now >> 16U) & 0xFFU);
+     rec[6]  = (uint8_t)((now >> 8U) & 0xFFU);
+@@ -170,7 +174,7 @@ static uint16_t nvlog_slot_addr(uint16_t slot)
+ /*---------------------------------------------------------------------------
+  * Put one record in a slot, in RAM and in FRAM
+  *---------------------------------------------------------------------------*/
+-static bool nvlog_store(uint16_t slot, uint8_t rec[NVLOG_REC_LEN])
++static bool nvlog_store(uint16_t slot, const uint8_t rec[NVLOG_REC_LEN])
+ {
+     uint16_t addr = nvlog_slot_addr(slot);
+     uint16_t i;
+@@ -199,7 +203,7 @@ static bool nvlog_drop_oldest(void)
+     bool     ok = true;
+     bool     done;
+ 
+-    (void)memcpy(&s_log[0], &s_log[1], sizeof(s_log) - sizeof(s_log[0]));
++    (void)memmove(&s_log[0], &s_log[1], sizeof(s_log) - sizeof(s_log[0]));
+     s_log_count = NVLOG_DEPTH - 1U;
+ 
+     for (slot = 0U; slot < s_log_count; slot++)
+@@ -228,7 +232,7 @@ static bool nvlog_load(uint16_t slot)
+ 
+     for (i = 0U; i < NVLOG_REC_LEN; i++)
+     {
+-        done = fram_read(addr++, &s_log[slot][i]);
++        done = fram_read(addr + i, &s_log[slot][i]);
+         ok   = ok && done;
+     }
+ 
+@@ -286,7 +290,9 @@ void nvlog_init(void)
+ }
+ 
+ /*---------------------------------------------------------------------------
+- * Add one event. Returns false if it could not be stored.
++ * Add one event. Returns false if it could not be stored. A failed write sets
++ * the NVM fault bit here and is not logged: dcu_fault_raise() calls this
++ * function, so calling it from here would recurse for as long as FRAM fails.
+  *---------------------------------------------------------------------------*/
+ bool nvlog_append(uint8_t code, uint16_t param)
+ {
+@@ -308,7 +314,7 @@ bool nvlog_append(uint8_t code, uint16_t param)
+ 
+     if ((!ok_drop) || (!ok_rec) || (!ok_count))
+     {
+-        dcu_fault_raise(DCU_FLT_NVM);
++        g_fault_bits |= (uint16_t)((uint16_t)1U << DCU_FLT_NVM);
+     }
+ 
+     return (ok_drop && ok_rec && ok_count);

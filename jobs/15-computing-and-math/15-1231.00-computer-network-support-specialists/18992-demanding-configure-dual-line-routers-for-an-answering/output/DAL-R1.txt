@@ -1,0 +1,747 @@
+! ======================================================================
+! DAL-R1   Cisco C1121-8P, IOS XE 17.9.4a   10120 Garland Rd Ste 210
+! Complete config. Paste at the Router# prompt of the factory-fresh unit.
+! Fill in before pasting (no question marks or spaces in any of them):
+!   <ENABLE-SECRET>       <ZSORENSEN-PASSWORD>
+!   <SNMP-COMMUNITY>      same value as today, so MON01 keeps polling
+!   <RICHARDSON-PSK>      new key, same one goes in RCH-R1.txt
+!   <CEDARELM-PSK>        read over the phone on the night. Until then paste
+!                         it as it stands and shut Tunnel10 (plan, step B3)
+! The LAN side stays dead until DAL-SW1 Gi1/0/47 is opened, so this can be
+! pasted and tested days early without touching the live network.
+! ======================================================================
+configure terminal
+!
+hostname DAL-R1
+!
+service timestamps debug datetime msec localtime
+service timestamps log datetime msec localtime
+service password-encryption
+no ip http server
+no ip http secure-server
+logging buffered 64000
+! Console shows only the FIBER/CABLE alerts, so it stays usable on the night
+logging console critical
+clock timezone CST -6 0
+clock summer-time CDT recurring
+! The old router used DNS only to find its time servers. Those are now set by
+! address, so the router itself needs no DNS.
+no ip domain lookup
+ip domain name wrmx.local
+cdp run
+!
+! ---------------------------- LOGINS ----------------------------------
+enable algorithm-type scrypt secret <ENABLE-SECRET>
+username zsorensen privilege 15 algorithm-type scrypt secret <ZSORENSEN-PASSWORD>
+aaa new-model
+aaa authentication login default local
+aaa authorization exec default local
+! Used only by the Richardson VPN, to accept the route it announces
+aaa authorization network FLEX local
+!
+! ----------------------------- VLANS ----------------------------------
+! Gi0/1/0 is a switch port on this model, so the gateways are Vlan
+! interfaces, not subinterfaces as on the 2911.
+vtp mode transparent
+spanning-tree mode rapid-pvst
+vlan 10
+ name OPS
+vlan 20
+ name VOICE
+vlan 30
+ name SERVERS
+vlan 40
+ name CAMERAS
+vlan 50
+ name GUEST
+vlan 99
+ name MGMT
+exit
+!
+! ------------------------------ DHCP ----------------------------------
+ip dhcp excluded-address 10.20.10.1 10.20.10.99
+ip dhcp excluded-address 10.20.10.200 10.20.10.254
+ip dhcp excluded-address 10.20.20.1 10.20.20.49
+ip dhcp excluded-address 10.20.50.1 10.20.50.19
+!
+ip dhcp pool OPS
+ network 10.20.10.0 255.255.255.0
+ default-router 10.20.10.1
+ dns-server 10.20.10.5 8.8.8.8
+ domain-name wrmx.local
+ lease 3
+!
+ip dhcp pool OPS-LABELPRN
+ host 10.20.10.61 255.255.255.0
+ client-identifier 0100.26ab.4f19.c2
+ client-name lbl-prn-01
+!
+ip dhcp pool VOICE
+ network 10.20.20.0 255.255.255.0
+ default-router 10.20.20.1
+ dns-server 10.20.10.5
+ option 42 ip 10.20.20.1
+ option 66 ascii "http://10.20.20.10/prov"
+ lease 8
+!
+ip dhcp pool GUEST
+ network 10.20.50.0 255.255.255.0
+ default-router 10.20.50.1
+ dns-server 8.8.8.8 1.1.1.1
+ lease 0 4
+!
+! -------------------------- ACCESS LISTS -------------------------------
+ip access-list extended CAMERAS-IN
+ permit ip host 10.20.40.10 any
+ permit udp any host 10.20.40.1 eq ntp
+ deny   ip any any
+ip access-list extended GUEST-IN
+ permit udp any any eq bootps
+ deny   ip any 10.0.0.0 0.255.255.255
+ deny   ip any 172.16.0.0 0.15.255.255
+ deny   ip any 192.168.0.0 0.0.255.255
+ permit ip any any
+!
+! What is hidden behind the shared address on each line. The PBX is left out
+! because it has its own address on each line (NAT-PBX).
+ip access-list extended NAT-OUT
+ deny   ip any 10.0.0.0 0.255.255.255
+ deny   ip host 10.20.20.10 any
+ permit ip 10.20.10.0 0.0.0.255 any
+ permit ip 10.20.20.0 0.0.0.255 any
+ permit ip 10.20.30.0 0.0.0.255 any
+ permit ip 10.20.40.0 0.0.0.255 any
+ permit ip 10.20.50.0 0.0.0.255 any
+ permit ip 10.20.80.0 0.0.0.255 any
+ permit ip 10.20.99.0 0.0.0.255 any
+ip access-list extended NAT-PBX
+ deny   ip any 10.0.0.0 0.255.255.255
+ permit ip host 10.20.20.10 any
+ip access-list extended NAT-PORTAL
+ deny   ip any 10.0.0.0 0.255.255.255
+ permit ip host 10.20.30.20 any
+!
+! Gateways take their 10.212.44.x address ONLY when talking to Cedar Elm.
+! Their email, text and fax traffic still leaves from the shared address.
+ip access-list extended NAT-CEDAR-GW1
+ permit ip host 10.20.30.12 host 10.140.22.15
+ permit ip host 10.20.30.12 host 10.140.22.16
+ip access-list extended NAT-CEDAR-GW2
+ permit ip host 10.20.30.13 host 10.140.22.15
+ permit ip host 10.20.30.13 host 10.140.22.16
+!
+! The four host pairs on Cedar Elm form CHG0091827, section C. Do not merge
+! or widen them, their firewall rejects anything else.
+ip access-list extended VPN-CEDARELM
+ permit ip host 10.212.44.17 host 10.140.22.15
+ permit ip host 10.212.44.17 host 10.140.22.16
+ permit ip host 10.212.44.18 host 10.140.22.15
+ permit ip host 10.212.44.18 host 10.140.22.16
+!
+! Firewall lists. Inside hosts appear by their real 10.20 address here.
+ip access-list extended FW-VOICE-OUT
+ permit udp host 10.20.20.10 eq 5060 198.51.100.132 0.0.0.1 eq 5060
+ permit udp host 10.20.20.10 range 10000 20000 198.51.100.136 0.0.0.7 range 16384 32767
+ip access-list extended FW-VOICE-IN
+ permit udp 198.51.100.132 0.0.0.1 eq 5060 host 10.20.20.10 eq 5060
+ permit udp 198.51.100.136 0.0.0.7 range 16384 32767 host 10.20.20.10 range 10000 20000
+ip access-list extended FW-PORTAL-IN
+ permit tcp any host 10.20.30.20 eq 443
+ip access-list extended FW-NVR
+ permit ip host 10.20.40.10 any
+! Cedar Elm: only the ports on their form, section D (6661 in, 6662 out, ping)
+ip access-list extended FW-CEDAR-IN
+ permit tcp host 10.140.22.15 host 10.20.30.12 eq 6661
+ permit tcp host 10.140.22.15 host 10.20.30.13 eq 6661
+ permit tcp host 10.140.22.16 host 10.20.30.12 eq 6661
+ permit tcp host 10.140.22.16 host 10.20.30.13 eq 6661
+ permit icmp host 10.140.22.15 host 10.20.30.12 echo
+ permit icmp host 10.140.22.15 host 10.20.30.13 echo
+ permit icmp host 10.140.22.16 host 10.20.30.12 echo
+ permit icmp host 10.140.22.16 host 10.20.30.13 echo
+ip access-list extended FW-CEDAR-OUT
+ permit tcp host 10.20.30.12 host 10.140.22.15 eq 6662
+ permit tcp host 10.20.30.12 host 10.140.22.16 eq 6662
+ permit tcp host 10.20.30.13 host 10.140.22.15 eq 6662
+ permit tcp host 10.20.30.13 host 10.140.22.16 eq 6662
+ permit icmp host 10.20.30.12 host 10.140.22.15 echo
+ permit icmp host 10.20.30.12 host 10.140.22.16 echo
+ permit icmp host 10.20.30.13 host 10.140.22.15 echo
+ permit icmp host 10.20.30.13 host 10.140.22.16 echo
+! What the internet may send to the router itself. IKE is open to any source
+! because Richardson now comes from a shared address that can change.
+ip access-list extended FW-TO-ROUTER
+ permit udp any host 203.0.113.65 eq isakmp
+ permit udp any host 203.0.113.65 eq non500-isakmp
+ permit udp any host 192.0.2.130 eq isakmp
+ permit udp any host 192.0.2.130 eq non500-isakmp
+ permit esp host 203.0.113.200 host 203.0.113.65
+ permit udp host 216.239.35.0 eq ntp host 203.0.113.65
+ permit udp host 216.239.35.4 eq ntp host 192.0.2.130
+ permit icmp any any echo
+ permit icmp any any echo-reply
+ permit icmp any any unreachable
+ permit icmp any any time-exceeded
+!
+! NOT applied to anything. For the failover test only: put it inbound on
+! Gi0/0/0.2117 and the fiber goes dead with its link light still on.
+ip access-list extended LINE-TEST
+ deny   ip any any
+!
+ip access-list extended QOS-VOICE-RTP
+ permit udp host 10.20.20.10 range 10000 20000 198.51.100.136 0.0.0.7
+ permit udp host 10.20.20.10 range 10000 20000 10.20.60.0 0.0.0.255
+ip access-list extended QOS-VOICE-SIG
+ permit udp host 10.20.20.10 eq 5060 any
+ip access-list extended QOS-BUSINESS
+ permit ip host 10.20.30.12 any
+ permit ip host 10.20.30.13 any
+ permit ip host 10.20.30.20 any
+ permit ip host 10.20.30.40 any
+ permit ip 10.20.80.0 0.0.0.255 any
+ip access-list extended QOS-BULK
+ permit ip host 10.20.30.25 any
+ permit ip host 10.20.40.10 any
+!
+access-list 10 remark SNMP + SSH SOURCES
+access-list 10 permit 10.20.10.6
+access-list 10 permit 10.20.99.0 0.0.0.255
+access-list 10 permit 10.20.10.40
+!
+! --------------------------- FIREWALL ----------------------------------
+! "ip inspect" from the 2911 does not exist on IOS XE. This does its job.
+! Fiber and cable are separate zones so the cable can carry less.
+class-map type inspect match-any CM-INTERNET
+ match protocol ftp
+ match protocol tcp
+ match protocol udp
+ match protocol icmp
+class-map type inspect match-any CM-VOICE-OUT
+ match access-group name FW-VOICE-OUT
+class-map type inspect match-any CM-VOICE-IN
+ match access-group name FW-VOICE-IN
+class-map type inspect match-any CM-PORTAL-IN
+ match access-group name FW-PORTAL-IN
+class-map type inspect match-any CM-NVR
+ match access-group name FW-NVR
+class-map type inspect match-any CM-CEDAR-IN
+ match access-group name FW-CEDAR-IN
+class-map type inspect match-any CM-CEDAR-OUT
+ match access-group name FW-CEDAR-OUT
+class-map type inspect match-any CM-TO-ROUTER
+ match access-group name FW-TO-ROUTER
+!
+! Caddo traffic is passed, not inspected: Caddo asks for no SIP inspection.
+policy-map type inspect PM-LAN-FIBER
+ class type inspect CM-VOICE-OUT
+  pass
+ class type inspect CM-INTERNET
+  inspect
+ class class-default
+  drop
+! On the cable the camera upload (4.2 Mbps all day) is stopped. It would not
+! fit beside a full floor. The recorder keeps 30 days itself.
+policy-map type inspect PM-LAN-CABLE
+ class type inspect CM-NVR
+  drop
+ class type inspect CM-VOICE-OUT
+  pass
+ class type inspect CM-INTERNET
+  inspect
+ class class-default
+  drop
+policy-map type inspect PM-GUEST-FIBER
+ class type inspect CM-INTERNET
+  inspect
+ class class-default
+  drop
+policy-map type inspect PM-WAN-LAN
+ class type inspect CM-VOICE-IN
+  pass
+ class type inspect CM-PORTAL-IN
+  inspect
+ class class-default
+  drop
+policy-map type inspect PM-WAN-ROUTER
+ class type inspect CM-TO-ROUTER
+  pass
+ class class-default
+  drop
+policy-map type inspect PM-CEDAR-LAN
+ class type inspect CM-CEDAR-IN
+  inspect
+ class class-default
+  drop
+policy-map type inspect PM-LAN-CEDAR
+ class type inspect CM-CEDAR-OUT
+  inspect
+ class class-default
+  drop
+!
+zone security INSIDE
+zone security GUEST
+zone security FIBER
+zone security CABLE
+zone security CEDAR
+zone-pair security LAN-FIBER source INSIDE destination FIBER
+ service-policy type inspect PM-LAN-FIBER
+zone-pair security LAN-CABLE source INSIDE destination CABLE
+ service-policy type inspect PM-LAN-CABLE
+! There is deliberately no GUEST to CABLE pair: guest Wi-Fi has no internet
+! while we are on the cable.
+zone-pair security GUEST-FIBER source GUEST destination FIBER
+ service-policy type inspect PM-GUEST-FIBER
+zone-pair security FIBER-LAN source FIBER destination INSIDE
+ service-policy type inspect PM-WAN-LAN
+zone-pair security CABLE-LAN source CABLE destination INSIDE
+ service-policy type inspect PM-WAN-LAN
+zone-pair security FIBER-ROUTER source FIBER destination self
+ service-policy type inspect PM-WAN-ROUTER
+zone-pair security CABLE-ROUTER source CABLE destination self
+ service-policy type inspect PM-WAN-ROUTER
+zone-pair security CEDAR-LAN source CEDAR destination INSIDE
+ service-policy type inspect PM-CEDAR-LAN
+zone-pair security LAN-CEDAR source INSIDE destination CEDAR
+ service-policy type inspect PM-LAN-CEDAR
+!
+! ------------------------- CALL PRIORITY -------------------------------
+! Traffic is marked as it enters from the LAN, by address, because once it
+! has been through NAT the WAN side cannot tell one host from another.
+class-map match-any CM-MARK-RTP
+ match access-group name QOS-VOICE-RTP
+class-map match-any CM-MARK-SIG
+ match access-group name QOS-VOICE-SIG
+class-map match-any CM-MARK-BUSINESS
+ match access-group name QOS-BUSINESS
+class-map match-any CM-MARK-BULK
+ match access-group name QOS-BULK
+class-map match-any VOICE-RTP
+ match dscp ef
+class-map match-any VOICE-SIG
+ match dscp cs3
+class-map match-any BUSINESS
+ match dscp af31
+class-map match-any BULK
+ match dscp cs1
+!
+policy-map PM-MARK-LAN
+ class CM-MARK-RTP
+  set dscp ef
+ class CM-MARK-SIG
+  set dscp cs3
+ class CM-MARK-BUSINESS
+  set dscp af31
+ class CM-MARK-BULK
+  set dscp cs1
+ class class-default
+  set dscp default
+policy-map PM-MARK-GUEST
+ class class-default
+  set dscp cs1
+!
+policy-map PM-FIBER-QUEUES
+ class VOICE-RTP
+  priority 8000
+ class VOICE-SIG
+  bandwidth remaining percent 5
+ class BUSINESS
+  bandwidth remaining percent 25
+ class BULK
+  bandwidth remaining percent 10
+ class class-default
+  bandwidth remaining percent 60
+  fair-queue
+! Trinity drops everything over 50 Mbps, counted on the whole frame. The
+! router leaves 4 bytes a frame out of its count, so 48 and not 50.
+policy-map PM-FIBER-OUT
+ class class-default
+  shape average 48000000
+  service-policy PM-FIBER-QUEUES
+!
+! Cable upload, worst case. Slowest of 324 speed tests: 8.74 Mbps up
+! (29 Dec, 18:10), so shape to 8.5 and the queue stays in this router.
+!   64 Caddo call paths x 87.2 kbps               5.6
+!   8 Richardson phones through the VPN x 118     0.9
+!   operator web app 1.2, gateway 0.2, portal 0.3, paging 0.1   1.8
+!   total                                         8.3 Mbps
+! It fits with every seat busy, so no call limit is set on the PBX.
+policy-map PM-CABLE-QUEUES
+ class VOICE-RTP
+  priority 6700
+ class VOICE-SIG
+  bandwidth remaining percent 8
+ class BUSINESS
+  bandwidth remaining percent 30
+! The recording archive gets only what is left over. It is not blocked
+! because contracts want recordings off site within 24 hours.
+ class BULK
+  bandwidth remaining percent 2
+ class class-default
+  bandwidth remaining percent 60
+  fair-queue
+policy-map PM-CABLE-OUT
+ class class-default
+  shape average 8500000
+  service-policy PM-CABLE-QUEUES
+!
+! ------------------------------ VPN ------------------------------------
+crypto ikev2 proposal PROP-AES256
+ encryption aes-cbc-256
+ integrity sha256
+ group 14
+crypto ikev2 policy POL-AES256
+ proposal PROP-AES256
+!
+crypto ikev2 keyring KR-CEDARELM
+ peer CEDARELM
+  address 203.0.113.200
+  pre-shared-key <CEDARELM-PSK>
+! Richardson is recognised by name, not address. Its address can change.
+crypto ikev2 keyring KR-RICHARDSON
+ peer RICHARDSON
+  address 0.0.0.0 0.0.0.0
+  pre-shared-key <RICHARDSON-PSK>
+!
+crypto ikev2 authorization policy AUTHZ-RICHARDSON
+ route accept any
+!
+crypto ikev2 profile IKE-CEDARELM
+ match identity remote address 203.0.113.200 255.255.255.255
+ identity local address 203.0.113.65
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local KR-CEDARELM
+ lifetime 86400
+ dpd 10 3 periodic
+crypto ikev2 profile IKE-RICHARDSON
+ match identity remote fqdn rch-r1.wrmx.local
+ identity local fqdn dal-r1.wrmx.local
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local KR-RICHARDSON
+ dpd 10 3 periodic
+ aaa authorization group psk list FLEX AUTHZ-RICHARDSON
+ virtual-template 1
+!
+crypto ipsec transform-set TS-AES256 esp-aes 256 esp-sha256-hmac
+ mode tunnel
+crypto ipsec profile IPS-CEDARELM
+ set security-association lifetime seconds 28800
+ set security-association lifetime kilobytes disable
+ set transform-set TS-AES256
+ set pfs group14
+ set ikev2-profile IKE-CEDARELM
+crypto ipsec profile IPS-RICHARDSON
+ set transform-set TS-AES256
+ set pfs group14
+ set ikev2-profile IKE-RICHARDSON
+!
+! --------------------------- INTERFACES --------------------------------
+! The router's own internet address on the fiber. It cannot be the 198.51
+! interconnect address: Trinity does not announce that to the internet.
+! Trinity block: .65 router and shared, .66 PBX, .67 portal.
+interface Loopback0
+ description ROUTER ON FIBER - VPN PEER AND SHARED ADDRESS
+ ip address 203.0.113.65 255.255.255.255
+!
+interface Loopback10
+ description RICHARDSON TUNNEL ADDRESS
+ ip address 10.20.255.1 255.255.255.255
+!
+interface GigabitEthernet0/0/0
+ description TRINITY LOOP NID PORT 1, CKT TLF-D-20418
+ no ip address
+ media-type rj45
+ negotiation auto
+ no cdp enable
+ no shutdown
+!
+! Trinity discards untagged frames, so the line lives on VLAN 2117.
+! "ip verify" drops internet traffic that arrives on the line we are NOT
+! using. We could only answer it down the other line, where the provider
+! would discard it, and it would leave wrong NAT entries behind.
+interface GigabitEthernet0/0/0.2117
+ description MAIN LINE - TRINITY LOOP FIBER 50/50
+ encapsulation dot1Q 2117
+ ip address 198.51.100.38 255.255.255.252
+ no ip redirects
+ no ip proxy-arp
+ ip nat outside
+ ip verify unicast source reachable-via rx allow-default
+ zone-member security FIBER
+ service-policy output PM-FIBER-OUT
+!
+! Metrocrest block: .130 router and shared, .131 PBX, .132 portal.
+! .134 was the speed test laptop. Keep it unplugged.
+interface GigabitEthernet0/0/1
+ description BACKUP LINE - METROCREST CABLE, ACCT 8260 14 0093317
+ ip address 192.0.2.130 255.255.255.248
+ no ip redirects
+ no ip proxy-arp
+ ip nat outside
+ ip verify unicast source reachable-via rx allow-default
+ zone-member security CABLE
+ negotiation auto
+ no cdp enable
+ service-policy output PM-CABLE-OUT
+ no shutdown
+!
+interface GigabitEthernet0/1/0
+ description TRUNK TO DAL-SW1 Gi1/0/47
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,30,40,50,99
+ switchport mode trunk
+ no shutdown
+!
+interface range GigabitEthernet0/1/1 - 7
+ description UNUSED
+ shutdown
+!
+interface Vlan1
+ no ip address
+ shutdown
+!
+interface Vlan10
+ description OPS
+ ip address 10.20.10.1 255.255.255.0
+ ip nat inside
+ zone-member security INSIDE
+ service-policy input PM-MARK-LAN
+ no shutdown
+!
+interface Vlan20
+ description VOICE
+ ip address 10.20.20.1 255.255.255.0
+ ip nat inside
+ zone-member security INSIDE
+ service-policy input PM-MARK-LAN
+ no shutdown
+!
+interface Vlan30
+ description SERVERS
+ ip address 10.20.30.1 255.255.255.0
+ ip nat inside
+ zone-member security INSIDE
+ service-policy input PM-MARK-LAN
+ no shutdown
+!
+interface Vlan40
+ description CAMERAS
+ ip address 10.20.40.1 255.255.255.0
+ ip access-group CAMERAS-IN in
+ ip nat inside
+ zone-member security INSIDE
+ service-policy input PM-MARK-LAN
+ no shutdown
+!
+interface Vlan50
+ description GUEST WIFI
+ ip address 10.20.50.1 255.255.255.0
+ ip access-group GUEST-IN in
+ ip nat inside
+ zone-member security GUEST
+ service-policy input PM-MARK-GUEST
+ no shutdown
+!
+interface Vlan99
+ description MGMT
+ ip address 10.20.99.1 255.255.255.0
+ ip nat inside
+ zone-member security INSIDE
+ no shutdown
+!
+! Cedar Elm. "ipsec policy" makes one VPN entry per line of VPN-CEDARELM,
+! which gives the four exact host pairs their firewall wants (IOS XE 16.12
+! and later). Their form allows one address for us, 203.0.113.65, so this
+! tunnel works on the fiber only. On the cable the feed waits at Cedar Elm.
+interface Tunnel10
+ description CEDAR ELM REGIONAL HEALTH CHG0091827 - FIBER ONLY
+ ip unnumbered Loopback0
+ ip mtu 1400
+ ip nat outside
+ ip tcp adjust-mss 1360
+ zone-member security CEDAR
+ tunnel source Loopback0
+ tunnel mode ipsec ipv4
+ tunnel destination 203.0.113.200
+ tunnel protection ipsec policy ipv4 VPN-CEDARELM
+ tunnel protection ipsec profile IPS-CEDARELM
+ no shutdown
+!
+! Richardson always calls in, to 203.0.113.65 or 192.0.2.130, whichever line
+! is live. It has no fixed address for us to call.
+interface Virtual-Template1 type tunnel
+ description RICHARDSON
+ ip unnumbered Loopback10
+ ip mtu 1400
+ ip tcp adjust-mss 1360
+ zone-member security INSIDE
+ tunnel mode ipsec ipv4
+ tunnel protection ipsec profile IPS-RICHARDSON
+!
+! ------------------------------ NAT ------------------------------------
+route-map RM-SHARED-FIBER permit 10
+ match ip address NAT-OUT
+ match interface GigabitEthernet0/0/0.2117
+route-map RM-SHARED-CABLE permit 10
+ match ip address NAT-OUT
+ match interface GigabitEthernet0/0/1
+route-map RM-PBX-FIBER permit 10
+ match ip address NAT-PBX
+ match interface GigabitEthernet0/0/0.2117
+route-map RM-PBX-CABLE permit 10
+ match ip address NAT-PBX
+ match interface GigabitEthernet0/0/1
+route-map RM-PORTAL-FIBER permit 10
+ match ip address NAT-PORTAL
+ match interface GigabitEthernet0/0/0.2117
+route-map RM-PORTAL-CABLE permit 10
+ match ip address NAT-PORTAL
+ match interface GigabitEthernet0/0/1
+route-map RM-CEDAR-GW1 permit 10
+ match ip address NAT-CEDAR-GW1
+route-map RM-CEDAR-GW2 permit 10
+ match ip address NAT-CEDAR-GW2
+!
+! SIP rewriting off. Caddo asks for it, and it causes one-way audio.
+no ip nat service sip tcp port 5060
+no ip nat service sip udp port 5060
+ip nat inside source route-map RM-SHARED-FIBER interface Loopback0 overload
+ip nat inside source route-map RM-SHARED-CABLE interface GigabitEthernet0/0/1 overload
+! PBX addresses must match Caddo order CVN-88214-C, or calls get a 403
+ip nat inside source static 10.20.20.10 203.0.113.66 route-map RM-PBX-FIBER extendable
+ip nat inside source static 10.20.20.10 192.0.2.131 route-map RM-PBX-CABLE extendable
+ip nat inside source static tcp 10.20.30.20 443 203.0.113.67 443 route-map RM-PORTAL-FIBER extendable
+ip nat inside source static tcp 10.20.30.20 443 192.0.2.132 443 route-map RM-PORTAL-CABLE extendable
+ip nat inside source static 10.20.30.12 10.212.44.17 route-map RM-CEDAR-GW1 extendable
+ip nat inside source static 10.20.30.13 10.212.44.18 route-map RM-CEDAR-GW2 extendable
+!
+! ------------------------- LINE MONITORING -----------------------------
+! The Trinity box keeps the link light on when the fiber is dead, so the
+! light proves nothing. We ping two unrelated internet services through each
+! line. Both must fail before the line counts as down. None of these four is
+! used by anything here as DNS (8.8.8.8, 8.8.4.4 and 1.1.1.1 are).
+ip sla 11
+ icmp-echo 9.9.9.9 source-interface Loopback0
+ threshold 1000
+ timeout 1000
+ frequency 5
+ip sla schedule 11 life forever start-time now
+ip sla 12
+ icmp-echo 208.67.222.222 source-interface Loopback0
+ threshold 1000
+ timeout 1000
+ frequency 5
+ip sla schedule 12 life forever start-time now
+ip sla 21
+ icmp-echo 149.112.112.112 source-interface GigabitEthernet0/0/1
+ threshold 1000
+ timeout 1000
+ frequency 15
+ip sla schedule 21 life forever start-time now
+ip sla 22
+ icmp-echo 208.67.220.220 source-interface GigabitEthernet0/0/1
+ threshold 1000
+ timeout 1000
+ frequency 15
+ip sla schedule 22 life forever start-time now
+!
+track 11 ip sla 11 reachability
+track 12 ip sla 12 reachability
+track 21 ip sla 21 reachability
+track 22 ip sla 22 reachability
+! To the cable after 15 s of failure. Back after 3 clean minutes, the longest
+! IOS allows, because each move cuts the calls in progress. After a reload we
+! are therefore on the cable for the first 3 minutes. That is normal.
+track 1 list boolean or
+ object 11
+ object 12
+ delay down 15 up 180
+! Track 2 moves nothing. It tells us if the backup line dies while idle.
+track 2 list boolean or
+ object 21
+ object 22
+ delay down 60 up 60
+!
+! ----------------------------- ROUTES ----------------------------------
+ip route 0.0.0.0 0.0.0.0 GigabitEthernet0/0/0.2117 198.51.100.37 name FIBER track 1
+ip route 0.0.0.0 0.0.0.0 GigabitEthernet0/0/1 192.0.2.129 250 name CABLE
+! Test targets and time servers are tied to one line each. Without this the
+! fiber test would move to the cable with everything else and never recover.
+ip route 9.9.9.9 255.255.255.255 GigabitEthernet0/0/0.2117 198.51.100.37 name FIBER-TEST
+ip route 208.67.222.222 255.255.255.255 GigabitEthernet0/0/0.2117 198.51.100.37 name FIBER-TEST
+ip route 216.239.35.0 255.255.255.255 GigabitEthernet0/0/0.2117 198.51.100.37 name FIBER-TIME
+ip route 149.112.112.112 255.255.255.255 GigabitEthernet0/0/1 192.0.2.129 name CABLE-TEST
+ip route 208.67.220.220 255.255.255.255 GigabitEthernet0/0/1 192.0.2.129 name CABLE-TEST
+ip route 216.239.35.4 255.255.255.255 GigabitEthernet0/0/1 192.0.2.129 name CABLE-TIME
+! Cedar Elm's firewall is always reached by fiber, so the feed reconnects
+! as soon as the fiber is back, without waiting for the 3 minutes.
+ip route 203.0.113.200 255.255.255.255 GigabitEthernet0/0/0.2117 198.51.100.37 name CEDARELM-PEER
+ip route 10.140.22.15 255.255.255.255 Tunnel10 name CEDARELM
+ip route 10.140.22.16 255.255.255.255 Tunnel10 name CEDARELM
+ip route 10.20.80.0 255.255.255.0 10.20.10.9 name PAGING-TERMINAL
+! If a tunnel is down its traffic is discarded here, never sent out
+! unencrypted. Second line stops unused Trinity addresses looping.
+ip route 10.0.0.0 255.0.0.0 Null0 254 name NO-VPN-NO-SEND
+ip route 203.0.113.64 255.255.255.248 Null0 254 name UNUSED-ADDRESSES
+!
+! --------------------- WHAT HAPPENS ON A MOVE --------------------------
+! The PBX talks to Caddo every 20 seconds from one fixed port, so its old NAT
+! entry never expires and would keep sending the other line's address. It has
+! to be cleared on every move, in both directions, or calls stay dead.
+event manager applet MOVE-TO-CABLE authorization bypass
+ event track 1 state down maxrun 60
+ action 010 wait 3
+ action 020 cli command "enable"
+ action 030 cli command "clear ip nat translation *"
+ action 040 syslog priority critical msg "FIBER DOWN - NOW ON CABLE - POINT ONCALL DNS AT 192.0.2.132"
+event manager applet MOVE-TO-FIBER authorization bypass
+ event track 1 state up maxrun 60
+ action 010 wait 3
+ action 020 cli command "enable"
+ action 030 cli command "clear ip nat translation *"
+ action 040 syslog priority critical msg "FIBER BACK - NOW ON FIBER - POINT ONCALL DNS AT 203.0.113.67"
+event manager applet CABLE-DOWN authorization bypass
+ event track 2 state down
+ action 010 syslog priority critical msg "CABLE DOWN - THERE IS NO WORKING BACKUP LINE"
+event manager applet CABLE-UP authorization bypass
+ event track 2 state up
+ action 010 syslog priority critical msg "CABLE OK - BACKUP LINE AVAILABLE"
+!
+! ---------------------- MONITORING, TIME, ACCESS -----------------------
+logging trap notifications
+logging host 10.20.10.6
+snmp-server community <SNMP-COMMUNITY> RO 10
+snmp-server location 10120 Garland Rd Ste 210 comms closet
+snmp-server contact Z Sorensen x411
+! One time server per line, so phones and cameras have a clock on either.
+ntp server 216.239.35.0 source Loopback0
+ntp server 216.239.35.4 source GigabitEthernet0/0/1
+!
+banner login #
+White Rock Medical Exchange - authorized use only
+#
+!
+line con 0
+ logging synchronous
+line vty 0 4
+ access-class 10 in
+ transport input ssh
+line vty 5 15
+ access-class 10 in
+ transport input ssh
+exit
+!
+! Left behind on purpose: Lakewood VPN and its 10.44 route, Tri-County remote
+! desktop (port 13389), mspadmin login, SNMP "public", telnet, web server,
+! 3DES/MD5, and the old ping to 8.8.8.8.
+!
+! The key takes a few seconds to make. Wait for the prompt to come back.
+ip ssh version 2
+crypto key generate rsa general-keys label SSH-KEY modulus 2048
+!
+!
+!
+ip ssh rsa keypair-name SSH-KEY
+end
+write memory

@@ -1,0 +1,968 @@
+{
+ "onet_task_id": 16102,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Plan and install upgrades of database management system software to enhance database performance.",
+ "kind_of_work": "plans and schedules",
+ "simulated": true,
+ "assignment": {
+  "title": "Plan the FRDSQL01 SQL Server 2022 upgrade",
+  "summary": "Plan a dairy cooperative's move from SQL Server 2016 to 2022, with a board plan, a timed cutover runbook and the database scripts.",
+  "employer": "Frio Draw Dairy Producers, Inc., Friona, TX",
+  "deliverable": "Word upgrade plan, Excel cutover runbook and numbered T-SQL scripts",
+  "author_estimate_hours": 16,
+  "answers": "SCOPE AND DATE. Move MilkTrack, ProducerPay and LotTrace (with a copy of DBAdmin) on the night of Saturday 20 to Sunday 21 June 2026. These three must move together: LotTrace trigger trg_SiloDraw_ai writes to MilkTrack, and settlement and trace procedures read MilkTrack. Saturday-to-Sunday is the only time packaging is down (22:00-06:00). Nights free of freezes are 21 and 28 March, 18 April, 9 and 30 May, 20 June, then 18 July. All before June fall under the three-hour flush limit. SQL Server 2016 extended support ends 14 July 2026. Only 20-21 June is left. OUTAGE (minutes, rehearsal_step_timings.csv, R2). Common steps 20+15+15+20 = 70. Tail log 4+2+5 = 11. Recovery 3+2+4 = 9. CHECKDB PHYSICAL_ONLY 22+8+39 = 69, in sequence because running side by side gained nothing. Validation 30, the slowest owner, because owners work in parallel. Sum 189; with 10% 207.9; with rollback 12+13+25 = 50, 257.9. Limit 270 from 1 June, 180 before. Four databases: 70+22+15+140+45 = 292, 321.2, 371.2. Taking a differential inside the outage adds 50 min and gives about 313, so it does not fit; full backups inside the outage take over 11 hours. START TIME. Nightly load averages 128 min (longest 141) and must finish by 05:30. Worst-case release is start + 258, so the latest safe start is about 23:00. At 22:00: planned release 01:09 to 01:28, worst case about 02:18, load finished about 04:26. Last decision to roll back is 270 - 50 = 220 min after stop, 01:40 for a 22:00 start. An earlier decision time is also acceptable. Another arrangement that still delivers the dispatch plan by 05:30, or is agreed with Andre Freeman in advance, is acceptable. FRIODW. Batch-mode steps of the nightly load (the etl.* rows with last_dop 8) use 43,000 CPU seconds in R0, 36,550 in R1 and 31,046 in R2. With two processors the elapsed time is at least CPU / 2. Adding the serial steps gives about 6.3 h, 5.4 h and 4.6 h, ending between about 06:05 and 07:50 against 05:30. This is a first-order estimate; any reasoned result that clearly misses 05:30 is right. Buffer pool use is 52.1+8.3+48.7 = 109 GB for the three, about 117 with system databases, against the 128 GB Standard cap; all four need about 201. Acceptable routes: Enterprise cores for the warehouse, Extended Security Updates for FRDSQL01 after 14 July, redesign and retest on Standard, or a written acceptance of risk to a later date. FRDSQL01 then cannot be retired 30 days after the move. A plan that moves FrioDW on a separate night on Enterprise cores is also acceptable. PERFORMANCE (weekly query hours = executions x average duration). R0/R1/R2/R3: MilkTrack 210.0/189.9/156.5/119.7; ProducerPay 20.4/18.6/13.8/14.3; LotTrace 260.0/234.2/137.0/180.1; FrioDW 180.2/140.2/120.1/138.8; all 670.6/582.8/427.4/453.0. First morning (R1, levels unchanged), three databases: 490.4 to 442.7, down 9.7%. Later: for statements whose R2 or R3 plan shows BatchModeOnRowStoreUsed, IsAdaptive or IsMemoryGrantFeedbackAdjusted, use the R1 time instead. MilkTrack at R3 becomes 169.8 (-19%), against 208.2 (-1%) at R2. LotTrace at R2 becomes 163.8 (-37%). ProducerPay stays at R1, 18.6. Total 352.1, down 28%. Leaving the discount out gives 44% for the same settings, which is the error being tested. Scalar UDF inlining and table variable deferred compilation are in Standard and may be counted. A worker who switches off the Enterprise features by database-scoped setting, or retests on Standard, as a proposed check is doing well. All figures assume the socket layout is fixed. TIER 1 STATEMENTS OVER 15% IN R2. MilkTrack: usp_AssignSilo +286%, usp_TankerQueue +171%, usp_GetOpenTickets +124%, usp_SiloLevels +62%; all about 6-10% faster than baseline in R3. LotTrace: usp_TraceBack +61%; a Query Store hint, plan forcing or a query-level legacy estimation hint is acceptable. None exceeds the limit in R1. SETTLEMENT. SettlementTicket.WeighOutTime is datetime2(7); MilkTrack ScaleTicket.WeighOutTime is datetime, stored in 1/300 second ticks. Below level 130 a datetime such as .003 converts to .0030000, matching the stored values. From 130 it converts to .0033333, so only ticks ending in zero match, one in three (3,711 tickets: 1,229 matched and 2,482 unmatched at level 160, against 3,697 and 14). Remedy: compare t.WeighOutTime = CONVERT(datetime, st.WeighOutTime), or convert both sides to the same datetime2(3) form, in both usp_BuildSettlement and usp_ReconcileTickets. Storing the ticket number as the key is also acceptable. SPLIT. Objects crossing between the servers: rpt.usp_IntakeVsForecast (MilkTrack), dbo.vw_ProducerQuality13Mo and rpt.usp_ProducerStatement (ProducerPay) read FrioDW; etl.usp_LoadDimProducer, LoadDimLot, LoadFactIntake, LoadFactComponentTest, LoadFactLotMovement and LoadFactSettlement read the moved databases. Linked servers with synonyms or four-part names are suitable. New linked servers should use MSOLEDBSQL, because SQL Server 2022 does not include SQLNCLI11. FrioDW clients on frdsql-prod need a second alias pointing to FRDSQL01; the case label service uses the name FRDSQL01 directly and must be changed to the new server. DR. 171+204+322 = 697 GB; x 8 / 120 Mbit/s = about 12.9 hours before any restore. Restores from 2016 to 2022 for this purpose must use NORECOVERY, not STANDBY. Either continuing the log chain to FRDSQL12 or another method that has the copy ready within four hours is acceptable. PEOPLE. sysadmin holders are Frank Luna and Tamika Brooks. Mr. Luna is on approved leave 19-28 June. The plan must ask for his leave to be moved or a second qualified person to be arranged. The advance-payment run starts Tuesday 23 June, so a check with Producer Payroll on Monday 22 June is good practice but not required.",
+  "complications": [
+   "Test edition differs from production. FRDSQLT1_ERRORLOG.txt shows Developer Edition, which has every Enterprise feature; the license is Standard. The plan_attributes column in rehearsal2_query_compare.csv marks plans that used batch mode on rowstore, adaptive joins and memory grant feedback. A professional discounts those gains rather than confirming 36 percent.",
+   "FrioDW does not suit Standard Edition or the window. The feature check in the change request looks clean because it lists only stored features, not processor limits. The professional combines the DOP limit with CPU times in the CSV, the nightly job in the inventory, the 05:30 dispatch deadline in the email and the step timings, then defers FrioDW and asks for a decision.",
+   "The settlement speed-up is a fault. Row counts in the CSV fall to a third at level 160; the cause is a datetime to datetime2 join in FRDSQL01_modules_extract.sql. Only someone who knows the level 130 conversion change can link the two.",
+   "Enterprise-only behavior in daily use: indexed view matching without NOEXPAND, ONLINE index rebuilds and Resource Governor. None showed in rehearsal because the test edition supports them. The handheld lookups Ruth Munoz wants protected would suffer most.",
+   "The virtual machine has 16 sockets of one core (VM build record and ERRORLOG). Standard Edition uses at most four sockets, so 12 licensed cores would sit idle.",
+   "The move is one-way. DBS-07 clause 5.2 and Mr. Guzman's reversed log shipping assume a return path that does not exist once the database has been upgraded. The professional says so and requests an exception or builds a data copy-back. The old DR server is useless for the same reason.",
+   "The date and start time. Freezes, the flush limit, the rollback allowance and the end of support leave one night before 14 July. The quiet hour suggested in the email is too late for the 05:30 dispatch plan. The DBA is on leave that night."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Sets the cutover for the night of Saturday 20 to Sunday 21 June 2026 and explains why.",
+    "full": "Cutover is the night of 20-21 June 2026. Memorial Day weekend (23-25 May) is rejected because of the three-hour spring-flush limit (to 31 May) or the 23-26 May advance-payment freeze. Later dates, including the August shutdown, are rejected because Microsoft support for SQL Server 2016 ends on 14 July 2026.",
+    "partial": "Right night, but the 14 July 2026 date is missing or wrong, or Memorial Day is rejected without a reason drawn from the papers."
+   },
+   {
+    "id": "c2",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Outage arithmetic follows DBS-07 4.1, and the start time still lets the dispatch plan be ready by 05:30.",
+    "full": "For MilkTrack, ProducerPay and LotTrace moved by pre-loaded backups and logs: about 189 min of steps, 208 with 10% contingency, 258 with the 50-min rollback, inside the 270-min limit. Says four databases (about 371 min) do not fit. Starts between 22:00 and about 23:00 Saturday, and holds the 01:30 warehouse load (128 min) until release so that it still finishes before 05:30.",
+    "partial": "The total is within about 10 min of 258 and is compared with 270, but the start (for example midnight or 00:30) or the nightly load would miss 05:30, or the load is not mentioned."
+   },
+   {
+    "id": "c3",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Keeps the FrioDW warehouse off the Standard Edition server for edition reasons and asks for a decision.",
+    "full": "FrioDW stays on FRDSQL01 past this cutover. The reason includes that Standard Edition limits batch-mode (columnstore) queries to two processors, so the nightly load would grow from about 2 h to roughly 4.5-6.5 h and miss 05:30; the 128 GB buffer-pool cap (about 201 GB used by all four) may support it. Asks for a dated decision, such as Enterprise cores or Extended Security Updates, and notes that decisions D3, D4 or D5 change.",
+    "partial": "FrioDW is deferred only because of the outage length, or the edition limit is named but no effect on the load is worked out or no decision is requested."
+   },
+   {
+    "id": "c4",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Replaces the 36 percent claim with figures the Standard Edition server can deliver.",
+    "full": "States that the test server ran Developer Edition (ERRORLOG), so gains from batch mode on rowstore, adaptive joins and memory grant feedback will not appear on Standard. Gives about 10% less query time for the three moved databases on the first morning (490 to 443 h) and about 25-30% later (about 28%, 352 h). Equivalent whole-estate figures, about 7% and 21%, are also right.",
+    "partial": "Rejects 36% because of the edition difference, but gives no calculated replacement or only one of the two figures. Also half for the right first-morning figure without noticing the edition difference."
+   },
+   {
+    "id": "c5",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Finds that producer settlement silently loses about two-thirds of its tickets at compatibility level 160, with cause and remedy.",
+    "full": "Notes usp_BuildSettlement falls from 3,697 to 1,229 rows (or usp_ReconcileTickets rises from 14 to 2,482), so the 'faster' settlement is wrong. Traces it to joining datetime to datetime2 on WeighOutTime, which converts differently from level 130 upward. Keeps ProducerPay at 120 until the join is corrected with an explicit conversion, and proves pay matches line by line.",
+    "partial": "Spots the row loss and keeps ProducerPay at 120 but does not give the datetime cause, or gives the cause as a general risk without the row evidence."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Cuts over at existing compatibility levels, then raises each database separately to the setting the evidence supports.",
+    "full": "Cutover levels stay MilkTrack 110, ProducerPay 120, LotTrace 130, with Query Store on. Later: MilkTrack to 160 with legacy cardinality estimation on (without it four Tier 1 statements run 62% to 286% slower); LotTrace to 160 with a fix such as a hint for usp_TraceBack (61% slower); ProducerPay only after the code fix.",
+    "partial": "Keeps the levels at cutover and stages the change, but uses one setting for all or misses the registered statements that break the 15% rule."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Spots that the new server's processor layout would leave Standard Edition using only 4 of 16 cores.",
+    "full": "Says FRDSQL11 is built as 16 sockets of 1 core, and Standard Edition uses at most 4 sockets (or 24 cores), so only 4 cores would work. Has it rebuilt as 4 or fewer sockets, such as 2 x 8, before installation and checks visible online schedulers. The DR server (8 x 1) has the same fault; mentioning it is expected for full points.",
+    "partial": "Corrects FRDSQL11 but misses the DR server, or asks for a different layout without saying cores would go unused."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Finds that the lot-balance lookups depend on an indexed view that Standard Edition will not use without NOEXPAND.",
+    "full": "Names dbo.vwLotBalance and both dbo.usp_GetLotBalance (every handheld scan) and dbo.usp_ReleaseLot. Explains that without WITH (NOEXPAND) Standard Edition reads the 413-million-row movement table instead. Scripts supply the changed procedures before cutover. Also listing rpt.usp_HoldAging is a bonus, not required.",
+    "partial": "Identifies the indexed-view and NOEXPAND issue but names only one of the two procedures, or supplies no corrected code."
+   },
+   {
+    "id": "c9",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Deals with the two other Enterprise-only features in use: online index rebuilds and Resource Governor.",
+    "full": "Says DBAdmin.dbo.usp_IndexMaint fails on Standard because it rebuilds with ONLINE = ON, and changes it (reorganize, or offline rebuild in a quiet window). Says the Resource Governor limits that keep reports from slowing the scale house are lost, and offers a substitute such as lower MAXDOP, memory-grant hints or report timing.",
+    "partial": "Deals with one of the two."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "States plainly that return to SQL Server 2016 without data loss ends once users write to the new server.",
+    "full": "Says a 2022 database, backup or log cannot be restored to 2016, so Mr. Guzman's reversed log shipping cannot work and clause 5.2 (72 hours, 15 minutes' loss) cannot be met by normal means. Requests a written exception from Sharon Stone or sets up a tested way to copy new rows back. Puts the last go/no-go about 220 min after stop (01:40 for a 22:00 start).",
+    "partial": "States that the move is one-way after release but neither requests an exception nor offers a copy-back method, or gives no last decision time."
+   },
+   {
+    "id": "c11",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Has a working SQL Server 2022 disaster recovery copy at Amarillo within four hours of release.",
+    "full": "Says the old 2016 DR server cannot accept logs from 2022. Loads FRDSQL12 beforehand WITH NORECOVERY (by link or courier), because sending about 697 GB at 120 Mbit/s takes about 13 hours, beyond the four-hour rule in clause 6.1.",
+    "partial": "Plans the new DR copy on FRDSQL12 in advance but does not work out the transfer time, or works out the time but leaves the gap open."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "completeness",
+    "test": "Repairs the links between databases that break when FrioDW and the other three are on different servers.",
+    "full": "Covers the MilkTrack and ProducerPay objects that read FrioDW (rpt.usp_IntakeVsForecast, dbo.vw_ProducerQuality13Mo and rpt.usp_ProducerStatement, whose reference is hidden in dynamic SQL and the HistoryDb setting), the six etl load procedures, and clients reaching FrioDW through the frdsql-prod name (dispatch board, reports, Power BI). If the plan moves all four, award none.",
+    "partial": "Repairs the listed references but misses rpt.usp_ProducerStatement or the clients using the shared server name."
+   },
+   {
+    "id": "c13",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Scripts carry over the encryption keys and the scale-house code module correctly.",
+    "full": "Restores certificate FRD_TDE_2021 on both new servers before ProducerPay; re-links the ProducerPay database master key to the new instance so bank numbers decrypt; and registers ScaleTicketParser through sys.sp_add_trusted_assembly or signing, not by switching off 'clr strict security' or setting TRUSTWORTHY ON.",
+    "partial": "Two of the three."
+   },
+   {
+    "id": "c14",
+    "points": 7,
+    "kind": "craft",
+    "test": "The runbook and scripts could be followed on the night by Mr. Luna's team without rewriting.",
+    "full": "Scripts run in number order with real names: RESTORE ... MOVE for every file of the three databases to E: and L:, tail-log backup WITH NORECOVERY, recovery, PHYSICAL_ONLY check, rollback. Runbook clock times add up, match the plan and name a person per step. It resolves Frank Luna's leave (19-28 June), since two sysadmin holders must attend and only he and Ms. Brooks qualify.",
+    "partial": "Sequence is sound, but there are generic placeholders, missing file moves or small time conflicts, or Mr. Luna is assigned without noticing his leave."
+   }
+  ],
+  "fatal": [
+   "ProducerPay goes live at compatibility level 130 or higher with the settlement join uncorrected, so producers would be paid on about a third of their milk.",
+   "The plan relies on restoring or log shipping a SQL Server 2022 database back to SQL Server 2016 as its way of undoing the move after users have been released.",
+   "The cutover falls in a change freeze or outside the owners' limits without the plan recognising it and asking for approval."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 32.5,
+  "turns": 51,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 68,
+  "minutes_left": 375,
+  "time_saved_percent": 90.8,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 375,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 110,
+  "mistakes_that_matter": 12,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 50,
+   "why": "Cross-checking edition limits, outage arithmetic, freezes and disaster recovery seeding; reworking the 4,600-row query comparison; finding code breakages; then writing a ten-page plan, timed runbook and near-complete T-SQL for preparation, cutover, rollback and follow-up."
+  },
+  {
+   "hours": 68,
+   "why": "Analysing 4,600 replay rows, code, error log and Standard Edition limits; fitting outage windows around freezes and owner limits; then a ten-page plan, a timed runbook, and near-complete migration, rollback, DR and tuning scripts, cross-checked."
+  },
+  {
+   "hours": 68,
+   "why": "Analysing replay data for regressions and edition limits, reviewing modules, fitting outage windows around freezes, leave and dispatch deadlines, then writing the Board plan, detailed runbook, and complete preparation, cutover, rollback and follow-up T-SQL without a server."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Outage sums recalculated from rehearsal_step_timings.csv: 189/208/258 min for Tier 1, 371 min for all four, 186 for MilkTrack alone. All match.",
+    "Weekend choice checked against the calendar, freeze codes and owners' limits: 21 June holds, Memorial Day fails as stated.",
+    "Performance table recomputed from rehearsal2_query_compare.csv: 490.4, 442.7 and 351.7 h, warehouse estimate 262/221 h, 96 h and 60 h of the gain. All match.",
+    "All 15 registered statements and their baselines checked: the five breaches at level 160 and the 1,229 of 3,697 settlement lines are right.",
+    "Nightly load estimate (processor time divided by 2) recomputed at about 5.2 to 5.3 h. Agrees with 5 h 20.",
+    "Edition traps checked against the code extract (cores by socket, NOEXPAND, online rebuild, Resource Governor, CLR trust, drivers, HistoryDb): all found by the plan.",
+    "All 39 scripts read through and traced by hand. They were not run, as no SQL Server was available.",
+    "tempdb size in script 03 compared with the T: volumes and the free-space test in script 10: the test fails on both new servers.",
+    "Cancellation and early rollback path traced through scripts 13 and 33 and the original etl.usp_CloseLoad: the dispatch plan is inserted twice.",
+    "Rehearsal seeding added up from the runbook's own durations: the Amarillo copy cannot be ready by 08:00.",
+    "Log backup retention in script 23 compared with DBS-07 6.2: 7 days against 35.",
+    "Runbook formulas, dates and weekdays checked, and page images looked at: no formula or layout fault that matters."
+   ],
+   "mistakes": [
+    {
+     "where": "Runbook, Start here D3 and sheet 2 Cutover row D3; scripts/33_rb_FRDSQL01_recover.sql (also script 16 'Stop if')",
+     "what": "If the night is called off at 23:45, the runbook says to run script 33 with WeekendCancelled = YES and that 'Nothing has changed for users'. This is wrong. Script 13 has already written the Sunday dispatch plan at 22:30. Script 33 turns 'DW - Nightly load' back on, so it runs at 01:30 and writes the same plan a second time. The job must stay off, or the 22:30 plan must be deleted first. The same happens if a tail backup fails at about 00:25 and script 33 is run before 01:30.",
+     "evidence": "Script 13 inserts into dbo.DispatchPlan for 2026-06-21 on FRDSQL01. Script 33 enables every job in cr0117.Jobs with enabled = 1, which includes DW - Nightly load (daily 01:30). FRDSQL01 still has the original etl.usp_CloseLoad, a plain INSERT into DispatchPlan with no delete or exists check. The safe version is installed only on FRDSQL11 by script 12. Script 35's own header admits that etl.usp_CloseLoad 'would add it a second time'. Neither script 33 nor the D3 row warns of it. The board would show every route twice, or the job would fail on a key. Mr. Freeman has said a wrong plan is not acceptable.",
+     "matters": true
+    },
+    {
+     "where": "scripts/03_prep_FRDSQL11_FRDSQL12_instance.sql part 4 against scripts/10_prep_readiness_check.sql (free space); runbook P32, C6 and D1",
+     "what": "The readiness check can never be all PASS on the new servers. Script 03 fills the T: drive with tempdb, and script 10 then fails any volume with 50 GB or less free. Either the tempdb files must be smaller or T: must be left out of the test.",
+     "evidence": "FRDSQL11: 8 x 40,960 MB data plus 40,960 MB log = 360 GB on a 400 GB T:, so about 40 GB free. FRDSQL12: 9 x 20,480 MB = 180 GB on a 200 GB T:, so about 20 GB free. Script 10 uses IIF(available GB > 50, 'PASS', 'FAIL') for every volume in sys.master_files, which includes tempdb. The D1 question is 'Are all lines of script 10 PASS?', and the answer if not is to move to 18-19 July. C6 says to stop if a FAIL cannot be cleared by 23:30.",
+     "matters": true
+    },
+    {
+     "where": "scripts/23_cut_FRDSQL11_logshipping_primary.sql, sp_add_log_shipping_primary_database",
+     "what": "Log backups of the three Tier 1 databases on FRDSQL11 are set to be deleted after 7 days. DBS-07 6.2 requires backups on frdbk01 to be kept 35 days. The value should be 50,400 minutes.",
+     "evidence": "The script sets @backup_retention_period = 10080. The unit is minutes, so this is 7 days. The target folder is \\\\frdbk01\\sqlbackup\\FRDSQL11\\logship. DBS-07 6.2: 'Backups are taken to frdbk01 and kept 35 days', and ProducerPay backups fall under the payroll record rule. The plan and runbook do not mention the shorter period or ask for an exception. Point-in-time restore beyond a week would be lost.",
+     "matters": true
+    },
+    {
+     "where": "Runbook sheet 1 Prepare, P12 to P14 (rehearsal 3) and P20 to P21 (rehearsal 4)",
+     "what": "The seeding for the rehearsals does not fit the time given. P12 starts on Friday 17 April at 18:00 and must end with all copies restoring. P13 starts the timed cutover at 08:00 the next morning. The Amarillo copy cannot be ready by then. Rehearsal 4 has the same one-evening gap, with no start time given.",
+     "evidence": "The runbook's own durations for the live seeding are 162 min for the backups (P23), then 822 min to copy 697 GB to FRDSQL12 (P25), then the restore. From 18:00 the backups end at 20:42 and the copy ends at 10:24 on 18 April, before any restore on FRDSQL12 has begun (181 min on the faster server). P12 also includes setting up FRDSQLT2 and seeding FrioDW, another 445 min (140 + 137 + 168). The Board's approval depends on these rehearsals, including proof that FRDSQL12 accepts the log backups.",
+     "matters": true
+    },
+    {
+     "where": "Runbook P12 and Scripts sheet A48; scripts/06_prep_FRDSQL11_FRDSQL12_tier1_seed_restore.sql, log shipping section",
+     "what": "The runbook says that for a rehearsal it is enough to set OldServer to FRDSQLT2 and change the date, then run scripts 05 to 09. In script 06 the copies would still collect their log backups from production FRDSQL01's folder, not from FRDSQLT2. The copies seeded from FRDSQLT2 would not follow it, and the tail restore would stop on a gap.",
+     "evidence": "Script 06 takes the source folder from 'SELECT primary_database, backup_share FROM DBAdmin.cr0117.LogShipping'. Script 01 recorded that table on FRDSQL01 on 1 April, and script 04 restored it to the new servers. The OldServer variable changes only the primary server name and job names, not the folder. P12 does not tell anyone to repeat scripts 01 and 04 against FRDSQLT2.",
+     "matters": true
+    },
+    {
+     "where": "scripts/04 procedure cr0117.usp_CheckRegister, used by scripts 42, 45 and 48",
+     "what": "Script 48 raises MilkTrack to level 160 and says to run the register check with Since set to the change time 'after 15 minutes, 1, 8 and 24 hours'. The 15-minute check can show nothing, and the 1-hour check almost nothing. The procedure leaves out the Query Store hour in which the change was made.",
+     "evidence": "The procedure filters on i.start_time >= @since, and script 20 sets INTERVAL_LENGTH_MINUTES = 60. For a change at 02:00:05 the 02:00 interval starts before @since and is excluded, so at 02:15 every statement shows 'not run yet'. The first usable data comes from the interval starting at 03:00. This check is meant to catch slow scale house statements, which were up to 286 percent slower at 160, and to trigger 'REVERT at once'.",
+     "matters": true
+    },
+    {
+     "where": "scripts/42_fu_FRDSQL11_register_check.sql; runbook sheet 4 First days, F3 and F10",
+     "what": "The runbook uses script 42 on FRDSQL11 to confirm 'Amarillo less than 45 minutes behind', and the script header says it shows 'the Enterprise features in use, log shipping'. It shows neither the Amarillo delay nor any Enterprise features. A stalled restore at Amarillo would go unseen in this check.",
+     "evidence": "The script's only log shipping query reads msdb.dbo.log_shipping_monitor_primary (last_backup_date), which is the age of the backup on FRDSQL11. Restore delay is in log_shipping_monitor_secondary on FRDSQL12, which script 42 does not query. No statement in the script reads sys.dm_db_persisted_sku_features or anything else about Enterprise features.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recomputed query hours per database and run from the CSV: 670.6 / 582.8 / 427.4 / 453.0 h. The plan's 10%, 28%, 96 h, 60 h, 169.8 h, 163.4 h and 5 h 20 figures all reproduce.",
+    "Checked all 15 registered statements against baseline. The five regressions at level 160 and the 1,229 of 3,697 settlement lines are right.",
+    "Rebuilt the outage sum from the step timings: 189 + 18.9 + 50 = 258 min (4 h 18), all four databases 371 min (6 h 11), MilkTrack alone 3 h 06. All correct.",
+    "Checked 21 June, the reserve date and the follow-up dates against the freezes, leave and on-call lists. The date choice is right and the 15-working-day deadline of 29 May is right.",
+    "Checked Standard Edition limits (sockets, 128 GB, batch-mode DOP 2, NOEXPAND, online rebuild, Resource Governor, CHECKDB). Correct.",
+    "Read all 39 scripts against the inventory, code extract, build record and DBS-07. There was no SQL Server to run them on. Faults found in scripts 10, 20/36, 23, 31 and 42.",
+    "Compared tempdb sizes in script 03 with the T: volumes in the build record and the free-space test in script 10. The test fails on both new servers.",
+    "Added up the rehearsal 3 and 4 steps from the runbook's own minutes. They do not fit the slots given.",
+    "Looked at sample page images of the plan and runbook. The chart matches the figures and the text is readable."
+   ],
+   "mistakes": [
+    {
+     "where": "scripts/10_prep_readiness_check.sql (last check, 'Free space on') with scripts/03_prep_FRDSQL11_FRDSQL12_instance.sql part 4; runbook D1, P32 and C6",
+     "what": "The go/no-go check will always report FAIL and 'NOT READY' on both new servers, because script 03 fills the tempdb volume beyond the limit that script 10 tests. The threshold must exclude T:, or tempdb must be smaller.",
+     "evidence": "Script 03 sets 8 data files plus a log of 40,960 MB each on FRDSQL11 = 360 GB on a 400 GB T: drive, leaving about 40 GB. On FRDSQL12 it sets 9 x 20,480 MB = 180 GB on a 200 GB T: drive, leaving about 20 GB. Script 10 loops over sys.master_files, which includes tempdb, and gives PASS only if free space is > 50 GB. Runbook D1 asks 'Are all lines of script 10 PASS?' and C6 says 'All PASS... Stop if a FAIL cannot be cleared by 23:30'.",
+     "matters": true
+    },
+    {
+     "where": "scripts/23_cut_FRDSQL11_logshipping_primary.sql, sp_add_log_shipping_primary_database, @backup_retention_period = 10080",
+     "what": "Log backups of the three Tier 1 databases on frdbk01 will be deleted after 7 days. The company standard requires 35 days, which is 50,400 minutes. Neither the plan nor the exception request mentions this departure.",
+     "evidence": "@backup_retention_period is in minutes, and 10080 / 1440 = 7 days. The LSBackup jobs delete older .trn files from \\\\frdbk01\\sqlbackup\\FRDSQL11\\logship. DBS-07 6.2 says: 'Backups are taken to frdbk01 and kept 35 days... ProducerPay backups fall under the same rule as payroll records.' Point-in-time recovery beyond a week would be lost.",
+     "matters": true
+    },
+    {
+     "where": "Runbook '3 Rollback' step R8; scripts/36_rb_FRDSQL12_bring_up.sql header; scripts/20_cut_FRDSQL11_configure.sql section 5",
+     "what": "The documented failover to Amarillo stops with an error in the first days. R8 says to run script 36 and then scripts 20, 21 and 22 on FRDSQL12, but script 20 needs FrioDW, which is not on that server. FrioDW has to be restored first, or that section skipped when it is absent.",
+     "evidence": "Script 20 runs 'USE FrioDW; GO ALTER PROCEDURE etl.usp_LoadFactIntake' under ':on error exit', so it ends there with 'database does not exist', before section 6 sets the databases MULTI_USER. Script 21 also reads FrioDW. Runbook F14 only starts sending a FrioDW backup to Amarillo on 24 June at 14:00 (about 14 hours over the link), to be restored 'by Friday'. The '30 minutes' recovery in R8 is therefore not achievable from 21 June until then, which is the period it is meant to cover.",
+     "matters": true
+    },
+    {
+     "where": "Runbook '1 Prepare' P12 to P14 (17 and 18 April) and P21 (30 May)",
+     "what": "Rehearsal 3 cannot run as scheduled. The Amarillo copy cannot be ready by 08:00 on 18 April, and the listed work does not fit the 480 minutes allowed.",
+     "evidence": "P12 starts seeding at 18:00 on 17 April. By the runbook's own live figures (P23, P25, P26), the backup takes 162 min and the copy to FRDSQL12 takes 822 min, so the files arrive about 10:24 on 18 April. The restore then takes about 3 hours more. P13 starts at 08:00 and P14 needs FRDSQL12 the same day. P13 lists scripts 10 to 24 and 31 to 35: FrioDW 38+47+77, dispatch plan 42+10, outage 189, log shipping 25, rollback 60, script 35 120. That is over 600 minutes against 480. The Board's approval depends on this rehearsal.",
+     "matters": true
+    },
+    {
+     "where": "Runbook P13 and P21 (rehearsals run 'scripts 10 to 24') with scripts/22_cut_FRDSQL11_open_for_service.sql",
+     "what": "The rehearsals switch on the live business jobs on FRDSQL11 against real outside systems, on ordinary working days in April and May. Nothing tells the team to hold back the jobs that talk to other systems.",
+     "evidence": "Script 22 enables every job that was enabled on FRDSQL01 except 'PPAY - Import tickets' and 'DW - Refresh extracts'. That includes 'LOT - EDI 856 out' (every 10 min through linked server FRDEDI) and 'MILK - Lab instrument pickup' (every 5 min, reads \\\\frdlab02\\out). Script 04 points FRDEDI at the production host frdedi02, and P3 opens the firewall to frdedi02 and frdlab02. Rehearsal copies could send duplicate ship notices or pick up live lab files while FRDSQL01 is still in service.",
+     "matters": true
+    },
+    {
+     "where": "scripts/06_prep_FRDSQL11_FRDSQL12_tier1_seed_restore.sql, log shipping section, with runbook P12 and P20",
+     "what": "In the rehearsals, log shipping on the new servers will read FRDSQL01's log backups instead of those of the stand-in FRDSQLT2. Changing OldServer, as P12 instructs, does not change the source folder.",
+     "evidence": "Script 06 takes the folder from 'SELECT primary_database, backup_share FROM DBAdmin.cr0117.LogShipping'. Script 01 captured that table on FRDSQL01 and script 04 restored it. P12 lists only scripts 05 to 09, so it is not captured again from FRDSQLT2. The copies would never receive FRDSQLT2's logs, and the tail restore in scripts 17 and 18 would fail with a gap (message 4305).",
+     "matters": true
+    },
+    {
+     "where": "scripts/31_rb_FRDSQL11_export_since_release.sql; upgrade plan section 7, exception request, 'What is done instead'",
+     "what": "The plan tells the Vice President that a script 'lists all rows added since release'. It lists only rows in tables that have an identity column, and the gap is not disclosed. Only rows that were changed are declared as missing.",
+     "evidence": "Script 31 loops over cr0117.Watermark, which script 22 fills from sys.identity_columns only. Tables without an identity are skipped without notice. An example in the code extract is ProducerPay.dbo.SettlementLine, whose key is (RunId, SettlementTicketId). The exception to DBS-07 5.2 rests on this safeguard.",
+     "matters": true
+    },
+    {
+     "where": "Runbook C22, C23, D5 and '3 Rollback' Part A; plan section 7, row 'Until release'",
+     "what": "The runbook says a rollback before release loses nothing ('No transaction is lost'). That stops being true at 02:49, when jobs and applications start on FRDSQL11 before the release decision.",
+     "evidence": "C23 starts all applications from 02:49 to 03:09 and asks for 'one real weigh-in' as a first sign-in. C22 (script 22) turns the jobs on at 02:49, including LOT - EDI 856 out every 10 minutes. D5 at 03:09 to 03:40 can still say No. Rollback then recovers FRDSQL01 'as it stood on Sunday at 00:20', so the real ticket and anything else entered are gone. The decision-maker is told the loss is 'None'.",
+     "matters": true
+    },
+    {
+     "where": "scripts/04 and scripts/41 (job 'DW - Refresh extracts'); plan section 5 row 8",
+     "what": "The plan expects the nightly load to run well past the 06:15 Power BI extract job, but that job is turned on with its old time. No step moves it or makes it wait for the load.",
+     "evidence": "The plan estimates the load at 5 h 20 from 01:30, which ends at 06:50. Script 41 says 4 to 5.5 hours, so it ends between 05:30 and 07:00. The inventory has 'DW - Refresh extracts' daily at 06:15. Script 04 copies the schedule unchanged and script 41 enables it. etl.usp_RebuildAggregates truncates AggDailyPosition before refilling it, so an extract taken during the load can publish empty or incomplete figures.",
+     "matters": true
+    },
+    {
+     "where": "scripts/42_fu_FRDSQL11_register_check.sql, header 'Purpose'",
+     "what": "The header says the script 'shows the Enterprise features in use'. It does not.",
+     "evidence": "The script runs the register check, the log shipping monitor, file latency and page life expectancy. No query looks at edition features or plan attributes.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Script 33 re-enables DW - Nightly load; FRDSQL01's original usp_CloseLoad plainly inserts the plan script 13 already wrote. No warning in D3 or script 33."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "tempdb takes 360 of 400 GB on FRDSQL11 and 180 of 200 GB on FRDSQL12; script 10 fails any volume at 50 GB or less."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Script 23 sets 10080 minutes, which is 7 days, on the frdbk01 folder. DBS-07 6.2 says 35 days; no exception is requested."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "From 18:00, 162 plus 822 minutes ends about 10:24 next day, after P13 starts at 08:00. Rehearsal 4's gap is less certain."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Script 06 reads backup_share from the table captured on FRDSQL01. OldServer changes only names, and P12 lists only scripts 05 to 09."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "The filter is start_time >= @since with 60-minute intervals, so the hour of the change is excluded and a 15-minute check shows nothing."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Script 42 reads only log_shipping_monitor_primary on FRDSQL11, the backup age. It shows neither Amarillo restore delay nor Enterprise features."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 2. The arithmetic and the 50 GB test in script 10 are confirmed."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Same fault as report 3. 10080 minutes is 7 days against the required 35."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Script 20 runs USE FrioDW under :on error exit, and script 21 reads FrioDW. No FrioDW copy goes to Amarillo until 24 June."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "Seed files reach FRDSQL12 about 10:24, after the 08:00 start. The listed scripts add up to roughly 600 minutes against 480."
+   },
+   {
+    "n": 12,
+    "real": true,
+    "why": "Script 22 enables all but two jobs, including EDI 856 and lab pickup. FRDEDI points at production frdedi02, and P13 and P21 give no hold-back."
+   },
+   {
+    "n": 13,
+    "real": true,
+    "why": "Same fault as report 5. The log folder comes from FRDSQL01's captured settings, not from FRDSQLT2."
+   },
+   {
+    "n": 14,
+    "real": true,
+    "why": "The watermark comes only from sys.identity_columns. SettlementLine has no identity column, yet the exception request promises all added rows."
+   },
+   {
+    "n": 15,
+    "real": true,
+    "why": "Jobs and applications start at 02:49 with a real weigh-in, and D5 can still say no. Rollback returns to 00:20, yet loss is stated as none."
+   },
+   {
+    "n": 16,
+    "real": true,
+    "why": "The plan's own estimate ends the load at 06:50. The extracts keep their 06:15 schedule, and no step moves them or makes them wait."
+   },
+   {
+    "n": 17,
+    "real": true,
+    "why": "The script 42 header promises Enterprise features in use, but no query in it looks at them."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "If the night is called off at 23:45, the runbook restarts the old server's jobs and says nothing has changed. The 01:30 load then writes Sunday's dispatch plan a second time. That job must stay off, or the first plan must be deleted.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Both rehearsals run the script that switches on the live business jobs, including ship notices to customers and lab file pickup, against the real outside systems. Nothing says to hold these back, so duplicate notices could go out while the old server is still in use.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The emergency switch to Amarillo is given as 30 minutes, but its scripts stop with an error because the warehouse database is not there. The first copy is sent only on 24 June. It must be restored first, or those steps skipped.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Transaction log backups of the three main databases on the new server are deleted after 7 days. The company standard requires 35 days, and neither the plan nor the exception request mentions the difference.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The go/no-go check can never pass on the new servers. The setup script fills the temporary-storage drive to within 20 to 40 GB, and the check fails any drive with 50 GB or less free. Yet the runbook demands that every line pass.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Rehearsal 3 cannot run as timed. Copying to Amarillo would end about 10:24, before any restore, but the timed run starts at 08:00. The listed work also needs about 600 minutes against 480 allowed. Board approval depends on this rehearsal.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "In rehearsals the new servers would still fetch log backups from the production server's folder, not from the stand-in. Changing the server name as instructed does not change the folder, so the copies would not follow and the final restore would fail.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The plan says turning back before release loses nothing. Jobs and applications start on the new server at 02:49, with one real truck weigh-in, before the release decision at 03:09. Going back to 00:20 would lose those entries.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The exception request tells the Vice President that a script lists all rows added since release. It covers only tables with an automatic number column and silently skips others, such as settlement lines.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The plan expects the nightly load to run until about 06:50, but the job that refreshes the Power BI extracts still starts at 06:15. Nothing moves it or makes it wait, so managers could get incomplete figures.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "After the August change to the scale house database, staff are told to check for slow statements after 15 minutes. The check leaves out the hour in which the change was made, so it shows nothing then and almost nothing after one hour.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The runbook uses script 42 to confirm that Amarillo is less than 45 minutes behind. The script shows only the age of the backup at Friona, so a stalled Amarillo copy would go unseen. It also omits the Enterprise features its header promises.",
+    "kind": "does not work",
+    "matters": true
+   }
+  ],
+  "verdict": "The date, outage sums, performance figures and main technical risks are right and clearly argued. The runbook and scripts still need correcting: calling off the night duplicates the dispatch plan, the Amarillo failover stops with an error, and the rehearsals cannot run as written."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It rejects Memorial Day and the 36 percent claim with solid evidence, and offers a workable June date and defensible figures instead.",
+   "weakness": "Rehearsals as written would start live business jobs against real outside systems, and they cannot run in the time or from the folders given.",
+   "grade": 5,
+   "why": "The main decisions are right, well evidenced and clearly explained, with hidden traps found that many professionals would miss. The rehearsal, cancellation and standby faults are real but fixable before June, and the scripts are openly declared untested."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It proves Memorial Day and the 36 percent figure are wrong, finds the one workable weekend, and gives honest replacement figures with reasons.",
+   "weakness": "Rehearsal and fallback paths have real faults: live jobs could send duplicate customer notices, and the Amarillo emergency switch stops with an error.",
+   "grade": 5,
+   "why": "The central decisions are right, and it catches hidden dangers most would miss, such as underpaid producers and unusable processors. The script and rehearsal faults need fixing, but three months of preparation and two rehearsals remain."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the one workable weekend and shows, with evidence, why neither Memorial Day nor the 36 percent figure can be promised.",
+   "weakness": "Several scripts and runbook branches fail or mislead when used, notably the call-off path, live jobs during rehearsals and the Amarillo emergency switch.",
+   "grade": 5,
+   "why": "The main decisions are right and hidden traps, such as underpaid settlements and edition limits, are caught. The script and rehearsal faults are real but fixable before June, and most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Keep customer ship notices, lab file pickup and other outward-facing jobs switched off during both rehearsals, in script 22 and the runbook, so no duplicates reach real systems.",
+     "minutes": 45
+    },
+    {
+     "what": "Re-plan rehearsals 3 and 4: start after the Amarillo copy and restores are finished, and allow enough hours for all the listed work.",
+     "minutes": 50
+    },
+    {
+     "what": "Make the rehearsal copies fetch log backups from the stand-in server's folder instead of the production server's, and correct the rehearsal instructions.",
+     "minutes": 35
+    },
+    {
+     "what": "Change the call-off procedure so the 01:30 load cannot write Sunday's dispatch plan twice, either by deleting the early plan or holding the job.",
+     "minutes": 25
+    },
+    {
+     "what": "Make the emergency switch to Amarillo work without the warehouse database, by skipping those steps or restoring it first, and correct the 30-minute estimate.",
+     "minutes": 60
+    },
+    {
+     "what": "Stop claiming that turning back before release loses nothing: start business jobs only after release, and say how entries made from 02:49 are re-entered.",
+     "minutes": 35
+    },
+    {
+     "what": "Extend the export script to tables without an automatic number, such as settlement lines, or state the gap plainly in the exception request the Vice President signs.",
+     "minutes": 50
+    },
+    {
+     "what": "Keep the new server's log backups for 35 days as the company standard requires, instead of 7, and check the backup storage has room.",
+     "minutes": 20
+    },
+    {
+     "what": "Exempt the temporary-storage drive from the free-space test, or size its files smaller, so the go or no-go check can actually pass.",
+     "minutes": 10
+    },
+    {
+     "what": "Make the daily Power BI refresh wait until the slower nightly warehouse load has finished, so managers do not receive incomplete figures.",
+     "minutes": 20
+    },
+    {
+     "what": "Give the runbook a check on the Amarillo server showing how far its copy is behind, since script 42 only shows the backup's age at Friona.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the slow-statement check so it includes the hour in which a setting was changed, otherwise the early checks after the summer changes show nothing.",
+     "minutes": 20
+    }
+   ],
+   "why": "The date, reasoning, performance advice and structure are sound and can be kept. But the rehearsals could disturb live systems and cannot run as timed, and the call-off, emergency switch and some promises to approvers are wrong.",
+   "reading": 110
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Keep live business jobs and outside connections switched off in both rehearsals, so customers do not get duplicate ship notices and lab files are not taken.",
+     "minutes": 45
+    },
+    {
+     "what": "Fix the call-off at 23:45 so the 01:30 load cannot write Sunday's dispatch plan twice, and correct the claim that nothing has changed.",
+     "minutes": 20
+    },
+    {
+     "what": "Make the emergency switch to Amarillo work without the warehouse database, or send that database earlier, and correct the 30-minute promise.",
+     "minutes": 60
+    },
+    {
+     "what": "Reschedule rehearsal 3, and rehearsal 4 where affected, so copying and restoring finish before the timed run and the listed work fits the hours allowed.",
+     "minutes": 40
+    },
+    {
+     "what": "Make the rehearsal scripts fetch log backups from the stand-in server's folder instead of the live server's, and correct the rehearsal instructions.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the claim that turning back before release loses nothing: hold the jobs until release and say how early entries are kept or re-entered.",
+     "minutes": 35
+    },
+    {
+     "what": "Make the list of rows added since release cover tables without automatic numbers, or tell the Vice President plainly in the exception request what it misses.",
+     "minutes": 50
+    },
+    {
+     "what": "Keep log backups on the new server for 35 days as the company standard requires, instead of 7, and check there is storage for them.",
+     "minutes": 10
+    },
+    {
+     "what": "Change the go/no-go check so the deliberately filled temporary-storage drive no longer causes a certain failure.",
+     "minutes": 10
+    },
+    {
+     "what": "Make the Power BI refresh wait until the longer nightly load has finished, so managers do not see incomplete figures.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the follow-up check so it shows how far behind Amarillo really is and lists the Enterprise features in use, as promised.",
+     "minutes": 20
+    },
+    {
+     "what": "Make the slow-statement check after later database changes cover the first hour, or change the instruction on when staff should run it.",
+     "minutes": 25
+    }
+   ],
+   "why": "The date, reasoning and performance advice are sound and the documents are thorough. But the rehearsals cannot run safely as written, and the call-off, emergency switch and some promises to approvers are wrong. All can be corrected within the existing plan.",
+   "reading": 110
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a rehearsal safeguard that keeps live business jobs, customer ship notices and lab file pickup switched off or pointed at test systems.",
+     "minutes": 60
+    },
+    {
+     "what": "Make rehearsal servers fetch log backups from the stand-in server's folder, not production's, so the rehearsed final restore can work.",
+     "minutes": 30
+    },
+    {
+     "what": "Reschedule rehearsal 3, and check rehearsal 4: start copying to Amarillo earlier and allow about 600 minutes for the timed run.",
+     "minutes": 40
+    },
+    {
+     "what": "Fix the call-off path so the old server's 01:30 load cannot write Sunday's dispatch plan a second time, and correct the runbook wording.",
+     "minutes": 25
+    },
+    {
+     "what": "Make the emergency switch to Amarillo workable without the warehouse database, by restoring it first or skipping those steps, and correct the 30-minute claim.",
+     "minutes": 60
+    },
+    {
+     "what": "Correct the claim that turning back before release loses nothing: hold jobs until release, and say how the test weigh-in and other early entries are recovered.",
+     "minutes": 35
+    },
+    {
+     "what": "Extend the list of rows added since release to tables without automatic numbers, or state the gap plainly in the exception request the Vice President signs.",
+     "minutes": 45
+    },
+    {
+     "what": "Keep the new server's log backups for 35 days as the company standard requires, and check the backup storage can hold them.",
+     "minutes": 15
+    },
+    {
+     "what": "Change the go/no-go check so the deliberately filled temporary-storage drive does not always fail it.",
+     "minutes": 10
+    },
+    {
+     "what": "Make the Power BI extract refresh wait for the nightly load to finish, rather than starting at 06:15 on incomplete figures.",
+     "minutes": 20
+    },
+    {
+     "what": "Make the follow-up check show how far behind the Amarillo copy really is, not just the age of the backup at Friona.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the slow-statement check used after the later database changes so it includes the hour in which the change was made.",
+     "minutes": 15
+    }
+   ],
+   "why": "The date, reasoning and performance advice are sound and the documents are thorough. But rehearsals could send real customer notices, and several fallback steps would fail or lose data, so these need correcting before approval.",
+   "reading": 80
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Plan and install upgrades of database management system software to enhance database performance.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: a small town in the Texas Panhandle. When: March 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: formal.\n- Names for anyone who appears: Ngozi Pruitt, Bonnie Contreras, Andre Freeman, Tamika Brooks, Sharon Stone, Ruth Munoz, Frank Luna, Carl Guzman, Madison Begay. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Ngozi Pruitt, Director, Enterprise Data Systems\n**To:** Tamika Brooks, Senior Database Architect\n**Date:** Monday, 9 March 2026\n**Subject:** CR-2026-0117: plan and runbook for the FRDSQL01 upgrade\n\nDear Tamika,\n\nThe Executive Committee has approved the replacement of SQL Server 2016 on FRDSQL01 with SQL Server 2022. The new server is built, the licenses are in hand and the second rehearsal is finished. I should be grateful if you would now take charge of the upgrade and prepare the documents from which it will be approved and carried out.\n\nPlease let me have three things.\n\n1. **An upgrade plan (Word, no more than ten pages)** for the Change Advisory Board, which Sharon Stone chairs. It should state what will move and when, how the new servers will be configured, what must be corrected beforehand, how the change can be reversed, and what the Board or I must decide. It should also give the performance improvement the business may rely on, both on the first morning and later. Mr. Guzman's summary reports a 36 percent reduction in query time, and I have been asked to confirm a figure to the Committee.\n\n2. **A cutover runbook (Excel)** for the people working on the night. It should run from the preparation in the preceding weeks to the close of the first days in service, with clock times, durations, a named person for each step, the decision points and the rollback.\n\n3. **The T-SQL scripts (.sql, one file or several, numbered in the order they are run)** for the preparation, the cutover, the rollback and the follow-up. Mr. Luna should be able to run them with nothing to fill in except passwords and file names that cannot be known until the night. Nothing is to be run on any server at this stage.\n\nMy own expectation has been that we would move all four databases over the Memorial Day weekend. If the evidence supports a different course, please say so plainly and give your reasons, because I shall have to explain it to the Committee.\n\nThe change request, our standard, the inventory, the rehearsal results, the calendar and the replies from the business owners are attached. I will be travelling from tomorrow, so please rely on the papers and state any assumption you have to make.\n\nYours sincerely,\n\nNgozi Pruitt\nDirector, Enterprise Data Systems\nFrio Draw Dairy Producers, Inc.\nFriona, Texas\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/CR-2026-0117_change_request.docx",
+   "bytes": 38688,
+   "sha256": "6aeed344fa911a5108b2b089180ef3504eed2e112b07348b4d7c502224e45a5f"
+  },
+  {
+   "file": "inputs/CR-SO-118862_license_confirmation.pdf",
+   "bytes": 3217,
+   "sha256": "017cc5d243768fccedfbf824f38c32e6db49ed4577c090e6cd21857cb985e71f"
+  },
+  {
+   "file": "inputs/DBS-07_Change_to_production_databases_iss4.pdf",
+   "bytes": 5454,
+   "sha256": "432709283e3cc4e1bd83f11494b67ddedef65e81204a597d6cacfb9f34013134"
+  },
+  {
+   "file": "inputs/FRDSQL01_inventory_2026-03-06.xlsx",
+   "bytes": 24501,
+   "sha256": "1ef1b4690ffdc01e453a7f21193b9effe98d035eab13fecece91b756adae6c9d"
+  },
+  {
+   "file": "inputs/FRDSQL01_modules_extract.sql",
+   "bytes": 42564,
+   "sha256": "decb083894380e3d2c3a7749b63c14881966dbf35fb0062e7fde5aff0b7cbfe9"
+  },
+  {
+   "file": "inputs/FRDSQLT1_ERRORLOG.txt",
+   "bytes": 162784,
+   "sha256": "dde043465ba4e8bb7d6be52de77dd3ebbc7d85cf5e494901b381aaa1acbe3d09"
+  },
+  {
+   "file": "inputs/FW_CR-2026-0117_downtime_limits.eml",
+   "bytes": 3724,
+   "sha256": "bc0e231028165e0749cc215b44d0ca650d2771b17d5a541b1fa679dd4706e05e"
+  },
+  {
+   "file": "inputs/Operations_calendar_2026_rev6.xlsx",
+   "bytes": 13794,
+   "sha256": "a957148de44d794a5aa05d15f81258c02b79bef05b04cfa826cc22385ebf243b"
+  },
+  {
+   "file": "inputs/Rehearsal_2_summary.docx",
+   "bytes": 38363,
+   "sha256": "ae1bd1a4b479eb22e80375dcc76cc3efaf802c0492cee174f0187a1f735d2ac5"
+  },
+  {
+   "file": "inputs/VM_build_record_CR-2026-0117.pdf",
+   "bytes": 5289,
+   "sha256": "e45deaa90f66f509747ee54d73ae66c5c0d1cfaa6783f59459129fb7c7953783"
+  },
+  {
+   "file": "inputs/rehearsal2_query_compare.csv",
+   "bytes": 498907,
+   "sha256": "6f61070bc5e8a84970141d8a31c4678f70c7de529dbbfcb8f1e25a7d0d661b12"
+  },
+  {
+   "file": "inputs/rehearsal_step_timings.csv",
+   "bytes": 5776,
+   "sha256": "5486d57f78e3688cba3e14af9f1276c2642a08844f643d0da25def72e38502b2"
+  },
+  {
+   "file": "output/CR-2026-0117_Cutover_runbook.xlsx",
+   "bytes": 42042,
+   "sha256": "fe6fd130822b2f0c05ad6861b1eff0391cb7e32ed34a5605ec799dd8dabf10a5"
+  },
+  {
+   "file": "output/CR-2026-0117_Upgrade_plan.docx",
+   "bytes": 95603,
+   "sha256": "3d386d81a36d5ad7456ca1a2c593bc22a1e2debe42e2974b6a21e16dae8ab6b6"
+  },
+  {
+   "file": "output/scripts/01_prep_FRDSQL01_capture.sql",
+   "bytes": 9603,
+   "sha256": "e004a993e95ec152f2de91a3aa69a7fe6b69ad4a603aa7ea39d09a45f5b3cccd"
+  },
+  {
+   "file": "output/scripts/02_prep_key_backup.sql",
+   "bytes": 3128,
+   "sha256": "6857267fcc9d9aca951cd599fe12295e8c1af6efbf082149279a71fb117c3cde"
+  },
+  {
+   "file": "output/scripts/03_prep_FRDSQL11_FRDSQL12_instance.sql",
+   "bytes": 8098,
+   "sha256": "ecbad68bfd5ac0987a62b851584a154a56d9acbea2fe228affb4a1fd224de372"
+  },
+  {
+   "file": "output/scripts/04_prep_FRDSQL11_FRDSQL12_server_objects.sql",
+   "bytes": 25337,
+   "sha256": "3d190cc71e787d62cb00a13ff73326fc000fbd3bbc97ae61f44db2eff72e2b76"
+  },
+  {
+   "file": "output/scripts/05_prep_FRDSQL01_tier1_seed_backup.sql",
+   "bytes": 3344,
+   "sha256": "36526c2f70df8af4f2f194d2ffecd3fe48503bdf57f7638ad5a72a5e57e00855"
+  },
+  {
+   "file": "output/scripts/06_prep_FRDSQL11_FRDSQL12_tier1_seed_restore.sql",
+   "bytes": 8871,
+   "sha256": "fb736d70b75a12dc61d6a369d2b261ba3eacc4d26fd03ead7cf02c7fefebab99"
+  },
+  {
+   "file": "output/scripts/07_prep_FRDSQL01_lottrace_noexpand.sql",
+   "bytes": 4239,
+   "sha256": "135a25ae0081a0f6f59b80b7e6a4e8cf9b2b116703251e6756ea85dec8c128e7"
+  },
+  {
+   "file": "output/scripts/08_prep_FRDSQL01_friodw_full_backup.sql",
+   "bytes": 2137,
+   "sha256": "9eb4c9a2e67c39b033f5f8d303bd7fce869f0c8c2b14c24fb0deb7ee4232be9b"
+  },
+  {
+   "file": "output/scripts/09_prep_FRDSQL11_friodw_full_restore.sql",
+   "bytes": 2651,
+   "sha256": "9c89ccf56f3c0f3e4f288fea7c78c58740381b467b33a25f110292cd55ad94ff"
+  },
+  {
+   "file": "output/scripts/10_prep_readiness_check.sql",
+   "bytes": 6314,
+   "sha256": "8b76ff150d0fda6a53805ea9a393ff457b876568d5568a4363dcb838944c3831"
+  },
+  {
+   "file": "output/scripts/11_cut_FRDSQL01_friodw_differential.sql",
+   "bytes": 2870,
+   "sha256": "bc44732adebe1c3b7e3ca90184e41dcae6c55c883f455e65c964d40a9c01c13e"
+  },
+  {
+   "file": "output/scripts/12_cut_FRDSQL11_friodw_online.sql",
+   "bytes": 4599,
+   "sha256": "48c355c3a39a48721a831850450472c01764ed0ae6e8d896e156159863f36cb2"
+  },
+  {
+   "file": "output/scripts/13_cut_FRDSQL01_dispatch_plan.sql",
+   "bytes": 2882,
+   "sha256": "509eb884795a6e0e569e1b2aaa231a918a4c81db6a36c4c432c1bb7022628529"
+  },
+  {
+   "file": "output/scripts/14_cut_FRDSQL11_dispatch_plan_copy.sql",
+   "bytes": 3579,
+   "sha256": "1a43b407fa56c0984ce9835934323d6dd2ea840ce9e0a336501a4f7179c47b40"
+  },
+  {
+   "file": "output/scripts/15_cut_FRDSQL01_stop_jobs.sql",
+   "bytes": 4205,
+   "sha256": "19b934c7da3296ab58a7003331d1bdb3759c568e149f96b850b775b94f3ba17a"
+  },
+  {
+   "file": "output/scripts/16_cut_FRDSQL01_tail_log.sql",
+   "bytes": 3459,
+   "sha256": "008601bae4165ccb2f718aca078ca8d30d3cdb0d84587514973c9f3b49da886b"
+  },
+  {
+   "file": "output/scripts/17_cut_FRDSQL11_restore_tail_recover.sql",
+   "bytes": 5330,
+   "sha256": "874074ddee0cd90b8cea48e5b366099dfffeb657b3bb8343ca870fd3e3eda4b6"
+  },
+  {
+   "file": "output/scripts/18_cut_FRDSQL12_restore_tail.sql",
+   "bytes": 4613,
+   "sha256": "58e0224f36ee211bf55a924aa13b06477850f1a5d80eeb76f032ab1c2bd3428f"
+  },
+  {
+   "file": "output/scripts/19_cut_FRDSQL11_checkdb.sql",
+   "bytes": 2036,
+   "sha256": "a1206db6460199c03eaf4e22e44461d9304464fb9803405c3bee9b9e7de41d17"
+  },
+  {
+   "file": "output/scripts/20_cut_FRDSQL11_configure.sql",
+   "bytes": 5322,
+   "sha256": "0d82be2aac3a3fd49067edbd218678a542bf27c6f34f036bd757217ffdb40909"
+  },
+  {
+   "file": "output/scripts/21_cut_FRDSQL11_technical_checks.sql",
+   "bytes": 8518,
+   "sha256": "6c7efb8c9ff10bd4bd46a2de17961c9b811fe41f1d290a08bab3a008b6d27da1"
+  },
+  {
+   "file": "output/scripts/22_cut_FRDSQL11_open_for_service.sql",
+   "bytes": 3183,
+   "sha256": "36ee80c338b62dc128f46069346261d252b21f3fabf2c99e9fe436fc8984b66d"
+  },
+  {
+   "file": "output/scripts/23_cut_FRDSQL11_logshipping_primary.sql",
+   "bytes": 5620,
+   "sha256": "4257cfe27c0ed775999c57011b803699005bca4e9f99ff1b6d420573b8b04c05"
+  },
+  {
+   "file": "output/scripts/24_cut_FRDSQL12_logshipping_secondary.sql",
+   "bytes": 6654,
+   "sha256": "1d188b655bfb0fdcc1e5c9557b9206d67d218975cc6ef80aa8240acee60d22a8"
+  },
+  {
+   "file": "output/scripts/31_rb_FRDSQL11_export_since_release.sql",
+   "bytes": 3131,
+   "sha256": "eaab5f272e502c327316a2905698e84465a36d9cdf6e33c00c233a7454d27676"
+  },
+  {
+   "file": "output/scripts/32_rb_FRDSQL11_stop.sql",
+   "bytes": 2271,
+   "sha256": "2958d07a5772ad1aca7d7eba8a152e12c7b955565529c95f9a4b28cf14ef392d"
+  },
+  {
+   "file": "output/scripts/33_rb_FRDSQL01_recover.sql",
+   "bytes": 3827,
+   "sha256": "ec43ef0d31997cc778c7fa2c387728ef39238ba2100145e607e0956d814c1d8e"
+  },
+  {
+   "file": "output/scripts/34_rb_FRDSQLDR_restore_tail.sql",
+   "bytes": 2141,
+   "sha256": "819a8c537404b0ba7b44f77d486f373bd190a95316db13ec187c5e65ec1dabcb"
+  },
+  {
+   "file": "output/scripts/35_rb_FRDSQL01_warehouse_load.sql",
+   "bytes": 2349,
+   "sha256": "f590326f1477d701f60b41166da84b2935a23b7684fb3850865cddac6ed71c66"
+  },
+  {
+   "file": "output/scripts/36_rb_FRDSQL12_bring_up.sql",
+   "bytes": 4311,
+   "sha256": "49442dbfa87b5f0f3509eb7bd6f8ffab475640cff713c3bf50ef75bd5b8f558e"
+  },
+  {
+   "file": "output/scripts/41_fu_FRDSQL11_sunday_jobs.sql",
+   "bytes": 2918,
+   "sha256": "525131ce2d222a2fa53b0f6d327d5278f0302e0aac8b1bff230962219dd2624e"
+  },
+  {
+   "file": "output/scripts/42_fu_FRDSQL11_register_check.sql",
+   "bytes": 2528,
+   "sha256": "64185a226129c19da38fdb1231a88f3fd4672089c67d5e941cc960fd7880b039"
+  },
+  {
+   "file": "output/scripts/43_fu_FRDSQL11_report_limits.sql",
+   "bytes": 3164,
+   "sha256": "91884c29a4e7adbcd4dff6e2741540f23ae49113790a2e8d17b9837c50ba246b"
+  },
+  {
+   "file": "output/scripts/44_fu_FRDSQL11_settlement_compare.sql",
+   "bytes": 3401,
+   "sha256": "bda839f3aa7bff2480af82c80ee68a00155921c0cd34d49f38bd4fd94469ee34"
+  },
+  {
+   "file": "output/scripts/45_fu_FRDSQL11_lottrace_160.sql",
+   "bytes": 3113,
+   "sha256": "ee1c22a227a5ae7f9911d26b2a8e545326ccc37ad6e89cc0426a23753573aa7a"
+  },
+  {
+   "file": "output/scripts/46_fu_FRDSQL11_friodw_160.sql",
+   "bytes": 2318,
+   "sha256": "3f42d297f5985a61c35f453be699f7460ffed9a669e3fba080318beb038a1e77"
+  },
+  {
+   "file": "output/scripts/47_fu_FRDSQL01_final_backup.sql",
+   "bytes": 3123,
+   "sha256": "331b536904dab13cf165c49cdbc8b64a1cbb8eb49e6a7916e9732f3903ba3aaa"
+  },
+  {
+   "file": "output/scripts/48_fu_FRDSQL11_milktrack_160.sql",
+   "bytes": 2638,
+   "sha256": "57a0d983c21ebd27933c98314050c6de734c7d85c8e6f284ee6424eaf4267800"
+  },
+  {
+   "file": "output/scripts/49_fu_FRDSQL11_producerpay_160.sql",
+   "bytes": 6937,
+   "sha256": "d25cc90dc1f5fe2b4e77fb7e1f447ee2571b850b7d6192ce28c1d35f842b2494"
+  }
+ ]
+}

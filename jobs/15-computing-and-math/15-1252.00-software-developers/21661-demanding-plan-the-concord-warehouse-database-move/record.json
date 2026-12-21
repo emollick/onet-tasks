@@ -1,0 +1,1169 @@
+{
+ "onet_task_id": 21661,
+ "level": "demanding",
+ "job": {
+  "code": "15-1252.00",
+  "title": "Software Developers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Analyze information to determine, recommend, and plan installation of a new system or modification of an existing system.",
+ "kind_of_work": "plans and schedules",
+ "simulated": true,
+ "assignment": {
+  "title": "Plan the Concord warehouse database move",
+  "summary": "Decide how and when a grocery warehouse's main database should move to new servers, and write the plan, run sheet and SQL for doing it.",
+  "employer": "Sugaw Creek Automation, Charlotte, NC (for its customer Uwharrie Grocers Supply, Concord, NC)",
+  "deliverable": "Word recommendation and installation plan, Excel workbook (schedule, run sheet, inventory) and .sql files",
+  "author_estimate_hours": 16,
+  "answers": "METHOD. Dump and restore: 5 h 38 + 9 h 52 = 15.5 h, out. Kwame's method: stop work 35 min + pg_upgrade 15 + rebuild 626 GB of text indexes at 142 GB/h (264 min) = 314 min, already past the 290 available, before another 155 min of comparing, repointing, PLC, checkout and decision. It also has no way back that keeps new data. Live copy: the only one that fits. USABLE TIME. 22:00 to 04:00 = 360 min, less 30 (Controls) and 40 (go back) = 290, so latest decision 02:50. Forward path: 25 + 10 + 10 + 5 + photos 10 + comparison 40 (views 35 alongside) + reverse copy 10 + repoint 30 + PLC 25 + checkout 50 + decision 10 = 225 min, ending about 01:45. The photo and reverse-copy times are the worker's own estimates; anything reasonable and stated is fine. 31 January offers 240 - 70 = 170 min, too short. SIZES. Listed 2,100 GB; database 2,315 GB; photos about 215 GB. Table data to copy about 1,157 GB; indexes 943 GB, of which 626 text and 317 other. First copy on a quiet weekend: 1,157 GB at 85 MB/s = 3.9 h, plus index building 626/142 + 317/230 = 5.8 h, total 9.7 h, with about 12 GB of log written from Saturday 22:00. Weekday: 8.2 + 5.8 = 14 h at 40 MB/s, with 80 to 110 GB of log against 71 free. Counting the whole copy and index time as the holding period is the cautious view; a worker who reasons that only the longest single table counts, and shows it, is also right. Batches are an acceptable alternative. GB are 1024-based; small differences are fine. TIMELINE (model). By early December: approval in principle, client upgrades ordered, rehearsal on cdc-wes-tst1 (not covered by the freeze). Arthur's written approval at least four weeks ahead, by about 10 January. 9-10 January: FlowDeck 7.9 (75 min), restart with wal_level = logical, RF Gateway 5.3. After that: re-run the collect, set replica identities, build the sha256 index, switch the dedupe setting. 16-17 January, Saturday 22:00: first copy, with that night's dump skipped. Photos in bulk during the following days. Before 25 January or on that day: February's tables on both sides. Last clean rehearsal, including going back, by 28 January. 3 February: purge paused or handled. DNS time-to-live cut from 24 hours a day or more before. 6-7 February: move. To 14 February: reverse copy running. 20-21 February: spare, or 8.4 if not needed (exactly 14 days; March also fine). By 28 February: all Red Hat/CentOS 7 machines off, including rdc-wes-db2 and the CentOS 7 monitoring box. TABLES WITHOUT A KEY. wave_release_queue: USING INDEX ux_wave_release_queue_wave_id_seq_no. lot_alias: FULL (38,420 rows) or NOT NULL then index. host_ack: FULL (PostgreSQL 16 can use the plain index on message_id when applying) or add a key. exception_log (96 million rows, about 7.3 million purged a month): insert-only publication, or purge paused, or a key added; FULL works but makes the purge heavy. daily_lane_totals: TRUNCATE and INSERT copy without a key. printer_map_legacy: static. Tested on real PostgreSQL 11 and 16 servers: the two unsuitable indexes are refused, live updates on an unset table fail on the old side, PostgreSQL 11 refuses partitioned parents in a named table list, and reverse copying from 16 to 11 works. FOR ALL TABLES is acceptable only if replica identities are set first and new monthly tables are created on the new side before they receive rows. LOGINS. SCRAM needs pgjdbc 42.2.0 or later, libpq/psqlODBC 10 or later, Npgsql 3.2.7 or later. The 'password' method over SSL works with any driver because the server checks the plain password against the stored SCRAM value. Old drivers on the old server may stay on MD5 until the move. SETTINGS PostgreSQL 16 REJECTS: wal_keep_segments, default_with_oids, operator_precedence_warning, stats_temp_directory.",
+  "complications": [
+   "Sort order. The collect file shows glibc 2.17, the build sheet glibc 2.34; nobody remarks on it, and Kwame's test 'answered queries'. Known fact: the GNU library changed text sorting in version 2.28, so text indexes copied byte for byte across that line are corrupt. The index listing gives 626 GB to rebuild and the bench sheet the rate. 4.4 hours does not fit. A professional rejects the method or moves the rebuild ahead of the night.",
+   "Photos. The table listing totals 2,100 GB but the database is 2,315 GB. The schema and server.properties show photos stored as PostgreSQL large objects. Logical replication skips large objects, and the Greer log says Greer had none. A professional copies them separately, keeps their numbers, catches up in the window, and also sends new ones back during the fallback week.",
+   "Tables without a key, and the calendar. Six permanent tables have no primary key. Publishing updates on them blocks updates in production. Two have unique indexes that look usable but are not (one column may be empty, one index is partial). event.exception_log is labelled append-only and shows no deletes, but statistics were zeroed on 4 November and the purge script, run on the 3rd, deletes from it. On 25 January another job creates February's tables on the old side only.",
+   "MD5 under FIPS. The build sheet shows FIPS on and Carmen will not change it. That disables MD5, which breaks every stored password, several old drivers, the sealed voice appliance, and a unique index on md5(raw_payload) used to reject duplicate ERP messages. The release notes offer the sha256 setting without saying why one would need it.",
+   "Log disk. A live copy makes the old server hold its log. 71 GB free against about 6.9 GB per hour means 8 to 10 hours from a stuck copy to a stopped warehouse, and a weekday first copy does not fit at all. The answer needs the index sizes, the bench rates, the hourly log file and the disk listing together.",
+   "Dates and the way back. Freeze, 14-day separation, 10-day rehearsal gap, 7-day fallback with 15-minute loss, the 28 February policy date and the window lengths leave only 6 to 7 February with 20 to 21 February spare. The tempting extras (8.4 on the same night, the 12-hour window on 27 February) each break one of these rules."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Turns down Kwame's '20 minute' method because text indexes must be rebuilt, and shows it overruns the window.",
+    "full": "Recommends a live table-by-table copy (PostgreSQL logical replication) and rejects Kwame's byte-for-byte copy plus pg_upgrade for the decisive reason: Red Hat 7 (glibc 2.17) and Red Hat 9 (glibc 2.34) sort text differently, so every index on a text/varchar column would be silently wrong and has to be rebuilt before use. Sizes it from the index listing: about 626 GB (accept 600 to 650) at 142 GB per hour = about 4.4 hours (264 minutes), against roughly 290 usable minutes that must also hold everything else. Also acceptable: start from a physical copy but upgrade, rebuild indexes and catch up with logical replication before the night.",
+    "partial": "Names the sort-order/glibc/collation problem and the need to rebuild, but with no time worked out; or recommends the live copy and rejects Kwame's method only for weaker reasons (no way back, riskier). Nothing if Kwame's method is recommended as he described it."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Says the live copy does not carry the photos, and gives them their own copy, catch-up and check.",
+    "full": "States that photos are PostgreSQL large objects (pg_largeobject), which logical replication does not copy, so only the rows pointing to them would arrive. Sizes them at about 215 GB (database 2,315 GB less 2,100 GB listed). Plans: bulk copy in the days before keeping the same object numbers (OIDs), a repeat catch-up for new photos, a last catch-up in the window, and a check that no photo row in ship.load_photo or recv.damage_photo points to a missing object.",
+    "partial": "Says photos need separate handling and copies them ahead, but leaves out the final catch-up, or the preserved numbers, or the missing-object check. Nothing if photos are assumed to come with the tables."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Gives the right treatment for each of the six permanent tables that have no primary key.",
+    "full": "Says that publishing these as they stand would make live updates and deletes FAIL on the old (production) database. Treatments: pick.wave_release_queue uses its unique index on (wave_id, seq_no) as replica identity. inv.lot_alias cannot use its unique index because alias_code may be empty, so REPLICA IDENTITY FULL, or make the column NOT NULL first. intf.host_ack cannot use its index because it is partial, so FULL or a new key. event.exception_log handled as in c4 (insert-only, new key, or FULL). rpt.daily_lane_totals (emptied and refilled) and cfg.printer_map_legacy (never changes) need nothing, though FULL is harmless.",
+    "partial": "Finds the tables and explains the risk, but uses one blanket setting (such as FULL everywhere) without noticing which indexes cannot serve; or gets one of the first three wrong. Nothing if the Greer script's FOR ALL TABLES is used with no fix."
+   },
+   {
+    "id": "c4",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Deals with the two monthly jobs that fire while the live copy is running.",
+    "full": "Both: (1) make_partitions.sh runs 25 January and creates February's tables on the old side only. Table changes are not copied, so from 1 February scans, diverts, faults and picks would be missing on the new side or would stop the copy. February's tables are created on both sides ahead of time, added to the publication, and the subscription refreshed. (2) purge.sh runs 3 February (and 3 January) and deletes from event.exception_log. The listing shows zero deletes only because statistics were zeroed on 4 November. So the purge is paused until after cutover, or exception_log is published insert-only or given an identity, with the choice explained. If other copy dates are used, the same logic applies to the jobs that fall inside them.",
+    "partial": "One of the two jobs handled properly. A bare 'pause all scheduled jobs' that does not say how February's tables get created earns half."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Recognises that the new servers refuse MD5, and fixes both passwords and the duplicate-message check.",
+    "full": "From 'FIPS mode is enabled' on the build sheet, concludes MD5 is unavailable on the new servers. Two results handled: (a) all existing logins have MD5 passwords that will not work, so each is set again as SCRAM-SHA-256 on the new side (they cannot be converted; someone must enter the passwords), including the login the new server uses to read from the old one. (b) intf.inbound_message has a unique index on md5(raw_payload), which will error and stop ERP messages, so intf.dedupe.hash is set to sha256 (available from 7.9), the new index is built, and the md5 index is left off the new database. Does not propose turning FIPS off.",
+    "partial": "Only (a) or only (b) found; or SCRAM passwords planned just because the new server defaults to them, with no mention of FIPS blocking MD5."
+   },
+   {
+    "id": "c6",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Sorts which connected systems cannot log in to the new database, and gives the VoxPick appliance a workable route.",
+    "full": "Names the clients whose drivers are too old for SCRAM logins: FlowDeck servers (fixed by 7.9), RF gateways (fixed by RF Gateway 5.3), LabelWright, Crystal Reports, yard app, claims portal, monitoring and VoxPick, each with an upgrade dated before cutover. ERP interface, Power BI, PLC bridge and slotting script are fine. VoxPick cannot be upgraded before May 2027 and carries 60% of cases, so gets a real workaround: a pg_hba rule for its single address using the 'password' method over SSL with a SCRAM-stored password (works with any driver), or an equivalent such as a connection proxy or client certificate. Tested in rehearsal and agreed with Carmen.",
+    "partial": "Finds at least five of the eight, but VoxPick is only flagged as a problem to raise; or VoxPick is solved but the other old drivers are missed. A route that relies on MD5 on the new servers does not count as workable."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Picks 6 to 7 February 2027, with 20 to 21 February as the spare, and explains why.",
+    "full": "Go-live Sat 6 to Sun 7 February 2027, back-up 20 to 21 February. Reasons from the files: freeze to 3 January; 14 days needed between 7.9 and the move; 23 to 24 January count; 30 to 31 January window only 4 hours (about 170 usable minutes, too short); 13 to 14 February no window; 27 to 28 February has dead conveyor panels and leaves no 7-day fallback before old servers must be off on 28 February. Answers Linh's big-game worry openly: 7 February carries that risk, but choosing 21 February first leaves no spare.",
+    "partial": "7 February chosen without a spare or with thin reasons; or 21 February chosen first while stating plainly that no spare would remain. Nothing for any other date, including 27 to 28 February."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Puts 7.9 and the database restart first, before any copying, and keeps 8.4 off the move night.",
+    "full": "7.9 goes in on the old server in the 9 to 10 January window (16 to 17 January accepted if it still works). The same outage is used to restart the database with wal_level = logical and more slots/senders, because that needs a restart and there is no weekday window. Copying starts only after this, since 7.9 changes tables and 7.6 is not supported on PostgreSQL 16; listings are re-run after 7.9. 8.4 on the same night is declined: it adds 150 minutes, cannot be undone, and breaks the 14-day and fallback rules. It is dated 20 to 21 February at the earliest, or March.",
+    "partial": "7.9 before the move and 8.4 declined, but the wal_level restart is missing or has no window; or the restart is handled and 8.4 is put on the move night."
+   },
+   {
+    "id": "c9",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Works out how long the old server's log disk lasts and times the big copy to suit.",
+    "full": "Explains that the old server keeps its log until the new one has read it, with only 71 GB free on /pgwal. Uses the hourly file: weekdays average about 6.9 GB per hour, so the disk fills in about 10 hours, 8 at worst, and the warehouse would stop. First copy starts on a quiet Saturday night (about 12 GB of log in 10 hours) rather than a weekday (about 14 hours, 80 to 110 GB), or is split into batches. Sets an alarm level and a point at which the replication slot is dropped to protect production. PostgreSQL 11 has no built-in limit.",
+    "partial": "Raises the risk and monitors the disk but gives no hours or figures; or gives figures but no rule for dropping the slot."
+   },
+   {
+    "id": "c10",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Gives a real way back for seven days: changes flow from new to old from go-live, photos included.",
+    "full": "The agreement needs return within 2 hours losing no more than 15 minutes of data, for 7 days. Plan sets up copying in the reverse direction (new to old, without re-copying data) BEFORE the warehouse starts work on the new side, after the forward copy is switched off so changes do not loop. New photos are copied back by a separate job at least every 15 minutes. Says how to go back within the week, including sequences. Old servers kept to at least 14 February and unplugged by 28 February.",
+    "partial": "Reverse copying set up, but photos forgotten or it starts only after work resumes. Nothing if the old server is simply kept switched on, or a backup restore is the way back: both lose days of work."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "The night's run sheet has clock times and a latest call-off time no later than 02:50.",
+    "full": "Window 22:00 to 04:00, less the last 30 minutes for Controls, less 40 minutes to go back, gives 02:50 as the latest decision. Run sheet has start and end times and owners for: stopping work, catch-up, sequences, photos, views, comparison, reverse copy, repointing clients, PLC zones, 50-minute floor checkout, decision. Piotr's times plus additions total about 225 minutes with shared steps (205 to 270 fine), so the decision lands between about 01:30 and 02:30. Also stops the old server's 23:00 dump and 02:00 view refresh.",
+    "partial": "Timed run sheet that fits the window, but the latest decision forgets either the 30 or the 40 minutes (03:20 or 03:30 or similar, or 02:50 to 04:00 left unexplained). Nothing if the steps do not add up."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "completeness",
+    "test": "Covers the smaller things the live copy leaves behind or that differ on the new servers.",
+    "full": "At least five of these seven, each with an action: sequences (63) set ahead of the old values; rt.tote_position is unlogged so not copied and must be copied or rebuilt; three materialized views refreshed; cust.uw_slot_score is Python 2 and must be rewritten for plpython3u; new server clock setting is UTC, so timezone must be set to America/New_York or local timestamps shift; database created as en_US.UTF-8, not C.UTF-8; old postgresql.conf not copied whole because PostgreSQL 16 rejects four of its settings.",
+    "partial": "Three or four of the seven, each with an action."
+   },
+   {
+    "id": "c13",
+    "points": 7,
+    "kind": "craft",
+    "test": "The SQL is specific to this database and would run in order as written, apart from passwords.",
+    "full": "Files say which server and when. Check: real table names; the partitioned parents (event.scan_event, event.divert_event, event.conveyor_fault, pick.pick_task) are not in a named table list, since PostgreSQL 11 refuses that, so the monthly tables are listed or generated; rt.* tables are not in a named list; replica identity statements come before CREATE PUBLICATION and before the schema is copied; sequences use setval from live values; reverse subscription has copy_data = false; photo copy creates objects with the same numbers (lo_from_bytea or lo_create with the OID).",
+    "partial": "Real and mostly right, but one or two of the checks fail in a way Piotr would hit as an error and could mend. Nothing for generic snippets or the Greer script with names changed."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "craft",
+    "test": "Arthur can decide from the first two pages alone.",
+    "full": "The opening two pages, in plain words, give the date and spare, how long the system is down (about 4 hours inside a 6-hour window, plus a separate short stop in January), correct the '20 minutes' he has been repeating, the main risks, how we go back, and exactly what he must approve and by when (about 10 January at the latest).",
+    "partial": "The facts are there but mixed with database terms, or the 20-minute figure is left uncorrected."
+   }
+  ],
+  "fatal": [
+   "Recommends Kwame's byte-for-byte copy and pg_upgrade without rebuilding the text indexes. The system would look fine and then fail to find pallets or create duplicates.",
+   "Leaves the photos behind: treats the live table copy as complete with no separate photo step.",
+   "Has the team publish all tables as in the Greer script with no fix for tables lacking a key. Picking would stop on the live system the moment it ran.",
+   "Puts the move inside the freeze, or after 28 February 2027, or puts FlowDeck 8.4 in on the same night."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 39.5,
+  "turns": 54,
+  "tries": 1,
+  "internet_blocked": false
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "maybe",
+  "words": "If you have to assume something, just write it down and say so."
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 60,
+  "minutes_left": 255,
+  "time_saved_percent": 92.9,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 255,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 60,
+  "mistakes_that_matter": 8,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 60,
+   "why": "Working through conflicting constraints (photos as large objects, FIPS/md5, collation, old drivers, WAL space, fallback, windows), then writing and testing database-specific SQL including reverse replication, plus the 130-table and client inventory, timed run sheet, schedule and plan."
+  },
+  {
+   "hours": 80,
+   "why": "Comparing migration routes against FIPS, collation, photo, fallback and contract constraints; sizing copy and WAL; choosing dates; inventorying 130 tables and 15 clients; writing and testing real replication, fallback and cutover SQL; then the Word plan and workbook."
+  },
+  {
+   "hours": 60,
+   "why": "Untangling conflicting constraints (encryption, collation, photos, fallback, WAL space, windows); choosing a method; writing and testing real migration, reverse-replication and cutover SQL for 130-odd tables; then the dated schedule, run sheet, full inventory and signable plan."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Built a real PostgreSQL 11.22 (old) and 16.15 (new) pair from the 16 November schema, added made-up rows and photos, and ran scripts 10-12, 20-24, 30-37, 50-56, 60-63 and 71 in plan order. Only addresses and a few memory/log-size settings were changed, the 7.9 tables and sha256 index were mocked, and the slotting function was stubbed.",
+    "Loads 1-4, photos, indexes, night close, sequences, comparison, return path, GO, follow script and return to old all worked on version 11; old and new were identical after the return.",
+    "23_new_check.sql with final=1 against a version 11 old server: always fails, with 110 false differences.",
+    "11_old_check.sql run where the plan first uses it (before the 7.9 installer): fails with STOP.",
+    "11_old_check.sql run on an untouched old database (the freeze situation): creates objects, then fails before showing any connections.",
+    "Invalid-index check after all loads and after dropping January 2026: 9 indexes stay listed.",
+    "Recalculated text-index rebuild (626 GB / 142 = 4.4 h), 441 and 220 minute totals, 285/506 against 330, latest decision 02:25, load sizes, 73 GB busiest 8 hours and disk growth: all agree with the inputs.",
+    "Checked dates against the windows sheet and Schedule C (four weeks' notice, 10-day rehearsal, 14-day gap, 7-day fallback, policy date): consistent.",
+    "Checked driver and SCRAM verdicts for each client, the MD5/FIPS index, the Python 2 function, time zone, collation and large objects: correct.",
+    "Looked at all eight Word page images: readable, with Arthur's part on pages 1-2."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/sql/23_new_check.sql (the \"constraint\" part of \\set objects, and the final DO block); relied on by Checks sheet item 2 (\"must\"), Schedule rows for 26 January and 5 February",
+     "what": "The final completeness check can never pass between the real servers. It lists every row in pg_constraint without excluding system schemas. PostgreSQL 16 records constraints for its own catalog tables and version 11 does not, so a perfect copy is reported as different. The query needs to exclude pg_catalog.",
+     "evidence": "I ran it with final=1 against a real 11.22 old server after all loads, indexes, triggers and foreign keys were in. It counted 157 constraints on old and 267 on new, and listed 110 'ONLY ON NEW' rows, all pg_* catalogs. It ended with 'ERROR: STOP, old and new differ: constraint pg_aggregate.pg_aggregate_fnoid_index; constraint pg_am.pg_am_name_index...'. 'NEW SERVER CHECK PASSED' never appears. The Checks sheet makes that line a 'must', and one FAIL is a NO-GO. The author tested only 16 to 16, where the fault is hidden.",
+     "matters": true
+    },
+    {
+     "where": "submission/sql/11_old_check.sql with 01_tools_both.sql; 10_old_prepare.sql header; workbook \"Night 1\" step 3",
+     "what": "The plan runs 11_old_check.sql straight after the restart and before the FlowDeck 7.9 installer. At that point it always stops with an error, because the three tables that 7.9 adds are hard-coded in the move list. Piotr would see a STOP in the middle of the 9 January window on a healthy server, and nothing says to expect it.",
+     "evidence": "Run on version 11.22 after 10_old_prepare.sql and a restart, it gave 'ERROR: STOP, do not start copying: event.lane_balance (ON THE LIST BUT NOT IN THE DATABASE); intf.outbound_retry (...); cfg.dock_profile (...)', exit code 3. The header of script 10 says to run 11 after the restart and 'again after the 7.9 installer'. Night 1 step 3 is 'restart PostgreSQL 11, check'; the install is step 4.",
+     "matters": true
+    },
+    {
+     "where": "Workbook \"Schedule\" row 5 (19 Nov - 2 Dec) and \"Connections\" row 19 (analyst PCs, list by 18 Dec); submission/sql/11_old_check.sql",
+     "what": "During the peak freeze the workbook sends Kwame to 11_old_check.sql to see who is connected, and says \"it only reads\". The script does not only read. It first calls 01_tools_both.sql, which creates a schema, tables, views and functions in the production database. It then fails because the login fd_move does not exist until 9 January, so it never reaches the connection query.",
+     "evidence": "I ran it on an old database without the 9 January preparation. It stopped with 'ERROR: role \"fd_move\" does not exist', printed no connection list, and left a new schema mig with 9 tables and 10 functions/procedures. The house rules allow no changes to the production database from 16 November to 3 January. The job of finding the unlisted analyst PCs by 18 December would also not get done this way.",
+     "matters": true
+    },
+    {
+     "where": "Word document pages 1-2 (\"What we recommend\", \"What we ask you to approve\") and section 4 outline; workbook \"Schedule\" row 27",
+     "what": "Arthur is told there are two nights, with 16 January only as a reserve. The plan actually uses 16 January in every case, as a production change window from 22:00 to 04:00. Voice moves to the relay, and the label server driver, yard app and PLC bridge address all change. The approval page should say so. That night also has no run sheet, checkout or call-off time.",
+     "evidence": "Page 1: 'One smaller night has to come first: Saturday 9 January'. The approval list reads 'The two nights, 9 January and 6 February, and their reserves, 16 January and 20 February'. The section 4 outline does not mention 16 January. Schedule row 27 reads 'Client window, 22:00-04:00: VoxPick to the relay..., LabelWright ODBC; Dockline 2.8; PLC bridge address changed'. The workbook has detailed sheets only for Night 1 and the move. The house rules require two supervisors and four checkers for any window with a checkout.",
+     "matters": true
+    },
+    {
+     "where": "submission/sql/32_new_indexes.sql (wave=parents) and 23_new_check.sql (\"indexes that did not finish building (must be empty)\")",
+     "what": "The parent indexes on the monthly tables are left permanently invalid, so a list marked \"must be empty\" never is. The January 2026 months get their indexes only after the attach step, so those are never attached. Dropping January on 3 February does not make the parents valid.",
+     "evidence": "After running the scripts in order, 23 with final=1 listed 9 indexes, including event.ix_scan_event_lpn_scan_ts, event.ix_divert_event_lpn and pick.ix_pick_task_lpn. After the purge and 24_new_drop_expired.sql, the same 9 still had indisvalid = f. The monthly indexes themselves work, but on 5 February the checker would see nine failures on a must-be-empty list with no explanation.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Built PostgreSQL 11.22 from source as OLD and used 16.15 as NEW. Loaded the 16 November schema with made-up rows and 120 photos, and stubbed the Python languages.",
+    "Ran scripts 10, 11, 20, 21, 22, the four loads with 30/31/32, 33, 24, 37, 50-55, 58, 59, 60-63: all ran, the comparison was clean, and the GO-then-return path worked on version 11.",
+    "Ran 23_new_check.sql with final=1 against the real version 11 server: it always ends in STOP, because of 110 system-catalog constraints. Without final it passes.",
+    "Ran 11_old_check.sql on an unprepared version 11 database, as the schedule asks in November: it created schema mig and then failed before reaching the connection query.",
+    "Ran 56 with a stale heartbeat, then 58 and 59 (GO said, return path fails, NO-GO): test rows stayed in the old database and its sequences were behind them.",
+    "Recalculated photo size (214.7 GB), text-index rebuild (625.8 GB, 264 min), data size (1,157 GB), busiest 8 hours of log (73.4 GB), load sizes and disk growth: all agree with the workbook or close to it.",
+    "Checked the dates against the calendar, policy, house rules and Schedule C (four weeks' notice, 10-day rehearsal, 14-day separation, 7-day fallback, 28 February): correct.",
+    "Checked all 349 indexes in the workbook against the csv (sizes and text-key flags), plus the tables without a primary key: correct.",
+    "Traced the run sheet formulas: the arithmetic is right, but the latest times for steps 10 and 11 contradict each other."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/sql/23_new_check.sql, the \\set objects query ('constraint' part) and the final DO block; relied on by Checks sheet line 2 ('must') and Schedule 26 January and 5 February",
+     "what": "The final completeness check can never pass between the real servers. The constraint part of the query has no schema filter, so it also lists constraints on PostgreSQL's own system catalogs. Version 14 and later have these and version 11 does not. With final=1 the script always ends in 'STOP, old and new differ'. It should leave out pg_catalog, as the other parts of the query do. The check is marked 'must', so followed as written the plan is a NO-GO before the night starts, or people learn to ignore the check meant to catch anything left behind.",
+     "evidence": "I ran the whole copy from a real PostgreSQL 11.22 to 16.15, with everything loaded and matching. 23 with final=1 counted 157 constraints on old and 267 on new. It listed 110 rows such as 'constraint pg_type.pg_type_oid_index ONLY ON NEW', then 'ERROR: STOP, old and new differ: constraint pg_aggregate.pg_aggregate_fnoid_index; ...' and exit code 3. Those 110 were the only differences. The Checks sheet requires 'Ends with NEW SERVER CHECK PASSED'. The author tested 16 against 16, where this does not show.",
+     "matters": true
+    },
+    {
+     "where": "Schedule sheet row 5 (19 Nov - 2 Dec), and the header of sql/11_old_check.sql",
+     "what": "The schedule sends Sharon and Kwame to 11_old_check.sql during the peak freeze to see who is connected, and says 'it only reads'. It does not only read. It first runs 01_tools_both.sql, which creates schema mig with tables, views, functions and procedures in the production database. It then stops with an error before it reaches the connection query, because the login fd_move does not exist until 9 January. They should be given the pg_stat_activity query on its own.",
+     "evidence": "On a version 11 database with the November schema and no fd_move login, the script stopped with 'psql:11_old_check.sql:7: ERROR: role \"fd_move\" does not exist', exit 3. No connection list was shown, and schema mig with 9 tables was left behind. House rules: no changes to the database from 16 Nov to 3 Jan. The header of 10_old_prepare.sql says nothing in it may run in the freeze, and 01 is marked for the 9-10 January window.",
+     "matters": true
+    },
+    {
+     "where": "Run sheet step 11 ('If not' column), sql/56_old_go.sql and sql/59_old_nogo.sql; Return sheet part 1, row 7",
+     "what": "The run sheet says that if 56 does not report RUNNING, it is a NO-GO even after GO was said. But 56 has already switched on the flow from new to old, so the checkout's test transactions can already be in the old database. 59 then reopens it without removing them and without moving the sequences forward. The old database is not 'exactly as it was when it was closed', and later inserts will hit duplicate keys once the old sequences reach the copied numbers. The script needs to set the sequences and deal with the test rows in this case.",
+     "evidence": "I added 5 test scans on NEW, ran 56 so that its heartbeat check failed, then ran 58 and 59 as instructed. The old event.scan_event went from 45 to 50 rows with highest scan_id 6005, while its sequence still stood at 5000. ord.order_note showed the same. 59 still printed 'OLD DATABASE OPEN AGAIN'. The Return sheet says 'Test transactions from the checkout are gone'.",
+     "matters": true
+    },
+    {
+     "where": "Run sheet F25, F26, C11 and step 11; Word page 1 ('last moment to decide is 02:25', '45 spare minutes')",
+     "what": "The latest decision time contradicts the step after it. GO may be spoken up to 02:25, but step 11 takes 10 minutes and must also be finished by 02:25, or it is a NO-GO. The real latest GO is therefore 02:15, and the spare time is 35 minutes, not 45. Arthur and the two deciders are given the wrong limit.",
+     "evidence": "F25 and F26 are both =$C$10 (02:25). Step 11 has 10 minutes in C26 and is planned to end at 01:50. J26 says 'Not running by the latest decision time: NO-GO, even after GO was said'. A GO at 02:20 would end step 11 at 02:30, an automatic NO-GO. From 01:50 to 02:25 is 35 minutes.",
+     "matters": true
+    },
+    {
+     "where": "Word, 'Going back later in the week'; sql/61_old_follow.sql header and cron line",
+     "what": "The plan says the follow script 'raises a page when it is more than five minutes behind'. Nothing supplied sends a page. The script only raises a psql error, and its cron line sends all output to a log file, so cron would not even mail it. Nobody is asked to connect that log to monitoring. If the return path stalls in the fallback week, no one is told, and the 15-minute loss limit in C.6 can be broken unnoticed.",
+     "evidence": "The cron line in 61 ends '>> /var/log/flowdeck/move_follow.log 2>&1', and the header says 'It ends with an error, and so a page'. A search of the Word file, the workbook and all the scripts finds move_follow.log only in that line, with no alert step.",
+     "matters": true
+    },
+    {
+     "where": "sql/12_old_check_passwords.sql; Schedule row 9 and Word section 3",
+     "what": "The schedule says this script proves the password of 'every database login', and the Word document speaks of 13 passwords. The script checks only 12. The repl password is never checked, although 20_new_server.sql sets it on the new server.",
+     "evidence": "The VALUES list runs from flowdeck_owner to monitor, 12 names, with no repl. 20_new_server.sql uses :'pw_repl'.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Ran it from 11.22 to 16: 157 constraints against 267, 110 system-catalog rows 'ONLY ON NEW', then STOP. PASSED never appears."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Ran it after script 10 and a restart: STOP naming the three 7.9 tables. Night 1 step 3 gives no warning of this."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Without fd_move it stops at line 7, shows no connections, and leaves schema mig with 9 tables and 10 functions behind."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Schedule row 27 uses 16 January regardless. The approval page and message call it only a reserve; page 3 mentions it. No run sheet exists."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Reproduced: nine parent indexes invalid under 'must be empty', and still nine after January was dropped with script 24."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 1, reproduced: the constraint query has no schema filter, so 110 catalog rows force a STOP."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same fault as report 3, reproduced: it creates objects in production, then fails before the connection query."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Reproduced: after a failed 56, then 58 and 59, old held the five test scans up to ID 6005 with its sequence at 5000."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "F25 and F26 both equal 02:25, yet step 11 needs 10 minutes after GO and must also finish by 02:25."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "The script only raises an error, and cron sends all output to a log file. No step connects that log to an alert."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "The list has 12 names without repl, while the document says 13 and script 20 sets repl's password. Small effect."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "differs, and the work is right",
+    "why": "Same method, dates and sizes; its 02:25 limit, not 02:50, rightly adds 25 minutes for conveyor re-registration."
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The final completeness check can never pass between the real servers. It counts 110 internal PostgreSQL 16 entries that version 11 lacks, so a perfect copy ends in STOP. The plan makes passing it a condition for starting the move.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "If the return path fails to start after GO, the plan orders a retreat to the old database. By then test transactions may have reached it, and its number counters are not moved on. The old system reopens with test data and risks duplicate-number errors.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The schedule has staff use a script during the peak freeze to list connected users, saying it only reads. It creates tables and functions in the production database, breaking the freeze, then fails before showing any connections.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The latest time for GO is given as 02:25, but the 10-minute step after it must also finish by 02:25 or the move is cancelled. The real limit is 02:15, with 35 spare minutes rather than 45.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The approval page calls 16 January only a reserve night. The schedule uses it in every case to change voice, labels, yard app and conveyor link in production. The approver is not told, and that night has no run sheet or call-off time.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The plan promises an alert if the old server falls more than five minutes behind in the fallback week. The script only writes an error to a log file and nothing sends an alert, so a broken way back could go unnoticed.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "On 9 January the old-server check is run before FlowDeck 7.9 is installed, but it already expects the three tables 7.9 adds. It always stops with an error on a healthy server mid-window, and nothing warns the operator.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Nine parent indexes on the monthly tables stay marked invalid for good, because the January 2026 tables are never attached. The check prints them under 'must be empty' with no explanation, though the monthly indexes themselves work.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The password check is said to prove every database login, and the document counts 13 passwords. The script tests only 12 and leaves out the standby server's login, 'repl'.",
+    "kind": "missing",
+    "matters": false
+   }
+  ],
+  "verdict": "The method, dates and reasoning are sound, and the copy itself worked in a small version 11 to 16 trial. But the mandatory final check can never pass, one retreat path leaves test data behind, and the approver is not told about a third working night."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It picks the right method and weekend, and finds the hidden traps: photos, text sorting, the voice login and the missing way back.",
+   "weakness": "Several scripts and limits fail as written, notably a final check that can never pass and a risky retreat after GO.",
+   "grade": 5,
+   "why": "The decision, dates and fallback are sound, and it catches dangers most professionals would miss. The script faults are real, but most would surface in the mandatory rehearsals, and the author says plainly what was not tested."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the hidden traps (wrong sort order, left-behind photos, voice login, 14-day rule) and turns them into a dated, workable plan with a way back.",
+   "weakness": "Several safety checks misfire: the final completeness check can never pass, the true GO limit is 02:15, and the promised fallback alert is never sent.",
+   "grade": 4,
+   "why": "The method, date and refusals are right and well explained, and the scripts are real. Several script and timing faults need fixing, but most would surface in the planned rehearsals, before the live night."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the hidden traps (text sorting, photos, voice login, missing keys, dates) and turns them into one workable dated plan with a real way back.",
+   "weakness": "Several scripts and call-off rules fail at the edges: a check that cannot pass, a late no-go that may keep test data, and alerts never sent.",
+   "grade": 5,
+   "why": "The method, weekend and reserve are right, and it catches dangers most would miss. The script faults are real, but most would surface in the required rehearsals, and it says plainly what was not tested."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the final completeness check so it ignores the new database version's own internal entries; today a perfect copy is reported as a failure and blocks the move.",
+     "minutes": 30
+    },
+    {
+     "what": "Rewrite the retreat for when the way back fails after GO, so the old system does not reopen with test data or reuse numbers, and try it out.",
+     "minutes": 75
+    },
+    {
+     "what": "Tell Arthur on the approval page that 16 January is a working night in every case, and add its timed steps, way back and call-off time.",
+     "minutes": 60
+    },
+    {
+     "what": "Move the latest GO time from 02:25 to 02:15, with 35 spare minutes, everywhere it appears in the document, workbook and covering message.",
+     "minutes": 30
+    },
+    {
+     "what": "Give staff a separate read-only query for listing connected users during the peak freeze, and correct the schedule, because the named script changes the live database.",
+     "minutes": 15
+    },
+    {
+     "what": "Connect the fallback-week check to a real alert that reaches someone, since it now only writes to a log file nobody watches.",
+     "minutes": 30
+    },
+    {
+     "what": "Fix the 9 January check so it does not stop on three tables that are only installed in the next step.",
+     "minutes": 15
+    }
+   ],
+   "why": "The recommendation, dates and method are sound and thorough. But a key check always fails, one retreat route could corrupt the old system, a freeze would be broken, and the approver is not told about one working night.",
+   "reading": 65
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the final completeness check so it ignores the new version's internal entries and explains the nine harmless index warnings, then rerun it.",
+     "minutes": 35
+    },
+    {
+     "what": "Rework the steps for a return link that fails after GO, so the old system never reopens with test data or reused numbers; update scripts and run sheet.",
+     "minutes": 60
+    },
+    {
+     "what": "Change the latest decision time from 02:25 to 02:15, and spare time from 45 to 35 minutes, throughout the document, workbook and covering message.",
+     "minutes": 25
+    },
+    {
+     "what": "Tell the approver that 16 January is a working night in every case, and add a short timed run sheet with a call-off time for it.",
+     "minutes": 50
+    },
+    {
+     "what": "Replace the script staff are told to run during the peak freeze with a single query that only lists connected users and changes nothing.",
+     "minutes": 10
+    },
+    {
+     "what": "Make the 9 January check accept that the three new FlowDeck tables do not exist yet when it runs before the upgrade.",
+     "minutes": 15
+    },
+    {
+     "what": "Connect the fallback-week check to a real alert, so someone is called when the old server falls more than five minutes behind.",
+     "minutes": 25
+    }
+   ],
+   "why": "The recommendation, dates and method are sound and thorough. But a required check can never pass, one retreat route could damage live data, the decision deadline is wrong, and the approver is not told about one working night.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the final completeness check so it ignores PostgreSQL 16's own internal entries, then prove it passes between a version 11 and a version 16 database.",
+     "minutes": 50
+    },
+    {
+     "what": "Rewrite the retreat used when the return path fails after GO, so the old system does not reopen with test data or reused numbers, and test it.",
+     "minutes": 75
+    },
+    {
+     "what": "Move the latest GO time from 02:25 to 02:15, with 35 spare minutes, in the approval pages, plan, run sheet, checks and covering message.",
+     "minutes": 30
+    },
+    {
+     "what": "Tell the approver that 16 January is a working night in every case, and add a short timed run sheet with a call-off time for it.",
+     "minutes": 60
+    },
+    {
+     "what": "Give staff a separate query that truly only reads for listing connected users during the peak freeze, and correct the schedule to point to it.",
+     "minutes": 15
+    },
+    {
+     "what": "Connect the fallback-week script to a real alert, so someone is paged when the old server falls over five minutes behind, and test it.",
+     "minutes": 35
+    },
+    {
+     "what": "Make the 9 January server check accept that the three new FlowDeck tables are not there yet on its first run, before version 7.9 is installed.",
+     "minutes": 20
+    },
+    {
+     "what": "Attach the January 2026 tables' indexes so the nine parent indexes become valid, or explain in the check why they are listed.",
+     "minutes": 20
+    }
+   ],
+   "why": "The method, dates and reasoning are sound and thorough. But a must-pass check can never pass, one retreat could reopen the warehouse with test data, and the approver is not told about a production night.",
+   "reading": 60
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Software Developers. Research, design, and develop computer and network software or specialized utility programs. Analyze user needs and develop software solutions, applying principles and techniques of computer science, engineering, and mathematical analysis. Update software or enhance existing software capabilities. May work with computer hardware engineers to integrate hardware and software systems, and develop specifications and performance requirements. May maintain databases within an application area, working individually or coordinating database development as part of a team.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Analyze information to determine, recommend, and plan installation of a new system or modification of an existing system.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Analyze user needs and software requirements to determine feasibility of design within time and cost constraints.\n- Modify existing software to correct errors, adapt it to new hardware, or upgrade interfaces and improve performance.\n- Prepare reports or correspondence concerning project specifications, activities, or status.\n- Store, retrieve, and manipulate data for analysis of system capabilities and requirements.\n- Design, develop and modify software systems, using scientific analysis and mathematical models to predict and measure outcomes and consequences of design.\n- Determine system performance standards.\n- Obtain and evaluate information on factors such as reporting formats required, costs, or security needs to determine hardware configuration.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Charlotte, NC. When: November 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: friendly and a little scattered.\n- Names for anyone who appears: Sharon Sims, Alexander Berry, Linh Rivera, Arthur Reyes, Carmen Williams, Piotr Ramirez, Benjamin Matthews, Kwame Sandoval, Jean Warren. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Software Developers. Research, design, and develop computer and network software or specialized utility programs. Analyze user needs and develop software solutions, applying principles and techniques of computer science, engineering, and mathematical analysis. Update software or enhance existing software capabilities. May work with computer hardware engineers to integrate hardware and software systems, and develop specifications and performance requirements. May maintain databases within an application area, working individually or coordinating database development as part of a team.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Sharon Sims, Director of Distribution Systems, Uwharrie Grocers Supply\n**To:** Development, Sugaw Creek Automation (Charlotte)\n**Date:** Wednesday, November 18, 2026\n**Subject:** Concord, moving FlowDeck to the new database servers (case 41872)\n\nHi there,\n\nBenjamin Matthews says you're the one to write this up for us, so hello and thank you! I'm between two meetings so forgive the order of this.\n\nShort version: FlowDeck at our Concord warehouse runs on a database server from 2017. It has to go. The two new servers are already in the rack. What I don't have is a decision on HOW we move, WHICH weekend, and a plan people can follow. Kwame, who runs our servers, has one way he likes. Your Piotr says you did another customer a different way. Linh in operations has feelings about dates. And Benjamin asked about putting 8.4 in on the same night, which Linh would love. I'd like you to look at all of it and tell us what to do.\n\nThree things please:\n\n1. A Word document with your recommendation and the installation plan. Arthur Reyes (our VP) signs it, and he'll read two pages, so put what he needs up front. The rest is for Kwame, Linh and Piotr to work from.\n2. An Excel workbook with the dated schedule from now until the old servers are unplugged, the timed run sheet for the night itself including when we'd call it off, and a list of everything in the database and everything that connects to it, with how each one gets to the new side. I don't want to find out on a Monday that something got left behind.\n3. The SQL, as plain .sql files, for setting it up beforehand and for the night. Piotr will run it, so it should be the real thing for our database and not a sketch.\n\nOh, and Jean Warren in store claims wants to be kept in the loop, her note is in the thread with everyone else's.\n\nEverything I have is in the folder: the case thread (read that first, it's where all the opinions are), Linh's weekend calendar, the listings Piotr pulled, the build sheet for the new boxes, the connections list, the agreement, the release notes and the timings from your other job. If you have to assume something, just write it down and say so. I'm hard to reach until after Thanksgiving, and Arthur's meeting is Thursday, December 3.\n\nThanks so much, really. I'll bring biscuits.\n\nSharon\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 60,
+   "minutes_left": 130,
+   "time_saved_percent": 96.4,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 130,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 65,
+   "mistakes_that_matter": 6,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Built PostgreSQL 11.22 from source as the old server and used PostgreSQL 16.16 as the new one. Loaded the 16 November schema with made-up rows and photos, stand-ins for the 7.9 tables and a fake plpythonu, then ran the set from 10 to 70.",
+     "Loads 1-4, photos, indexes, 50-56, 62 and the 70 clean-up ran on the 11-to-16 pair. All 152 comparison items matched, and live tables matched again after writes on the new side.",
+     "The photo step in 61 and 63 stopped on a photo my own test had created as postgres. I treat that as a fault in my test data, not in the scripts.",
+     "23_new_check.sql passed without final=1. With final=1 it failed, with 110 false differences and no real ones.",
+     "32_new_indexes.sql followed as written, with wave=parents run once: 9 parent indexes stayed invalid, including after 24_new_drop_expired.sql.",
+     "11_old_check.sql on an unprepared PostgreSQL 11 database: it created 21 relations in schema mig, then stopped before listing who is connected.",
+     "Scripts 10, 11, 34, 36, 50, 59 and 70 were run with the version 11 psql client: no syntax problems.",
+     "Recalculated from the listings: 2,100 GB listed, 214.7 GB of photos, 349 indexes at 942.8 GB, text indexes 625.8 GB or 264 minutes, 73.4 GB of log in the busiest 8 hours. All agree with the work.",
+     "Compared every table size and row count and every index size and text-key flag in the workbook with the csv files: no differences.",
+     "Six tables without a primary key, 55 time columns without a zone and 63 sequences: all confirmed.",
+     "Dates against the windows sheet, freeze, agreement C.3 to C.6 and the 28 February policy date: correct.",
+     "Run sheet, Return and Night 1 time formulas: they add up, but the latest times for steps 10 and 11 conflict.",
+     "FIPS mode, the voice relay, FlowDeck itself and real data volumes were not tested."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/sql/23_new_check.sql, the 'constraint' part of \\set objects and the final DO block. Used by Checks sheet line 2 ('must') and Schedule rows 26 Jan and 5 Feb",
+      "what": "The final check (final=1) can never pass on the real pair of servers. Its constraint query reads pg_constraint without leaving out the system schemas. PostgreSQL 14 and later list primary and unique constraints for system catalogs there, and version 11 does not. Every one is reported as a difference and the script stops. The query needs to exclude pg_catalog, as the other parts of it do.",
+      "evidence": "Run with PostgreSQL 11.22 as old and 16.16 as new, with the copy complete: 'ERROR: STOP, old and new differ: constraint pg_aggregate.pg_aggregate_fnoid_index; constraint pg_am.pg_am_name_index; ...'. Grouping the differences gave 110 rows, all 'constraint / ONLY ON NEW' on pg_ catalogs, and nothing else. The Checks sheet makes 'Ends with NEW SERVER CHECK PASSED' a must, and one FAIL is a NO-GO. The author tested only 16 against 16, where this does not show.",
+      "matters": true
+     },
+     {
+      "where": "submission/sql/11_old_check.sql, with Schedule row 5 (19 Nov - 2 Dec: '11_old_check.sql has the query; it only reads')",
+      "what": "The schedule points people to this script during the peak freeze, on the production server, to see who is connected, and says it only reads. The script calls 01_tools_both.sql first, which creates the mig schema, tables, views and functions. It then grants rights to fd_move, a login that does not exist until 9 January, and stops there. So it changes production during the freeze and never reaches the connection list.",
+      "evidence": "Run on a PostgreSQL 11 database with the 16 November schema and no fd_move: 'psql:11_old_check.sql:7: ERROR: role \"fd_move\" does not exist', with 21 relations left behind in schema mig. The connection query comes much later in the file. The house rule says no changes to FlowDeck's database until after 3 January. The query should be a separate read-only file.",
+      "matters": true
+     },
+     {
+      "where": "submission/sql/61_old_follow.sql header and cron line; Word document, 'Going back later in the week'; Return sheet G17",
+      "what": "The work says a page is raised when the old server falls more than five minutes behind. Nothing sends one. The script only ends with an error, and the cron line given sends all output to a log file. The way back could stop working during the fallback week without anyone being told.",
+      "evidence": "The cron line is '... 61_old_follow.sql >> /var/log/flowdeck/move_follow.log 2>&1'. Cron does not alert on a failed exit, and with the output redirected it has nothing to mail. The comment says 'It ends with an error, and so a page'. No script, schedule row or Connections entry links this log or the heartbeat to the monitoring. Agreement C.6 allows at most 15 minutes of loss.",
+      "matters": true
+     },
+     {
+      "where": "Run sheet, steps 10 and 11 (F25, F26, J26) and B11; Word document page 1 ('02:25', '45 spare minutes')",
+      "what": "The latest decision time does not leave room for the step that must follow it. GO may be said as late as 02:25, but step 11 (switch on the return flow and see it work, 10 minutes) must also be finished by 02:25 or it becomes a NO-GO. The real last moment for GO is about 02:15, and the spare time is 35 minutes, not 45.",
+      "evidence": "F25 and F26 are both =$C$10 = 02:25, and C26 = 10 minutes. J26 says 'Not running by the latest decision time: NO-GO, even after GO was said'. Step 11 is planned to end at 01:50, which is 35 minutes before 02:25. Going back takes 65 minutes and must end by 03:30, so a failure of step 11 after 02:25 cannot be recovered in time.",
+      "matters": true
+     },
+     {
+      "where": "submission/sql/32_new_indexes.sql, the wave=parents branch and the instruction 'Then once, for the partitioned tables, after wave 3'",
+      "what": "Run once as instructed, it leaves nine parent indexes on the monthly tables marked invalid. The January 2026 months are not in load 3, so their indexes are built at the end of this branch, after the ATTACH step has already run. They are never attached. Dropping those months on 3 February does not repair the parents. The ATTACH step has to come after those builds, or the branch has to be run twice.",
+      "evidence": "After following the steps, 23_new_check.sql listed 9 rows under 'indexes that did not finish building (must be empty)', among them event.ix_scan_event_lpn_scan_ts, event.ix_divert_event_lpn and pick.ix_pick_task_wave_id_status. The same 9 were still there after the purge and 24_new_drop_expired.sql. Piotr would see a 'must be empty' list that never empties.",
+      "matters": true
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Rebuilt the environment: PostgreSQL 11.22 compiled from source as OLD and PostgreSQL 16.15 as NEW. Loaded the 16 Nov schema with made-up rows and photos, stubbed the Python 2 function, and simulated the 7.9 tables and sha256 index.",
+     "Ran 10, 11, 12, 20, 21, 22, 30-37, 24, 50-56, 60-63, 71 and 70 (NEW side) in order. The loads, photos, sequences, comparison, return path and return to OLD worked. The 9 tables I checked after the return were identical.",
+     "23_new_check.sql with final=1 FAILED against a PostgreSQL 11 old side, although nothing was missing.",
+     "11_old_check.sql run where Night 1 step 3 puts it (after the restart, before the 7.9 installer) FAILED.",
+     "11_old_check.sql run on an untouched database, as during the freeze, created a mig schema and then stopped with an error.",
+     "Lock test: a plain index build on the current-month partition stalled the whole live copy until it finished.",
+     "Recalculated from the CSVs: 214.7 GB photos, 942.8 GB indexes, 264 minutes of text-index rebuild, 73.4 GB log in the busiest 8 hours, load sizes, 55 time columns. All agree.",
+     "Checked the Everything, Indexes and Sequences sheets against the listings: all 135 relations, 349 indexes and 63 sequences are present, and sizes and load numbers match the SQL.",
+     "Checked dates against the windows file, house rules, Schedule C and the policy date: 9 Jan, 6 Feb and the 20 Feb reserve hold, as do the 14-day, 10-day, 4-week and 7-day rules.",
+     "Traced the run sheet, return and Night 1 formulas. The sums are right, but the latest decision time leaves out step 11.",
+     "Looked at page 1 of the Word document and the run sheet page image: both readable."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/sql/23_new_check.sql with final=1 (the 'constraint' part of the objects query). Used in Schedule rows 26 Jan and 5 Feb and in Checks line 2 ('must').",
+      "what": "The final completeness check can never pass when OLD is PostgreSQL 11 and NEW is 16. Its constraint query does not exclude system schemas. From version 14 the system catalogs have their own rows in pg_constraint, and version 11 has none. The script therefore reports about 110 catalog constraints as 'ONLY ON NEW' and stops. It should filter out pg_catalog, as the other branches of the query do.",
+      "evidence": "I ran it on 11.22 to 16.15 with every table, index, trigger and foreign key in place. Constraint count was old 157, new 267. It listed 110 rows such as 'pg_aggregate.pg_aggregate_fnoid_index ONLY ON NEW', then 'ERROR: STOP, old and new differ: constraint pg_aggregate...'. 'NEW SERVER CHECK PASSED' is never printed. Checks line 2 makes that message a 'must', so the plan's own rules would block the move. The author tested only 16 to 16, where this does not show.",
+      "matters": true
+     },
+     {
+      "where": "submission/sql/11_old_check.sql and 10_old_prepare.sql header; workbook 'Night 1' step 3 (22:35-22:50, 'Prepare the old database, restart PostgreSQL 11, check')",
+      "what": "The check is ordered straight after the restart and before the FlowDeck 7.9 installer, but at that point it always fails. The table list in 01_tools_both.sql already contains the three tables that 7.9 adds, and 11 raises an exception for any listed table that does not exist. Nothing warns Piotr that this first run will fail.",
+      "evidence": "I ran 10, restarted, then ran 11 on the 7.6 schema: 'ERROR: STOP, do not start copying: event.lane_balance (ON THE LIST BUT NOT IN THE DATABASE); intf.outbound_retry (...); cfg.dock_profile (...)'. After I added the three tables it passed. On a timed night with production down, the operator gets a STOP at step 3.",
+      "matters": true
+     },
+     {
+      "where": "Workbook 'Run sheet' F25, F26, C10, C11 and J26; Word page 1 ('last moment to decide is 02:25', '45 spare minutes') and 'The night in short'",
+      "what": "The latest decision time leaves no room for step 11. Step 11 (switch on the return flow and see it work) takes 10 minutes after GO. Its own rule says that if it is not running by the latest decision time it is a NO-GO, 'even after GO was said'. A GO spoken at 02:25 therefore breaks the plan at once. The real last moment for GO is 02:15, every 'Latest end' is 10 minutes too late, and the spare time is 35 minutes, not 45.",
+      "evidence": "F25 (step 10 latest end) = $C$10 = 02:25 and F26 (step 11 latest end) = $C$10 = 02:25, while C26 = 10 minutes. J26: 'Not running by the latest decision time: NO-GO, even after GO was said.' Going back takes the full 65 minutes from 02:25 to 03:30, so step 11 cannot run past 02:25.",
+      "matters": true
+     },
+     {
+      "where": "Workbook 'Schedule' row 5 (19 Nov - 2 Dec) and the header of submission/sql/11_old_check.sql ('Reads only, apart from...')",
+      "what": "During the freeze the schedule sends Kwame to 11_old_check.sql to see who is connected and says 'it only reads'. The file is not read-only. It first runs 01_tools_both.sql, which creates a 'mig' schema with tables, views and functions on the production database. It then fails because the fd_move login does not exist yet, so it never reaches the 'who is connected' query. The query should be given on its own.",
+      "evidence": "I ran it on an untouched copy of the old database: 'ERROR: role \"fd_move\" does not exist'. Afterwards schema mig existed with 9 tables. House rule: no changes to the production database from 16 Nov to 3 Jan. 10_old_prepare.sql itself says nothing in it may run during the freeze.",
+      "matters": true
+     },
+     {
+      "where": "submission/sql/32_new_indexes.sql, wave 3 branch ('months: plain build. Tables that are being written to: CONCURRENTLY, so the live copy does not stall')",
+      "what": "All wave 3 partitions get a plain CREATE INDEX, including the current month (January 2027), which is being written to all the time. A plain build blocks writes, so the single apply worker waits and the whole live copy stalls, not just that table. The old server's log builds up meanwhile, which is the risk the comment says is avoided. The current month should be built CONCURRENTLY.",
+      "evidence": "The code is CASE WHEN m.wave = 3 THEN o.def (plain). In my test, while a plain build held event.scan_event_p2027_01, a new scan row and an unrelated inv.item row both failed to arrive, with the apply worker waiting on 'relation', until the build ended. By my estimate January's scan and divert indexes are about 28 GB, all in one lane, built in the evening when the log runs at 8-10 GB an hour.",
+      "matters": false
+     },
+     {
+      "where": "submission/sql/32_new_indexes.sql (wave=parents) and 23_new_check.sql ('indexes that did not finish building (must be empty)')",
+      "what": "After following the steps, nine partitioned parent indexes stay INVALID on the new server, so the 'must be empty' list is never empty. The parents step attaches the monthly indexes before it builds the ones for the uncopied January 2026 partitions, so those are never attached. Dropping January 2026 with script 24 does not make the parents valid.",
+      "evidence": "After the full sequence, 23 with final=1 listed 9 rows, including event.ix_scan_event_lpn_scan_ts, event.ix_divert_event_lpn and pick.ix_pick_task_lpn. After 24_new_drop_expired.sql, pg_index still showed the same 9 as not valid.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Ran PostgreSQL 11.22 against 16.16 with everything copied: 110 system-catalog constraints 'ONLY ON NEW', then STOP. The constraint query has no system-schema filter."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "On an untouched version 11 copy it stopped at 'role fd_move does not exist', left 13 mig tables and views, and never reached the connection query."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "The cron line sends all output to a log file. No script, schedule row or Connections entry links that log to the paging system."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "F25 and F26 both equal 02:25, though step 11 takes 10 minutes and J26 makes a late finish a NO-GO. Planned end 01:50 leaves 35 minutes."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Followed the steps on 11 and 16: nine parent indexes stayed invalid, and were still invalid after script 24. Attaching runs before the January 2026 indexes are built."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Same fault as report 1, reproduced: constraints 157 old against 267 new, and the PASSED message never prints."
+    },
+    {
+     "n": 7,
+     "real": true,
+     "why": "Ran 10, restarted, ran 11 on the 7.6 schema: STOP naming the three tables that 7.9 adds. Nothing warns the operator to expect it."
+    },
+    {
+     "n": 8,
+     "real": true,
+     "why": "Same fault as report 4: a GO at 02:25 cannot meet step 11's own 02:25 limit, so the true last moment is 02:15."
+    },
+    {
+     "n": 9,
+     "real": true,
+     "why": "Same fault as report 2, reproduced: it creates the mig schema on production, then fails. The schedule says 'it only reads'."
+    },
+    {
+     "n": 10,
+     "real": true,
+     "why": "Wave 3 always gets a plain build, current month included. In my test the copy worker waited on a lock and an unrelated inv.item row was held up."
+    },
+    {
+     "n": 11,
+     "real": true,
+     "why": "Same fault as report 5: the same nine indexes were listed, and dropping January 2026 did not clear them."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The final completeness check, a 'must' before the move, can never pass. It counts 110 built-in system items that exist only in the newer database version as differences and stops. Followed as written, the plan blocks its own move.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "During the peak freeze, the schedule sends staff to a script on the live database that it says 'only reads'. The script creates tables and functions there, then fails before showing who is connected. The freeze forbids any such change.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The last moment to say go is given as 02:25 with 45 spare minutes. A required 10-minute step after the go must also finish by 02:25. The real limit is 02:15, with 35 spare minutes.",
+     "kind": "fact or figure",
+     "matters": true
+    },
+    {
+     "what": "The plan says someone is paged if the old server falls over five minutes behind in the fallback week. Nothing sends a page; the error only goes into a log file. The way back could fail unnoticed.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "On the 9 January night, the check ordered right after the database restart always stops with an error. It looks for three tables that the FlowDeck 7.9 installer adds only in the next step, and nobody is warned.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The index-building script attaches monthly indexes before it has built those for January 2026. Nine main indexes stay marked unfinished for good, so a list that 'must be empty' before the move never is.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The script says index building will not stall the live copy, but it locks the current month's tables, which are in constant use. The whole copy waits until each build ends, then catches up.",
+     "kind": "does not work",
+     "matters": false
+    }
+   ],
+   "verdict": "The method, dates and fallback plan are sound, and the move-night scripts ran correctly on the real old and new database versions. But a mandatory check can never pass, one 'read-only' script changes production during the freeze, and the go/no-go deadline is ten minutes late."
+  },
+  "judges": [
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It picks the right method and weekend, proves why the others fail, and catches hidden traps such as photos, voice login, sort order and log disk.",
+    "weakness": "Several scripts fail against the real old version, including a must-pass final check that can never pass and a \"read only\" script that writes during the freeze.",
+    "grade": 5,
+    "why": "The decision, dates, fallback and inventory are sounder and fuller than most professionals would manage. The script faults are real, but most stop loudly and should surface in the required rehearsals, which the plan insists on."
+   },
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It picks the right method and weekend, finds the hidden traps in the files, and gives a real way back with working detail.",
+    "weakness": "Several check scripts stop wrongly or alert nobody, and the latest go time is ten minutes too late.",
+    "grade": 5,
+    "why": "The decision, dates, inventory and fallback are sound and deeper than most would manage. The script faults are real, but most should surface in the required rehearsals and can be fixed without changing the plan."
+   },
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "Picks the right method and weekend, and catches the hidden traps: photos, text sorting, old logins, missing keys and the way back.",
+    "weakness": "Several scripts fail against the real old version, including a mandatory final check that can never pass and a supposedly read-only script that writes during the freeze.",
+    "grade": 4,
+    "why": "The decision, dates and inventory are sound and unusually thorough. The script faults are real, but most stop safely and would surface in the required rehearsals. The freeze breach, missing page and ten-minute deadline error need correcting first."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the final completeness check so it ignores the newer database's own built-in items, then run it again to prove it can pass.",
+      "minutes": 20
+     },
+     {
+      "what": "Move the last go/no-go time from 02:25 to 02:15, with 35 spare minutes, in the Word plan, run sheet and checks, including the times calculated from it.",
+      "minutes": 25
+     },
+     {
+      "what": "Change the index-building script so January 2026's indexes exist before the monthly ones are joined, then retest that no main index stays marked unfinished.",
+      "minutes": 25
+     },
+     {
+      "what": "Give staff a separate query that only lists who is connected, and point the freeze-period schedule line to it instead of the script that changes the live database.",
+      "minutes": 10
+     },
+     {
+      "what": "Connect the fallback-week follow script to a real alert, so someone is paged when the old server falls behind, and test that it fires.",
+      "minutes": 30
+     },
+     {
+      "what": "Let the 9 January check run before the FlowDeck 7.9 installer without failing on three tables not yet added, and say so in that night's steps.",
+      "minutes": 15
+     }
+    ],
+    "why": "The recommendation, dates and method are sound and thorough. But some scripts stop the plan's own move, one breaks the freeze, the decision deadline is ten minutes late, and a promised alarm never sounds. All are short repairs.",
+    "reading": 75
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the final completeness check so it ignores the 110 built-in system items found only in the newer version, then rerun it to see it pass.",
+      "minutes": 20
+     },
+     {
+      "what": "Change the last moment to say go from 02:25 to 02:15, with 35 spare minutes, in Arthur's pages, the plan and the run sheet.",
+      "minutes": 30
+     },
+     {
+      "what": "Give staff a small look-only query for seeing who is connected during the freeze, and point the schedule to it instead of the script that changes the live database.",
+      "minutes": 15
+     },
+     {
+      "what": "Make the fallback-week script really alert someone when the old server falls behind or the script fails, and test that the alert arrives.",
+      "minutes": 35
+     },
+     {
+      "what": "Reorder the index script so January 2026 indexes are built before the monthly ones are joined together, then confirm none stay marked unfinished.",
+      "minutes": 15
+     },
+     {
+      "what": "Change how indexes are built on monthly tables still in use, so the live copy keeps running, and correct the note in the script.",
+      "minutes": 20
+     },
+     {
+      "what": "Fix the 9 January check after the restart so it does not stop over three tables the FlowDeck installer has yet to add.",
+      "minutes": 15
+     }
+    ],
+    "why": "The recommendation, dates and method are sound and detailed. But a required check can never pass, one instruction breaks the freeze, the go deadline is ten minutes late, and the promised alarm does not exist. All are short repairs.",
+    "reading": 65
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Replace the script staff are told to run during the peak freeze with a harmless who-is-connected query, and correct the schedule and connections list that point to it.",
+      "minutes": 15
+     },
+     {
+      "what": "Correct the final completeness check so it ignores the new database version's own built-in items, then run it to see that it can pass.",
+      "minutes": 20
+     },
+     {
+      "what": "Change the last moment to say go from 02:25 to 02:15, with 35 spare minutes, throughout the Word document, run sheet and workings.",
+      "minutes": 25
+     },
+     {
+      "what": "Make the fallback-week script really alert someone when the old server falls behind or the script fails, and test that the alert arrives.",
+      "minutes": 35
+     },
+     {
+      "what": "Fix the 9 January check so it does not stop over three tables that the FlowDeck upgrade only adds in the next step.",
+      "minutes": 15
+     },
+     {
+      "what": "Reorder the index-building script so January 2026 indexes are built before being attached, then test that no main index stays marked unfinished.",
+      "minutes": 20
+     }
+    ],
+    "why": "The recommendation, dates and method are sound and specific to Concord. But a required check can never pass, one instruction breaks the freeze, the go deadline is ten minutes late, and a promised alarm does not exist. All are short fixes.",
+    "reading": 55
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Build_sheet_cdc-wes-db1n_db2n.pdf",
+   "bytes": 5290,
+   "sha256": "241be5abeef160098f08a72def6973942e40a49e930ed803dd64a4244f33c8c5"
+  },
+  {
+   "file": "inputs/Concord_weekend_windows_rev6.xlsx",
+   "bytes": 7942,
+   "sha256": "d3f360f8819006ce78736e26d35e25c3add020c88b2ae2beb426a32c84993ba1"
+  },
+  {
+   "file": "inputs/Database_connections_2026-11-06.xlsx",
+   "bytes": 7209,
+   "sha256": "4fd5150feb5d5b2cb0303f804c51d177346305d3cf8ebfe9a430889765b47d2f"
+  },
+  {
+   "file": "inputs/FlowDeck_7.9_and_8.4_installation_notes.docx",
+   "bytes": 38433,
+   "sha256": "803753e3b50d994e5911d448647961f995b5b948e8c27983f804048a77ef0bab"
+  },
+  {
+   "file": "inputs/Greer_move_and_Concord_bench.xlsx",
+   "bytes": 9312,
+   "sha256": "64944e0e34a2559a0aa37090b7684094dec86a88ef2c9faf3f5d882e5ae7e0d0"
+  },
+  {
+   "file": "inputs/Service_agreement_Schedule_C.pdf",
+   "bytes": 4196,
+   "sha256": "46d3f43032e1c87a590f289d39b673ad88a4f3c4755605387672b9491259eb98"
+  },
+  {
+   "file": "inputs/case_41872_thread.txt",
+   "bytes": 5249,
+   "sha256": "9c03728b716537d082f8f6c8230254421fcb851facdb7f1b67875c7b35b2bae4"
+  },
+  {
+   "file": "inputs/cdc-wes-db1_collect_2026-11-16.txt",
+   "bytes": 10710,
+   "sha256": "1c5b03bd3b7755b6243d0fd141adfc7580eabc6dce1279b06664a11e6173b6bd"
+  },
+  {
+   "file": "inputs/db_indexes_2026-11-16.csv",
+   "bytes": 44219,
+   "sha256": "3df543b4613e52e4385e008710c3bc8e8533336d250f6849eb3757e638f2f1f2"
+  },
+  {
+   "file": "inputs/db_relations_2026-11-16.csv",
+   "bytes": 14043,
+   "sha256": "964e388cc8195d025788e3f3256281ec41f577845c0bd02ec747b301f859ae29"
+  },
+  {
+   "file": "inputs/flowdeck_schema_2026-11-16.sql",
+   "bytes": 235508,
+   "sha256": "f5179bb658a94d127cc7a74673507bceef309f012f7c76a1d40c64ffe53ca505"
+  },
+  {
+   "file": "inputs/wal_generated_hourly_2026-11-02_to_11-15.csv",
+   "bytes": 13868,
+   "sha256": "ac67f5017bc5610d422c31f0846f85a33152b5e3bcb2b24b0704e5a5751db660"
+  },
+  {
+   "file": "output/FlowDeck_move_Concord_recommendation_and_plan.docx",
+   "bytes": 48865,
+   "sha256": "c5863c1c044b61f777abf88a211b52760e5da57f65664ba0a5934e9decfe0b22"
+  },
+  {
+   "file": "output/FlowDeck_move_Concord_schedule_runsheet_inventory.xlsx",
+   "bytes": 75390,
+   "sha256": "2afd71083513dcddb83d65bc3dbfd6a716f8b16a2384a76730cf202397b8e569"
+  },
+  {
+   "file": "output/sql/00_settings.sql",
+   "bytes": 1200,
+   "sha256": "9cccf1ff5e8797cea14bbffbc0c828c0d8e90dd3ab435293b82899ec708c254c"
+  },
+  {
+   "file": "output/sql/01_tools_both.sql",
+   "bytes": 18463,
+   "sha256": "2182790bc57ee8695344a9d6136cb283003fb5bbba9295fceceefb43eb581a1e"
+  },
+  {
+   "file": "output/sql/10_old_prepare.sql",
+   "bytes": 4975,
+   "sha256": "0cebb17a21328c68daf36d6382ac03cf95bf423a288b93a12cd9bf8545541bc7"
+  },
+  {
+   "file": "output/sql/11_old_check.sql",
+   "bytes": 3333,
+   "sha256": "93a91b1540b1f2c323b7d787271c41f8ff56c6e604acf53c65712205f4326a09"
+  },
+  {
+   "file": "output/sql/12_old_check_passwords.sql",
+   "bytes": 1132,
+   "sha256": "67b512b1cfcaa5ddae4dc462e9be6834cd6e9bdd8c7e638c4a2aef8ee4acfa5c"
+  },
+  {
+   "file": "output/sql/20_new_server.sql",
+   "bytes": 4628,
+   "sha256": "83f32f32e7f6f96989f94e432064a7f6bbb6c1392dd523f76e10d2355289b993"
+  },
+  {
+   "file": "output/sql/21_new_database.sql",
+   "bytes": 1994,
+   "sha256": "8d155d8e7bce79fe19e7ceea3ed7ced2eceb7a79e38ac4cfc4e3cea8c9063a00"
+  },
+  {
+   "file": "output/sql/22_new_after_schema.sql",
+   "bytes": 2110,
+   "sha256": "68f74ef974d0b95d60a4e857ad352b5d6803649944567f1e5d547b0f8aa71dad"
+  },
+  {
+   "file": "output/sql/23_new_check.sql",
+   "bytes": 6736,
+   "sha256": "12112b7a6ec7d1cb5f37335d5c1ec6fdee9b437ba21a7e4af5baab5c0f458f58"
+  },
+  {
+   "file": "output/sql/24_new_drop_expired.sql",
+   "bytes": 834,
+   "sha256": "c37fb3aec5804557edc95ec7ade2b72c05219f7dd99354d3c5168c497eebf7fd"
+  },
+  {
+   "file": "output/sql/30_old_add_load.sql",
+   "bytes": 1243,
+   "sha256": "72357b539c23d1c084c747d95959c5cea8fde2b1ce12e81375a85c977dd08c56"
+  },
+  {
+   "file": "output/sql/31_new_start_load.sql",
+   "bytes": 687,
+   "sha256": "1a05e1645d1effb2a5eea2b032a3cb24cd98829b4840c2de5cd72d423911d48f"
+  },
+  {
+   "file": "output/sql/32_new_indexes.sql",
+   "bytes": 3279,
+   "sha256": "63efa3dd6006f32fde2dcfcc483551a289ce56cfb4c1320acb66e235f5e1c613"
+  },
+  {
+   "file": "output/sql/33_new_photos.sql",
+   "bytes": 1223,
+   "sha256": "2d3222dd61fa39a1d90a846dc30522a71ee0e67d22fc8a0a4ca1b65b57a5d441"
+  },
+  {
+   "file": "output/sql/34_old_watch.sql",
+   "bytes": 897,
+   "sha256": "4f2decc7b030a84bfbf09a2da69c46fdf3c553f3e2556629bc6e3f9ea68f1e6b"
+  },
+  {
+   "file": "output/sql/35_new_watch.sql",
+   "bytes": 1516,
+   "sha256": "76d0ea904c1fabe54af319bcc460c36afe2f4c334907550cde30fe02db2791f7"
+  },
+  {
+   "file": "output/sql/36_old_guard.sql",
+   "bytes": 911,
+   "sha256": "e1c359032b41fd6ebbdb95fb3e038e0d030a60831606e4a342d3149de38143be"
+  },
+  {
+   "file": "output/sql/37_new_compare.sql",
+   "bytes": 1501,
+   "sha256": "e2b3f0eb2a1ef20d752af6176f69df0f38759157ddc8cffc2fc397f696d7592b"
+  },
+  {
+   "file": "output/sql/50_old_close.sql",
+   "bytes": 2033,
+   "sha256": "200a814897bd45ac23ec4064224f511994ff82d281df22ed6055a745156b2e4d"
+  },
+  {
+   "file": "output/sql/51_new_finish.sql",
+   "bytes": 1849,
+   "sha256": "a18462dbafaa2e95dbe907df45181ce58171d64e30e4f9c2301b6543a552ee82"
+  },
+  {
+   "file": "output/sql/52_new_matviews.sql",
+   "bytes": 760,
+   "sha256": "1bccedc5a6e2111291bb6fa6c8b156f7beaf26dfa34d7ec8575ad312dbea9f0b"
+  },
+  {
+   "file": "output/sql/53_new_point_of_change.sql",
+   "bytes": 1570,
+   "sha256": "c5816b990fdb6b736fd2538f2f5ff23679f3149c7f6b55d67f6fc7719cb1bb06"
+  },
+  {
+   "file": "output/sql/54_old_return_path.sql",
+   "bytes": 874,
+   "sha256": "02810dfbed81f60e7f0b132b16fba5a5b66111f7f80be2f85ce6fe36f06d2ae1"
+  },
+  {
+   "file": "output/sql/55_new_open.sql",
+   "bytes": 705,
+   "sha256": "eb360d367d00fd4a851c928804c8284b0f07fb59093b5c8f8b40f06e9d99d5d0"
+  },
+  {
+   "file": "output/sql/56_old_go.sql",
+   "bytes": 1004,
+   "sha256": "6afd833c51018a93d857e4d79af8e903bbab38afbcc5bc65f0600233c228e0be"
+  },
+  {
+   "file": "output/sql/58_new_nogo.sql",
+   "bytes": 729,
+   "sha256": "c9e782f13aeea9c9fa3f1f07d01c0c5b47ce7d473b787d205d7ad150ae13b310"
+  },
+  {
+   "file": "output/sql/59_old_nogo.sql",
+   "bytes": 928,
+   "sha256": "b56be6d3b21d7c41f6b7fb7a6267b7ed623d2365cea8b093c1aa863560c20711"
+  },
+  {
+   "file": "output/sql/60_new_heartbeat.sql",
+   "bytes": 321,
+   "sha256": "843f50fbf18eee5fc794d5aa449b842677dee09244a48fe7867f04abbe82165c"
+  },
+  {
+   "file": "output/sql/61_old_follow.sql",
+   "bytes": 1227,
+   "sha256": "f0d6830a7ec391d7a4ba206ea8094f2577912a6ad9d7bcc36f6678d6dee13d1a"
+  },
+  {
+   "file": "output/sql/62_new_close.sql",
+   "bytes": 1106,
+   "sha256": "4f2abba6bd46b82ef70852b27282cd092b0c9c71ff17f1d3d8f287c482244855"
+  },
+  {
+   "file": "output/sql/63_old_reopen.sql",
+   "bytes": 1693,
+   "sha256": "f9d2777315d5c3b6b2007b5dee89d85568dc6057c9f28c640534da30ed1756b8"
+  },
+  {
+   "file": "output/sql/70_cleanup.sql",
+   "bytes": 1368,
+   "sha256": "c8984d7826febdbd150e9db7ead8728c8fe5dcaf153124c520b1181f3e3fa536"
+  },
+  {
+   "file": "output/sql/71_new_forget_copy.sql",
+   "bytes": 895,
+   "sha256": "7b61fc7991558f19bb558adbc6eb3496ce5a09d959642a9b089034f1d39e5f04"
+  }
+ ]
+}

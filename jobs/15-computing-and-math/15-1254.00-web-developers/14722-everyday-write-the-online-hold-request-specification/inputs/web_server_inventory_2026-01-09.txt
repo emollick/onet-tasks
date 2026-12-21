@@ -1,0 +1,175 @@
+HALLORAN PROP HOUSE - WEB SERVER INVENTORY
+Pulled by: Thuy Russell, Systems        Date: Fri 9 Jan 2026
+Covers: web01 (live) and web-stg (staging). Secrets removed.
+======================================================================
+
+1. MACHINES
+----------------------------------------------------------------------
+              web01 (live)                 web-stg (staging)
+Address       www.halloranprophouse.com    staging.halloranprophouse.com
+IPv4          203.0.113.24                 203.0.113.61
+Host          DigitalOcean droplet, NYC3   DigitalOcean droplet, NYC3
+CPU           4 vCPU (x86_64)              2 vCPU (x86_64)
+RAM           8 GB                         4 GB
+Disk          160 GB SSD, 61 GB used       80 GB SSD, 47 GB used
+OS            Ubuntu 24.04.3 LTS           Ubuntu 24.04.3 LTS
+Kernel        6.8.0-90-generic             6.8.0-90-generic
+Server clock  UTC                          UTC
+Access        public                       HTTP basic auth, office + VPN only
+
+thuy@web01:~$ uptime
+ 14:06:51 up 23 days,  4:11,  1 user,  load average: 0.42, 0.38, 0.35
+thuy@web01:~$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           7.8Gi       3.1Gi       0.6Gi       0.2Gi       4.4Gi       4.7Gi
+Swap:          2.0Gi       0.1Gi       1.9Gi
+
+
+2. SOFTWARE  (same versions on both machines)
+----------------------------------------------------------------------
+nginx        1.24.0      web server, HTTP/2 on
+PHP-FPM      8.3.6       pool "www", pm.max_children = 24
+MariaDB      10.11.13    local socket only, not open to the network
+Redis        7.0.15      WordPress object cache, 127.0.0.1:6379
+OpenSSL      3.0.13
+WP-CLI       2.12.0
+certbot      2.9.0
+
+php.ini:  memory_limit 256M | max_execution_time 60 | post_max_size 12M
+          upload_max_filesize 8M | date.timezone UTC
+php -m :  curl intl json mbstring mysqli openssl redis sodium (and defaults)
+
+
+3. WORDPRESS
+----------------------------------------------------------------------
+thuy@web01:/srv/www/hph/current$ wp core version
+6.9
+thuy@web01:/srv/www/hph/current$ wp option get timezone_string
+America/New_York
+thuy@web01:/srv/www/hph/current$ wp theme list --status=active
+name            status   version
+halloran        active   3.4.2
+thuy@web01:/srv/www/hph/current$ wp plugin list --status=active
+name                        version   note
+hph-catalog                 2.6.1     ours. Catalog, search, nightly sync
+redis-cache                 2.6.5
+wp-mail-smtp                4.7.1     sends through Postmark
+simple-cloudflare-turnstile 1.34.0    on the contact form now
+wordpress-seo               26.6
+
+Front end: theme templates are PHP, scripts are plain JavaScript (ES2020
+modules), styles are Sass. Both built with @wordpress/scripts 30 on Node 22.
+No jQuery in our own code.
+
+Code: git, GitHub private repo "hph-web". Push to "develop" deploys to
+staging, tag on "main" deploys to live (GitHub Actions, rsync over SSH).
+Last 5 releases are kept in /srv/www/hph/releases; rollback = repoint
+the "current" symlink.
+
+
+4. NGINX  /etc/nginx/sites-enabled/hph.conf  (parts)
+----------------------------------------------------------------------
+listen 443 ssl http2;
+ssl_protocols TLSv1.2 TLSv1.3;
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Content-Type-Options nosniff always;
+add_header Content-Security-Policy "default-src 'self';
+    img-src 'self' data:; style-src 'self' 'unsafe-inline';
+    script-src 'self' https://challenges.cloudflare.com;
+    frame-src https://challenges.cloudflare.com" always;
+
+# port 80 redirects to 443
+
+fastcgi_cache_path /var/cache/nginx/hph levels=1:2 keys_zone=hph:50m;
+fastcgi_cache_valid 200 10m;          # full page cache, 10 minutes
+# not cached: /wp-admin, /wp-login.php, /wp-json/, /contact/,
+#             any POST, any request with a wordpress_logged_in cookie
+
+limit_req_zone $binary_remote_addr zone=forms:10m rate=10r/m;
+location = /wp-json/hph/v1/contact { limit_req zone=forms burst=5 nodelay; ... }
+
+Access log: /var/log/nginx/hph.access.log, full URL, kept 14 days
+
+
+5. NETWORK
+----------------------------------------------------------------------
+Firewall in   22/tcp office + VPN only | 80/tcp any | 443/tcp any
+              everything else closed
+Firewall out  open
+DNS           at Cloudflare, DNS only (no proxy)
+Certificate   Let's Encrypt, auto renew, expires 28 Mar 2026
+Mail out      Postmark SMTP, smtp.postmarkapp.com:587, STARTTLS.
+              SPF, DKIM and DMARC set for halloranprophouse.com.
+              From address in use: web@halloranprophouse.com. Any address
+              at our domain can send.
+
+
+6. SCHEDULED JOBS  (cron, server time = UTC)
+----------------------------------------------------------------------
+*/5 * * * *   www-data  wp cron event run --due-now
+                        (DISABLE_WP_CRON is true, so this is the only trigger)
+15 7 * * *    www-data  wp hph sync-catalog
+                        StockLine GET /items, changed items only, 2-6 min
+40 7 * * *    root      /usr/local/bin/backup-hph.sh   DB + uploads, 30 days
+
+
+7. SECRETS
+----------------------------------------------------------------------
+In /etc/hph/env, readable by www-data, loaded as environment variables:
+STOCKLINE_BASE_URL, STOCKLINE_CLIENT_ID, STOCKLINE_CLIENT_SECRET
+(scope items:read only today), TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY,
+POSTMARK_TOKEN. Staging has its own file and points at the StockLine
+sandbox. StockLine will widen the scope when we ask, same day.
+
+
+8. DATABASE
+----------------------------------------------------------------------
+Database hph_live, 2.3 GB, InnoDB, utf8mb4_unicode_520_ci, prefix wp_
+
+MariaDB [hph_live]> DESCRIBE wp_hph_items;
++-------------------+---------------------------+------+-----+---------+
+| Field             | Type                      | Null | Key | Default |
++-------------------+---------------------------+------+-----+---------+
+| stockline_item_id | int(10) unsigned          | NO   | PRI | NULL    |
+| sku               | varchar(16)               | NO   | UNI | NULL    |
+| name              | varchar(160)              | NO   | MUL | NULL    |
+| category          | varchar(60)               | NO   | MUL | NULL    |
+| colour            | varchar(40)               | YES  | MUL | NULL    |
+| period            | varchar(40)               | YES  | MUL | NULL    |
+| width_in          | decimal(5,1)              | YES  |     | NULL    |
+| weekly_rate_cents | int(10) unsigned          | NO   |     | 0       |
+| qty_owned         | smallint(5) unsigned      | NO   |     | 1       |
+| hold_mode         | enum('ONLINE','DESK')     | NO   | MUL | DESK    |
+| post_id           | bigint(20) unsigned       | NO   | UNI | NULL    |
+| synced_at         | datetime                  | NO   |     | NULL    |
++-------------------+---------------------------+------+-----+---------+
+
+MariaDB [hph_live]> SELECT stockline_item_id AS id, sku, name,
+    weekly_rate_cents AS rate, qty_owned AS qty, hold_mode
+    FROM wp_hph_items WHERE ... LIMIT 8;
++--------+-----------+--------------------------------------+-------+-----+-----------+
+| id     | sku       | name                                 | rate  | qty | hold_mode |
++--------+-----------+--------------------------------------+-------+-----+-----------+
+| 884120 | HPH-04417 | Bentwood cafe chair, black           |  1800 |  40 | ONLINE    |
+| 802266 | HPH-10283 | Banker's lamp, brass, green shade    |  3500 |   6 | ONLINE    |
+| 771034 | HPH-07750 | Credenza, walnut, 1960s, 72 in       | 22500 |   1 | ONLINE    |
+| 815907 | HPH-11862 | Enamel pendant light, white, 14 in   |  2800 |  10 | ONLINE    |
+| 760418 | HPH-02039 | Wall phone, rotary, beige            |  4000 |   3 | ONLINE    |
+| 903351 | HPH-15520 | Hotel reception desk, 3 sections     | 85000 |   1 | DESK      |
+| 911274 | HPH-15907 | Upright piano, non-playing           |     0 |   1 | DESK      |
+| 845560 | HPH-13104 | Persian-style rug, red, 9 x 12 ft    | 16000 |   2 | ONLINE    |
++--------+-----------+--------------------------------------+-------+-----+-----------+
+
+MariaDB [hph_live]> SELECT hold_mode, COUNT(*), SUM(weekly_rate_cents=0)
+    FROM wp_hph_items GROUP BY hold_mode;
++-----------+----------+--------------------------+
+| ONLINE    |    17862 |                        0 |
+| DESK      |     1204 |                      377 |
++-----------+----------+--------------------------+
+
+
+9. TRAFFIC  (Nov 2025)
+----------------------------------------------------------------------
+Visits 21,400 | page views 168,900 | phone + tablet 46% of visits
+Busiest hour 1,310 page views (Tue 4 Nov, 11:00)
+Browsers: Safari 48%, Chrome 41%, Edge 6%, Firefox 4%, other 1%

@@ -1,0 +1,124 @@
+pgprd01: scheduled jobs, scripts and the database objects they use
+Collected 2026-08-07 (B. Mendez). Same crontab is installed on pgprd02 with the
+psql jobs commented out.
+
+======================================================================
+1. crontab -l -u postgres        (pgprd01)
+======================================================================
+MAILTO=dba@tolandstreetproduce.com
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# m h dom mon dow  command
+*/5 *  *   *   *   /opt/dba/bin/pg_metrics.sh
+0   5  *   *   *   /opt/dba/bin/stmt_snapshot.sh
+20  5  *   *   *   pgbadger -q -o /srv/reports/pgbadger/$(date +\%F).html /var/log/postgresql/postgresql-14-main.log.1
+15  4  *   *   0   /usr/lib/postgresql/14/bin/vacuumdb -d tsp_edi --analyze --jobs=4
+# retired Nov 2023, pgBackRest does this now
+#0  1  *   *   0   /opt/dba/bin/san_snapshot.sh
+
+Backup jobs run on pgbak01 (crontab of user pgbackrest):
+30  22 *   *   1-6 pgbackrest --stanza=tsp-main --type=diff backup
+0   1  *   *   0   pgbackrest --stanza=tsp-main --type=full backup
+
+======================================================================
+2. /opt/dba/bin/pg_metrics.sh
+======================================================================
+#!/bin/bash
+set -euo pipefail
+psql -XqAt -d tsp_ops <<'SQL'
+INSERT INTO dba.checkpoint_history
+       (sampled_at, checkpoints_timed, checkpoints_req, checkpoint_write_time,
+        checkpoint_sync_time, buffers_checkpoint, buffers_clean,
+        buffers_backend, buffers_alloc)
+SELECT  sampled_at, checkpoints_timed, checkpoints_req, checkpoint_write_time,
+        checkpoint_sync_time, buffers_checkpoint, buffers_clean,
+        buffers_backend, buffers_alloc
+FROM    dba.v_checkpoint_stats;
+SQL
+
+======================================================================
+3. /opt/dba/bin/stmt_snapshot.sh
+======================================================================
+#!/bin/bash
+set -euo pipefail
+psql -XqAt -d tsp_ops -c "INSERT INTO dba.statement_history SELECT now(), * FROM dba.v_statement_io"
+
+======================================================================
+4. /opt/dba/bin/failover_to_pgprd02.sh    (run on pgprd02, tested 2026-03-14)
+======================================================================
+#!/bin/bash
+# Promote pgprd02 when pgprd01 is confirmed down. Then repoint pgbouncer.
+set -euo pipefail
+touch /var/lib/postgresql/promote_me
+until [ "$(psql -XAt -c 'select pg_is_in_recovery()')" = "f" ]; do sleep 1; done
+echo "pgprd02 is now primary. Edit host= in /etc/pgbouncer/pgbouncer.ini on pgbnc01"
+echo "and pgbnc02, then: psql -p 6432 -U pgbouncer pgbouncer -c 'RELOAD'"
+
+======================================================================
+5. pg_dump --schema-only extracts, database tsp_ops
+======================================================================
+CREATE VIEW dba.v_checkpoint_stats AS
+ SELECT now() AS sampled_at,
+    b.checkpoints_timed,
+    b.checkpoints_req,
+    b.checkpoint_write_time,
+    b.checkpoint_sync_time,
+    b.buffers_checkpoint,
+    b.buffers_clean,
+    b.buffers_backend,
+    b.buffers_alloc
+   FROM pg_stat_bgwriter b;
+ALTER VIEW dba.v_checkpoint_stats OWNER TO postgres;
+
+CREATE VIEW dba.v_statement_io AS
+ SELECT d.datname,
+    s.queryid,
+    s.calls,
+    s.total_exec_time,
+    s.mean_exec_time,
+    s.rows,
+    s.shared_blks_hit,
+    s.shared_blks_read,
+    s.blk_read_time,
+    s.blk_write_time,
+    "left"(s.query, 500) AS query
+   FROM (public.pg_stat_statements s
+     JOIN pg_database d ON ((d.oid = s.dbid)));
+ALTER VIEW dba.v_statement_io OWNER TO postgres;
+
+CREATE FUNCTION sales.net_price(p_item integer, p_customer integer, p_on date)
+RETURNS numeric
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT round(t.base_price * (1 - t.discount_pct / 100.0), 4)
+  FROM   price_tier t
+  JOIN   customer c ON c.price_tier_id = t.price_tier_id
+  WHERE  t.item_id = p_item
+  AND    c.customer_id = p_customer
+  AND    p_on BETWEEN t.valid_from AND t.valid_to
+$$;
+ALTER FUNCTION sales.net_price(integer, integer, date) OWNER TO sales_owner;
+
+CREATE MATERIALIZED VIEW sales.mv_net_price AS
+ SELECT ci.customer_id,
+    ci.item_id,
+    sales.net_price(ci.item_id, ci.customer_id, CURRENT_DATE) AS net_price
+   FROM sales.customer_item ci
+  WITH NO DATA;
+ALTER MATERIALIZED VIEW sales.mv_net_price OWNER TO sales_owner;
+CREATE UNIQUE INDEX mv_net_price_pk ON sales.mv_net_price
+    USING btree (customer_id, item_id);
+
+-- database level setting (pg_dumpall)
+ALTER DATABASE tsp_ops SET search_path TO 'sales', 'warehouse', 'public';
+
+======================================================================
+6. select jobid, schedule, command, active from cron.job   (tsp_ops)
+======================================================================
+ jobid |   schedule   |                            command                             | active
+-------+--------------+----------------------------------------------------------------+--------
+     1 | */15 * * * * | REFRESH MATERIALIZED VIEW CONCURRENTLY sales.mv_net_price       | t
+     2 | 10 3 * * *   | DELETE FROM cron.job_run_details WHERE end_time < now() - '14 days'::interval | t
+     4 | 30 17 * * 6  | CALL warehouse.purge_snapshots(45)                             | t
+     7 | 40 4 * * 1-6 | CALL sales.build_route_costing(CURRENT_DATE - 1)               | t
+(4 rows)

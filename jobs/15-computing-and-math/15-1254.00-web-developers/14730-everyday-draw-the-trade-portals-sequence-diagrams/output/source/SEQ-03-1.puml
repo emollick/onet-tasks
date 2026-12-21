@@ -1,0 +1,44 @@
+@startuml
+!include style.iuml
+title SEQ-03 Approve and deposit
+'@ subtitle: Customer hits Approve and gets a card form. BenchTrack comes in on sheet 3.
+autonumber 1
+participant "Browser" as Browser
+participant "Portal API" as API
+participant "Postgres" as DB
+participant "Stripe" as Stripe <<outside>>
+
+activate Browser
+Browser -> API : POST /api/quotes/:id/approve
+activate API
+API -> DB : find this customer's quote
+DB -->> API : quote or nothing
+break no such quote, or not priced yet
+  API -->> Browser : 404, or 409 not_ready
+end
+break priced more than 4 hours ago
+  API -->> Browser : 410 quote_expired
+  Browser -> Browser : show "quote expired"
+  Browser -> API : "Get a new price": POST /api/quotes/:id/reprice
+  note right : New quote for the same file at the current metal price.\nCarries on as SEQ-02 from step 17.
+  API -->> Browser : 202  { quoteId }
+end
+API -> DB : create order, awaiting_deposit. Mark quote approved
+DB -->> API : order, with its number CC-nnnnn
+note right : Double-click or back button: the same order\ncomes back, not a second one.
+break deposit already paid on this order
+  API -->> Browser : 409 already_paid
+end
+opt customer has no Stripe record yet
+  API -> Stripe : create customer
+  Stripe -->> API : Stripe customer id
+  API -> DB : save Stripe customer id
+  DB -->> API : ok
+end
+API -> Stripe : start the deposit payment: half the total, keep the card for the balance
+Stripe -->> API : client secret
+API -->> Browser : 201  { orderId, depositCents, clientSecret }
+deactivate API
+Browser -> Browser : show card form
+deactivate Browser
+@enduml

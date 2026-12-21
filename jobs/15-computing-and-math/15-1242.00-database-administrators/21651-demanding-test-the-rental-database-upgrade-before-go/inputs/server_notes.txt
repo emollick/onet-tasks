@@ -1,0 +1,38 @@
+RENTAL SERVER - HOW IT RUNS                              last touched 2026-02-18 SG
+
+Box
+  Small Ubuntu 24.04 machine on the shelf in the back office, "treble".
+  Python 3.12, SQLite 3.45. Counter app runs as a service (rental-counter), two
+  tablets and Joyce's PC talk to it all day. It keeps its database connection open.
+  Database: /srv/rentals/rentals.db   (WAL mode, so the job and the counter don't block each other)
+  Code:     /srv/rentals/current  ->  /srv/rentals/app-4.0
+
+Cron (user rentals)
+  0  2 * * *   sqlite3 /srv/rentals/rentals.db ".backup /srv/rentals/nightly/rentals_$(date +\%u).db"
+  0  5 * * *   cd /srv/rentals/current && python3 rental_app.py bill
+  30 5 * * *   cd /srv/rentals/current && python3 rental_app.py bill
+               # second pass because Ubuntu sometimes reboots itself for updates around 5.
+               # Normal mornings the second one finds nothing to do.
+  45 5 * * *   card batch goes to the processor, results post back as payments by 6
+
+  (rental_app.py in each app folder is the rental_app_v40 / rental_app_v41 file in this share)
+
+Counter
+  Mon-Fri 10-6, Sat 10-5, closed Sunday. A few contracts get voided most months, nearly
+  always the same day they were written. Feb 16-17 we voided four practice ones.
+
+Upgrade plan for 4.1, Saturday Feb 28
+  20:00  1. cp /srv/rentals/rentals.db /srv/rentals/before_41.db
+         2. python3 dbconn.py upgrade --db /srv/rentals/rentals.db --script 041_upgrade.sql
+         3. row counts it prints should match the day's counts for contracts, charges, payments
+         4. point "current" at app-4.1, restart rental-counter
+            (counter app can stay up until this step, the upgrade takes a couple of seconds)
+  05:00  First 4.1 billing run, Sunday Mar 1
+  Going back: cp /srv/rentals/before_41.db /srv/rentals/rentals.db, point "current" at
+  app-4.0, restart rental-counter. We can do that any time in the first week if
+  something looks off.
+
+Test copies
+  The file on the share (rentals_copy_2026-02-17.db) was taken with .backup on Tuesday Feb 17
+  after closing. Family names, phones, emails and card tokens are swapped for made-up ones,
+  everything else is as it was. dbconn.py is the same file live and in the 4.1 folder.

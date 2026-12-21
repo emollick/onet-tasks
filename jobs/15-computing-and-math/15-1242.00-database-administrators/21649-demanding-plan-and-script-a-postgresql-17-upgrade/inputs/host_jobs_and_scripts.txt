@@ -1,0 +1,121 @@
+Everything that runs from cron or by hand against poolops and is NOT inside pg_cron.
+Collected 2026-11-05, A. Turner. Server clocks and crontabs are all Eastern.
+
+==========================================================================================
+lpdb01: crontab -l -u postgres
+==========================================================================================
+0 1 * * *     /opt/lp/bin/base_backup.sh            >> /var/log/lp/base_backup.log 2>&1
+0 2 * * 0     /usr/pgsql-14/bin/vacuumlo -l 1000 poolops >> /var/log/lp/vacuumlo.log 2>&1
+0 8 1 * *     /opt/lp/bin/statements_export.sh      >> /var/log/lp/statements.log 2>&1
+0 10 1 * *    /opt/lp/bin/ach_export.sh             >> /var/log/lp/ach.log 2>&1
+30 6 * * 1    /opt/lp/bin/top_sql.sh | mail -s "poolops top SQL" dba@lambertspointpool.com
+
+==========================================================================================
+lpdb02: crontab -l -u postgres
+==========================================================================================
+30 5 * * 1    /opt/lp/bin/utilization_pack.sh       >> /var/log/lp/utilization.log 2>&1
+
+==========================================================================================
+lpdb01:/opt/lp/bin/base_backup.sh
+==========================================================================================
+#!/bin/bash
+# nightly physical backup to the NAS. RH 2022-01
+set -u
+D=/backup/lpdb01/$(date +%F)
+PGDATA=/var/lib/pgsql/14/data
+mkdir -p $D
+psql -X -qAt -c "select pg_start_backup('nightly', true)" postgres || exit 1
+rsync -a --exclude=pg_wal --exclude=postmaster.pid $PGDATA/ $D/
+psql -X -qAt -c "select pg_stop_backup()" postgres
+rsync -a $PGDATA/pg_wal/ $D/pg_wal/
+find /backup/lpdb01 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} +
+echo "$(date) done $D"
+
+==========================================================================================
+lpdb01:/opt/lp/bin/statements_export.sh
+==========================================================================================
+#!/bin/bash
+# customer statements for the month just ended, picked up by the mail house at 09:00
+M=$(date -d "$(date +%Y-%m-01) -1 month" +%F)
+OUT=/srv/export/statements/$M.csv
+psql -X -q --csv -U billing_batch -h localhost poolops > $OUT <<SQL
+BEGIN;
+\o /dev/null
+SELECT billing.open_statement('$M');
+\o
+FETCH ALL FROM c_stmt;
+COMMIT;
+SQL
+wc -l $OUT
+
+==========================================================================================
+lpdb01:/opt/lp/bin/ach_export.sh
+==========================================================================================
+#!/bin/bash
+# ACH debit file for the bank. Patricia uploads it by noon on the 1st.
+M=$(date -d "$(date +%Y-%m-01) -1 month" +%F)
+psql -X -q --csv -U billing_batch -h localhost -c "select * from billing.ach_batch('$M')" poolops > /srv/export/ach/$M.csv
+wc -l /srv/export/ach/$M.csv
+
+==========================================================================================
+lpdb01:/opt/lp/bin/top_sql.sh
+==========================================================================================
+#!/bin/bash
+psql -X -d poolops <<'SQL'
+select left(query,120) as query, calls, round(total_exec_time) as ms,
+       round((blk_read_time+blk_write_time)::numeric) as io_ms
+  from pg_stat_statements order by total_exec_time desc limit 25;
+SQL
+
+==========================================================================================
+lpdb02:/opt/lp/bin/failover.sh      (run by hand by whoever is on call)
+==========================================================================================
+#!/bin/bash
+# lpdb01 is dead: make lpdb02 the primary and point the application at it
+touch /var/lib/pgsql/failover.trigger
+sleep 15
+psql -X -Atc "select case when pg_is_in_recovery() then 'STILL STANDBY' else 'PRIMARY' end"
+ssh lpapp01 "sudo sed -i 's/host=10.20.4.11/host=10.20.4.12/' /etc/pgbouncer/pgbouncer.ini && sudo systemctl reload pgbouncer"
+
+==========================================================================================
+lpdb02:/opt/lp/bin/utilization_pack.sh      (Monday utilization pack, owner Scott Sims)
+==========================================================================================
+#!/bin/bash
+# six queries, all on the standby so the gate does not feel it
+for q in util_by_unit dwell_by_terminal faults_by_code repairs_by_job invoiced_by_unit days_out; do
+  psql -X -q --csv -U rpt_ro -h localhost -f /opt/lp/sql/$q.sql poolops > /srv/export/util/$q.csv
+done
+/opt/lp/bin/mailpack.py /srv/export/util scott.sims@lambertspointpool.com alice.ruiz@lambertspointpool.com
+
+==========================================================================================
+lpmon01:/etc/nagios/lp/check_pg.sql      (every 5 minutes, on both hosts)
+==========================================================================================
+\set QUIET 1
+\t on
+\a
+select 'conn='      || count(*) from pg_stat_activity;
+select 'ckpt_timed=' || checkpoints_timed || ' ckpt_req=' || checkpoints_req || ' buf_backend=' || buffers_backend
+  from pg_stat_bgwriter;
+select 'lag_s='     || coalesce(extract(epoch from now() - pg_last_xact_replay_timestamp())::int, 0);
+select 'db_gb='     || pg_database_size('poolops')/1024/1024/1024;
+
+==========================================================================================
+lpapp01:/etc/pgbouncer/pgbouncer.ini      (the part that matters)
+==========================================================================================
+[databases]
+poolops = host=10.20.4.11 port=5432 dbname=poolops
+
+[pgbouncer]
+listen_port = 6432
+auth_type = scram-sha-256
+auth_file = /etc/pgbouncer/userlist.txt
+pool_mode = session
+default_pool_size = 120
+
+==========================================================================================
+How things are stopped and started
+==========================================================================================
+YardLine      lpapp01   sudo systemctl stop yardline / start yardline
+EDI loader    lpedi01   sudo systemctl stop ediload  / start ediload     (files queue in /srv/edi/in while it is down)
+Telematics    lpapp01   sudo systemctl stop telemd   / start telemd      (the carrier holds pings for 24 h and resends)
+PostgreSQL    lpdb01/02 sudo systemctl stop postgresql-14

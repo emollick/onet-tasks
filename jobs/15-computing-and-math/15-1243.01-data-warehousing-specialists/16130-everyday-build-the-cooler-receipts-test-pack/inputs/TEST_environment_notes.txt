@@ -1,0 +1,63 @@
+TEST environment notes - DW-412 Cooler Receipts
+Olga Dunn, DBA                                     updated 11/10/2026
+
+DATABASE
+  PostgreSQL 16, host fccdw-test01, database fccdw_test
+  Log in as qa_runner. Run scripts with psql 16, on the server itself.
+  qa_runner can read and write stg, etl, dw, mart and qa.
+
+FOLDERS
+  /dw/test/inbound/            default drop folder for feed files
+  /dw/test/packs/<ticket>/     one folder per test pack
+  Packs get unzipped here and stay read-only once signed off.
+  The database service account can read anything under /dw/test.
+
+WHAT YOU CALL
+  qa.reset_test_db()
+      CALL qa.reset_test_db();
+      Puts everything back to the seed: dim_customer, dim_commodity and
+      dim_cooler as in TEST_seed_data.xlsx, all other DW-412 tables empty.
+      Does not touch qa.test_result. New customer keys start at 2001
+      after every reset.
+
+  etl.load_customer (p_business_date date, p_inbound_dir text)
+  etl.load_receipt  (p_business_date date, p_inbound_dir text)
+  etl.build_summary (p_business_date date)
+      The three steps, one at a time. A step called on its own runs
+      whether or not the step before it has been run.
+
+  etl.run_batch     (p_business_date date, p_inbound_dir text)
+      The full chain, the way the scheduler calls it at 01:30.
+
+  All four are procedures, so CALL, e.g.
+      CALL etl.load_receipt('2026-11-09', '/dw/test/inbound');
+  p_inbound_dir defaults to /dw/test/inbound. Point it at any folder
+  under /dw/test if you want to keep files for different cases apart.
+  Each step works out its own file name from the business date, so two
+  files for the same feed and date have to sit in different folders.
+
+  A step that fails does not raise an error. It writes FAILED to
+  etl.batch_control and returns, so check the table, not the psql
+  return code.
+
+BUSINESS DATES
+  Use dates after 11/02/2026. The seed customers are as they stood after
+  that night's batch. Apart from that any date works in TEST, and the
+  steps do not check that dates run in order.
+
+LOGGING RESULTS
+  SELECT qa.check_equal('<test id>', '<what is being checked>',
+                        '<expected>', <actual>);
+  Expected and actual are both text, so cast counts, dates and amounts
+  (::text). Goes to qa.test_result. NULL against NULL is a PASS.
+
+TEST IDS
+  <ticket>-U-nnn   unit
+  <ticket>-I-nnn   integration
+  e.g. DW412-U-001. A case can log more than one check under its ID.
+
+SEED
+  One row with customer_key -1, cust_no UNKNOWN. Never changes.
+  The cooler receipt fact has never been loaded in TEST, so it starts
+  empty. Lots in the Nov 3 extract that were received before Nov 3 are
+  new to the fact the first time they are loaded.

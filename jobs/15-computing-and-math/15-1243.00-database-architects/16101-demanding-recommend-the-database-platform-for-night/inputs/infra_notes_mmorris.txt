@@ -1,0 +1,53 @@
+infra notes for the sqlprod01 review -- M. Morris, updated 2/17/2026
+====================================================================
+
+HOSTS
+  RIC-ESX01  2x Xeon Gold 6254 (18c, 3.1 base / 4.0 turbo)  512 GB  bought 11/2019   FC 16Gb
+  RIC-ESX02  same
+  ASH-ESX01  same spec, Ashburn cage (colo), runs nothing but DR copies + vault
+  ESXi 8.0 U3 on all three. HA on in Richmond, restarts on the other host. DRS partially automated.
+  41 VMs in Richmond. Host CPU average 22%, highest hour 37%. Nothing is short of CPU ready-time wise
+  (SQLPROD01 %RDY under 0.4 all of Jan).
+
+SQLPROD01.vmx (the bits that matter)
+  displayName = "SQLPROD01"
+  guestOS = "windows2019srvNext-64"
+  virtualHW.version = "19"
+  numvcpus = "16"
+  cpuid.coresPerSocket = "1"
+  memSize = "196608"
+  sched.mem.pin = "TRUE"
+  sched.cpu.latencySensitivity = "normal"
+  scsi0.virtualDev = "lsisas1068"      (C:)
+  scsi1.virtualDev = "pvscsi"          (D: L: T:)
+  note: went from 4 to 16 vCPU 8/2022 when the handhelds rolled out. Same .vmx is used for the Ashburn copy.
+
+HALDEN HS4200 (RIC)  hybrid, 16Gb FC, bought 11/2019. Support paid through 3/31/2029.
+  hs> show capacity
+    usable 38.0 TB   used 29.4 TB   free 8.6 TB
+  hs> show rcg
+    RCG-SQL01    mode=SYNC    partner=ASH-HS4200   state=in-sync
+        vol SQL01-OS      200 GB
+        vol SQL01-DATA    2.0 TB    (D:)
+        vol SQL01-LOG     400 GB    (L:)
+        vol SQL01-TEMP    250 GB    (T:)
+    RCG-GENERAL  mode=PERIODIC 15 min  partner=ASH-HS4200   state=ok   (everything else)
+  hs> help rcg
+    A volume belongs to one group. Mode is set for the group: SYNC or PERIODIC (5 to 1440 min).
+    Write order is kept across all volumes inside one group, not between groups.
+    PERIODIC: worst case lag at the partner is two periods. Mode can be changed online.
+  hs> show latency host-write vol=SQL01-LOG window=18:00-21:30 days=7
+    total 4.02 ms    local commit 0.92 ms    remote ack 3.10 ms
+  hs> show latency host-write vol=SQL01-LOG window=01:00-03:00 days=7
+    total 7.1 ms     local commit 3.9 ms     remote ack 3.2 ms
+
+ASHBURN CIRCUIT  10 Gb wave, provider route is the long way round via Fredericksburg and Manassas
+  ping ric-hs4200 -> ash-hs4200  count 1000   min/avg/max/mdev = 2.81/2.94/3.60/0.09 ms, 0% loss
+  utilization peak 11% (01:00-03:00, index jobs)
+  contract through 12/2028, no faster path on offer
+
+OTHER
+  - RTE-APP01 (route solver) 8 vCPU, sits at 100% on 4 of them the whole time it solves. Solver license is 4 threads.
+  - Rack has 11U free, power ok for two 1U or 2U boxes. 8 spare FC ports on the switches, 16Gb optics in the drawer.
+  - Corvane wants the FC ports too, fine either way.
+  - SQL VM goes down for about 10 min for any .vmx edit. Sunday 6-10 am is the standing window.

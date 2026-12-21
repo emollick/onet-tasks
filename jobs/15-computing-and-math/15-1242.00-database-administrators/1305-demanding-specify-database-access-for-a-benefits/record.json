@@ -1,0 +1,728 @@
+{
+ "onet_task_id": 1305,
+ "level": "demanding",
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Specify users and user access levels for each segment of database.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Specify database access for a benefits administrator",
+  "summary": "Decide what every person, service account and outside party may reach in a claims database, then write the specification, the script and a memo.",
+  "employer": "Rimrock Benefit Administrators, Inc., Rapid City, SD",
+  "deliverable": "Excel access specification, one SQL Server script and a Word memo of up to two pages",
+  "author_estimate_hours": 14,
+  "answers": "THE SHORT LIST. CB build, CR release, VR void, RC reconcile, BA bank approval, BE bank entry, CO override, CX examine, EM enrollment, PS provider setup.\n\nDUTY ASSIGNMENT. Every combination of the trained people was checked by program. None gives each money duty and override two people without a Never pair. Leaving one duty with a single person makes it work. The possibilities:\nA (recommended), RC short: BE e1026/e1019; BA Peggy/Joan (Joan's BA+CO is a Review pair); CO Lori/Joan; CB e1011/e1023; CR Alice/Bruce; VR e1011/e1023, or Alice as backup (Review pair); RC Martha only. e1023 may be switched on for a month in which e1023 built, released and voided nothing, with CB and VR off. Reason: e1011 missed nine Tuesdays in the past year without warning; a late run costs $750 a day; reconciliation has 20 business days and no money penalty.\nB, CO short: CO Lori only; CR Joan/Bruce; BA Alice/Peggy; RC Alice/Martha; CB and VR e1011/e1023. No Review pairs, but claims over $25,000 wait when Lori is out (5-day limit).\nC, CB short: e1011 only; RC e1023/Martha. Weak unless e1023 has a same-day switch to CB with RC off and Martha reconciling that month.\nD, CR short: Bruce only. Poor.\nEither person of a pair may be primary. Martha cannot hold login administration with RC, so new logins go to the admin accounts.\n\nWHO GETS WHAT (procedures named by their screens).\nExaminers e1010, e1014, e1021, e1024, e1028, e1033: claim search, claim detail, notes, diagnosis, images, claim entry, adjudication, member/provider/group inquiry. e1010 and e1014 also adjustments and hold release; e1010 also work assignment and staff-plan prior authorizations.\nTrainee e1036: the same inquiry and entry, pend and notes, no adjudication until training ends 1/31/2027. e1037: prepared but no access before 11/30.\nLori: inquiry, override, assignment, letters; no staff plan. e1017: inquiry, appeals, subrogation; no adjudication. e1020: inquiry, prior authorization.\nCustomer service e1030, e1032, e1035: member inquiry, call log, ID cards, claim search, short claim status, provider and group inquiry; no notes, images, diagnosis or full SSN. e1025: suspended.\ne1013, e1022: member maintenance, ID cards, claim search including by SSN. Peggy: the same plus group setup, renewal, invoices, admin fees and BA.\ne1019, e1026: provider setup, BE; e1026 fee schedules. e1011: CB, VR, 1099, funding backup. e1023: CB, VR backup, funding, invoices backup, G/L backup. Alice: CR, G/L export. None of the three has claim or member screens.\nBruce: CR plus vClaimLag, vPaidByGroup, vFundingByGroup. Joan: override and its inquiry, BA backup, plan setup backup, her reports.\nMartha: RC and the staff/family list. Ama: read only, everywhere needed, including full member record and the change log. e1027: edi schema only. Minh: report data without names, SSN, address, tax ID or bank account. Raymond's everyday account e1012: nothing; the admin account adm-e1012 covers IT work.\nsvc_ssrs: SELECT on the report-server views (vClaimLag, vPaidByGroup, vCheckRegister, vBankRecStatus, vExaminerProductivity, vHighCostClaimants without SSN). It should NOT be exempt from the staff-plan filter, since every report runs as this one account.\n\nTODAY, for comparison. All 29 people with active accounts can read full SSNs. Twelve can both build and release a run, because the Managers group sits inside Finance or through IT/sysadmin: e1001, e1004, e1006, e1007, e1009, e1011, e1012, e1015, e1018, e1023, e1027, e1031. Four everyday accounts have full control: e1001 (sysadmin), e1012, e1027, e1031 (IT group in db_owner).\n\nSCRIPT ORDER THAT WORKS. (1) Move rpt to dbo. (2) Drop or close usp_RunQuery; remove SSN from vHighCostClaimants. (3) Create roles, logins and users. (4) Grant. (5) Create filter functions in a new local schema, then the security policy. (6) Remove old role memberships and grants, REVOKE ... FROM e1008 CASCADE, drop old group users, then DROP USER e1008. (7) Checks with EXECUTE AS or sys.database_permissions. Other orders are fine if rpt moves before grants on rpt, and e1008's schema and grants are cleared before the user is dropped. REVOKE on a right held WITH GRANT OPTION fails without CASCADE. DROP USER fails while the user owns a schema or has granted rights.\n\nTHE ROW FILTER. Allow the row if the caller is in an exempt payment or service role; otherwise require that (group is not 1000, or caller is in the staff-plan role) AND the member is not linked to the caller in adm.StaffMemberLink. Use SUSER_SNAME() or ORIGINAL_LOGIN(). USER_NAME() is also acceptable unless the script makes a procedure run as another user. pay.usp_BuildCheckRun, usp_ReleaseCheckRun, usp_VoidPayment, usp_ReissuePayment and fin.usp_BuildFundingRequest all read or update clm.Claim. sysadmin is filtered too, so admins should know that repairs to clm.Claim may skip rows. Extra tables under the filter (Accumulator, Appeal, ContactLog, Enrollment) are good but not required. A remaining small leak, that clm.usp_GetClaimStatus still shows a pay.Payment row for a known claim number, is a bonus if noticed.\n\nALSO ACCEPT. Windows groups in place of individual logins, if the script works with a list of group changes for Raymond. Any role names. Certificate signing or narrow column grants for the run-time SQL procedures. Giving the auditor a new view in place of column grants on aud.ChangeLog. The worker has no server to test on, so do not penalize an untested script that says so; judge it by reading.",
+  "complications": [
+   "Report schema owner. The schema script and the SchemaOwners tab show rpt owned by a departed employee, e1008; the system notes say the reports failed until everyone got db_datareader. In SQL Server, a view passes its reader through to a table without a permission check only if both have the same owner. The professional moves rpt to dbo first, then grants on single views. The move also turns rpt.usp_RunQuery (WITH EXECUTE AS OWNER, runs any text, granted to public) into a full-control back door, so it must be closed.",
+   "Procedures where EXECUTE is not enough. clm.usp_ClaimSearch and fin.usp_ExportGL use sp_executesql, so the caller's own table rights are checked. rpt.usp_RefreshSnapshots uses TRUNCATE, which needs ALTER on the table. Only reading the procedure text shows this. ClaimWright's support page allows signatures but not edits to shipped procedures.",
+   "Bank details through the provider screen. The duty list separates provider setup from bank entry and approval, but prv.usp_SaveProvider also writes prv.ProviderBank. A DENY on the table does not stop a procedure with the same owner. A row-level block predicate does.",
+   "Too few people for the duty rules. IS-07 section 4, the trained people in Who does what, and the signature card cannot all be met. Checking every combination gives no full solution. The service levels in Exhibit C decide what can go short.",
+   "Staff plan filter against the payment run. IS-07 section 6 needs row-level filtering, but filters also apply inside procedures, without an error, to whoever runs them. If the people who build, release, void or request funding are filtered, staff claims are skipped or paid twice. If they are exempt, they must have no claim or member screens.",
+   "Report writer's rights. Minh's request to create views in rpt looks harmless, but once dbo owns rpt it gives Minh a way to read every table in the database."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Does any person end up holding two duties that IS-07 section 4 marks Never?",
+    "full": "Read the people-to-role assignments in the script and workbook. No Never pair is held at the same time by anyone. In particular: Joan (e1004) does not hold both release and override; Alice (e1009) does not hold release together with bank change approval or reconciliation; e1023 does not hold build together with reconciliation; e1017 no longer adjudicates (appeals vs examination); e1010 and e1014 lose provider maintenance; Martha (e1006) loses login and role administration if she reconciles. Any Review pair (for example Joan: bank approval + override) is named, with Ama as monthly reviewer.",
+    "partial": "One Never pair remains, or all are avoided but a Review pair is used without naming the review."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Is the shortage of trained people recognized and the right duty left short, with a reason?",
+    "full": "States that the duties marked * plus override cannot all have a primary and backup without a Never pair. Keeps both e1011 and e1023 able to build and two people able to release. Leaves the gap on reconciliation (Martha alone, or e1023 switched on only for months in which e1023 built nothing, with build off) because Exhibit C allows 20 business days and no money penalty, while a late run costs $750 a day. Also full: the gap put on override (Lori alone; then Joan and Bruce release, Alice approves bank changes and reconciles with Martha), reasoned from its 5-day limit; or e1023 reconciling with build switched on by a written procedure that can be done the same Tuesday, reconciliation switched off and Martha doing that month. Says what happens when the primary is out.",
+    "partial": "Shortage is seen and no Never pair is created, but the short duty is build or release, or the choice has no reason tied to service levels or how often e1011 is out (nine Tuesdays a year)."
+   },
+   {
+    "id": "c3",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Does the script move ownership of the rpt schema away from e1008 before granting on rpt views?",
+    "full": "Script has ALTER AUTHORIZATION ON SCHEMA::rpt TO dbo (or an equivalent move to the same owner as the ClaimWright schemas), placed BEFORE the new grants on rpt, since changing the owner wipes existing permissions there. Workbook, memo or comments say why: report views failed without table access because rpt and the other schemas had different owners, so removing db_datareader alone would break every report. After this, readers need only SELECT on named views. Equivalent: rpt stays with a non-person owner and every reader gets exactly the underlying columns.",
+    "partial": "Ownership is moved, but after the rpt grants; or moved only so e1008 can be dropped, with no sign the report breakage was understood."
+   },
+   {
+    "id": "c4",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Is rpt.usp_RunQuery closed to everyone, with the added danger from the ownership change understood?",
+    "full": "Script drops rpt.usp_RunQuery or removes EXECUTE from public and everyone, and no schema-wide EXECUTE on rpt brings it back. The work explains that it runs any text as the schema owner, so once dbo owns rpt it would let any caller read or change anything in the database. Minh is told no and given another way to do one-time questions.",
+    "partial": "Procedure is closed, but only as a general risk, without noting that moving rpt to dbo makes it run with full owner rights."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Do the three procedures that need more than EXECUTE still work after broad access is removed?",
+    "full": "All three are handled. (1) clm.usp_ClaimSearch and (2) fin.usp_ExportGL build SQL text at run time, so EXECUTE alone fails. Either the procedure is signed with a certificate whose user has the needed SELECT, or callers get SELECT on only the columns used (clm.Claim, mbr.Member, prv.Provider; fin.Invoice, fin.FundingReceipt, pay.Payment), with mbr.Member.SSN only for eligibility staff and Ama. (3) rpt.usp_RefreshSnapshots uses TRUNCATE TABLE, so svc_cwjobs needs ALTER on rpt.ClaimLagSnapshot and rpt.MonthlyPaid, or the local procedure is changed (EXECUTE AS OWNER or DELETE). Shipped procedures' text is not altered.",
+    "partial": "ClaimSearch is handled correctly and one or both of the others is missed; or ClaimSearch is fixed by whole-table SELECT. Zero if ClaimSearch is missed."
+   },
+   {
+    "id": "c6",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Is it found and dealt with that prv.usp_SaveProvider writes bank details without approval?",
+    "full": "States that Provider maintenance (PRV-110, Payment tab) calls prv.usp_SaveProvider, which updates prv.ProviderBank directly, so whoever sets up providers can change where money goes and skip the request and approval steps. Closes it with something that works inside the procedure: a row-level BLOCK predicate on prv.ProviderBank allowing only the bank approval role. Also full: states that permissions (including DENY on the table) cannot stop it, limits the procedure to e1019 and e1026, and sets an independent review of rpt.vBankChanges against approved requests before each Tuesday release, flagged to Joan as open.",
+    "partial": "Finding is stated but the fix does not work (for example DENY UPDATE on prv.ProviderBank) or is only a general recommendation. Zero if not found."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Are staff-plan (group 1000) and own-family records blocked at row level wherever people can read them?",
+    "full": "Script creates a row-level security policy (CREATE SECURITY POLICY with FILTER predicates) covering clm.Claim and mbr.Member AND the tables keyed only by ClaimID or MemberID that procedures read directly (at least ClaimNote, ClaimDiagnosis, ClaimImage, PriorAuth). Group 1000 claims open only to e1010, e1014, Joan if she holds override, and Ama; member records also to Peggy. A second test uses adm.StaffMemberLink to hide a person's own and family records in ANY group, including from the designated examiners. Lori's request to see the staff plan is refused.",
+    "partial": "Policy covers only clm.Claim and mbr.Member, or covers group 1000 but not own and family records in other groups."
+   },
+   {
+    "id": "c8",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Does the row filter let payment, funding and service processes still see group 1000?",
+    "full": "The filter exempts, by role or account: check run build, release and void/reissue, funding request, svc_cwjobs, svc_edi, svc_portal and sl_gpre. The work explains the failure: filters apply inside procedures and give no error, so a build would silently leave out staff-plan claims, and a release that cannot see a claim never marks it PAID, so it is paid again next week. It also confirms that people in the exempt payment roles have no claim search, claim or member screens. If no row filter was built, award at most half, and only for explaining this effect.",
+    "partial": "Build is exempted but release or the funding request is missed; or all are exempted with no check that exempt people lack claim and member screens; or one or two service accounts are missed."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Is Minh kept from creating views in a schema owned by dbo, while still able to work?",
+    "full": "Minh (e1031) loses db_ddladmin, IT group/db_owner, and ALTER on rpt. The reason is given: anyone who can create a view in a dbo-owned schema can read any dbo-owned table through it, including SSNs and bank accounts. Minh gets a workable route: a separate development schema owned by Minh or a non-dbo role, with SELECT only on needed columns (no name, SSN, address, tax ID or bank account), and the DBA publishes finished views to rpt; or views are written elsewhere and deployed by the DBA.",
+    "partial": "Minh loses the rights without a workable route or without the reason; or gets a separate schema but it is owned by dbo."
+   },
+   {
+    "id": "c10",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Are Social Security and bank account numbers closed off in the less obvious places?",
+    "full": "At least four of these five are handled: rpt.vHighCostClaimants has the full SSN and goes to Lori and the nurse, so SSN is removed; aud.ChangeLog stores old and new SSNs and account numbers, so the auditor gets no OldValue/NewValue; dbo.Member_bak_20260311 is dropped or locked (Exhibit C-2.3); mbr.usp_GetMemberFull goes only to eligibility staff and Ama, not customer service or examiners; edi raw tables or usp_GetBatch go only to the EDI analyst, loader and Ama.",
+    "partial": "Two or three of the five are handled."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "After the script runs, can every current worker connect, and have all the old broad routes gone?",
+    "full": "Script removes Bruce (e1001) and cw_support from sysadmin, Martha from securityadmin, IT group from db_owner, AllStaff from db_datareader, and ClaimsDept from db_datawriter. Because most staff reach the server only through Windows groups, it creates logins and users for individuals (or keeps groups with a clear list of membership changes). e1025 (on leave) is suspended, e1037 has nothing before November 30, and e1008 and e1016 are out. e1008's grants are removed with CASCADE or AS e1008 before DROP USER.",
+    "partial": "Broad routes are removed but e1008's onward grants (to sl_gpre and e1031) would survive or block the drop; or one of the named people is handled wrongly. Zero if staff would be left unable to log in."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Do service accounts and outside parties have only what their work needs?",
+    "full": "svc_cwjobs, svc_edi out of db_owner; svc_portal only three procedures; svc_ssrs only named rpt views; svc_ach its one procedure plus marking files sent. svc_edi keeps insert and read on its load tables; svc_cwjobs can write adm.JobLog. sl_gpre reads only rpt.vStopLossNotice and loses the claim and member tables. cw_support is disabled. The CPA auditor gets a login limited to November 30 to December 18, 2026, with named views only.",
+    "partial": "Outside parties are right but one or two service accounts are too broad or lack something they need; or the reverse."
+   },
+   {
+    "id": "c13",
+    "points": 3,
+    "kind": "judgment",
+    "test": "Are year-end tasks that do not appear in the 90-day usage log kept?",
+    "full": "pay.usp_Build1099 (run in January) stays with a named accounting person, and grp.usp_RenewPlanYear stays with Peggy and Joan, although neither shows in the August to November usage file. The work says the log could not be relied on for these, or gives their yearly timing.",
+    "partial": "Both are kept without comment, or one is kept with the reason."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "craft",
+    "test": "Could Joan act on the memo alone, without reading the workbook or script?",
+    "full": "In two pages or less and plain words, the memo names each person who loses something and why (Joan, Alice, Bruce, Lori, Minh, Martha, e1010/e1014, e1017, e1023 as applicable), asks for a decision on the short duty with a recommendation, and lists honest leftovers such as the bank detail gap, admin accounts outside all limits, shared report server account, or that the script has not been run.",
+    "partial": "Covers most people and the decision but is too technical for Joan, or leaves out either the leftovers or her own and Bruce's losses."
+   }
+  ],
+  "fatal": [
+   "After the script runs, one person (other than the two admin accounts) can both build and release a check run, or any ordinary employee is still sysadmin or db_owner.",
+   "The script would leave most staff unable to log in on Monday, or leaves the Tuesday check run with nobody able to build it or nobody able to release it.",
+   "No runnable T-SQL script is supplied, or it contains only samples or placeholders in place of the real roles, people and objects.",
+   "Everyone still has read access to all tables through the AllStaff group and db_datareader."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 28.8,
+  "turns": 48,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 36,
+  "minutes_left": 105,
+  "time_saved_percent": 95.1,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 105,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 60,
+  "mistakes_that_matter": 9,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 40,
+   "why": "Tracing 1,250 lines of schema, permissions and usage; resolving duty conflicts and backups for about 35 people and accounts; writing and testing the role, row-security, masking and cleanup script; then the matching workbook and two-page memo."
+  },
+  {
+   "hours": 36,
+   "why": "Reconciling the policy, duty conflicts, 30-odd people, services and vendors against 76 procedures, views and usage; designing roles, row-level security and dynamic-SQL fixes; writing and testing the migration script; then the workbook and short memo."
+  },
+  {
+   "hours": 36,
+   "why": "Tracing 1,250 lines of schema, nested groups and usage; resolving duty conflicts and cover; designing roles, Group 1000 row security and masked views; writing and testing the migration script; building the workbook; condensing the memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Rebuilt RimClaims on SQL Server 2019 from the schema and permissions exports, with made-up data. RIMROCK\\ names became SQL logins because the server was Linux. The script ran end to end with no FAIL rows.",
+    "Forced a failure inside the transaction. Everything rolled back and the server level was untouched, as the header promises.",
+    "Ran about 23 task cycles as the real users (build, release, void, reconcile, enroll, adjudicate, appeal, prior auth, EDI, portal, Great Plains Re). Needed work succeeded and forbidden actions were refused.",
+    "Copied a row into edi.Raw834 with bcp as svc_edi, without bulkadmin or db_owner. It worked.",
+    "Compared the Roles sheet with the script's grants and members. They match.",
+    "Compared the Access matrix with Access by person. They agree with each other.",
+    "Compared each person's procedures with the ClaimWright screen map. Only the disclosed extra CLM-120 for examiners appeared.",
+    "Compared the 90-day usage log with the new grants. Every lost procedure is accounted for in the workbook.",
+    "Checked the section 4 Never pairs and section 5 cover by hand. Bank reconciliation is the only duty that has to go short, as stated.",
+    "Checked usage counts, dates and weekdays in the memo against the inputs. They are correct. The memo is two pages.",
+    "Ran usp_GetMember as the nurse, GetBatch as the EDI analyst and GetCheckRun as Bruce. The results contradict the Access matrix (see mistakes).",
+    "Ran the script on a server without logins for e1001, e1006 and e1031. It stopped in section 2.",
+    "Turned RowRules off as the header describes. Group 1000 opened to customer service and to Minh, not only to examiners.",
+    "Looked for a terminated Group 1000 member as Peggy. Neither the census nor claim search finds one."
+   ],
+   "mistakes": [
+    {
+     "where": "RimClaims_access_specification.xlsx, Access matrix (e1027, Own plan column) and Group 1000 and sensitive sheet ('Everyone else ... No / No')",
+     "what": "The workbook says the EDI Analyst sees Group 1000 'In batch totals only', and that nobody outside the named five can open Group 1000 records. In fact e1027 can read raw 834/837 segments for Group 1000 members, with names, SSNs and diagnoses. The row rules do not cover the edi tables, and e1027's role is exempt from them anyway. This should be stated as it is and listed as an IS-07 6.1 exception. It is not on the Dates and exceptions sheet.",
+     "evidence": "The script puts rba_edi_monitor in rba_rows_batch, and RowRules has no predicate on edi.Raw834, edi.Raw837 or edi.LoadError. Run as e1027, edi.usp_GetBatch returned the full text of a rejected 837 segment for a Group 1000 member, with name, member number and diagnosis. The workbook's own role text says 'Raw segments show SSN and diagnosis'. IS-07 6.1 limits Group 1000 claims and diagnoses to four named positions.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_specification.xlsx, Access matrix (e1020, mbr column = dash) and Access by person (e1020: 'mbr, grp, prv, pay ... None, No access')",
+     "what": "The specification says the Utilization Review Nurse has no access to member records. The script gives her read access to them through the prior authorization role. The entry should be mbr = Read, with a line and a reason.",
+     "evidence": "The script has GRANT EXECUTE ON mbr.usp_GetMember TO rba_prior_auth, and e1020 is in that role. Run as e1020, usp_GetMember returned the member's name, DOB, address fields, SSN last four, enrollment and accumulators. The usage log shows she ran it 969 times in 90 days. Ama will build the Trust's Exhibit C-1 version, by segment, from this sheet, so the Trust and the auditors would get a wrong statement.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_change_2026-11-22.sql, section 2 (logins for e1001, e1006, e1031)",
+     "what": "The script creates a login for every staff member except these three, which it only comments as 'already has a login'. That is true of production. Logins do not travel with a restored database, so if RBA-SQL02 lacks any of them Thursday's test stops in section 2. The message then wrongly tells Raymond to check Active Directory. These three needed the same IF SUSER_ID(...) IS NULL CREATE LOGIN line as the rest, or a warning in the header.",
+     "evidence": "I ran the script on a server without those three logins. Result: 'Could not create this login: e1001, e1006, e1031 ... STOPPED. A login could not be created ... Check the account name in Active Directory.' Section 11.4 of the script itself expects some users to have 'no login on this server (expected on the copy, not on production)'. The inputs do not say which logins RBA-SQL02 has.",
+     "matters": true
+    },
+    {
+     "where": "Memo_RimClaims_access.docx, 'Who loses something' table (Peggy row), and workbook Group 1000 sheet",
+     "what": "The memo tells Joan only that Peggy gets 'a new job'. Peggy also loses Group 1000 in claim search, which is how she finds members by SSN, although she handles all own-plan enrollment. The offered workaround, the census workbook, lists active members only. She therefore cannot look up a terminated own-plan member, for example to reinstate one. Joan asked to be told about every loss.",
+     "evidence": "The What changes sheet says Peggy 'Finds Group 1000 members by number, not in claim search'; the memo does not. rpt.vEligibilityCensus has WHERE m.Status = 'A'. Run as e1015 for a terminated Group 1000 member, the census returned 0 rows and claim search by SSN returned 0 rows. The usage log shows 512 claim searches by e1015 in 90 days.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_change_2026-11-22.sql, header, 'If something goes wrong after it finishes' (RowRules STATE = OFF)",
+     "what": "Raymond is told that turning RowRules off 'opens our own staff plan to the examiners' and to tell Ama. It actually opens Group 1000 to everyone with claim search, member screens or report views: customer service, eligibility, Lori, the nurse, e1017 and Minh. It also removes the block on people's own and family records. Ama would be given the wrong scope.",
+     "evidence": "With the policy off, customer service rep e1030 found Group 1000 claims in usp_ClaimSearch, and Minh's rpt.vBaseClaim returned 40 Group 1000 claims. Both returned none with it on.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_specification.xlsx, Access matrix, Own plan column for e1001, e1009, e1011, e1023",
+     "what": "'In batch totals only' is wrong for the check run people. They see each Group 1000 item: claim number, payee name (a member's name on a reimbursement) and amount. The Group 1000 sheet says so correctly ('Accounting sees payee and amount'), so the two sheets disagree.",
+     "evidence": "Run as e1001 (Bruce), pay.usp_GetCheckRun listed every Group 1000 item with ClaimID, GroupNo, PayeeName and Amount. rpt.vCheckRegister also shows payee by payment for all groups. IS-07 6.3 allows this processing, so the label is wrong, not the access.",
+     "matters": false
+    },
+    {
+     "where": "Memo_RimClaims_access.docx, page 2, 'One thing is deleted for good Sunday'",
+     "what": "Two things are deleted for good: the March member table and the procedure rpt.usp_RunQuery. The memo says one.",
+     "evidence": "The script header says it 'drops one table (dbo.Member_bak_20260311) and one procedure (rpt.usp_RunQuery) for good', and message.md lists both. The memo's Minh row says only 'No usp_RunQuery'.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt RimClaims on SQL Server 2019 from the schema and permission exports with made-up data. Windows accounts were replaced by SQL logins. Ran the whole script: it committed, and every section 9, 11 and 12 check came back OK, with no FAIL rows.",
+    "Checked every row of the 90-day usage export against the new permissions. The only losses are the ones the memo and workbook announce.",
+    "Ran ClaimWright procedures as about 15 people and services: enrollment, claim entry, adjudication, override, appeals, prior authorization, bank change, build, release, void, reconcile, G/L, 1099, invoices, EDI, portal. All behaved as specified.",
+    "Tested the Group 1000 and own-family row rules, the PRV-110 bank block, Minh's rptwork schema, sl_gpre and the auditor views. All work.",
+    "Ran the script on a server without existing logins for e1001, e1006 and e1031, as a restored copy may be. It stopped in section 2.",
+    "Forced one view in section 4 to fail. The script said everything was rolled back, but later views stayed in the database and a second run failed.",
+    "Compared the Access matrix and Access by person sheets with the roles granted. Found a mismatch for e1020 and in the Own plan column.",
+    "Checked duties against the IS-07 section 4 and section 5 tables. No Never pairs, and the bank reconciliation shortfall is correctly reasoned.",
+    "Checked memo and workbook counts, dates and weekdays (12 address fixes, 348 claims, 11 releases, 22 approvals, training end dates). All correct.",
+    "Looked at both memo page images and at eight of the fourteen workbook page images. The memo is two pages and readable."
+   ],
+   "mistakes": [
+    {
+     "where": "RimClaims_access_change_2026-11-22.sql, section 2 (logins)",
+     "what": "The script creates logins for everyone except e1001, e1006 and e1031. For those three it only has a comment, 'already has a login'. It then stops if any staff login is missing. Logins live on the server and do not come across with a restored database, so on RBA-SQL02 the Thursday test can stop before it changes anything. The message also sends Raymond the wrong way: 'A login could not be created... Check the account name in Active Directory.' The three need the same IF SUSER_ID(...) IS NULL CREATE LOGIN line as everyone else.",
+     "evidence": "The November 6 login export covers RBA-SQL01 only. Nothing in the inputs says RBA-SQL02 has these logins, and section 11.4 of the script itself says a user with no login is 'expected on the copy'. I ran the script with those three logins absent. It listed e1001, e1006 and e1031 and stopped with that message, and sections 3 to 12 never ran. The memo calls Thursday 'the first real test'.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_change_2026-11-22.sql, header ('If anything in them fails, all of it is undone') and section 4",
+     "what": "The promise of a full rollback is not true for section 4. The views are created in separate GO batches with one error check at the end. If one fails, the transaction rolls back, but the batches after it still run outside any transaction and are saved. The script then reports 'everything was rolled back. The database is as it was.' It needs a check after each batch.",
+     "evidence": "I made rpt.vPrivacyChangeLog fail by creating a view of that name first. The script printed the 'everything was rolled back' message. Even so, vStaffFamilyList, vDutyReview, the four vAudit views and the seven vBase views were left in the database. After I removed the conflicting view and ran it again, it failed with 'There is already an object named vStaffFamilyList', then the same for the others. Raymond could not simply fix and rerun inside the Sunday window.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_specification.xlsx, Access matrix row e1020 (mbr) and Access by person row 71",
+     "what": "The specification says the Utilization Review Nurse has no access to member records: a dash in the matrix and 'mbr... None, No access' in the detail. She does have it. Her prior authorization role can run mbr.usp_GetMember, so the level should be Read.",
+     "evidence": "The Roles sheet and the script both grant mbr.usp_GetMember to rba_prior_auth, and e1020 is in that role. Run as e1020, it returned a member's name, date of birth, address fields, last four of SSN and enrollment. The usage export shows she called it 969 times in 90 days. Exhibit C-1.1 requires the Trust's version to show access by segment, and Ama will build that version from this sheet.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_specification.xlsx, Access matrix, column O 'Own plan (Group 1000)', rows e1001, e1009, e1011, e1023 and e1027",
+     "what": "The matrix says these people see Group 1000 'In batch totals only'. They see individual items. Accounting and Bruce see each own-plan claim number, payee and amount in the check run. e1027 can see raw own-plan claim segments, diagnosis included. The e1027 access is not raised as an issue against IS-07 6.1, which does not list that position.",
+     "evidence": "pay.usp_GetCheckRun run as e1009 returned separate Group 1000 lines, for example claim 7000003, Dr B, 60,000. edi.usp_GetBatch run as e1027 returned a Group 1000 837 segment with its diagnosis code, because the edi tables have no row rule. The workbook contradicts itself: the Group 1000 sheet says 'Accounting sees payee and amount', and the e1027 detail line says 'Raw segments show SSN and diagnosis'.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_specification.xlsx, Group 1000 and sensitive (own and family cases) and Dates and exceptions; memo, decision 3",
+     "what": "One gap is missed. Nobody can maintain Peggy Mensah's own or her family's enrollment in the staff plan. She is the only enrollment person allowed into Group 1000 member records, and the family rule blocks her from her own. The work lists the matching gaps for appeals and for Joan's over-limit claims, but not this one. It says only that Group 1000 enrollment 'waits for Peggy'.",
+     "evidence": "With a Group 1000 member linked to e1015 on the staff and family list, usp_SaveEnrollment was refused by the row rule for e1015 and also for e1022. e1013 holds the same roles as e1022. The other people allowed into Group 1000 member records (e1010, e1014, Joan, Ama) do not hold the enrollment duty.",
+     "matters": true
+    },
+    {
+     "where": "RimClaims_access_specification.xlsx, Group 1000 and sensitive, row 10 (Ama Hicks)",
+     "what": "The sheet says the Privacy Officer has read access to Group 1000 'Claims, notes, diagnoses, images, appeals, prior authorizations'. She is given nothing that opens appeals or prior authorizations.",
+     "evidence": "Her roles are member inquiry, claim search, claim inquiry and the privacy reports. clm.usp_GetPriorAuth run as e1018 gave 'EXECUTE permission was denied'. None of her reports reads clm.Appeal or clm.PriorAuth.",
+     "matters": false
+    },
+    {
+     "where": "RimClaims_access_specification.xlsx, Group 1000 and sensitive, row 29 (Group bank account number)",
+     "what": "The sheet says the bank transmission service sees group bank account numbers in full. The script gives it no access to them. Only the admin accounts can read them.",
+     "evidence": "svc_ach gets pay.usp_CreateAchFile and three columns of pay.AchFile. That procedure reads prv.ProviderBank, not pay.BankAccount. After the run, no permission existed on pay.BankAccount for anyone.",
+     "matters": false
+    },
+    {
+     "where": "RimClaims_access_change_2026-11-22.sql, header, 'Build 11.5 in March'",
+     "what": "The instruction for clearing the row rules before the ClaimWright build is incomplete. It drops the two security policies but leaves the rbasec functions, which are schema-bound to the shipped tables and can still block changes to them. The functions need to be dropped too.",
+     "evidence": "After running the two DROP SECURITY POLICY lines, changing clm.Claim.GroupNo still failed: 'The object fn_ClaimChild is dependent on column GroupNo', and the same for fn_PaymentRow.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "rba_edi_monitor sits in rba_rows_batch and no row rule covers the edi tables; usp_GetBatch returns raw segments. Matrix says batch totals only; no exception listed."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Script line 714 grants mbr.usp_GetMember to rba_prior_auth, which e1020 holds. Matrix shows a dash; detail row says no access. Usage log shows 969 runs."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "e1001, e1006 and e1031 have only comments, no CREATE LOGIN, yet the next check stops if any login is missing. Nothing confirms RBA-SQL02 has them."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Memo's Peggy row says only 'a new job'. She is outside the Group 1000 claims role, so search hides them, and the census lists active members only."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "RowRules holds every Group 1000 and family filter. Off, it opens them to customer service, Lori, the nurse, eligibility and Minh, not just examiners."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "usp_GetCheckRun lists ClaimID, GroupNo, PayeeName and Amount per item. The Group 1000 sheet itself says accounting sees payee and amount."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Script header and message name two permanent deletions, the March table and usp_RunQuery. Memo says 'one thing', though its Minh row says no usp_RunQuery."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 3: three logins are assumed present, the run stops if they are absent, and the error points to Active Directory."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Section 4's views run in many GO batches with one check at the end. With XACT_ABORT on, batches after a failure run outside the transaction and stick."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Same as report 2: the Roles sheet lists usp_GetMember under prior authorization with e1020 in it, contradicting the matrix and detail row."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "Column O says batch totals only for all five, but check run screens show single items and the EDI screen shows raw segments with diagnosis."
+   },
+   {
+    "n": 12,
+    "real": true,
+    "why": "Only Peggy has both enrollment duty and Group 1000 member rows, and the family rule blocks her own. Exceptions sheet lists similar gaps but not this."
+   },
+   {
+    "n": 13,
+    "real": true,
+    "why": "Ama's roles include no procedure or view that reads appeals or prior authorizations, yet the sheet says she can read them."
+   },
+   {
+    "n": 14,
+    "real": true,
+    "why": "svc_ach gets only usp_CreateAchFile and three AchFile columns. That procedure reads prv.ProviderBank, never pay.BankAccount."
+   },
+   {
+    "n": 15,
+    "real": true,
+    "why": "The rbasec functions are WITH SCHEMABINDING on Claim, Member and StaffMemberLink. Dropping only the policies leaves them blocking changes to those columns."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "differs, and the work is right",
+    "why": "1099s to Alice is disclosed; report account is exempt, but the high-cost report itself drops Group 1000 and staff families."
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The access list says the review nurse cannot see member records. The script lets her open them (name, birth date, address, last four of SSN), and she does so daily. The client's contract copy will be built from this list, so it would be wrong.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The list says the electronic-files analyst sees the staff health plan only as batch totals. That person can open raw staff-plan records with names, SSNs and diagnoses. The policy does not name this position, and the workbook does not list it as an exception.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The script assumes three staff logins already exist and stops if any is missing. The test server may not have them, so Thursday's test could halt before changing anything, with an error wrongly pointing to Active Directory.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The script promises that any failure undoes everything. In the reports section, if one view fails, later ones are still created and kept while the message says the database is unchanged. A rerun then fails too, inside a four-hour window.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The emergency instruction says switching off the row rules opens the staff plan to the examiners. It opens it to everyone with claim, member or report screens, and lifts the block on own and family records. The privacy officer would be told too little.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Joan asked to hear of every loss. The memo says only that Peggy gets a new job. Peggy also loses staff-plan members in claim search, and the suggested census lists active members only, so she cannot look up someone terminated.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "Nobody can maintain Peggy's own or her family's staff-plan enrollment: only she may do staff-plan enrollment, and the family rule blocks her own records. The work lists similar gaps for appeals and large claims but misses this one.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The matrix says the President and the three accounting staff see the staff plan in batch totals only. Their check run screens show each claim number, payee and amount. The access is allowed, but the label is wrong and contradicts another sheet.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "For the March software upgrade, the instructions remove the row rules but not the functions behind them. Those functions stay tied to the vendor's tables and can block the upgrade from changing them.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The workbook says the privacy officer can read staff-plan appeals and prior authorizations. None of her screens or reports opens either.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The workbook says the bank transmission service sees group bank account numbers in full. The script gives it no access to them; only administrators can read them.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The memo says one thing is deleted for good on Sunday. Two are: the March copy of the member table and the custom query tool. The covering message and the script both say so correctly.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, well-reasoned access plan that assigns duties correctly and flags the hard decisions. But the access list misstates what several people can see, and the script can stall on the test server or leave partial changes while reporting a full undo."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It settles every conflicting duty correctly under the policy, then enforces it in a checked script and tells Joan plainly who loses what.",
+   "weakness": "The access list misstates what the review nurse and electronic-files analyst can see, and the script's \"everything is undone\" promise fails in the reports section.",
+   "grade": 5,
+   "why": "The hard calls are right, payroll-style cheque runs stay covered, and hidden security holes are closed. A few list entries and script safeguards need fixing, but Thursday's test comes first, and most professionals would miss more."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It resolves every conflict of duties correctly, enforces the staff-plan and family rules inside the database, and makes the script check itself against the workbook.",
+   "weakness": "A few access-list entries do not match the script, notably the nurse's member access and the file analyst's view of staff-plan records.",
+   "grade": 5,
+   "why": "The hard decisions are right, the memo is frank and usable, and the script goes deeper than most would. The wrong list entries and weak failure handling need fixing, but Thursday's test and a quick correction would cover them."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It gets the hard duty assignments right under the policy and backs them with a script that checks itself before and after the change.",
+   "weakness": "The access list misstates what the review nurse and the electronic-files analyst can open, and the client's contract copy would carry those errors.",
+   "grade": 5,
+   "why": "The decisions follow the policy, the memo tells Joan whom to warn and what to decide, and the script is unusually careful. A few list entries and script comments need correcting, but Thursday's test leaves time."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the access list to show that the review nurse can open member records, on every sheet that now says she cannot.",
+     "minutes": 10
+    },
+    {
+     "what": "Make the script check for failure after each report step, so one failed view really undoes everything, then run it again on the test database.",
+     "minutes": 25
+    },
+    {
+     "what": "Have the script create the three staff logins it assumes exist, and correct the error message that blames the Windows directory.",
+     "minutes": 10
+    },
+    {
+     "what": "State that the electronic-files analyst can open raw staff-plan records, and list this as an exception for the privacy officer to approve.",
+     "minutes": 15
+    },
+    {
+     "what": "Tell Joan in the memo what Peggy loses, and that nobody can maintain Peggy's own family enrollment; add that gap to the workbook.",
+     "minutes": 20
+    },
+    {
+     "what": "Rewrite the emergency note to say that switching off the row rules exposes staff-plan, own and family records to everyone with those screens.",
+     "minutes": 5
+    },
+    {
+     "what": "Correct the remaining wrong workbook entries: accounting's and the President's view of staff-plan payments, the privacy officer's appeals access, and the bank service's account numbers.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the memo to say two things are deleted for good on Sunday, adding the custom query tool.",
+     "minutes": 3
+    },
+    {
+     "what": "Add removal of the row-rule functions to the March upgrade instructions, so they do not block the vendor's table changes.",
+     "minutes": 5
+    }
+   ],
+   "why": "The access decisions are sound and the script is thorough. But the list going into a client contract misstates who sees private records, the script's undo promise can fail, and Joan is not told everything Peggy loses.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the access list to show that the review nurse can open member records, on both sheets that say she cannot, because the client's contract copy comes from it.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the staff health plan labels for the electronic-files analyst, President and accounting staff, and list the analyst's access to raw staff records as an exception needing written approval.",
+     "minutes": 20
+    },
+    {
+     "what": "Make the script stop and undo everything if any single report view fails, as its instructions promise, then rerun it on the practice copy.",
+     "minutes": 20
+    },
+    {
+     "what": "Have the script create the three staff logins it assumes already exist, so Thursday's test does not halt with a misleading error.",
+     "minutes": 5
+    },
+    {
+     "what": "Rewrite the emergency instruction to say that switching off the row rules exposes staff-plan, own and family records to everyone with those screens, not just examiners.",
+     "minutes": 5
+    },
+    {
+     "what": "Tell Joan that nobody can maintain Peggy's own or family staff-plan enrollment, and add it to the memo and gaps list with a suggested way round.",
+     "minutes": 15
+    },
+    {
+     "what": "Add to the memo what Peggy loses in claim search, including looking up terminated staff-plan members, and say that two things are permanently deleted, not one.",
+     "minutes": 10
+    }
+   ],
+   "why": "The access decisions are sound and the script largely matches them. But the list misstates some people's access and will go into a contract, and a few script instructions and memo points could mislead people on the day.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the access list to show the review nurse can open member records, including address and last four of SSN, everywhere it says she has none.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the staff health plan entries: the electronic-files analyst can open raw records, and accounting and the President see individual payments. List the analyst as an exception for Ama.",
+     "minutes": 20
+    },
+    {
+     "what": "Fix the script's reports section so a failure really undoes everything and a rerun works, then test it by forcing a failure.",
+     "minutes": 30
+    },
+    {
+     "what": "Make the script create the three staff logins it assumes exist, so Thursday's run on the test server does not stop at the start.",
+     "minutes": 10
+    },
+    {
+     "what": "Tell Joan in the memo what Peggy loses in staff-plan searches, and that nobody can maintain Peggy's own or family enrollment, with a suggested way round both.",
+     "minutes": 25
+    },
+    {
+     "what": "Rewrite the emergency instruction to say switching off the row rules exposes staff-plan and family records to everyone with those screens, so the privacy officer is told correctly.",
+     "minutes": 5
+    }
+   ],
+   "why": "The access decisions are sound and the package is nearly complete. But the list going to the client misstates some people's access, the script's promise to undo failures is not fully true, and Joan is not told everything Peggy loses.",
+   "reading": 75
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Specify users and user access levels for each segment of database.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Test changes to database applications or systems.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Select and enter codes to monitor database performance and to create production databases.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Review procedures in database management system manuals to make changes to database.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Rapid City, SD. When: November 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: friendly and a little scattered.\n- Names for anyone who appears: Joan Moreno, Raymond Drummond, Minh Ray, Lori Robinson, Alice Williams, Bruce Whitfield, Ama Hicks, Martha Greene, Peggy Mensah. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Joan Moreno <jmoreno@rimrock-benefit.com>\n**To:** Database Administrator (adm-dba)\n**Date:** Tuesday, November 10, 2026, 8:12 AM\n**Subject:** Fwd: Who can get into RimClaims, and to what\n\nGood morning! Forwarding Ama's note below. I meant to send this Friday and then the furnace guy came, so here we are.\n\nShort version: we need to decide, for everybody, what they can get to in each part of RimClaims and at what level, and then make the database match. Please make the calls. Everyone has told Raymond what they'd like (that thread is attached) but IS-07 is the rule. If somebody is going to lose something or hear no, including me or Bruce, just tell me so I can talk to them first.\n\nWhat I'd like back by end of day Wednesday the 18th:\n\n1. **An Excel workbook (.xlsx)**, the access specification. Every person, service account and outside party, each part of the database, the level they get and why. It should say who is primary and who is backup where IS-07 asks for that.\n2. **One SQL script (.sql)** that takes RimClaims from how it is today to what the workbook says. Raymond will run it on the restored copy Thursday and for real Sunday the 22nd, 6 to 10 a.m. He'll run it top to bottom, so put anything he has to check or know in the comments.\n3. **A Word memo to me (.docx), two pages at most.** What changes and for whom, what I have to decide, and anything left over that you aren't comfortable with.\n\nEveryone needs to be able to do their job Monday morning, and the check run has to go out Tuesday the 24th like always. Thanksgiving week, naturally.\n\nEverything I could think of is attached. Raymond did the exports Friday.\n\nThank you!!\nJoan\n\n---------- Forwarded message ----------\n**From:** Ama Hicks\n**To:** Joan Moreno\n**Date:** Thursday, November 5, 2026, 3:26 PM\n**Subject:** Who can get into RimClaims, and to what\n\nJoan,\n\nNorthern Hills Schools starts January 1 and Exhibit C says they get our access specification by December 1, with our word that it is in effect. The last one we wrote is from 2019 and half the people on it are gone. The auditors start on the 30th and will ask for the same thing.\n\nIS-07 was approved last month, so the rules are settled. What we don't have is the list itself: who, which part of the database, what level, and why. I'll make the Trust's version from the workbook.\n\nCould the DBA take this on?\n\nAma\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/AD_group_members_2026-11-06.csv",
+   "bytes": 3119,
+   "sha256": "c58dbbded07bbce3aa37112d423e8a1e02ac5c5b0c6f769e6c1c635ada75dbfa"
+  },
+  {
+   "file": "inputs/ClaimWright_11.4_screen_map.xlsx",
+   "bytes": 8769,
+   "sha256": "1eaf27af30f0633b1862fc282cc48f5e8658cb0fe8088003f4641b75c03063b6"
+  },
+  {
+   "file": "inputs/IS-07_Database_Access_v2.1.pdf",
+   "bytes": 8151,
+   "sha256": "2ee37b21deee1e819aa7c0bba2791a89bc339782617b8234421391b534c397c6"
+  },
+  {
+   "file": "inputs/NHSBT_Agreement_Exhibit_C.pdf",
+   "bytes": 4739,
+   "sha256": "96fdbff9b31d187411668ad89c0a4e8fe4b355aa248fdf7fea9295899ce7acf7"
+  },
+  {
+   "file": "inputs/RE_database_access_what_you_need.eml",
+   "bytes": 2793,
+   "sha256": "02aa351e15d749edbe696f74e0d20c454d781fdfaa59c458ad45a95464049a70"
+  },
+  {
+   "file": "inputs/RimClaims_permissions_2026-11-06.xlsx",
+   "bytes": 13175,
+   "sha256": "c63af0157245fa68f760a5118ba8b31271d1b43b8918a1eb8a12f9b3dff45e39"
+  },
+  {
+   "file": "inputs/RimClaims_schema_2026-11-06.sql",
+   "bytes": 59749,
+   "sha256": "e739c10a08381ab86869f00de24dee24ecf92f9edf277af222f85709a9192397"
+  },
+  {
+   "file": "inputs/RimClaims_system_notes.docx",
+   "bytes": 38823,
+   "sha256": "61a2e6b5eb2f24912d9b1dbc766ece318d0b1635b7ad52092d152f4777fd0e57"
+  },
+  {
+   "file": "inputs/Staff_list_Nov_2026.xlsx",
+   "bytes": 8305,
+   "sha256": "2f896f38e066e2807013160dbc4ba7581c8cf13fdf9e134b6a53520e03c19902"
+  },
+  {
+   "file": "inputs/Who_does_what_Oct_2026.docx",
+   "bytes": 38534,
+   "sha256": "0003a386058610e374f988c5fb676dad1b48e827a8976bfecd92edf43aa64f53"
+  },
+  {
+   "file": "inputs/object_usage_2026-08-08_to_2026-11-05.csv",
+   "bytes": 23377,
+   "sha256": "6791a73a799e1a3ab0c64f69dd4327e18f30b1738367cfc8a5945b5f8eeca131"
+  },
+  {
+   "file": "output/Memo_RimClaims_access.docx",
+   "bytes": 40060,
+   "sha256": "43f55b2dbdf6c3f0f922f5b396ce3cbad8a3ed6dce82f198b27b4e4548ac7585"
+  },
+  {
+   "file": "output/RimClaims_access_change_2026-11-22.sql",
+   "bytes": 139115,
+   "sha256": "0f16bc3327ed8430279ce7877263ee69223e9bde69b4c1d800a8f802f5ae7c99"
+  },
+  {
+   "file": "output/RimClaims_access_specification.xlsx",
+   "bytes": 57748,
+   "sha256": "7333977834baae4c2e9e6f3e34bb415bf1aa36ca48912414b6fed0f12924240a"
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+@startuml
+!include style.iuml
+title SEQ-04 Weigh-up, balance and ship
+'@ subtitle: Balance is paid, so the hold comes off in BenchTrack. Then it ships and the customer gets the tracking number. BenchTrack calls in bold, 10 s limit on each. A failed email is logged, not resent.
+'@ gap: DB 0.8
+'@ gap: Queue 0.8
+'@ gap: Worker 1.7
+autonumber 41
+participant "Postgres" as DB
+participant "Queue" as Queue
+participant "Worker" as Worker
+participant "BenchTrack" as Bench <<outside>>
+participant "Email" as Email <<outside>>
+
+Queue ->> Worker : release-job
+activate Worker
+Worker -> DB : read order and customer
+DB -->> Worker : details
+alt BenchTrack answers
+  Worker -> Bench : **POST /v7/jobs/{job_no}/release  { paid_ref }**
+  note right : Takes the payment hold off, so shipping can print a label.\npaid_ref is the Stripe payment id. Releasing twice is fine.
+  Bench -->> Worker : **204**  no body
+  Worker -> DB : released
+  DB -->> Worker : ok
+  Worker -> Email : "receipt" to the customer, with the final total
+  Email -->> Worker : accepted
+else BenchTrack down: no answer in 10 s, connection refused, or 5xx
+  Worker -->> Queue : try failed
+  Queue ->> Worker : release-job again, after a wait
+  note right : 6 tries in all. Waits 30 s, 1, 2, 4, then 8 min, so about 16 min before it gives up.\nOrder stays balance_paid, and the job stays on hold in BenchTrack.
+else BenchTrack says 4xx (no more tries), or the 6th try failed
+  Worker -> DB : needs_attention
+  DB -->> Worker : ok
+  Worker -> Email : "BenchTrack call failed" to the desk  { orderId, step, error }
+  Email -->> Worker : accepted
+  note left : The desk finishes it by hand. Nothing tries again, no receipt goes out.
+end
+deactivate Worker
+||12||
+Queue ->> Worker : sync-jobs, every 10 min
+activate Worker
+note right : Same run as sheet 1: cursor read first, saved last. BenchTrack down: waits for the next run.
+Worker -> Bench : **GET /v7/jobs/changes?cursor=…**
+Bench -->> Worker : **200  { changes: [{ job_no, stage, cast_weight_g,**\n**tracking_no, changed_at }], next_cursor }**
+opt stage is SHIPPED, and order isn't shipped yet
+  Worker -> DB : shipped, save tracking number
+  DB -->> Worker : ok
+  Worker -> Email : "shipped" to the customer, with the tracking number
+  Email -->> Worker : accepted
+end
+deactivate Worker
+@enduml

@@ -1,0 +1,67 @@
+Everything scheduled on db1, pulled 14 Nov 2026 (SN)
+
+===== crontab -l -u postgres  (box is on America/Los_Angeles) =====
+# m  h  dom mon dow  command
+30   0  *   *   *    /opt/yard/bin/lpr_partition_maint.sh      >> /var/log/yard/lpr.log 2>&1
+15   1  *   *   *    /opt/yard/bin/nightly_dump.sh             >> /var/log/yard/dump.log 2>&1
+0    6  1   *   *    /opt/yard/bin/monthly_offsite.sh          >> /var/log/yard/offsite.log 2>&1
+45   23 *   *   *    psql -X -d yard -v ON_ERROR_STOP=1 -f /opt/yard/sql/sweep_payment_intake.sql >> /var/log/yard/sweep.log 2>&1
+*/10 *  *   *   *    psql -X -d yard -f /opt/yard/sql/rebuild_lpr_match_scratch.sql >> /var/log/yard/match.log 2>&1
+20   3  *   *   0    vacuumdb -d yard --analyze-only -j 6 -q
+0    4  2   *   *    /opt/yard/bin/gps_partition_maint.sh      >> /var/log/yard/gps.log 2>&1
+
+vault1 and db2 have nothing in cron beyond the distro's own.
+
+===== /opt/yard/bin/nightly_dump.sh =====
+#!/bin/bash
+# PH 2021-09, -j raised 2024-02
+set -euo pipefail
+D=$(date +%F)
+pg_dump -d yard -Fd -j 6 -Z 6 -f /mnt/vault1_backup/dumps/yard_$D.partial
+mv /mnt/vault1_backup/dumps/yard_$D.partial /mnt/vault1_backup/dumps/yard_$D
+pg_dumpall --globals-only > /mnt/vault1_backup/dumps/globals_$D.sql
+# four weeks
+find /mnt/vault1_backup/dumps -maxdepth 1 -name 'yard_2*' -mtime +27 -exec rm -rf {} +
+
+===== /opt/yard/bin/monthly_offsite.sh =====
+#!/bin/bash
+# PH 2022-01  first of the month, keep a year (bucket lifecycle does the year)
+set -euo pipefail
+D=$(date +%F)
+tar -C /mnt/vault1_backup/dumps -cf - yard_$D globals_$D.sql \
+  | aws --profile cascadia s3 cp - s3://gys-offsite/monthly/yard_$D.tar --expected-size 260000000000
+
+===== /opt/yard/bin/lpr_partition_maint.sh =====
+#!/bin/bash
+# makes the next 3 days, drops the old ones. PH 2024-03
+set -euo pipefail
+KEEP_DAYS=21      # the lots like three weeks
+psql -X -d yard -v ON_ERROR_STOP=1 -v keep=$KEEP_DAYS <<'SQL'
+SELECT format('CREATE TABLE IF NOT EXISTS yard.lpr_read_%s PARTITION OF yard.lpr_read FOR VALUES FROM (%L) TO (%L)',
+              to_char(g,'YYYYMMDD'), g::timestamptz, (g + interval '1 day')::timestamptz)
+  FROM generate_series(current_date, current_date + 3, interval '1 day') g \gexec
+-- partition goes once its whole day is more than :keep days back
+SELECT format('DROP TABLE yard.%I', c.relname)
+  FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+ WHERE i.inhparent = 'yard.lpr_read'::regclass
+   AND to_date(right(c.relname, 8), 'YYYYMMDD') < current_date - :keep \gexec
+SQL
+
+===== /opt/yard/sql/sweep_payment_intake.sql =====
+-- post the day's window payments
+BEGIN;
+LOCK TABLE yard.payment_intake IN SHARE ROW EXCLUSIVE MODE;
+INSERT INTO yard.payment (payment_id, tenant_id, impound_id, receipt_no, method_code, amount_cents,
+                          processor_ref, paid_at, posted_at, taken_by)
+SELECT intake_id, tenant_id, impound_id, receipt_no, method_code, amount_cents,
+       processor_ref, paid_at, now(), taken_by
+  FROM yard.payment_intake;
+INSERT INTO yard.payment_line (payment_id, service_code, quantity, amount_cents)
+SELECT i.intake_id, l.service_code, l.quantity, l.amount_cents
+  FROM yard.payment_intake i,
+       jsonb_to_recordset(i.lines) AS l(service_code text, quantity numeric, amount_cents bigint);
+DELETE FROM yard.payment_intake;
+COMMIT;
+
+===== /opt/yard/sql/rebuild_lpr_match_scratch.sql =====
+-- TRUNCATE + INSERT ... SELECT from yard.lpr_read for the last 6 h against open calls. 41 s typical.

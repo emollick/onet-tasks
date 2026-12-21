@@ -1,0 +1,926 @@
+# The files that came with the request, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## DIM\_BRANCH.csv
+
+[Open the file](inputs/DIM_BRANCH.csv) · CSV table, 1 KB
+
+| branch\_key | branch\_code | branch\_name | city | state | region | open\_date | status | dw\_insert\_ts |
+|---|---|---|---|---|---|---|---|---|
+| -1 | UNK | Unknown |   |   |   |   | A | 2019-07-01 04:00:00 |
+| 1 | RKF | Rockford Sales &amp; Service | Rockford | IL | Rock River | 1974-04-01 | A | 2019-07-01 04:00:00 |
+| 2 | RKB | Rockford Body &amp; Paint | Rockford | IL | Rock River | 1998-09-14 | A | 2019-07-01 04:00:00 |
+| 3 | FRE | Freeport | Freeport | IL | Rock River | 1986-05-02 | A | 2019-07-01 04:00:00 |
+| 4 | BEL | Belvidere | Belvidere | IL | Rock River | 1993-03-01 | C | 2019-07-01 04:00:00 |
+| 5 | DEK | DeKalb | DeKalb | IL | Rock River | 1991-03-18 | A | 2019-07-01 04:00:00 |
+| 6 | ELG | Elgin | Elgin | IL | Chicago West | 1995-08-01 | A | 2019-07-01 04:00:00 |
+| 7 | JNV | Janesville | Janesville | WI | Wisconsin | 1989-11-06 | A | 2019-07-01 04:00:00 |
+| 8 | MOL | Moline | Moline | IL | Quad Cities | 1997-07-15 | A | 2019-07-01 04:00:00 |
+| 9 | PEO | Peoria | Peoria | IL | Central Illinois | 2000-02-07 | A | 2019-07-01 04:00:00 |
+| 10 | JOL | Joliet | Joliet | IL | Chicago West | 2002-06-03 | A | 2019-07-01 04:00:00 |
+| 11 | BLM | Bloomington | Bloomington | IL | Central Illinois | 2004-10-11 | A | 2019-07-01 04:00:00 |
+| 12 | MAD | Madison | Madison | WI | Wisconsin | 2006-05-20 | A | 2019-07-01 04:00:00 |
+| 13 | DBQ | Dubuque | Dubuque | IA | Quad Cities | 2007-04-23 | A | 2019-07-01 04:00:00 |
+| 14 | CDR | Cedar Rapids | Cedar Rapids | IA | Quad Cities | 2012-01-09 | A | 2019-07-01 04:00:00 |
+| 15 | MKE | Milwaukee South | Oak Creek | WI | Wisconsin | 2014-09-03 | A | 2019-07-01 04:00:00 |
+| 16 | RCH | Rochelle | Rochelle | IL | Rock River | 2025-12-08 | A | 2025-12-10 23:30:09 |
+
+## DIM\_CUSTOMER.csv
+
+[Open the file](inputs/DIM_CUSTOMER.csv) · CSV table, 120 KB
+
+| customer\_key | cust\_no | cust\_name | cust\_class | territory | terms\_code | city | state | eff\_start | eff\_end | is\_current | dw\_insert\_ts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2001 | 46686 | Amboy Leasing Inc | LEASE | T302 | N30 | Peoria | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:00 |
+| 2002 | 45076 | Lakeshore Transport Co | FLEET | T102 | N30 | Rockford | IL | 2019-07-01 | 2020-02-26 | N | 2019-07-01 23:31:01 |
+| 2003 | 41305 | Pioneer Farm Supply Co | FLEET | T302 | COD | Bloomington | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:02 |
+| 2004 | 43382 | Stillman Freight LLC | VOC | T401 | N15 | Freeport | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:02 |
+| 2005 | 40689 | Tri-County Hauling Co | NATL | T503 | COD | Milwaukee | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:04 |
+| 2006 | 43462 | Stillman Paving Inc | VOC | T503 | N30 | Madison | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:04 |
+| 2007 | 47910 | Cedar Foods Inc | VOC | T302 | COD | Peoria | IL | 2019-07-01 | 2019-11-13 | N | 2019-07-01 23:31:04 |
+| 2008 | 44873 | Kishwaukee Farm Supply LLC | FLEET | T403 | N15 | Moline | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:05 |
+| 2009 | 40930 | Sauk Hauling Inc | NATL | T502 | N30 | Milwaukee | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:06 |
+| 2010 | 43274 | Baumgartner &amp; Sons Trucking | FLEET | T501 | N30 | Oak Creek | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:06 |
+| 2011 | 45167 | Superior Logistics LLC | VOC | T401 | N30 | Dubuque | IA | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:06 |
+| 2012 | 46231 | Sycamore Farm Supply Inc | VOC | T502 | N30 | Janesville | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:06 |
+| 2013 | 43820 | Dixon Hauling LLC | VOC | T403 | N15 | Davenport | IA | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:07 |
+| 2014 | 47855 | Galena Farm Supply LLC | NATL | T201 | COD | Elgin | IL | 2019-07-01 | 2024-04-12 | N | 2019-07-01 23:31:09 |
+| 2015 | 45965 | Prairie Foods LLC | VOC | T102 | N15 | Rochelle | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:10 |
+| 2016 | 47713 | Prairie Excavating Inc | VOC | T201 | N15 | Joliet | IL | 2019-07-01 | 2023-07-16 | N | 2019-07-01 23:31:10 |
+| 2017 | 47195 | Pecatonica Logistics LLC | NATL | T201 | N30 | Joliet | IL | 2019-07-01 | 2024-04-29 | N | 2019-07-01 23:31:11 |
+| 2018 | 44560 | LINDQVIST, STEVE | OWNOP | T403 | N30 | Moline | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:13 |
+| 2019 | 45225 | Big Bend Bulk Transport Inc | FLEET | T302 | N30 | Bloomington | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:13 |
+| 2020 | 41908 | Castellano &amp; Sons Trucking | FLEET | T103 | N30 | Rockford | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:14 |
+| 2021 | 46111 | Evansville Carriers LLC | NATL | T503 | N30 | Janesville | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:14 |
+| 2022 | 47142 | Oregon Trucking LLC | FLEET | T402 | N30 | Cedar Rapids | IA | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:15 |
+| 2023 | 41992 | Crossroads Beverage Co Inc | FLEET | T101 | N30 | Rochelle | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:16 |
+| 2024 | 44742 | Tri-County Paving Co | VOC | T401 | COD | Moline | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:16 |
+| 2025 | 47937 | Ashton Beverage Co Co | FLEET | T103 | N30 | DeKalb | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:16 |
+| 2026 | 46241 | DVORAK, ROY | OWNOP | T302 | N30 | Bloomington | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:18 |
+| 2027 | 46643 | Lena Grain Co | FLEET | T302 | COD | Peoria | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:19 |
+| 2028 | 47053 | VANCE, RON | OWNOP | T402 | COD | Moline | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:19 |
+| 2029 | 41295 | ANDERSON, KEN | OWNOP | T403 | N30 | Cedar Rapids | IA | 2019-07-01 | 2020-01-14 | N | 2019-07-01 23:31:21 |
+| 2030 | 42717 | Fitzgerald Farms | OWNOP | T503 | N30 | Beloit | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:22 |
+| 2031 | 42721 | CARLSON, RICK | OWNOP | T101 | N30 | Rochelle | IL | 2019-07-01 | 2025-04-07 | N | 2019-07-01 23:31:22 |
+| 2032 | 45759 | Crossroads Hauling Inc | VOC | T104 | COD | Rockford | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:22 |
+| 2033 | 45792 | Kishwaukee Express Corp | FLEET | T503 | COD | Oak Creek | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:22 |
+| 2034 | 46818 | CASTELLANO, STEVE | OWNOP | T101 | N15 | Rockford | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:23 |
+| 2035 | 43481 | ENGSTROM, WAYNE | OWNOP | T202 | N30 | Joliet | IL | 2019-07-01 | 2025-07-24 | N | 2019-07-01 23:31:26 |
+| 2036 | 47398 | EBERT, ED | OWNOP | T501 | N15 | Milwaukee | WI | 2019-07-01 | 2020-03-18 | N | 2019-07-01 23:31:26 |
+| 2037 | 42258 | Hawkeye Foods Inc | FLEET | T103 | N30 | Machesney Park | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:27 |
+| 2038 | 41602 | Dixon Paving Co | VOC | T203 | N30 | Rockford | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:28 |
+| 2039 | 41966 | Hoffman Trucking | OWNOP | T403 | N15 | Dubuque | IA | 2019-07-01 | 2021-03-02 | N | 2019-07-01 23:31:28 |
+| 2040 | 46752 | Galena Hauling LLC | VOC | T104 | N30 | Freeport | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:28 |
+| 2041 | 41085 | Galena Grain Corp | NATL | T101 | N15 | Rockford | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:30 |
+| 2042 | 44766 | Dixon Ready Mix Corp | VOC | T301 | N30 | Peoria | IL | 2019-07-01 | 2025-12-14 | N | 2019-07-01 23:31:30 |
+| 2043 | 45022 | Heartland Transport Co | FLEET | T103 | N30 | Rochelle | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:31 |
+| 2044 | 44945 | Warren Carriers Co | FLEET | T403 | N30 | Moline | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:33 |
+| 2045 | 45810 | Prairie Cartage LLC | VOC | T102 | N15 | Loves Park | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:33 |
+| 2046 | 46698 | Harvest Logistics LLC | VOC | T402 | N15 | Cedar Rapids | IA | 2019-07-01 | 2023-04-02 | N | 2019-07-01 23:31:33 |
+| 2047 | 47139 | BAUMGARTNER, DALE | OWNOP | T301 | N15 | Moline | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:33 |
+| 2048 | 47292 | Pioneer Transport LLC | FLEET | T202 | N15 | Joliet | IL | 2019-07-01 | 2021-04-30 | N | 2019-07-01 23:31:33 |
+| 2049 | 47255 | JANKOWSKI, RON | OWNOP | T402 | N30 | Elgin | IL | 2019-07-01 | 2023-08-27 | N | 2019-07-01 23:31:34 |
+| 2050 | 41495 | Hawkeye Trucking LLC | FLEET | T502 | N15 | Beloit | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:35 |
+| 2051 | 43421 | Ivers Trucking | OWNOP | T203 | N30 | Peoria | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:35 |
+| 2052 | 44715 | Dixon Lumber LLC | NATL | T104 | N30 | Moline | IL | 2019-07-01 | 2021-03-17 | N | 2019-07-01 23:31:35 |
+| 2053 | 43699 | ENGSTROM, RON | OWNOP | T502 | COD | Madison | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:36 |
+| 2054 | 47409 | Hawkeye Paving Corp | VOC | T104 | COD | Machesney Park | IL | 2019-07-01 | 2021-03-01 | N | 2019-07-01 23:31:36 |
+| 2055 | 40142 | City of Joliet Public Works | MUNI | T203 | N45 | Joliet | IL | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:38 |
+| 2056 | 42958 | Greenfield Waste Services Inc | VOC | T501 | N30 | Oak Creek | WI | 2019-07-01 | 9999-12-31 | Y | 2019-07-01 23:31:41 |
+| 2057 | 42976 | Savanna Carriers Co | NATL | T104 | COD | DeKalb | IL | 2019-07-01 | 2020-06-12 | N | 2019-07-01 23:31:41 |
+| 2058 | 45164 | Greenfield Beverage Co Inc | NATL | T302 | COD | Peoria | IL | 2019-07-01 | 2020-12-16 | N | 2019-07-01 23:31:41 |
+| 2059 | 41421 | IVERS, RON | OWNOP | T501 | N30 | Madison | WI | 2019-07-01 | 2023-09-06 | N | 2019-07-01 23:31:42 |
+
+… (1,134 more rows in the original file)
+
+## DMS\_RO\_register\_202512.csv
+
+[Open the file](inputs/DMS_RO_register_202512.csv) · CSV table, 620 KB
+
+| RO\_NO | BR | PAY | OPEN\_DT | CLOSE\_DT | CUST\_NO | VIN8 | ODOM | LBR\_HRS | LBR\_AMT | PARTS\_AMT | SUBLET\_AMT | MISC\_AMT | DISC\_AMT | NET\_AMT | STAT |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BL70416 | BLM | W | 11/29/2025 | 12/01/2025 | 43625 | BA449216 |   | 5.2 | 794.97 | 535.80 | 0.00 | 0.00 | 0.00 | 1330.77 | C |
+| BL70417 | BLM | C | 12/01/2025 | 12/01/2025 | 43729 | LB294631 | 331019 | 1.0 | 177.14 | 265.31 | 0.00 | 11.51 | 0.00 | 453.96 | C |
+| BL70418 | BLM | C | 11/28/2025 | 12/01/2025 | 41132 | EG847051 |   | 2.0 | 363.86 | 325.16 | 0.00 | 23.65 | 0.00 | 712.67 | C |
+| BL70418 | BLM | W | 11/28/2025 | 12/01/2025 | 41132 | EG847051 |   | 4.4 | 699.06 | 2095.19 | 0.00 | 0.00 | 0.00 | 2794.25 | C |
+| BL70419 | BLM | C | 11/29/2025 | 12/01/2025 | 43948 | LL280284 | 333746 | 2.3 | 373.68 | 276.21 | 0.00 | 24.29 | 0.00 | 674.18 | C |
+| BL70420 | BLM | C | 11/24/2025 | 12/01/2025 | 40293 | M0638244 | 424192 | 2.0 | 354.84 | 16.17 | 0.00 | 23.06 | 0.00 | 394.07 | C |
+| BL70420 | BLM | W | 11/24/2025 | 12/01/2025 | 40293 | M0638244 | 424192 | 3.4 | 550.27 | 82.03 | 0.00 | 0.00 | 0.00 | 632.30 | C |
+| BL70421 | BLM | I | 12/01/2025 | 12/01/2025 | 46241 | LB430551 | 773444 | 4.6 | 589.72 | 0.00 | 0.00 | 38.33 | 0.00 | 628.05 | C |
+| BL70422 | BLM | C | 11/28/2025 | 12/01/2025 | 45225 | NC254551 | 542961 | 2.2 | 381.20 | 869.11 | 728.48 | 24.78 | 0.00 | 2003.57 | C |
+| BL70424 | BLM | C | 11/28/2025 | 12/01/2025 | 43670 | P7431641 | 434373 | 3.0 | 531.58 | 1999.80 | 0.00 | 34.55 | 0.00 | 2565.93 | C |
+| BL70426 | BLM | C | 11/29/2025 | 12/01/2025 | 43517 | SS501157 | 200588 | 3.2 | 588.09 | 1774.16 | 0.00 | 38.23 | 0.00 | 2400.48 | C |
+| BL70428 | BLM | I | 11/22/2025 | 12/01/2025 | 48195 | RV475573 | 514344 | 2.5 | 333.29 | 572.24 | 0.00 | 21.66 | 0.00 | 927.19 | C |
+| BL70430 | BLM | C | 11/29/2025 | 12/01/2025 | 41200 | M8891409 | 139741 | 2.6 | 468.14 | 245.02 | 0.00 | 30.43 | 0.00 | 743.59 | C |
+| BL70432 | BLM | W | 12/02/2025 | 12/02/2025 | 43625 | BC732839 |   | 4.3 | 718.76 | 88.85 | 0.00 | 0.00 | 0.00 | 807.61 | C |
+| BL70433 | BLM | C | 11/29/2025 | 12/02/2025 | 41132 | P5505996 | 740153 | 7.7 | 1356.77 | 91.12 | 0.00 | 65.00 | 0.00 | 1512.89 | C |
+| BL70434 | BLM | C | 12/02/2025 | 12/02/2025 | 41132 | PH993597 | 358009 | 3.3 | 581.06 | 94.31 | 0.00 | 37.77 | 0.00 | 713.14 | C |
+| BL70434 | BLM | W | 12/02/2025 | 12/02/2025 | 41132 | PH993597 | 358009 | 0.0 | 0.00 | 1331.99 | 0.00 | 0.00 | 0.00 | 1331.99 | C |
+| BL70435 | BLM | C | 12/01/2025 | 12/02/2025 | 41132 | SW147371 | 477050 | 3.6 | 614.49 | 407.75 | 0.00 | 39.94 | 102.22 | 959.96 | C |
+| BL70436 | BLM | W | 11/28/2025 | 12/02/2025 | 42681 | KP156427 | 636341 | 3.4 | 535.54 | 97.42 | 0.00 | 0.00 | 0.00 | 632.96 | C |
+| BL70437 | BLM | W | 11/29/2025 | 12/02/2025 | 40891 | KU759873 | 225877 | 1.6 | 243.92 | 213.24 | 0.00 | 0.00 | 0.00 | 457.16 | C |
+| BL70438 | BLM | I | 11/29/2025 | 12/02/2025 | 48195 | RV475573 | 516027 | 4.3 | 537.40 | 31.39 | 0.00 | 34.93 | 0.00 | 603.72 | C |
+| BL70440 | BLM | C | 11/28/2025 | 12/02/2025 | 41200 | M8144438 | 516571 | 5.9 | 999.23 | 639.18 | 0.00 | 64.95 | 0.00 | 1703.36 | C |
+| BL70441 | BLM | C | 12/02/2025 | 12/02/2025 | 41200 | H0937045 |   | 6.5 | 1197.85 | 524.68 | 0.00 | 65.00 | 0.00 | 1787.53 | C |
+| BL70442 | BLM | C | 11/28/2025 | 12/02/2025 | 45425 | RW623099 | 124932 | 1.2 | 219.82 | 48.91 | 0.00 | 14.29 | 21.50 | 261.52 | C |
+| BL70444 | BLM | C | 11/29/2025 | 12/02/2025 | 41200 | FW372792 |   | 3.0 | 542.29 | 138.44 | 0.00 | 35.25 | 0.00 | 715.98 | C |
+| BL70445 | BLM | C | 12/02/2025 | 12/02/2025 | 47366 | R9935217 | 287056 | 1.3 | 223.42 | 48.30 | 0.00 | 14.52 | 0.00 | 286.24 | C |
+| BL70446 | BLM | C | 12/03/2025 | 12/03/2025 | 44452 | PT312436 | 108596 | 5.7 | 1001.63 | 1238.81 | 0.00 | 65.00 | 0.00 | 2305.44 | C |
+| BL70448 | BLM | C | 11/27/2025 | 12/03/2025 | 46241 | SS858040 | 136632 | 14.1 | 2375.75 | 147.06 | 0.00 | 65.00 | 0.00 | 2587.81 | C |
+| BL70449 | BLM | C | 12/02/2025 | 12/03/2025 | 40476 | K9484359 | 110304 | 2.4 | 415.48 | 42.29 | 0.00 | 27.01 | 0.00 | 484.78 | C |
+| BL70449 | BLM | W | 12/02/2025 | 12/03/2025 | 40476 | K9484359 | 110304 | 1.7 | 255.16 | 14.74 | 0.00 | 0.00 | 0.00 | 269.90 | C |
+| BL70450 | BLM | C | 12/03/2025 | 12/03/2025 | 47882 | R9147027 | 331858 | 0.8 | 134.56 | 33.67 | 0.00 | 8.75 | 0.00 | 176.98 | C |
+| BL70451 | BLM | C | 12/03/2025 | 12/03/2025 | 41469 | S4765220 | 74217 | 8.4 | 1546.56 | 2889.08 | 0.00 | 65.00 | 0.00 | 4500.64 | C |
+| BL70452 | BLM | I | 12/02/2025 | 12/03/2025 | 48176 | G3872046 |   | 2.0 | 258.20 | 66.15 | 359.63 | 16.78 | 0.00 | 700.76 | C |
+| BL70453 | BLM | W | 12/03/2025 | 12/03/2025 | 47390 | EC463009 |   | 17.4 | 2811.44 | 420.35 | 0.00 | 0.00 | 0.00 | 3231.79 | C |
+| BL70455 | BLM | I | 12/01/2025 | 12/03/2025 | 48211 | RE211023 | 751232 | 1.1 | 139.15 | 117.70 | 857.29 | 9.04 | 0.00 | 1123.18 | C |
+| BL70457 | BLM | W | 11/20/2025 | 12/03/2025 | 43885 | JU949230 | 691278 | 6.1 | 956.89 | 157.09 | 0.00 | 0.00 | 0.00 | 1113.98 | C |
+| BL70458 | BLM | C | 11/29/2025 | 12/03/2025 | 41200 | K3544478 | 406412 | 2.4 | 416.53 | 538.19 | 0.00 | 27.07 | 0.00 | 981.79 | C |
+| BL70460 | BLM | W | 12/03/2025 | 12/03/2025 | 43680 | MJ588387 | 675796 | 3.1 | 495.14 | 429.91 | 0.00 | 0.00 | 0.00 | 925.05 | C |
+| BL70462 | BLM | I | 12/03/2025 | 12/03/2025 | 48195 | RV475573 | 516811 | 5.7 | 705.08 | 188.84 | 515.61 | 45.83 | 0.00 | 1455.36 | C |
+| BL70464 | BLM | W | 11/26/2025 | 12/03/2025 | 45425 | P3538214 | 632362 | 0.7 | 110.06 | 397.56 | 0.00 | 0.00 | 0.00 | 507.62 | C |
+| BL70465 | BLM | W | 12/07/2025 | 12/04/2025 | 40753 | RP972200 | 677250 | 1.4 | 232.10 | 0.00 | 0.00 | 0.00 | 0.00 | 232.10 | C |
+| BL70466 | BLM | C | 12/01/2025 | 12/04/2025 | 47882 | NL550507 | 132018 | 7.8 | 1296.49 | 275.29 | 0.00 | 65.00 | 0.00 | 1636.78 | C |
+| BL70466 | BLM | I | 12/01/2025 | 12/04/2025 | 47882 | NL550507 | 132018 | 7.5 | 925.12 | 23.04 | 0.00 | 60.13 | 0.00 | 1008.29 | C |
+| BL70466 | BLM | W | 12/01/2025 | 12/04/2025 | 47882 | NL550507 | 132018 | 0.7 | 115.70 | 611.96 | 0.00 | 0.00 | 0.00 | 727.66 | C |
+| BL70467 | BLM | W | 12/03/2025 | 12/04/2025 | 40753 | JU910532 | 208893 | 1.6 | 270.28 | 103.34 | 0.00 | 0.00 | 0.00 | 373.62 | C |
+| BL70469 | BLM | C | 12/04/2025 | 12/04/2025 | 40753 | RP856898 | 470354 | 2.6 | 459.85 | 51.77 | 0.00 | 29.89 | 0.00 | 541.51 | C |
+| BL70470 | BLM | C | 11/25/2025 | 12/04/2025 | 47220 | PU137939 | 657730 | 1.3 | 210.99 | 627.26 | 0.00 | 13.71 | 0.00 | 851.96 | C |
+| BL70471 | BLM | W | 12/04/2025 | 12/04/2025 | 43625 | P4609477 | 541744 | 8.5 | 1408.97 | 140.30 | 0.00 | 0.00 | 0.00 | 1549.27 | C |
+| BL70472 | BLM | C | 12/02/2025 | 12/04/2025 | 41132 | SR458166 | 589866 | 1.4 | 239.24 | 158.10 | 0.00 | 15.55 | 0.00 | 412.89 | C |
+| BL70474 | BLM | C | 12/04/2025 | 12/04/2025 | 43391 | JJ345477 | 166289 | 6.8 | 1225.68 | 820.90 | 0.00 | 65.00 | 0.00 | 2111.58 | C |
+| BL70474 | BLM | W | 12/04/2025 | 12/04/2025 | 43391 | JJ345477 | 166289 | 3.8 | 639.94 | 154.92 | 0.00 | 0.00 | 0.00 | 794.86 | C |
+| BL70476 | BLM | C | 12/01/2025 | 12/04/2025 | 46152 | MU419192 | 258697 | 3.4 | 619.89 | 154.67 | 0.00 | 40.29 | 0.00 | 814.85 | C |
+| BL70476 | BLM | W | 12/01/2025 | 12/04/2025 | 46152 | MU419192 | 258697 | 7.7 | 1201.44 | 384.93 | 0.00 | 0.00 | 0.00 | 1586.37 | C |
+| BL70477 | BLM | C | 12/03/2025 | 12/04/2025 | 44496 | PC754617 | 778599 | 3.0 | 504.75 | 687.64 | 0.00 | 32.81 | 0.00 | 1225.20 | C |
+| BL70479 | BLM | C | 12/01/2025 | 12/05/2025 | 47373 | JY102522 | 327825 | 2.2 | 375.23 | 714.75 | 0.00 | 24.39 | 32.70 | 1081.67 | C |
+| BL70481 | BLM | C | 12/05/2025 | 12/05/2025 | 47882 | SE699204 | 183272 | 3.2 | 571.81 | 392.91 | 0.00 | 37.17 | 0.00 | 1001.89 | C |
+| BL70483 | BLM | C | 11/29/2025 | 12/05/2025 | 47882 | PR919222 | 162238 | 6.4 | 1151.55 | 51.44 | 0.00 | 65.00 | 0.00 | 1267.99 | C |
+| BL70485 | BLM | C | 12/05/2025 | 12/05/2025 | 41469 | LE372864 | 558151 | 1.8 | 317.26 | 549.94 | 0.00 | 20.62 | 0.00 | 887.82 | C |
+| BL70485 | BLM | I | 12/05/2025 | 12/05/2025 | 41469 | LE372864 | 558151 | 0.7 | 84.87 | 63.25 | 0.00 | 5.52 | 0.00 | 153.64 | C |
+
+… (5,088 more rows and more columns in the original file)
+
+## DMS\_close\_control\_report\_202512.pdf
+
+[Open the file](inputs/DMS_close_control_report_202512.pdf) · PDF, 6 KB
+
+```
+--- page 1 of 2 ---
+FOREST CITY TRUCK & TRAILER GROUP
+PAGE 1 OF 2
+SVC-410  SERVICE SALES CLOSE CONTROL REPORT
+RUN 01/05/2026 18:42  USER KNELSON
+PERIOD 12/2025   CLOSE DATES 12/01/2025 - 12/31/2025   STATUS: FINAL CLOSE
+SECTION A - CLOSED REPAIR ORDERS BY BRANCH (VOIDS EXCLUDED)
+BR
+BRANCH
+ROS
+LINES
+LBR HRS
+LABOR
+PARTS
+SUBLET
+MISC
+DISC
+NET SALES
+BLM
+Bloomington
+246
+286
+1,050.7
+164,499.76
+123,320.89
+10,324.20
+7,129.34
+1,391.85
+303,882.34
+CDR
+Cedar Rapids
+295
+349
+1,196.2
+213,777.32
+148,890.15
+11,410.89
+9,132.63
+3,286.57
+379,924.42
+DBQ
+Dubuque
+181
+219
+733.5
+125,628.02
+92,681.89
+8,957.52
+5,393.26
+1,470.69
+231,190.00
+DEK
+DeKalb
+194
+224
+773.6
+130,811.13
+104,485.23
+9,425.83
+5,445.75
+2,098.91
+248,069.03
+ELG
+Elgin
+407
+477
+1,674.7
+275,352.88
+259,272.32
+16,110.50
+11,733.83
+3,257.68
+559,211.85
+FRE
+Freeport
+166
+199
+792.5
+129,638.49
+98,495.01
+3,086.16
+5,139.96
+1,351.88
+235,007.74
+JNV
+Janesville
+231
+276
+883.0
+148,682.95
+127,899.77
+8,444.05
+6,440.33
+1,754.84
+289,712.26
+JOL
+Joliet
+484
+582
+2,191.8
+357,230.88
+312,091.39
+25,913.79
+14,824.27
+4,161.82
+705,898.51
+MAD
+Madison
+324
+392
+1,389.6
+239,946.29
+160,080.53
+13,816.25
+10,001.00
+2,369.75
+421,474.32
+MKE
+Milwaukee South
+403
+473
+1,841.8
+310,930.05
+241,919.41
+17,564.95
+12,823.70
+3,057.75
+580,180.36
+MOL
+Moline
+303
+378
+1,440.5
+240,622.02
+198,611.61
+16,231.01
+9,658.34
+2,900.55
+462,222.43
+PEO
+Peoria
+278
+326
+1,186.9
+193,830.37
+166,603.62
+14,587.22
+8,788.44
+2,919.50
+380,890.15
+RCH
+Rochelle
+89
+102
+362.9
+60,464.12
+45,928.95
+2,420.57
+2,699.13
+573.45
+110,939.32
+RKB
+Rockford Body & Paint
+157
+192
+692.1
+82,844.19
+83,789.27
+6,582.93
+3,950.79
+978.88
+176,188.30
+RKF
+Rockford Sales & Servi
+526
+639
+2,153.6
+386,174.75
+307,564.32
+20,991.27
+16,014.57
+3,774.93
+726,969.98
+COMPANY TOTAL
+4,284
+5,114
+18,363.4
+3,060,433.22
+2,471,634.36
+185,867.14
+129,175.34
+35,349.05
+5,811,761.01
+LINES = ONE PER RO PER PAY TYPE (C CUSTOMER, W WARRANTY, I INTERNAL).  NET SALES = LABOR + PARTS + SUBLET + MISC - DISC, BEFORE SALES TAX.
+ROLLS TO PERIOD 12 SERVICE SALES.  NO FURTHER POSTING TO PERIOD 12 AFTER THIS RUN.
+
+--- page 2 of 2 ---
+FOREST CITY TRUCK & TRAILER GROUP
+PAGE 2 OF 2
+SVC-410  SERVICE SALES CLOSE CONTROL REPORT
+RUN 01/05/2026 18:42  USER KNELSON
+PERIOD 12/2025   CLOSE DATES 12/01/2025 - 12/31/2025   STATUS: FINAL CLOSE
+SECTION B - CLOSED REPAIR ORDERS BY PAY TYPE (VOIDS EXCLUDED)
+PT
+PAY TYPE
+ROS
+LINES
+LBR HRS
+LABOR
+PARTS
+SUBLET
+MISC
+DISC
+NET SALES
+C
+CUSTOMER
+3,279
+3,279
+11,725.4
+2,060,386.30
+1,615,373.54
+115,409.73
+112,157.59
+35,192.58
+3,868,134.58
+W
+WARRANTY
+1,209
+1,209
+4,396.3
+715,404.63
+588,571.05
+43,640.08
+0.00
+112.44
+1,347,503.32
+I
+INTERNAL
+626
+626
+2,241.7
+284,642.29
+267,689.77
+26,817.33
+17,017.75
+44.03
+596,123.11
+COMPANY TOTAL
+5,114
+18,363.4
+3,060,433.22
+2,471,634.36
+185,867.14
+129,175.34
+35,349.05
+5,811,761.01
+RO COUNTS BY PAY TYPE OVERLAP: A SPLIT RO COUNTS ONCE UNDER EACH PAY TYPE.
+SECTION C - VOIDED REPAIR ORDERS
+BR
+BRANCH
+ROS
+LINES
+BLM
+Bloomington
+1
+1
+CDR
+Cedar Rapids
+3
+5
+DEK
+DeKalb
+1
+1
+ELG
+Elgin
+1
+1
+JNV
+Janesville
+1
+1
+JOL
+Joliet
+2
+3
+MAD
+Madison
+3
+5
+MKE
+Milwaukee South
+3
+3
+MOL
+Moline
+3
+3
+PEO
+Peoria
+2
+2
+RKB
+Rockford Body & Paint
+2
+4
+RKF
+Rockford Sales & Servi
+3
+4
+TOTAL VOIDED
+25
+33
+*** END OF REPORT SVC-410 ***
+```
+
+## DW-QA-04\_month\_end\_verification.docx
+
+[Open the file](inputs/DW-QA-04_month_end_verification.docx) · Word document, 38 KB
+
+#### Month-End Verification: Service Sales
+
+Procedure DW-QA-04, rev 3, effective October 1, 2025. Owner: Judith Hayes, Data Warehouse Manager.
+
+##### 1. Scope
+
+Run once a month on FACT_REPAIR_ORDER and its dimensions, after DMS final close and before the Service Scorecard is refreshed. The DMS register is the source of record. The warehouse is right when it holds what the final register holds, once each, under the right branch and customer.
+
+##### 2. Checks
+
+| No. | Check                                                                                                                    | Tolerance      | Class    |
+|-----|--------------------------------------------------------------------------------------------------------------------------|----------------|----------|
+| V01 | Register ties to the DMS close control report: ROs, lines, labor hours, every amount, by branch and in total             | Exact          | Critical |
+| V02 | Fact rows and net sales tie to the register (voids excluded), by branch and in total. Branch is read through branch_key. | Exact          | Critical |
+| V03 | Business key ro_no + pay_type is unique in the fact                                                                      | 0 surplus rows | Critical |
+| V04 | Every non-void register line is in the fact                                                                              | 0 missing      | Critical |
+| V05 | No fact row is void in the register or absent from it                                                                    | 0 rows         | Critical |
+| V06 | Hours and each amount agree line by line with the register, and src_rev_no is the latest                                 | Exact          | Critical |
+| V07 | net_sales_amt equals its components                                                                                      | Within 0.01    | Critical |
+| V08 | Branch resolved and matches the register; no -1 keys                                                                     | 0 rows         | Major    |
+| V09 | DIM_CUSTOMER: one current version per account, no gaps or overlaps in effective dates                                    | 0 accounts     | Major    |
+| V10 | Fact row points to the register's bill-to account, in the version in effect on the close date                            | 0 rows         | Major    |
+| V11 | Required columns filled; types, lengths and code values as in the table spec                                             | 0 rows         | Major    |
+| V12 | Close date in the period; open date not later than close date                                                            | 0 rows         | Source   |
+| V13 | Labor rate (labor_amt / labor_hours) between \$60 and \$260 where both are above zero                                    | 0 rows         | Source   |
+
+Source checks test what the branches keyed. A failure there is passed back to the DMS administrator, since the warehouse does not change source data.
+
+##### 3. Release rule
+
+- HOLD: any Critical check fails.
+
+- RELEASE WITH EXCEPTIONS: all Critical checks pass and any Major or Source check fails.
+
+- RELEASE: everything passes.
+
+After a HOLD the fixes are made and the full set of checks is run again before release.
+
+##### 4. Verification workbook
+
+One Excel file per month, DW-QA-04_SVC_yyyymm.xlsx, kept for audit. It holds:
+
+- Results: release status, and each check with rows tested, rows failed, dollars affected, pass or fail.
+
+- Tie-out: register against fact by branch, rows and net sales, as loaded and as it will stand when the listed fixes are in.
+
+- Variance bridge: the total difference in rows and net sales broken down by cause, down to an unexplained balance.
+
+- Exceptions: one line for every row that fails, with RO number and pay type (or customer_key), check number, what the warehouse has, what it should have, cause, fix, and owner.
+
+Owners: Minh Morales, ETL, for loads, reloads and dimension repairs. Kathryn Nelson, DMS Administrator, for source corrections.
+
+## DW\_SVC\_RO\_NIGHTLY\_log.txt
+
+[Open the file](inputs/DW_SVC_RO_NIGHTLY_log.txt) · text, 18 KB
+
+```
+# DWPRD01  job history export  JOB=DW_SVC_RO_NIGHTLY  from 2025-12-01 to 2026-01-05
+# steps: 10 DIM_BRANCH  20 DIM_CUSTOMER  30 FACT_REPAIR_ORDER (src: one RO extract per branch)
+2025-12-01 23:30:04 INFO  RUN=2025120101 START
+2025-12-01 23:30:04 INFO  RUN=2025120101 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-01
+2025-12-01 23:30:12 INFO  RUN=2025120101 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-01 23:30:17 INFO  RUN=2025120101 STEP 20 DIM_CUSTOMER ins=1 chg=2 expired=2
+2025-12-01 23:30:38 INFO  RUN=2025120101 STEP 30 extracts=14/14 rows=216
+2025-12-01 23:31:11 INFO  RUN=2025120101 STEP 30 FACT_REPAIR_ORDER ins=216 upd=0 del=0 rej=0
+2025-12-01 23:31:14 INFO  RUN=2025120101 END RC=0
+2025-12-02 23:30:04 INFO  RUN=2025120201 START
+2025-12-02 23:30:05 INFO  RUN=2025120201 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-02
+2025-12-02 23:30:14 INFO  RUN=2025120201 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-02 23:30:23 INFO  RUN=2025120201 STEP 20 DIM_CUSTOMER ins=2 chg=3 expired=3
+2025-12-02 23:31:06 INFO  RUN=2025120201 STEP 30 extracts=14/14 rows=210
+2025-12-02 23:31:51 INFO  RUN=2025120201 STEP 30 FACT_REPAIR_ORDER ins=210 upd=0 del=0 rej=0
+2025-12-02 23:31:53 INFO  RUN=2025120201 END RC=0
+2025-12-03 23:30:03 INFO  RUN=2025120301 START
+2025-12-03 23:30:03 INFO  RUN=2025120301 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-03
+2025-12-03 23:30:09 INFO  RUN=2025120301 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-03 23:30:23 INFO  RUN=2025120301 STEP 20 DIM_CUSTOMER ins=2 chg=3 expired=3
+2025-12-03 23:31:08 INFO  RUN=2025120301 STEP 30 extracts=14/14 rows=223
+2025-12-03 23:31:31 INFO  RUN=2025120301 STEP 30 FACT_REPAIR_ORDER ins=222 upd=0 del=1 rej=0
+2025-12-03 23:31:37 INFO  RUN=2025120301 END RC=0
+2025-12-04 23:30:04 INFO  RUN=2025120401 START
+2025-12-04 23:30:04 INFO  RUN=2025120401 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-04
+2025-12-04 23:30:07 INFO  RUN=2025120401 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-04 23:30:24 INFO  RUN=2025120401 STEP 20 DIM_CUSTOMER ins=0 chg=4 expired=1
+2025-12-04 23:30:24 WARN  RUN=2025120401 STEP 20 DIM_CUSTOMER expire update lock timeout, 3 rows not updated
+2025-12-04 23:31:18 INFO  RUN=2025120401 STEP 30 extracts=14/14 rows=231
+2025-12-04 23:32:02 INFO  RUN=2025120401 STEP 30 FACT_REPAIR_ORDER ins=228 upd=3 del=0 rej=0
+2025-12-04 23:32:07 INFO  RUN=2025120401 END RC=4
+2025-12-05 23:30:01 INFO  RUN=2025120501 START
+2025-12-05 23:30:02 INFO  RUN=2025120501 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-05
+2025-12-05 23:30:08 INFO  RUN=2025120501 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-05 23:30:23 INFO  RUN=2025120501 STEP 20 DIM_CUSTOMER ins=2 chg=1 expired=1
+2025-12-05 23:31:16 INFO  RUN=2025120501 STEP 30 extracts=14/14 rows=214
+2025-12-05 23:31:34 INFO  RUN=2025120501 STEP 30 FACT_REPAIR_ORDER ins=213 upd=1 del=0 rej=0
+2025-12-05 23:31:36 INFO  RUN=2025120501 END RC=0
+2025-12-06 23:30:04 INFO  RUN=2025120601 START
+2025-12-06 23:30:04 INFO  RUN=2025120601 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-06
+2025-12-06 23:30:08 INFO  RUN=2025120601 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-06 23:30:19 INFO  RUN=2025120601 STEP 20 DIM_CUSTOMER ins=0 chg=1 expired=1
+2025-12-06 23:31:13 INFO  RUN=2025120601 STEP 30 extracts=14/14 rows=92
+2025-12-06 23:31:54 INFO  RUN=2025120601 STEP 30 FACT_REPAIR_ORDER ins=88 upd=4 del=0 rej=0
+2025-12-06 23:31:59 INFO  RUN=2025120601 END RC=0
+2025-12-08 23:30:01 INFO  RUN=2025120801 START
+2025-12-08 23:30:02 INFO  RUN=2025120801 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-08
+2025-12-08 23:30:08 INFO  RUN=2025120801 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-08 23:30:15 INFO  RUN=2025120801 STEP 20 DIM_CUSTOMER ins=1 chg=1 expired=1
+2025-12-08 23:30:53 INFO  RUN=2025120801 STEP 30 extracts=15/15 rows=220
+2025-12-08 23:31:09 WARN  RUN=2025120801 STEP 30 branch code RCH not in DIM_BRANCH, 5 rows defaulted to key -1
+2025-12-08 23:31:09 INFO  RUN=2025120801 STEP 30 FACT_REPAIR_ORDER ins=216 upd=4 del=0 rej=0
+2025-12-08 23:31:14 INFO  RUN=2025120801 END RC=4
+2025-12-09 23:30:03 INFO  RUN=2025120901 START
+2025-12-09 23:30:03 INFO  RUN=2025120901 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-09
+2025-12-09 23:30:09 INFO  RUN=2025120901 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-09 23:30:20 INFO  RUN=2025120901 STEP 20 DIM_CUSTOMER ins=1 chg=1 expired=1
+2025-12-09 23:30:46 INFO  RUN=2025120901 STEP 30 extracts=15/15 rows=232
+2025-12-09 23:31:10 WARN  RUN=2025120901 STEP 30 branch code RCH not in DIM_BRANCH, 5 rows defaulted to key -1
+2025-12-09 23:31:10 INFO  RUN=2025120901 STEP 30 FACT_REPAIR_ORDER ins=227 upd=3 del=2 rej=0
+2025-12-09 23:31:16 INFO  RUN=2025120901 END RC=4
+2025-12-10 23:30:01 INFO  RUN=2025121001 START
+2025-12-10 23:30:01 INFO  RUN=2025121001 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-10
+2025-12-10 23:30:06 INFO  RUN=2025121001 STEP 10 DIM_BRANCH ins=1 upd=0
+2025-12-10 23:30:12 INFO  RUN=2025121001 STEP 20 DIM_CUSTOMER ins=0 chg=1 expired=1
+2025-12-10 23:30:52 INFO  RUN=2025121001 STEP 30 extracts=15/15 rows=234
+2025-12-10 23:31:19 INFO  RUN=2025121001 STEP 30 FACT_REPAIR_ORDER ins=234 upd=0 del=0 rej=0
+2025-12-10 23:31:25 INFO  RUN=2025121001 END RC=0
+2025-12-11 23:30:02 INFO  RUN=2025121101 START
+2025-12-11 23:30:02 INFO  RUN=2025121101 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-11
+2025-12-11 23:30:11 INFO  RUN=2025121101 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-11 23:30:21 INFO  RUN=2025121101 STEP 20 DIM_CUSTOMER ins=1 chg=3 expired=3
+2025-12-11 23:30:44 INFO  RUN=2025121101 STEP 30 extracts=15/15 rows=226
+2025-12-11 23:31:26 INFO  RUN=2025121101 STEP 30 commit 100 rows
+2025-12-11 23:31:36 ERROR RUN=2025121101 STEP 30 SQLCODE=-911 deadlock, transaction rolled back to last commit
+2025-12-11 23:31:36 ERROR RUN=2025121101 ABEND RC=12
+2025-12-11 23:56:53 INFO  RUN=2025121102 START (operator restart, from step 30)
+2025-12-11 23:57:44 INFO  RUN=2025121102 STEP 30 extracts=15/15 rows=226
+2025-12-11 23:58:31 INFO  RUN=2025121102 STEP 30 FACT_REPAIR_ORDER ins=224 upd=1 del=1 rej=0
+2025-12-11 23:58:34 INFO  RUN=2025121102 END RC=0
+2025-12-12 23:30:01 INFO  RUN=2025121201 START
+2025-12-12 23:30:02 INFO  RUN=2025121201 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-12
+2025-12-12 23:30:05 INFO  RUN=2025121201 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-12 23:30:16 INFO  RUN=2025121201 STEP 20 DIM_CUSTOMER ins=1 chg=1 expired=1
+2025-12-12 23:31:00 INFO  RUN=2025121201 STEP 30 extracts=15/15 rows=225
+2025-12-12 23:31:50 INFO  RUN=2025121201 STEP 30 FACT_REPAIR_ORDER ins=224 upd=1 del=0 rej=0
+2025-12-12 23:31:52 INFO  RUN=2025121201 END RC=0
+2025-12-13 23:30:04 INFO  RUN=2025121301 START
+2025-12-13 23:30:05 INFO  RUN=2025121301 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-13
+2025-12-13 23:30:12 INFO  RUN=2025121301 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-13 23:30:17 INFO  RUN=2025121301 STEP 20 DIM_CUSTOMER ins=0 chg=0 expired=0
+2025-12-13 23:31:06 INFO  RUN=2025121301 STEP 30 extracts=15/15 rows=99
+2025-12-13 23:31:56 INFO  RUN=2025121301 STEP 30 FACT_REPAIR_ORDER ins=97 upd=2 del=0 rej=0
+2025-12-13 23:32:01 INFO  RUN=2025121301 END RC=0
+2025-12-15 23:30:03 INFO  RUN=2025121501 START
+2025-12-15 23:30:03 INFO  RUN=2025121501 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-15
+2025-12-15 23:30:06 INFO  RUN=2025121501 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-15 23:30:19 WARN  RUN=2025121501 STEP 20 DIM_CUSTOMER skipped - DMS CUSTMAST locked by territory realignment batch
+2025-12-15 23:31:06 INFO  RUN=2025121501 STEP 30 extracts=15/15 rows=238
+2025-12-15 23:31:36 INFO  RUN=2025121501 STEP 30 FACT_REPAIR_ORDER ins=236 upd=1 del=1 rej=0
+2025-12-15 23:31:38 INFO  RUN=2025121501 END RC=4
+2025-12-16 23:30:04 INFO  RUN=2025121601 START
+2025-12-16 23:30:05 INFO  RUN=2025121601 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-16
+2025-12-16 23:30:14 INFO  RUN=2025121601 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-16 23:30:21 WARN  RUN=2025121601 STEP 20 DIM_CUSTOMER skipped - DMS CUSTMAST locked by territory realignment batch
+2025-12-16 23:31:13 INFO  RUN=2025121601 STEP 30 extracts=15/15 rows=245
+2025-12-16 23:31:58 INFO  RUN=2025121601 STEP 30 FACT_REPAIR_ORDER ins=238 upd=6 del=1 rej=0
+2025-12-16 23:32:02 INFO  RUN=2025121601 END RC=4
+2025-12-17 23:30:02 INFO  RUN=2025121701 START
+2025-12-17 23:30:02 INFO  RUN=2025121701 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-17
+2025-12-17 23:30:05 INFO  RUN=2025121701 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-17 23:30:21 INFO  RUN=2025121701 STEP 20 DIM_CUSTOMER ins=0 chg=25 expired=25
+2025-12-17 23:31:03 INFO  RUN=2025121701 STEP 30 extracts=15/15 rows=242
+2025-12-17 23:31:27 INFO  RUN=2025121701 STEP 30 FACT_REPAIR_ORDER ins=238 upd=4 del=0 rej=0
+2025-12-17 23:31:31 INFO  RUN=2025121701 END RC=0
+2025-12-18 23:30:01 INFO  RUN=2025121801 START
+2025-12-18 23:30:01 INFO  RUN=2025121801 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-18
+2025-12-18 23:30:08 INFO  RUN=2025121801 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-18 23:30:13 INFO  RUN=2025121801 STEP 20 DIM_CUSTOMER ins=1 chg=1 expired=1
+2025-12-18 23:30:57 INFO  RUN=2025121801 STEP 30 extracts=15/15 rows=237
+2025-12-18 23:31:20 INFO  RUN=2025121801 STEP 30 FACT_REPAIR_ORDER ins=236 upd=1 del=0 rej=0
+2025-12-18 23:31:22 INFO  RUN=2025121801 END RC=0
+2025-12-19 23:30:01 INFO  RUN=2025121901 START
+2025-12-19 23:30:02 INFO  RUN=2025121901 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-19
+2025-12-19 23:30:08 INFO  RUN=2025121901 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-19 23:30:28 INFO  RUN=2025121901 STEP 20 DIM_CUSTOMER ins=1 chg=0 expired=0
+2025-12-19 23:31:18 WARN  RUN=2025121901 STEP 30 extract not found: /dms/out/20251219/JOL_RO.csv - branch skipped
+2025-12-19 23:31:18 INFO  RUN=2025121901 STEP 30 extracts=14/15 rows=191
+2025-12-19 23:31:39 INFO  RUN=2025121901 STEP 30 FACT_REPAIR_ORDER ins=186 upd=1 del=2 rej=0
+2025-12-19 23:31:42 INFO  RUN=2025121901 END RC=4
+2025-12-20 23:30:01 INFO  RUN=2025122001 START
+2025-12-20 23:30:02 INFO  RUN=2025122001 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-20
+2025-12-20 23:30:11 INFO  RUN=2025122001 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-20 23:30:27 INFO  RUN=2025122001 STEP 20 DIM_CUSTOMER ins=2 chg=0 expired=0
+2025-12-20 23:31:10 INFO  RUN=2025122001 STEP 30 extracts=15/15 rows=106
+2025-12-20 23:31:44 INFO  RUN=2025122001 STEP 30 FACT_REPAIR_ORDER ins=97 upd=5 del=4 rej=0
+2025-12-20 23:31:47 INFO  RUN=2025122001 END RC=0
+2025-12-22 23:30:04 INFO  RUN=2025122201 START
+2025-12-22 23:30:04 INFO  RUN=2025122201 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-22
+2025-12-22 23:30:13 INFO  RUN=2025122201 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-22 23:30:19 WARN  RUN=2025122201 STEP 20 DIM_CUSTOMER CUSTMAST extract dated 2025-12-20 (stale), ins=0 chg=0
+2025-12-22 23:31:11 INFO  RUN=2025122201 STEP 30 extracts=15/15 rows=248
+2025-12-22 23:31:51 WARN  RUN=2025122201 STEP 30 reject RO=DK77294 PAY=C CUST=48386 - CUSTOMER_KEY lookup failed, to ERR_REPAIR_ORDER
+2025-12-22 23:31:51 WARN  RUN=2025122201 STEP 30 reject RO=JL119311 PAY=C CUST=48378 - CUSTOMER_KEY lookup failed, to ERR_REPAIR_ORDER
+2025-12-22 23:31:51 WARN  RUN=2025122201 STEP 30 reject RO=JL119311 PAY=W CUST=48378 - CUSTOMER_KEY lookup failed, to ERR_REPAIR_ORDER
+2025-12-22 23:31:51 WARN  RUN=2025122201 STEP 30 reject RO=JL119312 PAY=C CUST=48378 - CUSTOMER_KEY lookup failed, to ERR_REPAIR_ORDER
+2025-12-22 23:31:51 WARN  RUN=2025122201 STEP 30 reject RO=RC10075 PAY=C CUST=48372 - CUSTOMER_KEY lookup failed, to ERR_REPAIR_ORDER
+2025-12-22 23:31:51 WARN  RUN=2025122201 STEP 30 reject RO=RC10076 PAY=C CUST=48372 - CUSTOMER_KEY lookup failed, to ERR_REPAIR_ORDER
+2025-12-22 23:31:51 WARN  RUN=2025122201 STEP 30 reject RO=RK148709 PAY=C CUST=48372 - CUSTOMER_KEY lookup failed, to ERR_REPAIR_ORDER
+2025-12-22 23:31:51 INFO  RUN=2025122201 STEP 30 FACT_REPAIR_ORDER ins=233 upd=5 del=2 rej=7
+2025-12-22 23:31:51 INFO  RUN=2025122201 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2025-12-22 23:31:54 INFO  RUN=2025122201 END RC=4
+2025-12-23 23:30:02 INFO  RUN=2025122301 START
+2025-12-23 23:30:03 INFO  RUN=2025122301 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-23
+2025-12-23 23:30:06 INFO  RUN=2025122301 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-23 23:30:19 INFO  RUN=2025122301 STEP 20 DIM_CUSTOMER ins=3 chg=0 expired=0
+2025-12-23 23:30:39 INFO  RUN=2025122301 STEP 30 extracts=15/15 rows=231
+2025-12-23 23:31:07 INFO  RUN=2025122301 STEP 30 FACT_REPAIR_ORDER ins=229 upd=2 del=0 rej=0
+2025-12-23 23:31:07 INFO  RUN=2025122301 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2025-12-23 23:31:11 INFO  RUN=2025122301 END RC=0
+2025-12-24 23:30:03 INFO  RUN=2025122401 START
+2025-12-24 23:30:04 INFO  RUN=2025122401 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-24
+2025-12-24 23:30:13 INFO  RUN=2025122401 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-24 23:30:19 INFO  RUN=2025122401 STEP 20 DIM_CUSTOMER ins=0 chg=2 expired=2
+2025-12-24 23:31:00 INFO  RUN=2025122401 STEP 30 extracts=15/15 rows=111
+2025-12-24 23:31:26 INFO  RUN=2025122401 STEP 30 FACT_REPAIR_ORDER ins=107 upd=3 del=1 rej=0
+2025-12-24 23:31:26 INFO  RUN=2025122401 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2025-12-24 23:31:29 INFO  RUN=2025122401 END RC=0
+2025-12-26 23:30:03 INFO  RUN=2025122601 START
+2025-12-26 23:30:04 INFO  RUN=2025122601 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-26
+2025-12-26 23:30:12 INFO  RUN=2025122601 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-26 23:30:18 INFO  RUN=2025122601 STEP 20 DIM_CUSTOMER ins=0 chg=1 expired=1
+2025-12-26 23:31:00 INFO  RUN=2025122601 STEP 30 extracts=15/15 rows=180
+2025-12-26 23:31:33 INFO  RUN=2025122601 STEP 30 FACT_REPAIR_ORDER ins=175 upd=3 del=1 rej=0
+2025-12-26 23:31:33 INFO  RUN=2025122601 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2025-12-26 23:31:38 INFO  RUN=2025122601 END RC=0
+2025-12-27 23:30:02 INFO  RUN=2025122701 START
+2025-12-27 23:30:03 INFO  RUN=2025122701 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-27
+2025-12-27 23:30:09 INFO  RUN=2025122701 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-27 23:30:14 INFO  RUN=2025122701 STEP 20 DIM_CUSTOMER ins=0 chg=1 expired=1
+2025-12-27 23:30:56 INFO  RUN=2025122701 STEP 30 extracts=15/15 rows=101
+2025-12-27 23:31:28 INFO  RUN=2025122701 STEP 30 FACT_REPAIR_ORDER ins=99 upd=1 del=0 rej=0
+2025-12-27 23:31:28 INFO  RUN=2025122701 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2025-12-27 23:31:33 INFO  RUN=2025122701 END RC=0
+2025-12-29 23:30:03 INFO  RUN=2025122901 START
+2025-12-29 23:30:03 INFO  RUN=2025122901 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-29
+2025-12-29 23:30:09 INFO  RUN=2025122901 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-29 23:30:14 INFO  RUN=2025122901 STEP 20 DIM_CUSTOMER ins=2 chg=3 expired=3
+2025-12-29 23:30:58 INFO  RUN=2025122901 STEP 30 extracts=15/15 rows=229
+2025-12-29 23:31:23 INFO  RUN=2025122901 STEP 30 FACT_REPAIR_ORDER ins=225 upd=3 del=1 rej=0
+2025-12-29 23:31:23 INFO  RUN=2025122901 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2025-12-29 23:31:27 INFO  RUN=2025122901 END RC=0
+2025-12-30 23:30:03 INFO  RUN=2025123001 START
+2025-12-30 23:30:03 INFO  RUN=2025123001 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-30
+2025-12-30 23:30:11 INFO  RUN=2025123001 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-30 23:30:28 INFO  RUN=2025123001 STEP 20 DIM_CUSTOMER ins=1 chg=3 expired=3
+2025-12-30 23:31:13 INFO  RUN=2025123001 STEP 30 extracts=15/15 rows=239
+2025-12-30 23:31:52 INFO  RUN=2025123001 STEP 30 FACT_REPAIR_ORDER ins=236 upd=3 del=0 rej=0
+2025-12-30 23:31:52 INFO  RUN=2025123001 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2025-12-30 23:31:58 INFO  RUN=2025123001 END RC=0
+2025-12-31 23:30:03 INFO  RUN=2025123101 START
+2025-12-31 23:30:03 INFO  RUN=2025123101 PARM CLOSE_FROM=2025-12-01 CLOSE_TO=2025-12-31
+2025-12-31 23:30:11 INFO  RUN=2025123101 STEP 10 DIM_BRANCH ins=0 upd=0
+2025-12-31 23:30:17 INFO  RUN=2025123101 STEP 20 DIM_CUSTOMER ins=0 chg=0 expired=0
+2025-12-31 23:31:15 INFO  RUN=2025123101 STEP 30 extracts=15/15 rows=174
+2025-12-31 23:31:35 INFO  RUN=2025123101 STEP 30 FACT_REPAIR_ORDER ins=173 upd=1 del=0 rej=0
+2025-12-31 23:31:35 INFO  RUN=2025123101 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2025-12-31 23:31:39 INFO  RUN=2025123101 END RC=0
+2026-01-02 23:30:04 INFO  RUN=2026010201 START
+2026-01-02 23:30:04 INFO  RUN=2026010201 PARM CLOSE_FROM=2026-01-01 CLOSE_TO=2026-01-02
+2026-01-02 23:30:09 INFO  RUN=2026010201 STEP 10 DIM_BRANCH ins=0 upd=0
+2026-01-02 23:30:28 INFO  RUN=2026010201 STEP 20 DIM_CUSTOMER ins=0 chg=0 expired=0
+2026-01-02 23:31:03 INFO  RUN=2026010201 STEP 30 extracts=15/15 rows=179
+2026-01-02 23:31:21 INFO  RUN=2026010201 STEP 30 rows outside close window ignored=16
+2026-01-02 23:31:35 INFO  RUN=2026010201 STEP 30 FACT_REPAIR_ORDER ins=163 upd=0 del=0 rej=0
+2026-01-02 23:31:35 INFO  RUN=2026010201 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2026-01-02 23:31:40 INFO  RUN=2026010201 END RC=0
+2026-01-03 23:30:02 INFO  RUN=2026010301 START
+2026-01-03 23:30:03 INFO  RUN=2026010301 PARM CLOSE_FROM=2026-01-01 CLOSE_TO=2026-01-03
+2026-01-03 23:30:11 INFO  RUN=2026010301 STEP 10 DIM_BRANCH ins=0 upd=0
+2026-01-03 23:30:27 INFO  RUN=2026010301 STEP 20 DIM_CUSTOMER ins=2 chg=0 expired=0
+2026-01-03 23:31:05 INFO  RUN=2026010301 STEP 30 extracts=15/15 rows=85
+2026-01-03 23:31:34 INFO  RUN=2026010301 STEP 30 rows outside close window ignored=4
+2026-01-03 23:31:39 INFO  RUN=2026010301 STEP 30 FACT_REPAIR_ORDER ins=81 upd=0 del=0 rej=0
+2026-01-03 23:31:39 INFO  RUN=2026010301 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2026-01-03 23:31:44 INFO  RUN=2026010301 END RC=0
+2026-01-05 23:30:01 INFO  RUN=2026010501 START
+2026-01-05 23:30:02 INFO  RUN=2026010501 PARM CLOSE_FROM=2026-01-01 CLOSE_TO=2026-01-05
+2026-01-05 23:30:06 INFO  RUN=2026010501 STEP 10 DIM_BRANCH ins=0 upd=0
+2026-01-05 23:30:21 INFO  RUN=2026010501 STEP 20 DIM_CUSTOMER ins=1 chg=0 expired=0
+2026-01-05 23:31:07 INFO  RUN=2026010501 STEP 30 extracts=15/15 rows=229
+2026-01-05 23:31:19 INFO  RUN=2026010501 STEP 30 rows outside close window ignored=25
+2026-01-05 23:31:30 INFO  RUN=2026010501 STEP 30 FACT_REPAIR_ORDER ins=204 upd=0 del=0 rej=0
+2026-01-05 23:31:30 INFO  RUN=2026010501 STEP 30 ERR_REPAIR_ORDER pending=7 (auto-reprocess off)
+2026-01-05 23:31:32 INFO  RUN=2026010501 END RC=0
+```
+
+## DW\_SVC\_table\_spec.xlsx
+
+[Open the file](inputs/DW_SVC_table_spec.xlsx) · Excel workbook, 10 KB
+
+**Sheet: FACT\_REPAIR\_ORDER**
+
+| DW\_SVC.FACT\_REPAIR\_ORDER |   |   |   |   |
+|---|---|---|---|---|
+| Grain: one row per closed repair order per pay type.   Business key: ro\_no + pay\_type.   Spec v2.6, 2025-12-09 |   |   |   |   |
+| Column | Type | Null? | DMS source | Rule / allowed values |
+| ro\_fact\_key | BIGINT identity | N | - | Surrogate, assigned at insert. No meaning outside the warehouse. |
+| ro\_no | CHAR(8) | N | RO\_NO | 2-letter branch prefix + number. Stored without trailing blanks. |
+| pay\_type | CHAR(1) | N | PAY | C customer, W warranty, I internal |
+| branch\_key | SMALLINT | N | BR | Lookup on DIM\_BRANCH.branch\_code. Not found = -1 (Unknown). |
+| customer\_key | INTEGER | N | CUST\_NO | Lookup on DIM\_CUSTOMER: the version of the bill-to account in effect on the RO close date. |
+| open\_date\_key | INTEGER | N | OPEN\_DT | yyyymmdd. Source date is keyed by the service writer. |
+| close\_date\_key | INTEGER | N | CLOSE\_DT | yyyymmdd. Stamped by DMS. Sets the reporting period. |
+| vin8 | CHAR(8) | Y | VIN8 | Last 8 of VIN. Blank on bench and component work. |
+| odometer | INTEGER | Y | ODOM | Miles. Blank for trailers and component work. |
+| labor\_hours | DECIMAL(7,1) | N | LBR\_HRS | Hours billed |
+| labor\_amt | DECIMAL(11,2) | N | LBR\_AMT | Zero allowed (parts-only and goodwill ROs) |
+| parts\_amt | DECIMAL(11,2) | N | PARTS\_AMT | Negative allowed on pay type W only (OEM debit memos) |
+| sublet\_amt | DECIMAL(11,2) | N | SUBLET\_AMT |   |
+| misc\_amt | DECIMAL(11,2) | N | MISC\_AMT | Shop supplies and environmental |
+| discount\_amt | DECIMAL(11,2) | N | DISC\_AMT | Stored positive, subtracted in net |
+| net\_sales\_amt | DECIMAL(11,2) | N | NET\_AMT | labor + parts + sublet + misc - discount. Before sales tax. |
+| src\_rev\_no | SMALLINT | N | REV | DMS revision. 0 = as first closed; goes up by one with each correction or void. |
+| src\_update\_ts | TIMESTAMP | N | UPD\_TS | DMS last-change time for the revision loaded |
+| load\_batch\_id | INTEGER | N | - | RUN number of the nightly job that inserted the row. Not changed by later updates. |
+| Load rules |   |   |   |   |
+| 1. Nightly delta, Mon-Sat 23:30: every RO line whose UPD\_TS falls since the last good run, one extract file per branch. |   |   |   |   |
+| 2. New key: insert. Existing key with a higher REV: overlay all source columns from the latest revision and redo the dimension lookups. |   |   |   |   |
+| 3. STAT = V: the row is deleted from the fact. Voided ROs are not carried. DMS zeroes the amounts on a void and keeps the number. |   |   |   |   |
+| 4. Customer number not found: reject to ERR\_REPAIR\_ORDER with the source line. Branch not found: load with branch\_key -1. |   |   |   |   |
+| 5. There is no unique index on ro\_no + pay\_type; uniqueness is covered by the month-end check. |   |   |   |   |
+| 6. A row can be re-sent from the DMS register for any closed period with job DW\_SVC\_RO\_RELOAD, given a list of RO\_NO + PAY. It deletes every row held for that key, redoes the dimension lookups and inserts the register line (no insert if STAT = V). |   |   |   |   |
+
+**Sheet: DIM\_CUSTOMER**
+
+| DW\_SVC.DIM\_CUSTOMER |   |   |   |   |
+|---|---|---|---|---|
+| Type 2 history. One row per version of a DMS bill-to account. Key: customer\_key. Natural key: cust\_no + eff\_start. |   |   |   |   |
+| Column | Type | Null? | DMS source | Rule / allowed values |
+| customer\_key | INTEGER | N | - | Surrogate, one per version |
+| cust\_no | CHAR(5) | N | CUSTMAST.CUST\_NO | DMS bill-to account |
+| cust\_name | VARCHAR(40) | N | CUSTMAST.NAME | Owner-operators are LAST, FIRST |
+| cust\_class | CHAR(5) | N | CUSTMAST.CLASS | FLEET, NATL national account, VOC vocational, MUNI municipal, LEASE, OWNOP owner-operator, INTL internal |
+| territory | CHAR(4) | N | CUSTMAST.TERR | Outside sales territory. T1xx Rock River, T2xx Chicago West, T3xx Central Illinois, T4xx Quad Cities, T5xx Wisconsin |
+| terms\_code | CHAR(3) | N | CUSTMAST.TERMS | N15, N30, N45, COD |
+| city / state | VARCHAR(30) / CHAR(2) | N | CUSTMAST |   |
+| eff\_start | DATE | N | CUSTMAST.CHG\_DT | First day the version applies |
+| eff\_end | DATE | N | - | Last day the version applies, inclusive. Open version = 9999-12-31. |
+| is\_current | CHAR(1) | N | - | Y on the open version only, otherwise N |
+| dw\_insert\_ts | TIMESTAMP | N | - | When the version was written to the warehouse |
+| Load rules |   |   |   |   |
+| 1. A change in class, territory, terms, city or state starts a new version. The prior version is closed the day before the new eff\_start and set to N. |   |   |   |   |
+| 2. An account always has exactly one current version, and its versions run end to end with no gap or overlap. |   |   |   |   |
+| 3. The customer step runs ahead of the fact step so that new accounts and new versions are there for the lookup. |   |   |   |   |
+
+**Sheet: DIM\_BRANCH**
+
+| DW\_SVC.DIM\_BRANCH |   |   |   |   |
+|---|---|---|---|---|
+| One row per branch, maintained by hand from the Operations branch list. Key: branch\_key. Natural key: branch\_code. |   |   |   |   |
+| Column | Type | Null? | DMS source | Rule / allowed values |
+| branch\_key | SMALLINT | N | - | -1 is the Unknown member |
+| branch\_code | CHAR(3) | N | BR | DMS branch code |
+| branch\_name | VARCHAR(30) | N | - |   |
+| city / state | VARCHAR(30) / CHAR(2) | Y | - | Blank on the Unknown member |
+| region | VARCHAR(20) | Y | - | Operations region. Blank on the Unknown member |
+| open\_date | DATE | Y | - | First day of service business. Blank on the Unknown member |
+| status | CHAR(1) | N | - | A active, C closed |
+| dw\_insert\_ts | TIMESTAMP | N | - |   |
+| Load rules |   |   |   |   |
+| 1. Closed branches stay in the table for history. |   |   |   |   |
+
+## FACT\_REPAIR\_ORDER\_202512.csv
+
+[Open the file](inputs/FACT_REPAIR_ORDER_202512.csv) · CSV table, 679 KB
+
+| ro\_fact\_key | ro\_no | pay\_type | branch\_key | customer\_key | open\_date\_key | close\_date\_key | vin8 | odometer | labor\_hours | labor\_amt | parts\_amt | sublet\_amt | misc\_amt | discount\_amt | net\_sales\_amt |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2281431 | BL70416 | W | 11 | 2502 | 20251129 | 20251201 | BA449216 |   | 5.2 | 794.97 | 535.80 | 0.00 | 0.00 | 0.00 | 1330.77 |
+| 2281432 | BL70417 | C | 11 | 2917 | 20251201 | 20251201 | LB294631 | 331019 | 1.0 | 177.14 | 265.31 | 0.00 | 11.51 | 0.00 | 453.96 |
+| 2281433 | BL70418 | C | 11 | 2322 | 20251128 | 20251201 | EG847051 |   | 2.0 | 363.86 | 325.16 | 0.00 | 23.65 | 0.00 | 712.67 |
+| 2281434 | BL70418 | W | 11 | 2322 | 20251128 | 20251201 | EG847051 |   | 4.4 | 699.06 | 2095.19 | 0.00 | 0.00 | 0.00 | 2794.25 |
+| 2281435 | BL70419 | C | 11 | 2740 | 20251129 | 20251201 | LL280284 | 333746 | 2.3 | 373.68 | 276.21 | 0.00 | 24.29 | 0.00 | 674.18 |
+| 2281436 | BL70420 | C | 11 | 2406 | 20251124 | 20251201 | M0638244 | 424192 | 2.0 | 354.84 | 16.17 | 0.00 | 23.06 | 0.00 | 394.07 |
+| 2281437 | BL70420 | W | 11 | 2406 | 20251124 | 20251201 | M0638244 | 424192 | 3.4 | 550.27 | 82.03 | 0.00 | 0.00 | 0.00 | 632.30 |
+| 2281438 | BL70421 | I | 11 | 2026 | 20251201 | 20251201 | LB430551 | 773444 | 4.6 | 589.72 | 0.00 | 0.00 | 38.33 | 0.00 | 628.05 |
+| 2281439 | BL70422 | C | 11 | 2019 | 20251128 | 20251201 | NC254551 | 542961 | 2.2 | 381.20 | 869.11 | 728.48 | 24.78 | 0.00 | 2003.57 |
+| 2281440 | BL70424 | C | 11 | 2840 | 20251128 | 20251201 | P7431641 | 434373 | 3.0 | 531.58 | 1999.80 | 0.00 | 34.55 | 0.00 | 2565.93 |
+| 2281441 | BL70426 | C | 11 | 2593 | 20251129 | 20251201 | SS501157 | 200588 | 3.2 | 588.09 | 1774.16 | 0.00 | 38.23 | 0.00 | 2400.48 |
+| 2281442 | BL70428 | I | 11 | 2497 | 20251122 | 20251201 | RV475573 | 514344 | 2.5 | 333.29 | 572.24 | 0.00 | 21.66 | 0.00 | 927.19 |
+| 2281443 | BL70430 | C | 11 | 2064 | 20251129 | 20251201 | M8891409 | 139741 | 2.6 | 468.14 | 245.02 | 0.00 | 30.43 | 0.00 | 743.59 |
+| 2281444 | CR54722 | C | 14 | 2570 | 20251129 | 20251201 | RV762308 | 191713 | 0.0 | 0.00 | 209.35 | 0.00 | 0.00 | 0.00 | 209.35 |
+| 2281445 | CR54723 | I | 14 | 2207 | 20251128 | 20251201 | G3872046 |   | 2.9 | 416.44 | 43.48 | 0.00 | 27.07 | 0.00 | 486.99 |
+| 2281446 | CR54724 | C | 14 | 2168 | 20251129 | 20251201 | R3720895 | 427375 | 1.1 | 206.46 | 218.19 | 0.00 | 13.42 | 0.00 | 438.07 |
+| 2281447 | CR54725 | W | 14 | 3108 | 20251124 | 20251201 | LU778212 | 476141 | 1.0 | 165.57 | 0.00 | 0.00 | 0.00 | 0.00 | 165.57 |
+| 2281448 | CR54726 | C | 14 | 3085 | 20251129 | 20251201 | MP342181 | 545675 | 1.4 | 252.99 | 188.98 | 0.00 | 16.44 | 22.10 | 436.31 |
+| 2281449 | CR54727 | C | 14 | 2620 | 20251127 | 20251201 | J3525766 | 635987 | 2.9 | 527.38 | 108.53 | 0.00 | 34.28 | 0.00 | 670.19 |
+| 2281450 | CR54728 | C | 14 | 2684 | 20251201 | 20251201 | SH288653 | 308519 | 1.8 | 336.89 | 199.44 | 0.00 | 21.90 | 0.00 | 558.23 |
+| 2281451 | CR54729 | C | 14 | 2877 | 20251201 | 20251201 | MX704991 | 226476 | 2.4 | 448.11 | 104.02 | 0.00 | 29.13 | 0.00 | 581.26 |
+| 2281452 | CR54730 | C | 14 | 2491 | 20251127 | 20251201 | MV945374 | 668351 | 1.8 | 325.67 | 1725.87 | 0.00 | 21.17 | 0.00 | 2072.71 |
+| 2281453 | CR54731 | I | 14 | 2241 | 20251129 | 20251201 | LZ413048 | 561297 | 6.2 | 848.74 | 243.22 | 0.00 | 55.17 | 0.00 | 1147.13 |
+| 2281454 | CR54732 | C | 14 | 2289 | 20251129 | 20251201 | P1476240 | 97077 | 1.4 | 266.53 | 246.25 | 0.00 | 17.32 | 0.00 | 530.10 |
+| 2281455 | CR54733 | C | 14 | 2876 | 20251201 | 20251201 | RY401855 | 116144 | 3.0 | 577.18 | 461.59 | 0.00 | 37.52 | 0.00 | 1076.29 |
+| 2281456 | DQ48892 | C | 13 | 2925 | 20251201 | 20251201 | SK496263 | 620887 | 0.5 | 92.86 | 107.43 | 0.00 | 6.04 | 0.00 | 206.33 |
+| 2281457 | DQ48893 | W | 13 | 2576 | 20251129 | 20251201 | M9894735 | 521224 | 2.1 | 329.07 | 173.57 | 0.00 | 0.00 | 0.00 | 502.64 |
+| 2281458 | DQ48894 | I | 13 | 2241 | 20251201 | 20251201 | LZ413048 | 560970 | 3.2 | 452.76 | 73.64 | 0.00 | 29.43 | 0.00 | 555.83 |
+| 2281459 | DQ48895 | C | 13 | 2925 | 20251128 | 20251201 | JK284151 | 664193 | 1.6 | 270.94 | 249.42 | 151.65 | 17.61 | 15.61 | 674.01 |
+| 2281460 | DQ48895 | W | 13 | 2925 | 20251128 | 20251201 | JK284151 | 664193 | 3.8 | 655.43 | 568.19 | 0.00 | 0.00 | 0.00 | 1223.62 |
+| 2281461 | DQ48896 | I | 13 | 2497 | 20251126 | 20251201 | RV475573 | 514475 | 1.5 | 194.09 | 189.29 | 0.00 | 12.62 | 0.00 | 396.00 |
+| 2281462 | DQ48897 | C | 13 | 2576 | 20251201 | 20251201 | J6289259 | 420353 | 1.0 | 177.30 | 41.10 | 0.00 | 11.52 | 0.00 | 229.92 |
+| 2281463 | DQ48897 | W | 13 | 2576 | 20251201 | 20251201 | J6289259 | 420353 | 9.7 | 1544.69 | 83.96 | 0.00 | 0.00 | 0.00 | 1628.65 |
+| 2281464 | DQ48898 | C | 13 | 2569 | 20251128 | 20251201 | BH351070 |   | 8.0 | 1476.25 | 1311.51 | 0.00 | 65.00 | 0.00 | 2852.76 |
+| 2281465 | DK77107 | C | 5 | 2414 | 20251129 | 20251201 | RP319442 | 359792 | 2.1 | 380.70 | 121.07 | 0.00 | 24.75 | 0.00 | 526.52 |
+| 2281466 | DK77109 | W | 5 | 3088 | 20251201 | 20251201 | PC297392 | 344246 | 0.7 | 122.31 | 227.92 | 0.00 | 0.00 | 0.00 | 350.23 |
+| 2281467 | DK77110 | C | 5 | 2987 | 20251129 | 20251201 | LB591589 | 662551 | 2.1 | 373.80 | 96.15 | 0.00 | 24.30 | 0.00 | 494.25 |
+| 2281469 | DK77114 | W | 5 | 2118 | 20251201 | 20251201 | D0826170 |   | 5.9 | 1032.16 | 69.00 | 0.00 | 0.00 | 0.00 | 1101.16 |
+| 2281470 | DK77115 | C | 5 | 2392 | 20251129 | 20251201 |   |   | 1.3 | 223.88 | 0.00 | 0.00 | 14.55 | 0.00 | 238.43 |
+| 2281471 | DK77116 | W | 5 | 2729 | 20251129 | 20251201 | N4602833 | 450235 | 4.2 | 662.40 | 695.55 | 0.00 | 0.00 | 0.00 | 1357.95 |
+| 2281472 | DK77118 | C | 5 | 2392 | 20251127 | 20251201 | C5972654 |   | 3.4 | 579.88 | 50.76 | 0.00 | 37.69 | 0.00 | 668.33 |
+| 2281473 | EL120361 | C | 6 | 2624 | 20251129 | 20251201 | JC931201 | 101557 | 2.4 | 422.65 | 68.58 | 368.81 | 27.47 | 0.00 | 887.51 |
+| 2281474 | EL120363 | I | 6 | 2207 | 20251127 | 20251201 | G3872046 |   | 2.6 | 312.17 | 275.41 | 0.00 | 20.29 | 0.00 | 607.87 |
+| 2281475 | EL120364 | C | 6 | 2094 | 20251129 | 20251201 | DR363927 |   | 1.2 | 217.31 | 0.00 | 0.00 | 14.13 | 0.00 | 231.44 |
+| 2281476 | EL120365 | C | 6 | 2584 | 20251127 | 20251201 | GX431658 |   | 9.6 | 1721.03 | 224.20 | 0.00 | 65.00 | 0.00 | 2010.23 |
+| 2281477 | EL120366 | C | 6 | 2750 | 20251127 | 20251201 | P9947054 | 328597 | 4.1 | 742.81 | 664.02 | 0.00 | 48.28 | 0.00 | 1455.11 |
+| 2281478 | EL120368 | C | 6 | 2719 | 20251128 | 20251201 | KB664504 | 486432 | 1.4 | 229.30 | 668.26 | 0.00 | 14.90 | 0.00 | 912.46 |
+| 2281479 | EL120369 | I | 6 | 2116 | 20251201 | 20251201 | RE211023 | 747170 | 1.9 | 251.52 | 593.26 | 0.00 | 16.35 | 0.00 | 861.13 |
+| 2281480 | EL120370 | C | 6 | 2118 | 20251127 | 20251201 | LN944140 | 713317 | 3.1 | 540.85 | 148.66 | 310.71 | 35.16 | 0.00 | 1035.38 |
+| 2281481 | EL120371 | C | 6 | 2660 | 20251201 | 20251201 | FK276541 |   | 0.0 | 0.00 | 368.65 | 0.00 | 0.00 | 0.00 | 368.65 |
+| 2281482 | EL120372 | C | 6 | 2793 | 20251129 | 20251201 | KB262494 | 448118 | 1.7 | 288.34 | 29.19 | 557.66 | 18.74 | 9.53 | 884.40 |
+| 2281483 | EL120373 | I | 6 | 2497 | 20251201 | 20251201 | RV475573 | 513919 | 2.5 | 308.42 | 178.08 | 0.00 | 20.05 | 0.00 | 506.55 |
+| 2281484 | EL120374 | C | 6 | 2534 | 20251128 | 20251201 | SU198332 | 240584 | 6.5 | 1161.56 | 319.09 | 0.00 | 65.00 | 148.07 | 1397.58 |
+| 2281485 | EL120375 | C | 6 | 2553 | 20251126 | 20251201 | RP137058 | 670471 | 7.1 | 1209.42 | 0.00 | 0.00 | 65.00 | 0.00 | 1274.42 |
+| 2281486 | EL120376 | C | 6 | 2927 | 20251128 | 20251201 | HM217068 |   | 1.6 | 267.93 | 59.09 | 0.00 | 17.42 | 26.16 | 318.28 |
+| 2281487 | EL120377 | C | 6 | 2489 | 20251129 | 20251201 | MY563387 | 680978 | 1.7 | 287.69 | 0.00 | 655.65 | 18.70 | 8.63 | 953.41 |
+| 2281488 | EL120378 | I | 6 | 2497 | 20251129 | 20251201 | RV475573 | 514101 | 0.7 | 85.17 | 338.30 | 0.00 | 5.54 | 0.00 | 429.01 |
+| 2281489 | EL120379 | C | 6 | 2719 | 20251129 | 20251201 | JM553559 | 26042 | 1.8 | 310.93 | 9856.68 | 0.00 | 20.21 | 0.00 | 10187.82 |
+| 2281490 | EL120380 | C | 6 | 2901 | 20251201 | 20251201 | KD585157 | 215089 | 1.1 | 189.57 | 293.14 | 0.00 | 12.32 | 0.00 | 495.03 |
+
+… (5,131 more rows and more columns in the original file)

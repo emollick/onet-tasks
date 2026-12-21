@@ -1,0 +1,632 @@
+BC-40 R5 PROGRAM FOR THE CPU-2R CARD - ASSEMBLY LISTING OF ALL CHANGES FROM R4
+
+Burn file      BC40_R5.bin, 8192 bytes, loads at E000 (device address 0000), AT28C64B in U7
+16-bit sum     F05C  (sum of all 8192 bytes; also stored at FFF4)
+CRC-32         16D9FA67
+SHA-256        d13c5fed34b8a8ad623651c8b30d55a8e891a16eef2baec9c4436159aba318da
+Based on       BC40_U7_R4_line3.bin, 4096 bytes, sum 8593, CRC-32 D57B32B5
+Processor      W65C02S. Address, bytes and source on each line.
+"R4" lines show the R4 code that the block above them replaces. Padding is listed.
+Unused bytes E2ED-EFFF are FF.
+
+; =====================================================================
+; BC-40 R5  -  changes to R4 for the CPU-2R card (W65C02S)
+; Every byte that differs from R4 is in this listing. Anything in F000-FFFF
+; that does not appear here is the R4 program, unchanged, at its R4 address.
+; R4 sees E000-EFFF as a second image of itself. R5 uses it for new routines.
+; =====================================================================
+; --- R4 routines and variables used by the new code ---
+                     CKSUM  = $F5F4   ; sum 62 bytes at ($24) into $26,$27
+                     WHEELS = $F306   ; read thumbwheels to $18-$1B (TARGET lo,hi, JOG, LOT) BCD
+                     BCDBIN = $F31C   ; BCD $14,$15 -> binary $12,$13
+                     BINBCD = $F38D   ; binary $15,$16 -> BCD $0F,$10,$11
+                     TWODIG = $F413   ; show A as two digits at $C050,X ; X=X+2
+                     SHOWER = $F4B8   ; show E0n (n in A) for 2 seconds
+                     E05SUB = $F4B6   ; show E05 for 2 seconds
+                     BEEP   = $F4E3   ; horn, 0.15 s
+                     DELAY  = $F509   ; X times 9.7 ms
+                     TICKET = $F51A   ; put the ticket in the print buffer
+                     COLD   = $F028   ; R4 start of program
+                     PORTB  = $8000   ; PB0 horn 1 run 2 jog 3 fault ; PB4 settings-memory unlock (new)
+                     PORTA  = $800F   ; port A read that leaves the /CONV flag alone
+                                      ; PA0 AUTO ; PA1 printer ready (new) ; PA2 /PFAIL (new)
+                     T1CH   = $8005
+                     ACIAD  = $A000
+                     NVA    = $2000   ; U12 settings memory: copy A 2000-203F, copy B 2040-207F
+                     REC    = $07C0   ; working copy of the settings block, same layout as R4
+                     RECSEQ = $07E0   ; save number (unused and zero in R4)
+                     LASTT  = $35     ; timer 1 high byte when the last character was sent
+                     NVTRY  = $36
+                     SEQA   = $37
+                     SEQB   = $38
+
+; ---------------------------------------------------------------------
+; NEW ROUTINES
+; ---------------------------------------------------------------------
+                             .org $E000
+E000  42 43 2D 34 30 20 52 35  .text "BC-40 R5 2026 FOR CPU-2R"
+E008  20 32 30 32 36 20 46 4F  
+E010  52 20 43 50 55 2D 32 52  
+E018  00                     .db 0
+; --- Printer output. Replaces F11D. One character per main-loop pass.
+; U3 (W65C51N) always reports "transmitter empty", so R4's test of that bit
+; would overwrite characters. Spacing is taken from timer 1 instead.
+; Timer 1 high byte counts down 36 steps in 10 ms. 6 steps = at least
+; 1281 cycles = 1.39 ms. One character at 9600 baud = 1.04 ms.
+; The printer ready line is read here. It no longer reaches U3, because U3
+; stops in the middle of a character when its /CTS pin goes high.
+E019  A6 0C          TXCH    LDX $0C
+E01B  E4 0B                  CPX $0B
+E01D  F0 22                  BEQ TXRET        ; nothing waiting
+E01F  AD 0F 80               LDA PORTA
+E022  29 02                  AND #$02
+E024  F0 1B                  BEQ TXRET        ; printer not ready
+E026  A5 35                  LDA LASTT
+E028  38                     SEC
+E029  ED 05 80               SBC T1CH
+E02C  B0 02                  BCS TX1
+E02E  69 24                  ADC #$24         ; timer has reloaded since the last character
+E030  C9 06          TX1     CMP #$06
+E032  90 0D                  BCC TXRET        ; last character not gone yet
+E034  BD 00 02               LDA $0200,X
+E037  8D 00 A0               STA ACIAD
+E03A  AD 05 80               LDA T1CH
+E03D  85 35                  STA LASTT
+E03F  E6 0C                  INC $0C
+E041  60             TXRET   RTS
+
+; --- Save the settings block in U12. About 4.1 ms.
+; Copies A and B are written in turn. A copy is void from the moment its
+; first byte is cleared until its first byte (A5) is written back last,
+; so at any instant at least one complete copy exists.
+E042  A9 02          NVSAVE  LDA #$02
+E044  85 36                  STA NVTRY
+E046  EE E0 07               INC RECSEQ
+E049  A9 C0                  LDA #<REC
+E04B  85 24                  STA $24
+E04D  A9 07                  LDA #>REC
+E04F  85 25                  STA $25
+E051  20 F4 F5               JSR CKSUM
+E054  A5 26                  LDA $26
+E056  8D FE 07               STA REC+$3E
+E059  A5 27                  LDA $27
+E05B  8D FF 07               STA REC+$3F
+E05E  AD E0 07               LDA RECSEQ
+E061  29 01                  AND #$01
+E063  F0 02                  BEQ NVS0
+E065  A9 40                  LDA #$40         ; odd save number: copy B
+E067  85 24          NVS0    STA $24
+E069  A9 20                  LDA #>NVA
+E06B  85 25                  STA $25
+E06D  A9 10          NVS1    LDA #$10
+E06F  0C 00 80               TSB PORTB        ; unlock U12
+E072  A9 00                  LDA #$00
+E074  92 24                  STA ($24)        ; void this copy
+E076  A0 3F                  LDY #$3F
+E078  B9 C0 07       NVS2    LDA REC,Y
+E07B  91 24                  STA ($24),Y
+E07D  88                     DEY
+E07E  10 F8                  BPL NVS2
+E080  A9 10                  LDA #$10
+E082  1C 00 80               TRB PORTB        ; lock U12
+E085  A0 3F                  LDY #$3F
+E087  B1 24          NVS3    LDA ($24),Y      ; read back
+E089  D9 C0 07               CMP REC,Y
+E08C  D0 04                  BNE NVSBAD
+E08E  88                     DEY
+E08F  10 F6                  BPL NVS3
+E091  60                     RTS
+E092  C6 36          NVSBAD  DEC NVTRY
+E094  D0 D7                  BNE NVS1
+E096  A9 08                  LDA #$08         ; twice bad: FAULT lamp on, keep running
+E098  0C 00 80               TSB PORTB
+E09B  60                     RTS
+
+E09C  20 42 E0       SAVTKT  JSR NVSAVE       ; batch recorded: save, then build the ticket
+E09F  4C 1A F5               JMP TICKET
+E0A2  20 42 E0       SAVBEEP JSR NVSAVE       ; ZERO, SPAN or setup: save, then beep
+E0A5  4C E3 F4               JMP BEEP
+
+; --- Check one copy. In: A = low address. Out: carry set = good, A = save no.
+E0A8  85 24          NVCHK   STA $24
+E0AA  A9 20                  LDA #>NVA
+E0AC  85 25                  STA $25
+E0AE  20 F4 F5               JSR CKSUM
+E0B1  A0 3E                  LDY #$3E
+E0B3  B1 24                  LDA ($24),Y
+E0B5  C5 26                  CMP $26
+E0B7  D0 1C                  BNE NVCBAD
+E0B9  C8                     INY
+E0BA  B1 24                  LDA ($24),Y
+E0BC  C5 27                  CMP $27
+E0BE  D0 15                  BNE NVCBAD
+E0C0  A0 00                  LDY #$00
+E0C2  B1 24                  LDA ($24),Y
+E0C4  C9 A5                  CMP #$A5
+E0C6  D0 0D                  BNE NVCBAD
+E0C8  C8                     INY
+E0C9  B1 24                  LDA ($24),Y
+E0CB  C9 5A                  CMP #$5A
+E0CD  D0 06                  BNE NVCBAD
+E0CF  A0 20                  LDY #$20
+E0D1  B1 24                  LDA ($24),Y
+E0D3  38                     SEC
+E0D4  60                     RTS
+E0D5  18             NVCBAD  CLC
+E0D6  60                     RTS
+
+; --- Switch-on: wait for /PFAIL high, then load the newest good copy.
+; No good copy: R4 factory data, saved twice, E05 for 2 seconds.
+E0D7  AD 0F 80       NVLOAD  LDA PORTA
+E0DA  29 04                  AND #$04
+E0DC  F0 F9                  BEQ NVLOAD
+E0DE  A2 00                  LDX #$00
+E0E0  A9 00                  LDA #$00
+E0E2  20 A8 E0               JSR NVCHK
+E0E5  90 03                  BCC NVL1
+E0E7  85 37                  STA SEQA
+E0E9  E8                     INX
+E0EA  A9 40          NVL1    LDA #$40
+E0EC  20 A8 E0               JSR NVCHK
+E0EF  90 04                  BCC NVL2
+E0F1  85 38                  STA SEQB
+E0F3  E8                     INX
+E0F4  E8                     INX
+E0F5  8A             NVL2    TXA
+E0F6  F0 24                  BEQ NVNONE
+E0F8  C9 03                  CMP #$03
+E0FA  D0 09                  BNE NVL3
+E0FC  A5 38                  LDA SEQB         ; both good: take the later one
+E0FE  38                     SEC
+E0FF  E5 37                  SBC SEQA
+E101  30 0A                  BMI NVLA
+E103  80 04                  BRA NVLB
+E105  C9 01          NVL3    CMP #$01
+E107  F0 04                  BEQ NVLA
+E109  A9 40          NVLB    LDA #$40
+E10B  80 02                  BRA NVLCPY
+E10D  A9 00          NVLA    LDA #$00
+E10F  85 24          NVLCPY  STA $24
+E111  A0 3F                  LDY #$3F
+E113  B1 24          NVL4    LDA ($24),Y
+E115  99 C0 07               STA REC,Y
+E118  88                     DEY
+E119  10 F8                  BPL NVL4
+E11B  60                     RTS
+E11C  A0 3D          NVNONE  LDY #$3D
+E11E  B9 84 F6       NVL5    LDA $F684,Y      ; R4 factory data
+E121  99 C0 07               STA REC,Y
+E124  88                     DEY
+E125  10 F7                  BPL NVL5
+E127  20 42 E0               JSR NVSAVE
+E12A  20 42 E0               JSR NVSAVE
+E12D  4C B6 F4               JMP E05SUB
+
+; --- /PFAIL (NMI). Replaces F60B. Nothing has to be saved here.
+; Close the gates, then wait. If the supply recovers without a reset,
+; restart from cold after 0.5 s of good /PFAIL. R4 stopped for ever here,
+; with the gates as they were.
+E130  D8             PFNMI   CLD
+E131  78                     SEI
+E132  A2 FF                  LDX #$FF
+E134  9A                     TXS
+E135  9C 00 80               STZ PORTB        ; lamps and horn off, U12 locked
+E138  A2 01                  LDX #$01
+E13A  A0 08          PF1     LDY #$08
+E13C  BD 20 C0       PF2     LDA $C020,X
+E13F  F0 06                  BEQ PF3
+E141  5E 20 C0               LSR $C020,X
+E144  88                     DEY
+E145  D0 F5                  BNE PF2
+E147  CA             PF3     DEX
+E148  10 F0                  BPL PF1
+E14A  A2 32          PF4     LDX #$32
+E14C  AD 0F 80       PF5     LDA PORTA
+E14F  29 04                  AND #$04
+E151  F0 F7                  BEQ PF4
+E153  A9 07                  LDA #$07         ; 9.7 ms
+E155  85 32                  STA $32
+E157  A0 00                  LDY #$00
+E159  88             PF6     DEY
+E15A  D0 FD                  BNE PF6
+E15C  C6 32                  DEC $32
+E15E  D0 F9                  BNE PF6
+E160  CA                     DEX
+E161  D0 E9                  BNE PF5
+E163  4C 28 F0               JMP COLD
+
+; --- End of switch-on. Replaces F0FC-F102. LIST pressed while the lamps
+; are lit starts SETUP. Any other key is dropped, as in R4.
+E166  AD 40 C0       BOOTKEY LDA $C040
+E169  48                     PHA
+E16A  AD 01 80               LDA $8001
+E16D  58                     CLI
+E16E  68                     PLA
+E16F  29 3F                  AND #$3F
+E171  C9 20                  CMP #$20
+E173  F0 01                  BEQ SETUP
+E175  60                     RTS
+
+; --- SETUP. LOT selects the item, the display shows it, TARGET is the new
+; figure, START stores it, STOP restarts the controller.
+E176  64 0A          SETUP   STZ $0A
+E178  20 06 F3       SU1     JSR WHEELS
+E17B  20 D1 E1               JSR SUGET
+E17E  90 0E                  BCC SUBLNK
+E180  A2 00                  LDX #$00
+E182  A5 0F                  LDA $0F
+E184  20 13 F4               JSR TWODIG
+E187  A5 10                  LDA $10
+E189  20 13 F4               JSR TWODIG
+E18C  80 0A                  BRA SU2
+E18E  A9 0F          SUBLNK  LDA #$0F
+E190  A2 03                  LDX #$03
+E192  9D 50 C0       SU3     STA $C050,X
+E195  CA                     DEX
+E196  10 FA                  BPL SU3
+E198  A9 0E          SU2     LDA #$0E         ; step digit shows E in SETUP
+E19A  8D 54 C0               STA $C054
+E19D  A2 05                  LDX #$05
+E19F  20 09 F5               JSR DELAY
+E1A2  A5 0A                  LDA $0A
+E1A4  F0 D2                  BEQ SU1
+E1A6  64 0A                  STZ $0A
+E1A8  C9 02                  CMP #$02         ; STOP
+E1AA  D0 04                  BNE SU4
+E1AC  78                     SEI
+E1AD  4C 28 F0               JMP COLD
+E1B0  C9 01          SU4     CMP #$01         ; START
+E1B2  D0 C4                  BNE SU1
+E1B4  20 04 E2               JSR SUPUT
+E1B7  90 05                  BCC SUREJ
+E1B9  20 A2 E0               JSR SAVBEEP
+E1BC  80 BA                  BRA SU1
+E1BE  A9 04          SUREJ   LDA #$04         ; not accepted: E04
+E1C0  20 B8 F4               JSR SHOWER
+E1C3  80 B3                  BRA SU1
+
+; item in LOT -> X. Carry clear if not 01-09
+E1C5  A6 1B          SUITEM  LDX $1B
+E1C7  F0 06                  BEQ SUNO
+E1C9  E0 0A                  CPX #$0A
+E1CB  B0 02                  BCS SUNO
+E1CD  38                     SEC
+E1CE  60                     RTS
+E1CF  18             SUNO    CLC
+E1D0  60                     RTS
+
+E1D1  20 C5 E1       SUGET   JSR SUITEM
+E1D4  90 2D                  BCC SUG9
+E1D6  BC 92 E2               LDY SUOFF,X
+E1D9  B9 C0 07               LDA REC,Y
+E1DC  E0 01                  CPX #$01
+E1DE  D0 02                  BNE SUG1
+E1E0  29 0F                  AND #$0F         ; item 01 shows the line number on the ticket
+E1E2  85 15          SUG1    STA $15
+E1E4  64 16                  STZ $16
+E1E6  3C 9C E2               BIT SUTYP,X
+E1E9  10 05                  BPL SUG2
+E1EB  B9 C1 07               LDA REC+1,Y
+E1EE  85 16                  STA $16
+E1F0  3C 9C E2       SUG2    BIT SUTYP,X
+E1F3  50 05                  BVC SUG3
+E1F5  20 8D F3               JSR BINBCD
+E1F8  38                     SEC
+E1F9  60                     RTS
+E1FA  A5 15          SUG3    LDA $15
+E1FC  85 0F                  STA $0F
+E1FE  A5 16                  LDA $16
+E200  85 10                  STA $10
+E202  38                     SEC
+E203  60             SUG9    RTS
+
+E204  20 C5 E1       SUPUT   JSR SUITEM
+E207  90 FA                  BCC SUG9
+E209  E0 01                  CPX #$01
+E20B  F0 46                  BEQ SULINE
+E20D  A5 18                  LDA $18
+E20F  85 12                  STA $12
+E211  85 14                  STA $14
+E213  A5 19                  LDA $19
+E215  85 13                  STA $13
+E217  85 15                  STA $15
+E219  3C 9C E2               BIT SUTYP,X
+E21C  50 05                  BVC SUP1
+E21E  20 1C F3               JSR BCDBIN
+E221  A6 1B                  LDX $1B
+E223  BC 92 E2       SUP1    LDY SUOFF,X
+E226  3C 9C E2               BIT SUTYP,X
+E229  30 06                  BMI SUP2
+E22B  A5 13                  LDA $13          ; one-byte item: must be 0-255 (or 0-99)
+E22D  D0 22                  BNE SUREJ2
+E22F  80 19                  BRA SUP4
+E231  E0 08          SUP2    CPX #$08
+E233  D0 06                  BNE SUP3
+E235  A5 13                  LDA $13          ; zero: 0-4095 counts
+E237  C9 10                  CMP #$10
+E239  B0 16                  BCS SUREJ2
+E23B  E0 09          SUP3    CPX #$09
+E23D  D0 06                  BNE SUP5
+E23F  A5 12                  LDA $12          ; span: not 0
+E241  05 13                  ORA $13
+E243  F0 0C                  BEQ SUREJ2
+E245  A5 13          SUP5    LDA $13
+E247  99 C1 07               STA REC+1,Y
+E24A  A5 12          SUP4    LDA $12
+E24C  99 C0 07               STA REC,Y
+E24F  38                     SEC
+E250  60                     RTS
+E251  18             SUREJ2  CLC
+E252  60                     RTS
+
+; item 01: load the 9 September readout for line TARGET (0001-0004)
+E253  A5 19          SULINE  LDA $19
+E255  D0 FA                  BNE SUREJ2
+E257  A6 18                  LDX $18
+E259  F0 F6                  BEQ SUREJ2
+E25B  E0 05                  CPX #$05
+E25D  B0 F2                  BCS SUREJ2
+E25F  BD B4 E2               LDA LINEX-1,X
+E262  AA                     TAX
+E263  A0 00                  LDY #$00
+E265  BD B9 E2       SUL1    LDA LINES,X
+E268  99 C2 07               STA REC+2,Y
+E26B  E8                     INX
+E26C  C8                     INY
+E26D  C0 0D                  CPY #$0D
+E26F  D0 F4                  BNE SUL1
+E271  9C CF 07               STZ REC+$0F
+E274  A9 A5                  LDA #$A5
+E276  8D C0 07               STA REC
+E279  A9 5A                  LDA #$5A
+E27B  8D C1 07               STA REC+1
+E27E  A2 0E                  LDX #$0E
+E280  BD A6 E2       SUL2    LDA NAME,X
+E283  9D D0 07               STA REC+$10,X
+E286  CA                     DEX
+E287  10 F7                  BPL SUL2
+E289  A5 18                  LDA $18
+E28B  09 30                  ORA #$30
+E28D  8D DF 07               STA REC+$1F
+E290  38                     SEC
+E291  60                     RTS
+
+; item:          -   01  02  03  04  05  06  07  08  09
+E292  00 1F 0A 0C 0E 06 07 08  SUOFF   .db     $00,$1F,$0A,$0C,$0E,$06,$07,$08,$02,$04
+E29A  02 04                    
+; bit 7 = two bytes, bit 6 = held in binary
+E29C  00 00 80 80 00 40 40 40  SUTYP   .db     $00,$00,$80,$80,$00,$40,$40,$40,$C0,$C0
+E2A4  C0 C0                    
+E2A6  50 52 45 53 53 20 53 54  NAME    .text "PRESS ST  LINE "
+E2AE  20 20 4C 49 4E 45 20     
+E2B5  00 0D 1A 27    LINEX   .db     $00,$0D,$1A,$27
+; zero, span, preact, tolerance, bulk distance, ticket no., total
+E2B9  7A 00 08 01 07 03 B4 00  LINES   .db $7A,$00,$08,$01,$07,$03,$B4,$00,$31,$77,$06,$29,$51 ; line 1
+E2C1  31 77 06 29 51           
+E2C6  96 00 05 01 06 02 A0 00  .db $96,$00,$05,$01,$06,$02,$A0,$00,$88,$01,$77,$23,$40 ; line 2
+E2CE  88 01 77 23 40           
+E2D3  8D 00 0B 01 08 03 B4 00  .db $8D,$00,$0B,$01,$08,$03,$B4,$00,$12,$04,$47,$86,$31 ; line 3
+E2DB  12 04 47 86 31           
+E2E0  71 00 0E 01 0B 04 DC 00  .db $71,$00,$0E,$01,$0B,$04,$DC,$00,$06,$52,$15,$64,$08 ; line 4
+E2E8  06 52 15 64 08           
+
+; ---------------------------------------------------------------------
+; CHANGES INSIDE R4
+; ---------------------------------------------------------------------
+; --- Program check: sum all of E000-FFFF, not E000-EFFF
+; replaces F061-F068
+F061  E6 25                  INC $25
+F063  D0 EE                  BNE $F053
+F065  EA EA EA EA            ; NOP x 4
+   R4  F061  E6 25        INC $25
+   R4  F063  A5 25        LDA $25
+   R4  F065  C9 F0        CMP #$F0
+   R4  F067  D0 EA        BNE $F053
+
+; --- Settings now come from U12
+; replaces F0A0-F0D5
+F0A0  20 D7 E0               JSR NVLOAD
+F0A3  4C D6 F0               JMP $F0D6
+F0A6  FF ...                ; unused, filled FF x 48
+   R4  F0A0  A9 C0        LDA #$C0
+   R4  F0A2  85 24        STA $24
+   R4  F0A4  A9 1F        LDA #$1F
+   R4  F0A6  85 25        STA $25
+   R4  F0A8  20 F4 F5     JSR $F5F4
+   R4  F0AB  A0 3E        LDY #$3E
+   R4  F0AD  A5 26        LDA $26
+   R4  F0AF  D1 24        CMP ($24),Y
+   R4  F0B1  D0 16        BNE $F0C9
+   R4  F0B3  C8           INY
+   R4  F0B4  A5 27        LDA $27
+   R4  F0B6  D1 24        CMP ($24),Y
+   R4  F0B8  D0 0F        BNE $F0C9
+   R4  F0BA  A0 00        LDY #$00
+   R4  F0BC  B1 24        LDA ($24),Y
+   R4  F0BE  C9 A5        CMP #$A5
+   R4  F0C0  D0 07        BNE $F0C9
+   R4  F0C2  C8           INY
+   R4  F0C3  B1 24        LDA ($24),Y
+   R4  F0C5  C9 5A        CMP #$5A
+   R4  F0C7  F0 0D        BEQ $F0D6
+   R4  F0C9  A0 3D        LDY #$3D
+   R4  F0CB  B9 84 F6     LDA $F684,Y
+   R4  F0CE  91 24        STA ($24),Y
+   R4  F0D0  88           DEY
+   R4  F0D1  10 F8        BPL $F0CB
+   R4  F0D3  20 B6 F4     JSR $F4B6
+
+; --- Serial port: 9600 baud for the SLT-80S (was 18 = 1200)
+; replaces F0DE-F0DF
+F0DE  A9 1E                  LDA #$1E
+   R4  F0DE  A9 18        LDA #$18
+
+; --- End of switch-on, with the SETUP key test
+; replaces F0FC-F102
+F0FC  20 66 E1               JSR BOOTKEY
+F0FF  EA EA EA EA            ; NOP x 4
+   R4  F0FC  AD 40 C0     LDA $C040
+   R4  F0FF  AD 01 80     LDA $8001
+   R4  F102  58           CLI
+
+; --- Printer output
+; replaces F11D-F132
+F11D  4C 19 E0               JMP TXCH
+F120  FF ...                ; unused, filled FF x 19
+   R4  F11D  A7 0C        LAX $0C      undocumented NMOS code
+   R4  F11F  C5 0B        CMP $0B
+   R4  F121  F0 0F        BEQ $F132
+   R4  F123  AD 01 A0     LDA $A001
+   R4  F126  29 10        AND #$10
+   R4  F128  F0 08        BEQ $F132
+   R4  F12A  BD 00 02     LDA $0200,X
+   R4  F12D  8D 00 A0     STA $A000
+   R4  F130  E6 0C        INC $0C
+   R4  F132  60           RTS
+
+; --- Batch recorded: save before the ticket is built
+; replaces F207-F209
+F207  20 9C E0               JSR SAVTKT
+   R4  F207  20 1A F5     JSR $F51A
+
+; --- Thumbwheels. LSR $C030 reads twice on the W65C02S and would drop
+; every second bit. One plain read per bit.
+; replaces F30B-F31B
+F30B  A0 08          F30B    LDY #$08
+F30D  AD 30 C0       F30D    LDA $C030
+F310  4A                     LSR A
+F311  76 18                  ROR $18,X
+F313  88                     DEY
+F314  D0 F7                  BNE F30D
+F316  E8                     INX
+F317  E0 04                  CPX #$04
+F319  D0 F0                  BNE F30B
+F31B  60                     RTS
+   R4  F30B  A0 08        LDY #$08
+   R4  F30D  4E 30 C0     LSR $C030
+   R4  F310  6A           ROR A
+   R4  F311  88           DEY
+   R4  F312  D0 F9        BNE $F30D
+   R4  F314  95 18        STA $18,X
+   R4  F316  E8           INX
+   R4  F317  E0 04        CPX #$04
+   R4  F319  D0 F0        BNE $F30B
+   R4  F31B  60           RTS
+
+; --- ZERO: R4 stored through the second image of the memory at 1FC0
+; replaces F42A-F434
+F42A  8D C2 07               STA $07C2
+F42D  A5 06                  LDA $06
+F42F  8D C3 07               STA $07C3
+F432  20 A2 E0               JSR SAVBEEP
+   R4  F42A  8D C2 1F     STA $1FC2
+   R4  F42D  A5 06        LDA $06
+   R4  F42F  8D C3 1F     STA $1FC3
+   R4  F432  20 E3 F4     JSR $F4E3
+
+; --- SPAN: thumbwheels as above, and undocumented code 87 (SAX) replaced
+; replaces F43F-F456
+F43F  AD 30 C0       F43F    LDA $C030
+F442  4A                     LSR A
+F443  66 2B                  ROR $2B
+F445  66 2A                  ROR $2A
+F447  88                     DEY
+F448  D0 F5                  BNE F43F
+F44A  A5 2B                  LDA $2B
+F44C  29 3F                  AND #$3F
+F44E  85 2B                  STA $2B
+F450  85 15                  STA $15
+F452  A5 2A                  LDA $2A
+F454  85 14                  STA $14
+F456  EA                     ; NOP x 1
+   R4  F43F  4E 30 C0     LSR $C030
+   R4  F442  66 2B        ROR $2B
+   R4  F444  66 2A        ROR $2A
+   R4  F446  88           DEY
+   R4  F447  D0 F6        BNE $F43F
+   R4  F449  A5 2B        LDA $2B
+   R4  F44B  A2 3F        LDX #$3F
+   R4  F44D  87 2B        SAX $2B      undocumented NMOS code
+   R4  F44F  A5 2A        LDA $2A
+   R4  F451  85 14        STA $14
+   R4  F453  A5 2B        LDA $2B
+   R4  F455  85 15        STA $15
+
+; --- SPAN: store in the working copy and save
+; replaces F4A8-F4B2
+F4A8  8D C4 07               STA $07C4
+F4AB  A5 15                  LDA $15
+F4AD  8D C5 07               STA $07C5
+F4B0  4C A2 E0               JMP SAVBEEP
+   R4  F4A8  8D C4 1F     STA $1FC4
+   R4  F4AB  A5 15        LDA $15
+   R4  F4AD  8D C5 1F     STA $1FC5
+   R4  F4B0  4C E3 F4     JMP $F4E3
+
+; --- Old /PFAIL routine removed (it added the check figure without
+; clearing decimal mode, see report section 6)
+; replaces F60B-F622
+F60B  4C 30 E1               JMP PFNMI
+F60E  FF ...                ; unused, filled FF x 21
+   R4  F60B  A9 C0        LDA #$C0
+   R4  F60D  85 24        STA $24
+   R4  F60F  A9 07        LDA #$07
+   R4  F611  85 25        STA $25
+   R4  F613  20 F4 F5     JSR $F5F4
+   R4  F616  A5 26        LDA $26
+   R4  F618  8D FE 07     STA $07FE
+   R4  F61B  A5 27        LDA $27
+   R4  F61D  8D FF 07     STA $07FF
+   R4  F620  4C 20 F6     JMP $F620
+
+; --- 10 ms tick: undocumented code C7 (DCP) replaced
+; replaces F634-F63B
+F634  A5 03                  LDA $03
+F636  F0 04                  BEQ $F63C
+F638  C6 03                  DEC $03
+F63A  EA EA                  ; NOP x 2
+   R4  F634  A9 FF        LDA #$FF
+   R4  F636  C7 03        DCP $03      undocumented NMOS code
+   R4  F638  D0 02        BNE $F63C
+   R4  F63A  E6 03        INC $03
+
+; --- Converter read: undocumented code AF (LAX) replaced
+; replaces F66C-F674
+F66C  AD 11 C0               LDA $C011
+F66F  85 07                  STA $07
+F671  29 0F                  AND #$0F
+F673  85 06                  STA $06
+   R4  F66C  AF 11 C0     LAX $C011      undocumented NMOS code
+   R4  F66F  29 0F        AND #$0F
+   R4  F671  85 06        STA $06
+   R4  F673  86 07        STX $07
+
+; --- Check figure and vectors
+; replaces FFF4-FFF7
+FFF4  5C F0 A3 0F            .db $00,$00,$00,$00   ; filled in by the assembler
+   R4  FFF4  93 85 6C 7A  .db
+
+; replaces FFFA-FFFB
+FFFA  30 E1                  .dw PFNMI
+   R4  FFFA  0B F6        .db
+
+
+
+SYMBOLS
+LASTT   0035  NVTRY   0036  SEQA    0037  SEQB    0038  REC     07C0
+RECSEQ  07E0  NVA     2000  PORTB   8000  T1CH    8005  PORTA   800F
+ACIAD   A000  TXCH    E019  TX1     E030  TXRET   E041  NVSAVE  E042
+NVS0    E067  NVS1    E06D  NVS2    E078  NVS3    E087  NVSBAD  E092
+SAVTKT  E09C  SAVBEEP E0A2  NVCHK   E0A8  NVCBAD  E0D5  NVLOAD  E0D7
+NVL1    E0EA  NVL2    E0F5  NVL3    E105  NVLB    E109  NVLA    E10D
+NVLCPY  E10F  NVL4    E113  NVNONE  E11C  NVL5    E11E  PFNMI   E130
+PF1     E13A  PF2     E13C  PF3     E147  PF4     E14A  PF5     E14C
+PF6     E159  BOOTKEY E166  SETUP   E176  SU1     E178  SUBLNK  E18E
+SU3     E192  SU2     E198  SU4     E1B0  SUREJ   E1BE  SUITEM  E1C5
+SUNO    E1CF  SUGET   E1D1  SUG1    E1E2  SUG2    E1F0  SUG3    E1FA
+SUG9    E203  SUPUT   E204  SUP1    E223  SUP2    E231  SUP3    E23B
+SUP5    E245  SUP4    E24A  SUREJ2  E251  SULINE  E253  SUL1    E265
+SUL2    E280  SUOFF   E292  SUTYP   E29C  NAME    E2A6  LINEX   E2B5
+LINES   E2B9  COLD    F028  WHEELS  F306  F30B    F30B  F30D    F30D
+BCDBIN  F31C  BINBCD  F38D  TWODIG  F413  F43F    F43F  E05SUB  F4B6
+SHOWER  F4B8  BEEP    F4E3  DELAY   F509  TICKET  F51A  CKSUM   F5F4

@@ -1,0 +1,63 @@
+sheet: F-D1
+status: DEPLOYED
+release: Rostrum 4.6.1
+title: (i) A bidder withdraws the leading bid before the hammer
+brief: Worked out from the code; there was no withdrawal on June 11. The system has one UNDO key for a withdrawal and for a mistake, and it acts on the last bid entered, whichever that is. The three cases below differ only in what else has been bid. Example: opened at $600; NX-a bids $700; paddle 125 bids $750 and then calls out that he withdraws.
+sidew: 240
+life: BID | Exchange bidders | | person | .9
+life: EX | Northway Exchange | | ext | 1.1
+life: REL | relay | sends events to the Exchange | proc | 1.3
+life: ENG | engine | | proc | .9
+life: PG | postgres | the permanent record | db | 1.2
+life: CON | console | on the podium computer | proc | 1.2
+life: CLK | Clerk | | person | .8
+life: AUC | Auctioneer | | person | .8
+life: RM | Paddle 125 | in the room | person | .85
+--- body
+RM ->> AUC: “I withdraw”
+AUC ->> CLK: allows it
+alt: 1. nothing has been bid since, and there is an earlier bid
+CLK -> CON: UNDO
+CON -> PG: strike out the last bid, $750; put back the one before: NX-a leads at $700 [[w=230; cr=CR-5; id=back1]]
+commit: PG | $700, NX-a leads again, though outbid [[side=l]]
+REL -> EX: lot.price $700, NX-a leads [[cr=CR-11; id=c1]]
+EX --> REL: 200. Not applied: the amount is not higher
+state: EX | still $750, saleroom leads [[w=130]]
+else: 2. an internet bid has come in over it before the clerk presses UNDO
+BID ->> EX: bids $800
+ENG -> PG: NX-b leads at $800; commit [[w=150]]
+commit: PG | NX-b accepted, $800 [[side=l]]
+REL -> EX: lot.price $800, NX-b leads: applied
+CLK -> CON: UNDO, meaning the $750
+CON -> PG: strike out the last bid: that is NX-b. Put back $750, the withdrawn bid [[w=250; cr=CR-4; id=wrong]]
+commit: PG | NX-b struck out; paddle 125 leads at $750 [[side=l]]
+REL -> EX: lot.price $750, saleroom: not applied. NX-b is still shown as leading [[cr=CR-11; id=c2; w=340]]
+else: 3. it is the only bid on the lot
+CLK -> CON: UNDO
+CON -> PG: strike out the last bid, $750; commit [[id=lone]]
+commit: PG | The bid is struck out, but the lot still names paddle 125 as leader [[side=l]]
+CON --> CLK: refused: nothing to undo [[id=no]]
+note: PG..CLK | No event is sent. At the hammer the lot is sold to paddle 125 at $750, on a bid that he withdrew. [[cr=CR-11,CR-7]]
+end
+--- side
+# What happens
+1. The earlier bid is put back in the lead. The Exchange is not effectively told.
+2. The wrong bid is struck out: a good Exchange bid goes, and the withdrawn one leads again.
+3. The bid is struck out but the lot is not put back, and the withdrawn bid buys it.
+# The earlier bid should not come back
+We understand the law of New York to be that a bidder may retract until the hammer, and that a retraction **does not revive any earlier bid** (Uniform Commercial Code, section 2-328(3)). If so, case 1 wrongly binds the bidder behind NX-a. The Gallery’s Terms are silent. We should be glad of Ms. Guzman’s view; F-P1 is drawn on this footing.
+# Guaranteed
+UNDO is refused once the lot is sold (console.js 111), unless the hammer falls in the instant between that check and the write.
+# Only happens to be so
+That UNDO removes the bid the clerk means. It is right only if nothing has arrived since.
+# How long each party waits
+There is no time limit. An Exchange or website bidder has no way of withdrawing through the system.
+# Departures from the rules
+- CR-11 Never reported by lot.correction (console.js 131–138).
+- CR-7 In case 3 nothing is sent at all (console.js 112–123).
+- CR-4 In case 2 NX-b was answered “accepted”, is then void in the record, and the Exchange is not told that it no longer leads.
+- CR-5 UNDO writes the lot without holding it; a bid arriving in between can be overwritten.
+--- foot
+1. Earlier bid put back | $700. Leader NX-a. NX-a accepted. | $750. Leader saleroom. NX-a accepted, outbid. | It was outbid and the bidder was free; it is made to lead again, without the bidder knowing.
+2. Internet bid struck out | $750. Leader paddle 125. NX-b accepted, then void. NX-a accepted. | $800. Leader NX-b. NX-b accepted. | NX-b’s bidder is shown as leading and is out. If the lot is sold to paddle 125, the Exchange marks it “disputed”.
+3. The only bid | $750. Leader paddle 125, though the bid is struck out. | $750. Leader saleroom. | No Exchange offer is involved. The withdrawn bid buys the lot.

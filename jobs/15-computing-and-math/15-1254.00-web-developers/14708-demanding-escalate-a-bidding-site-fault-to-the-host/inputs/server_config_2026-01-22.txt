@@ -1,0 +1,146 @@
+# MV8-DAL-20417 / bid.bidblackland.com
+# pulled Thu Jan 22 2026 16:20 CST by gerald, for the new developer
+# (everything I could think of, sorry about the order. GW)
+
+$ timedatectl | grep "Time zone"
+                Time zone: America/Chicago (CST, -0600)
+
+$ free -m
+               total        used        free      shared  buff/cache   available
+Mem:           15990       14206         388         212        1396        1291
+Swap:           2047           0        2047
+
+$ ps -C mariadbd -o pid,rss,cmd
+    PID   RSS CMD
+    871 9125104 /usr/sbin/mariadbd
+
+$ ps -C php-fpm8.2 -o pid,s,rss      # rss in KB, pool master left out
+1190 S 120632
+1193 S 125697
+1196 S 117110
+1199 S 115582
+1202 S 114169
+1205 R 111796
+1208 S 116960
+1211 S 121555
+1214 R 120044
+1217 S 120421
+1220 S 118666
+1223 S 132185
+1226 S 120950
+1229 S 118796
+1232 S 118195
+1235 R 121740
+1238 S 122749
+1241 S 107744
+1244 S 117555
+1247 S 133668
+1250 S 118482
+1253 S 118460
+1256 S 131568
+1259 S 118503
+1262 R 118785
+1265 S 123198
+1268 S 124840
+1271 S 122552
+1274 S 128625
+1277 S 120966
+1280 R 117265
+1283 S 129733
+1286 S 118406
+1289 S 126255
+1292 S 134035
+1295 R 125753
+1298 S 117486
+1301 S 124927
+1304 S 116241
+1307 R 125893
+
+$ df -h /srv
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb        394G  213G  161G  57% /srv        # mysql, uploads, sessions all live here
+
+================ /etc/nginx/nginx.conf ================
+user www-data;
+worker_processes auto;
+events { worker_connections 4096; }
+http {
+    include       mime.types;
+    sendfile      on;
+    tcp_nopush    on;
+    server_tokens off;
+    keepalive_timeout  20s;
+    keepalive_requests 10000;
+    client_max_body_size 64m;
+    gzip on;
+    gzip_types application/json text/css application/javascript;
+    log_format bids '$remote_addr - $http_x_bidder [$time_local] "$request" '
+                    '$status $body_bytes_sent rt=$request_time rid=$http_x_request_id';
+    include /etc/nginx/conf.d/*.conf;
+    include /etc/nginx/sites-enabled/*;
+}
+
+================ /etc/nginx/sites-enabled/bid.conf ================
+server {
+    listen 8080;
+    server_name bid.bidblackland.com;
+    root /srv/www/bid/public;
+    index index.php;
+    location / { try_files $uri /index.php?$query_string; }
+    location ~ ^/api/lots/[0-9]+/bid$ {
+        access_log /var/log/nginx/bids.log bids;
+        try_files $uri /index.php?$query_string;
+    }
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_read_timeout 60s;
+    }
+}
+
+================ /etc/php/8.2/fpm/pool.d/www.conf ================
+[www]
+user = www-data
+group = www-data
+listen = /run/php/php8.2-fpm.sock
+listen.backlog = 128
+pm = static
+pm.max_children = 40
+pm.max_requests = 2000
+request_terminate_timeout = 75s
+
+================ /etc/mysql/mariadb.conf.d/60-blackland.cnf ================
+[mariadbd]
+datadir                        = /srv/mysql
+innodb_buffer_pool_size        = 8G
+innodb_flush_log_at_trx_commit = 1
+innodb_lock_wait_timeout       = 50
+sync_binlog                    = 1
+max_connections                = 100
+log_bin                        = /srv/mysql/binlog/mysql-bin
+
+================ crontab -l -u deploy ================
+CRON_TZ=America/Chicago
+# m  h  dom mon dow
+15  23  *   *   2,4,6  /srv/www/bid/bin/invoice-run --capture-cards   # sale nights. 45-50 min. don't let anything slow this down, card batch shuts at 00:30
+30   1  *   *   *      /srv/www/bid/bin/db-dump-offsite               # about 30 min, goes to the B2 bucket
+15   2  *   *   *      /srv/www/bid/bin/reindex-lots --changed        # about 25 min
+15   6  *   *   *      /srv/www/bid/bin/send-digest --closing-today   # about 25 min, people bid straight off this email
+
+================ uptime check (my own account at CheckPost, not Llano Ridge) ================
+# every 5 min:  GET https://bid.bidblackland.com/health/db
+# writes a heartbeat row, reads it back, returns 200.  gives up after 10 s = "timeout"
+# the export I put in the folder is in Central time, that is what the account is set to
+
+================ /srv/www/bid/.env ================
+APP_ENV=production
+APP_URL=https://bid.bidblackland.com
+DB_HOST=127.0.0.1
+DB_DATABASE=blackland_bid
+DB_USERNAME=bidapp
+DB_PASSWORD=mEsquite-71-Trellis
+DB_PERSISTENT=true          # one connection per PHP worker
+SESSION_DRIVER=database
+CARD_GATEWAY_KEY=tcg_prod_48c1e07ab2d94f6f
+B2_APP_KEY=K004hTq9vWmZr3LxUe71

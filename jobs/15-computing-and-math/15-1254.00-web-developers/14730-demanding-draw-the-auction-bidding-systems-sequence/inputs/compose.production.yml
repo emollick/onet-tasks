@@ -1,0 +1,99 @@
+# Rostrum production stack. Release 4.6.1, deployed 9 June 2026 (C. Wilson)
+#
+# Host ROST-WEB, Dell in the back office, 192.168.40.10. Everything below except
+# "console" runs there. "console" runs on the podium computer, PODIUM,
+# 192.168.40.21, from the same file:
+#     docker compose --profile podium up -d console
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-env: &env
+  SALE_ID: "2607"
+  DATABASE_URL: postgres://rostrum:${PG_PASSWORD}@192.168.40.10:5432/rostrum
+  REDIS_URL: redis://192.168.40.10:6379/0
+
+services:
+  edge:
+    <<: *common
+    image: nginx:1.27
+    ports: ["443:443"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on: [gateway-1, gateway-2]
+
+  gateway-1: &gateway
+    <<: *common
+    image: registry.baggssquareauctions.com/rostrum:4.6.1
+    command: node gateway.js
+    environment:
+      <<: *env
+      SERVICE_NAME: gateway-1
+      REPLY_WAIT_MS: "3000"
+      REPLY_KEEP_S: "600"
+      CONNECT_SECRET: ${CONNECT_SECRET}
+
+  gateway-2:
+    <<: *gateway
+    environment:
+      <<: *env
+      SERVICE_NAME: gateway-2
+      REPLY_WAIT_MS: "3000"
+      REPLY_KEEP_S: "600"
+      CONNECT_SECRET: ${CONNECT_SECRET}
+
+  engine:
+    <<: *common
+    image: registry.baggssquareauctions.com/rostrum:4.6.1
+    command: node engine.js
+    environment:
+      <<: *env
+      CONNECT_URL: https://connect.northway-exchange.example
+      CONNECT_TOKEN: ${CONNECT_TOKEN}
+      LIMIT_THRESHOLD: "1000"
+      LIMIT_TIMEOUT_MS: "2500"
+      LIMIT_CACHE_TTL_S: "900"
+
+  relay:
+    <<: *common
+    image: registry.baggssquareauctions.com/rostrum:4.6.1
+    command: node relay.js
+    mem_limit: 128m
+    environment:
+      <<: *env
+      CONNECT_URL: https://connect.northway-exchange.example
+      CONNECT_TOKEN: ${CONNECT_TOKEN}
+      RELAY_TIMEOUT_MS: "1500"
+
+  console:
+    <<: *common
+    profiles: [podium]
+    image: registry.baggssquareauctions.com/rostrum:4.6.1
+    command: node console.js
+    ports: ["7000:7000"]
+    environment:
+      <<: *env
+
+  redis:
+    <<: *common
+    image: redis:7.2
+    command: redis-server --appendonly yes --appendfsync everysec
+    ports: ["192.168.40.10:6379:6379"]
+    volumes: [redis-data:/data]
+
+  postgres:
+    <<: *common
+    image: postgres:16
+    ports: ["192.168.40.10:5432:5432"]
+    environment:
+      POSTGRES_USER: rostrum
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+    volumes: [pg-data:/var/lib/postgresql/data]
+
+volumes:
+  redis-data:
+  pg-data:

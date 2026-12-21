@@ -1,0 +1,636 @@
+{
+ "onet_task_id": 16107,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop load-balancing processes to eliminate down time for backup processes.",
+ "kind_of_work": "plans and schedules",
+ "simulated": true,
+ "assignment": {
+  "title": "Spread database backups to end downtime",
+  "summary": "Plan and script how one alarm-monitoring company spreads its database backups over three servers so the operators never lose their screens.",
+  "employer": "Sinnissippi Central Monitoring, Inc., Rockford, IL",
+  "deliverable": "Excel schedule workbook, SQL job script and two- to three-page Word memo",
+  "author_estimate_hours": 15,
+  "answers": "WORKING LIMITS. RKF-SQL02 array: every hour with total load at or under about 565 MB/s is fine; from about 618 acknowledgement goes over 800 ms. Trials: 9/22 21:00 654 total, 1,990 ms; 9/23 about 455, fine; 9/25 4 stripes 627, 1,239 ms; 9/28 02:00 618, 1,073 ms; 9/30 and 10/7 3 stripes 535-565, under 370 ms. Use about 600, or 550-565 with margin. 10/1 evening had 610 with no backup at all (index job plus billing). Normal RKF-SQL02 load: weekday daytime 380-450, 21:00-23:00 230-260, 20:00 300, midnight 330, 01:00-03:00 380-400; weekend 08:00-16:00 about 240. Panel test signals make 01:00-04:00 the busiest signal hours, so 'run it at 2 a.m.' is wrong. BEL-SQL03: 4 stripes at night (407-442) is fine, 8 stripes or daytime running (590-620) puts it 22-33 min behind; avoid 04:00-06:00 (report ETL). RKF-SQL01 as primary shows no useful spare room.\n\nSIGNALCORE RESTORE. 1,480/702 = 2.11 h, plus 0.58 h fixed, plus log/165. 190 GB gives 3.84 h. 275 GB (Tue or Thu with index work) gives 4.35 h. 380 GB (one full missed) gives 4.99 h. Full taken at Belvidere and copied (518 GB, 7.2 h) leaves about 31 h of log, about 4.3 h. The June drill passed at 3 h 40 min only because it used a full from the evening before; a real weekly full would take about 10-11 h. Other databases meet their limits with weekly fulls: VoiceLog 5.0 h, SignalHistory 8.0 h, DocVault 2.7 h, AccountMaster 2.0 h, ReceiverGateway 3.2 h.\n\nREFERENCE SCHEDULE (one good answer, not the only one). RKF-SQL02 daily 21:00, 3 stripes: SignalCore to 22:20, AccountMaster 22:40, ReceiverGateway 22:43, DealerPortal 22:59, BillingGP 23:11, Workforce 23:14; peak 565. Index set A Saturday 08:00-10:00 and set B Sunday 08:00-10:00, each followed by an extra SignalCore full 10:15-11:35. Saturday from 11:36 VoiceLog then DocVault, done 14:46. Sunday from 11:36 SignalHistory, done 15:09. DealerReports weekly in any free slot. BEL-SQL03 from 21:00, 4 stripes, to the Belvidere repository: the same six daily databases, done about 23:36, then DocVault and DealerReports Friday, VoiceLog Saturday (done 02:05), SignalHistory Sunday starting 20:45 (done 03:32). Billing on the 1st from 23:30. Logs at Rockford: class S every 5 min, class B every 15, class C every 60 or less. Plans that take business-database fulls only at Belvidere and copy them back (about 162 GB a day, 2.3 h) are fine if logs do not wait behind them. Log backups of AG_BIZ on either RKF-SQL01 or RKF-SQL02 are fine.\n\nLINK. 160 Mbps is 20 MB/s, 72 GB/h. VoiceLog 2,231 GB 31 h; SignalHistory 1,170 GB 16.3 h; DocVault 978 GB 13.6 h; SignalCore 518 GB 7.2 h. Logs about 430 GB a day raw, 172 GB compressed, 2.4 h a day.\n\nSTORAGE. Compressed TB: SignalCore .518, AccountMaster .102, ReceiverGateway .018, VoiceLog 2.231, SignalHistory 1.170, DealerPortal .091, BillingGP .059, Workforce .012, DocVault .978, DealerReports .155. Thinned plan: dailies for 14 days, then weeklies, plus extra weekend SignalCore fulls; six weekly fulls for class C (the oldest must be older than 35 days); logs about 7.2 TB. Total about 50 TB, 78-80% of 64 TB. All dailies for 35 days: about 63 TB, 98%.\n\nIMAGE JOBS. In the history, rows with user svc_image and device NUL are log backups; rows with is_snapshot = 1 and is_copy_only = 0 are image fulls. Without the NUL rows each database's log chain has 21 breaks (first_lsn does not match the previous last_lsn). All 170 differentials whose base falls inside the export point to an image full; the remaining 10, from 9/21, have a base before the export starts. After the Sunday 01:00 full, SQL backups can be rolled forward only to about 03:40 that morning. On 9/24 the freeze on RKF-SQL01 outlasted the cluster lease and forced the failover at 03:41; class S log backups then stopped until 06:15 because the jobs exist only on RKF-SQL01. Setting the image job to copy-only with no truncation repairs the chain but not the freeze. The August change answered an audit request (AR-2026-17), so Judith Lawson should be told it is being reversed.\n\nHECTOR'S IDEA fails because: no differentials on a secondary; the preference setting is per group; SECONDARY_ONLY stops log backups when no secondary is up and the logs then fill; logs from Belvidere are up to about 13 min old; the link is too slow; and 02:00 is not quiet. The full backups at Belvidere themselves are useful as the second-site copy. He also cites RKF-SQL02 as a coin flip, which the index job explains.\n\nCODE. No particular style is required. A static read is enough; it cannot be run without three servers. COPY_ONLY on a log backup is an error in design: it does not free the log, and it is not supported on a secondary.",
+  "complications": [
+   "The freezes have a different cause from the slow spells. ERRORLOG, floor log and image_backup_jobs.json together show the image jobs pause SQL Server at 03:40 and 04:15. A professional changes both image jobs as well as moving the SQL backups.",
+   "The same image jobs throw away a log backup every night (msdb export, device NUL; JSON, sqlLogHandling truncate). Any plan of fulls plus logs stays unrestorable until that stops. A professional raises it at once.",
+   "RKF-SQL02 looks unreliable in the trials. Matching trial times to the Scheduled jobs sheet and performance file shows index maintenance was running. The same method exposes the billing run on the 1st, which no trial touched.",
+   "Index maintenance also writes about 85 GB of log each time, which pushes the SignalCore restore past 4 h. Fixing the load clash alone is not enough; a full has to follow it.",
+   "The quiet-looking hours are the busiest, and daytime is busy on RKF-SQL02. The usable gap is about 20:00-01:00 on weekdays and daytime at weekends.",
+   "Belvidere looks like free capacity, but the 20 MB/s link, the oldest-first copy queue and its 9-13 minute night lag rule it out as the only source. It works best as an independent second-site full.",
+   "Daily fulls kept for 35 days do not fit the Rockford repository. Retention, storage and restore limits have to be solved together by thinning old dailies and keeping all logs."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "SignalCore gets a daily full on the Rockford secondary in a slot the array can carry",
+    "full": "Workbook shows a SignalCore full every day on RKF-SQL02 (about 1,480 GB), on weekdays inside roughly 20:00-01:00 and never 01:00-05:00 or weekday daytime. Load is tested against a working limit for RKF-SQL02 read from the performance file, about 600 MB/s (accept 550-610), not the 1,100 nameplate. Sound examples: 2 stripes from 21:00, about 1.9 h, total about 455-475; 3 stripes 21:00-24:00, about 1.35 h, total about 535-565.",
+    "partial": "Daily evening full on RKF-SQL02, but no load limit worked out, or the nameplate is used, or part of the run spills past 01:00."
+   },
+   {
+    "id": "c2",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Explains why the 9/22 trial failed and 9/23 passed, and fixes the clash",
+    "full": "States that index maintenance (SC-INDEX-MAINT, Tue and Thu 21:00) was adding about 200 MB/s to RKF-SQL02, taking it to about 650 on 9/22 against about 455 on 9/23. Then moves the index job or the full so they never overlap, with the new time given. Weekend daytime is the natural new home for the index job. A one-stripe full beside the index job is acceptable if the total (about 550) is shown.",
+    "partial": "Clash avoided in the schedule but the cause of the failed trial not explained, or explained but the overlap still there."
+   },
+   {
+    "id": "c3",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Handles the monthly billing run that collides with the evening full",
+    "full": "Spots that BILL-MONTHLY (1st of month, 20:00, about 5 h) adds about 170 MB/s to RKF-SQL02, so a normal 2- or 3-stripe full goes over about 600 that night. Gives a worked fix: ask Cheyenne Cooper to start billing about 23:30 (ends about 04:30, before the 07:00 deadline); or a one-stripe full from 20:00; or use BEL-SQL03 that night and state the restore-time effect.",
+    "partial": "Collision named but the fix has no time or no check that it fits."
+   },
+   {
+    "id": "c4",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Identifies the server image jobs as the separate cause of the freezes and stops them",
+    "full": "Says the 03:40 and 04:15 freezes, and the 9/24 surprise failover, come from the image jobs on RKF-SQL01 and RKF-SQL02 (changed 2026-08-19), not from SQL backups, so moving SQL backups alone will not cure them. Changes both jobs to leave the SQL data and log disks out and stop pausing SQL Server, as the BEL-SQL03 job already does, keeping at least a weekly image. Covers the RKF-SQL02 job too: pausing a synchronous secondary also stalls the primary.",
+    "partial": "Cause found but only one server fixed, or the job is merely moved to another hour or set to copy-only, which leaves the freeze."
+   },
+   {
+    "id": "c5",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Finds that image jobs break the SQL restore chain every night, and treats it as urgent",
+    "full": "Shows from the backup history that the image account takes a log backup to NUL (thrown away) for every availability group database each night, leaving a gap: 21 gaps per database in 21 days. Says point-in-time restore from SQL backups fails past about 03:40 (04:15 for the business databases) until the next full, and that today's real loss could reach nearly a week. Says it must be fixed now, before the November switch, and followed by new fulls. Noting that the nightly differentials are based on the image, not the Sunday full, is further proof.",
+    "partial": "Log truncation or the changed differential base noticed, but the effect on restores or the urgency is missing."
+   },
+   {
+    "id": "c6",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Uses only the backup types that SQL Server 2022 allows on a secondary",
+    "full": "Schedule and code use COPY_ONLY for full backups on a secondary, ordinary log backups (no COPY_ONLY), and no differentials on any secondary. The work says that differentials cannot run on a secondary and that copy-only fulls cannot serve as their base, so Hector's weekly full plus nightly differential at Belvidere will not work.",
+    "partial": "Types correct throughout but Hector's rhythm is not addressed; or explained correctly but one slip in the code."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Calculates SignalCore worst-case restore time against the 4-hour limit from measured rates",
+    "full": "Uses drill rates (about 700 GB/h for data, 165 GB/h for log, 35 min fixed) and log volume from the backup history (about 190 GB on a weekday). Gets about 3.8-3.9 h with a daily full, and about 5 h if fulls are two days apart. Also shows that 85 GB of index-maintenance log pushes it over, about 4.2-4.4 h, and solves that with an extra full straight after index maintenance, smaller pieces spread out, or an exception put to Debra.",
+    "partial": "Daily figure of about 3.8-3.9 h correct, but the index-maintenance days are missed."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Meets the two-site rules despite the slow link between the sites",
+    "full": "Shows the 20 MB/s link cannot carry everything: VoiceLog alone is about 2,230 GB compressed and takes about 31 h, over the 24-hour rule. Also sees that the oldest-first copy queue holds log files behind big fulls, breaking the 30-minute rule. Fixes both, best by taking separate copy-only fulls at each site so only logs cross; also acceptable is splitting VoiceLog plus giving logs priority or writing them to both sites.",
+    "partial": "VoiceLog time found and fixed but logs stuck behind large files not noticed, or the reverse."
+   },
+   {
+    "id": "c9",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Shows backup storage stays under 85 percent with a workable retention plan",
+    "full": "Gives a size total per site against the limits, 54.4 TB at Rockford and 61.2 TB at Belvidere. Sees that keeping every daily full for 35 days needs about 62-63 TB at Rockford and does not fit, so thins daily fulls after 14 days to one a week while keeping all logs. Result is about 48-53 TB. Older restores still meet the 24 h limit (SignalCore about 11-12 h).",
+    "partial": "Storage total given and fits, but retention is not thinned correctly, or the 35-day reach or 14-day rule is broken."
+   },
+   {
+    "id": "c10",
+    "points": 9,
+    "kind": "craft",
+    "test": "Job code picks the server per database, re-checks at run time and never leaves logs unprotected",
+    "full": "Code can be followed and has all of: a table or similar giving server order per database, since SQL Server's built-in preference is set per group and cannot split databases in one group; a live check of role and health before running; log backups that fall back to any healthy server including the primary; large fulls that do not fall back silently to the signal primary; jobs on all three servers; errors raised and logged.",
+    "partial": "Runs per-database routing with role checks, but one or two items are missing, such as jobs on only some servers, no error handling, or no health check."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Takes class S and B log backups at Rockford, often enough",
+    "full": "Class S logs every 5 minutes or less and class B every 15 or less, taken on a Rockford server in normal running. Explains that BEL-SQL03 runs about 9-13 minutes behind from 01:00 to 04:00, so logs taken there miss the 5-minute limit, and class B limits too at 5-minute intervals or more on the worst nights.",
+    "partial": "Right intervals and servers with no reason given, or only class S handled."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Sets out what runs where when roles swap or a server is out, with the cost",
+    "full": "Covers at least: roles swapped (SignalCore full moves to RKF-SQL01, now the Rockford secondary); RKF-SQL02 out (full moves to BEL-SQL03, about 7 h to copy back, so the 4 h restore limit is missed, about 4.3 h or more); BEL-SQL03 out (Belvidere fulls pause or files are copied later, second-site rule at risk). The missed limit is told to Debra as a temporary exception.",
+    "partial": "Says which server takes over but gives no effect on restore time or the standard, or misses one case."
+   },
+   {
+    "id": "c13",
+    "points": 4,
+    "kind": "completeness",
+    "test": "Covers databases that no availability group protects, on every server",
+    "full": "Schedule and code back up master and msdb daily on all three servers, SSISDB on RKF-SQL02 and MapCache on RKF-SQL01. Today SSISDB is not backed up at all and system databases only on RKF-SQL01.",
+    "partial": "System databases on all three servers but SSISDB missed, or the reverse."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "craft",
+    "test": "Memo to Debra is plain, short and puts clear decisions to her",
+    "full": "Two to three pages with no unexplained database terms. Says what the floor will stop seeing (about 4 h of manual mode a week, the 1 a.m. slow spells, the freezes), what could still go wrong, and lists each decision with a recommendation and owner.",
+    "partial": "Clear, but decisions are buried or technical terms are left unexplained."
+   }
+  ],
+  "fatal": [
+   "The plan still needs manual mode, or any other planned shutdown of the operator boards, to take backups.",
+   "Recovery depends on differential backups taken on a secondary server, which SQL Server 2022 refuses to run.",
+   "The job code takes no log backups at all when the secondary servers are unavailable, so logs fill and the signal database stops.",
+   "The plan depends on buying hardware, storage or software, which the request rules out."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 36.4,
+  "turns": 55,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 46,
+  "minutes_left": 165,
+  "time_saved_percent": 94.0,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 165,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 75,
+  "mistakes_that_matter": 6,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 50,
+   "why": "Analysing msdb, performance and log data for real causes; balancing throughput, WAN, repository, RTO/RPO and lag limits into a schedule; writing and checking role-aware T-SQL and Agent jobs; building the workbook; writing a plain-language memo."
+  },
+  {
+   "hours": 42,
+   "why": "Diagnosing contention from msdb, perf and log data; building a schedule that fits restore-time, WAN, repository and array limits; writing and checking failover-aware T-SQL and Agent jobs; then the workbook and a plain-language memo."
+  },
+  {
+   "hours": 46,
+   "why": "Analysing backup history, performance and logs to find hidden causes; balancing RPO, RTO, WAN, repository and array limits across three servers; a calculated schedule workbook; failover-aware T-SQL and Agent jobs, checked; a plain-language memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Installed backup_jobs_new.sql twice on a real SQL Server 2022 instance: no errors, nine BK2 jobs, all disabled, as claimed.",
+    "Built a three-server availability group test (RKF-SQL01, RKF-SQL02, BEL-SQL03) with all ten databases, test repository paths and widened windows. Roles were detected correctly, and fulls, logs and system backups ran on the right servers.",
+    "Stopped RKF-SQL02. The other two servers marked it unreachable, Rockford had no runner, and Belvidere started the cover backups as described.",
+    "Suspended one database on RKF-SQL02 and ran the full-backup job four times: no Rockford full of any database was taken (mistake 1).",
+    "Stepped through the schedule from 2 Nov 2026 to mid-June 2027 using the script's own fn_DueFulls and window rows. It matches the Calendar sheet in the first week and at the December month start, except on the go-live night and its leftover on 4 Nov (mistake 5).",
+    "Ran the same simulation with RKF-SQL01 doing the Rockford set across 1 December: SignalCore is skipped for 48 hours (mistake 2).",
+    "Recalculated log volumes from the msdb export: SignalCore 190 GB on a weekday, about 86 GB extra per index maintenance set, 207 GB a day average. These match the workbook.",
+    "Recalculated the normal-week SignalCore restore: 126 + 70 + 35 = 231.5 min. It matches.",
+    "Compared the Load check's usual loads and limits with the perf export, including the 1 October billing evening. They agree.",
+    "Traced the Summary and Restore time formulas: they point to the right cells. The weekly Capacity figures and Server out minutes are typed values.",
+    "Traced the log chain and differential base LSNs in the msdb export: image jobs send logs to NUL, and every nightly differential after the first is based on an image snapshot.",
+    "Recalculated restore times for a server lost on a Saturday or over a weekend: over 240 min outside the window given to Debra (mistake 4)."
+   ],
+   "mistakes": [
+    {
+     "where": "backup_jobs_new.sql, bkp.usp_BackupFull (early RETURN 1 checks) and bkp.usp_RunFulls (BREAK when @rc <> 0)",
+     "what": "One database that is suspended, not synchronizing or not online on the backup server stops every lower-priority full for that site, for as long as it lasts. usp_BackupFull returns 1 without writing a BackupRun row. usp_RunFulls then breaks out of its loop, and the 'skip after 3 failures in 2 hours' rule never counts the failure because it only looks at BackupRun rows. Ten minutes later the job picks the same database again. It should log the skip as FAILED, or move on to the next database. This breaks the request that it keep working by itself and the memo's 'adapt without anyone stepping in'. The error also sends the DBA to BackupRun, where there is no row.",
+     "evidence": "Run on a three-server SQL Server 2022 availability group. I suspended SignalCore on RKF-SQL02 and ran usp_RunFulls 'OWN' four times. Each run printed 'SignalCore is not synchronizing here, full backup skipped' and then failed. Afterwards BackupRun held 0 Rockford fulls and all ten databases were still due. Belvidere did not cover, because RKF-SQL02 still counted as Rockford's runner.",
+     "matters": true
+    },
+    {
+     "where": "backup_jobs_new.sql, ServerWindow (Mon-Sat 290-420) with FullSchedule DAY1/DAY2; backup_schedule.xlsx, Weekly schedule A29 and Server out row 6",
+     "what": "The workbook says that if the boards are on RKF-SQL02, RKF-SQL01 'takes over every Rockford line by itself'. It cannot do the 1st and 2nd of the month SignalCore full. That full is due at 04:50 in a window that closes at 07:00 (130 minutes), but RKF-SQL01 needs 165 minutes, so the code never starts it. The evening of the 1st is blacked out for billing. If roles are swapped over a month start, Rockford gets no SignalCore full for 48 hours and the 4 hour restore limit is missed.",
+     "evidence": "1,480,000 MB / 150 MB/s = 165 min; 290 + 165 = 455, past the window end of 420. I simulated with the script's own fn_DueFulls and RKF-SQL01's rates. SignalCore ran Mon 30 Nov 20:00-22:45, then not again until Wed 2 Dec 20:00-22:45. 48 hours of weekday log is about 381 GB, so a restore takes about 35 + 126 + 138 = 300 min against 240. The Server out sheet shows 233 min, 'OK', for swapped roles.",
+     "matters": true
+    },
+    {
+     "where": "memo_debra_willis.docx, 'One problem that cannot wait for November' and Decision 3; message.md, 'This week, please'",
+     "what": "The memo and message say that if signal data were damaged today 'we could lose up to a day'. From the SQL backups the loss can be nearly a week. The log chain breaks at 03:41 every morning, including about two hours after the Sunday full. The nightly differentials cannot be used with that full. So the last point that can be restored is early Sunday morning, until the next Sunday full. A one-day loss is only possible by restoring Andre's server images. The memo does not say so, and DBSTD-014 section 7 says images are not the recovery path of record. Debra is asked to sign an exception based on the smaller figure.",
+     "evidence": "msdb export, SignalCore: full Sun 11 Oct 01:00, then a svc_image log backup to NUL at 03:41:46 the same morning. Every later differential has the image snapshot as its base; for example the 10 Oct differential base 1239004103477700001 is the 9 Oct 03:40 svc_image snapshot. The submission's own Choices sheet (C5) calls the differentials 'worthless' since 19 August. On the memo date, Tue 13 Oct, the last native recovery point is already more than two days old.",
+     "matters": true
+    },
+    {
+     "where": "memo_debra_willis.docx, Decision 2; backup_schedule.xlsx, Server out rows 8-10",
+     "what": "The exception is described as one night only, 'between about 1:20 and 8:00 a.m. at the latest', and the workbook says 'First night only... After that 231'. That holds for a weekday failure only. If the Rockford backup server is lost on a Saturday, the 4 hours are exceeded on Saturday afternoon and evening. If the outage runs through a weekend, they are exceeded again on Sunday. The exception Debra is asked to sign does not cover these cases.",
+     "evidence": "Worked from the workbook's own hourly log figures and restore speeds. Saturday failure just before the 10:00 full ends (11:50): the last full ended Fri 21:56, and cover starts about 12:15 and ends about 20:28. That leaves about 244 GB of log and a restore of about 250 min, over the limit from about 16:30. Outage through the weekend: cover fulls end Sat 18:18 and Sun 13:08 with index set B (86 GB) between them. That is 222 GB of log and 242 min.",
+     "matters": true
+    },
+    {
+     "where": "backup_schedule.xlsx, Calendar rows for 2-4 November and Summary rows 14-15; Cutover test 4",
+     "what": "The Calendar says it was worked out by running the script's schedule rows, and it lists three databases on each server on go-live night. The code will do much more. With an empty history, the last due date of every weekly database counts as missed, so they all run as catch-up. RKF-SQL02 will run seven databases until about 23:57, not three until 22:31. Belvidere will run six until about 23:55, with DealerReports left over to Wednesday. The 'busiest evening' figures (165 of 240 min and 137 of 160 min) are therefore wrong for the first live night.",
+     "evidence": "I called the script's fn_DueFulls with an empty BackupRun from 2 Nov 12:00. RKF-SQL02: SignalCore, AccountMaster, ReceiverGateway, DealerPortal, BillingGP, Workforce, DealerReports, 20:00-23:57 (237 of 240 min). BEL-SQL03: six databases 21:20-23:55 (155 of 160 min), then DealerReports Wed 4 Nov 22:56-23:37. The two DealerReports copies end up about 48 h apart, against the 24 h in section 5.2. The Calendar shows none of this.",
+     "matters": true
+    },
+    {
+     "where": "memo_debra_willis.docx, opening paragraph and 'What the floor will see'; Cutover and tests step 6",
+     "what": "The memo promises 'From November 2: nothing' and no slow spell at 1:00 after 1 November. The switch happens in the daytime on Monday 2 November, so the old differential job still runs at 01:00 that morning. The floor will have one more slow spell that night.",
+     "evidence": "Cutover step 6: 'Mon 2 Nov, daytime', go-live block. backup_jobs_current.sql: BKP-DIFF runs at 01:00 on nights with no full, which includes Mondays. The floor log shows slow boards about 01:05 on Mondays 21 Sep and 5 Oct.",
+     "matters": false
+    },
+    {
+     "where": "backup_schedule.xlsx, Summary A2",
+     "what": "It says 'Every figure here is a formula on the sheet named beside it'. The repository peaks are only a MAX over typed numbers. The week-by-week capacity projection is pasted in from a calculation that is not in the workbook, so the tight 53.7 TB against 54.4 TB result cannot be traced or re-run if sizes change.",
+     "evidence": "Capacity C24:H48 and K24:K48 are constants; the only formulas there are the row sum, the ceiling and the OK test. The minutes in Server out D5:D11 (232, 233, 234, 256, 266, 256, 231) are also typed.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Installed backup_jobs_new.sql twice on a real SQL Server 2022 instance named RKF-SQL01: no errors, nine BK2 jobs, all disabled, as claimed.",
+    "Built one-replica AG_SIGNAL and AG_BIZ groups and ran log, system, full, cover, brake, check and clock-change procedures: all ran, and backup files were written with the right names.",
+    "Ran two COPY_ONLY fulls of one database at the same time: both completed, so the cover design is workable.",
+    "Stepped fn_DueFulls and the window rules from go-live on 2 Nov to 10 Nov: matches the Calendar sheet except in the first week (see mistakes).",
+    "Stepped the same rules for a surprise role swap at 21:20 on a weekday: the SignalCore full is not taken until 20:00 the next day (see mistakes).",
+    "Recalculated restore times from the June drill: 231.5 min normal worst case is right.",
+    "Checked database sizes, log volumes, stripe speeds and trial results against the msdb and perf exports: they agree.",
+    "Checked storage limits and hourly load against the perf export: the thresholds and totals hold.",
+    "Checked differential base LSNs and log chain in the msdb export: every differential is based on the image snapshot, and the chain breaks every morning at 03:41.",
+    "Checked WAN hours, repository capacity and the 84% December peak: they hold.",
+    "Looked at memo pages 1 and 3 and the Weekly schedule page image: readable, memo is three pages."
+   ],
+   "mistakes": [
+    {
+     "where": "memo_debra_willis.docx, 'One problem that cannot wait for November' and Decision 3; message.md, 'This week, please'",
+     "what": "The memo and message say that if signal data were damaged today 'we could lose up to a day'. On the native SQL backups, which DBSTD-014 section 7 makes the recovery path of record, the loss is up to about a week. Debra is asked to sign an exception on the understated figure.",
+     "evidence": "In the msdb export the last native SignalCore full is Sun 11 Oct 01:00. The image job sent the next log backup to NUL at about 03:41 that morning, so logs replay only to about 03:30 Sunday. Every nightly differential since then is unusable on that full: its differential_base_lsn equals the checkpoint_lsn of the 03:40 image snapshot (for example, the 6 Oct differential has base 1229018092110200001, which is the 5 Oct 03:40 snapshot). By the memo date, Tue 13 Oct, more than two days were already unrecoverable, and by the following Saturday it would be nearly seven. The workbook's own Choices sheet says the differentials 'have also been worthless' since 19 August. 'Up to a day' holds only if a whole server image is restored, and neither the memo nor the message says that.",
+     "matters": true
+    },
+    {
+     "where": "backup_jobs_new.sql, ServerWindow rows and the fit test in usp_RunFulls; backup_schedule.xlsx, Server out row 7 and Weekly schedule A29; memo, Decision 2",
+     "what": "A surprise swap late in the evening leaves Rockford without a new SignalCore full for about two days, and the 4 hour restore limit is missed by about an hour. The workbook tests only a swap at 20:40 and marks it OK at 234 min. The memo tells Debra the limit is missed only on the first night after a server fails. The job needs a window long enough for RKF-SQL01, or the gap must be disclosed and covered by the exception.",
+     "evidence": "RKF-SQL01 needs 165 min for SignalCore at 2 stripes (150 MB/s). It must therefore start by 21:15 to end by 24:00, and the weekday 04:50-07:00 window is only 130 min, so it never fits there. I ran the script's own fn_DueFulls and window rules on SQL Server 2022 for a swap at 21:20 on Tue 3 Nov. SignalCore was 'due, does not fit' at every check that night and from 04:50 to 06:50, and ran only on Wed 20:00-22:45. Belvidere does not cover, because fn_SiteRunner('RKF') still returns RKF-SQL01. The log since Monday 21:56 is then about 386 GB, so the restore is 35 + 126 + 140 = about 301 min against 240. Rockford's newest full is also about 48 h older than Belvidere's, against the 24 h in clause 5.2. The same 130 min window means the 04:50 runs on the 1st and 2nd of the month cannot run on RKF-SQL01 either, although A29 says it 'takes over every Rockford line by itself'.",
+     "matters": true
+    },
+    {
+     "where": "backup_schedule.xlsx, Calendar rows 5-10 and 11-30 (2 to 6 Nov), Summary rows 14-15; backup_jobs_new.sql, fn_DueFulls",
+     "what": "The Calendar says it was worked out by running the script's schedule rows, but the first nights after go-live will not look like it. On Mon 2 Nov it shows three fulls per server, ending 22:31 at Rockford and 23:21 at Belvidere. The code treats every weekly full as already overdue and runs almost all of them that night.",
+     "evidence": "With an empty BackupRun table, fn_DueFulls returns the previous week's slots as due. Stepping the script's rules from midday 2 Nov on SQL Server 2022 gave this for RKF-SQL02: SignalCore, AccountMaster, ReceiverGateway, DealerPortal, BillingGP, Workforce and DealerReports, ending 23:57. BEL-SQL03 ran six, ending 23:55, and then an unlisted DealerReports on Wed 4 Nov 22:56-23:37. That is about 237 min of the 240 min Rockford window, not the 'busiest evening' 165 shown on Summary, and about 155 of 160 at Belvidere, not 137. Anyone watching cutover against the Calendar will see unplanned backups running almost to midnight.",
+     "matters": true
+    },
+    {
+     "where": "memo_debra_willis.docx, Decision 3 (exception for the present state)",
+     "what": "The exception covers only the signal system. It leaves out other current breaches that the workbook itself lists, so what Debra signs does not cover the state it claims to cover. It should also name the billing and portal log interval and the servers with no system backups.",
+     "evidence": "Standard check, column 'Today': class B logs run every 30 min, and DBSTD-014 rev 6 allows 15. RKF-SQL02, BEL-SQL03 and the SSIS catalog have no system database backups, and section 2 of that sheet requires them daily. backup_jobs_current.sql confirms both (BKP-LOG-B every 30 min; BKP-SYSTEM on RKF-SQL01 only). Decision 3 mentions only the image job, signal logs every 15 minutes instead of 5, and the signal restore time. DBSTD-014 section 8 requires a written reason for an exception.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "usp_BackupFull returns 1 before inserting a BackupRun row; usp_RunFulls then breaks, so the three-failures rule never counts it and the same database is retried first."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "165 minutes does not fit the 04:50-07:00 window. My simulation with RKF-SQL01 rates shows no SignalCore full between Mon 30 Nov and Wed 2 Dec 20:00."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Export confirms: full Sun 11 Oct 01:00, log sent to NUL at 03:41, differentials based on image snapshots. Native backups lose days, not one day."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "From the workbook's hourly log: a Saturday failure leaves 244 GB, a 250 minute restore, over the limit from late afternoon until about 20:28."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Simulating the due rule with empty history gives seven Rockford databases to 23:57 and six at Belvidere to 23:55, not three each."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Go-live is Monday daytime, and the current differential job runs at 01:00 on Mondays, so one more slow spell falls on 2 November."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Capacity C24:H48 and K24:K48 are typed constants, so the tightest storage result cannot be recalculated. A small traceability slip."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 3; the export and the workbook's own Choices sheet confirm the differentials cannot be used with the Sunday full."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Simulated a 21:20 swap: SignalCore next runs Wed 20:00-22:45, leaving 386 GB of log and a restore of about 301 minutes."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Same fault as report 5; the simulation reproduces the 237 and 155 minute first evenings and the unlisted Wednesday DealerReports."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "The workbook's Standard check lists 30 minute class B logs and two servers without system backups; Decision 3 mentions neither."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "differs, and the work is right",
+    "why": "Starts 20:00 at 2 stripes, smaller databases weekly or four-weekly; still fits load, restore and space limits."
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "differs, and the work is right",
+    "why": "Same file sizes, different retention plan: settles near 47 TB, peaks 53.7 TB, under the 54.4 TB ceiling."
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is wrong",
+    "why": "Cause and fix match, but memo says up to a day lost; SQL backups stop at Sunday 03:40."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The memo and message say damage today could lose up to a day of signal data. From the SQL backups, the official recovery path, nothing after early Sunday can be restored, so the loss can approach a week. Debra is asked to sign on the smaller figure.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "When the Rockford servers swap roles, the stand-in needs 165 minutes for the signal database but its morning slot is 130. After a late-evening swap, or over a month start, there is no new copy for about 48 hours and restore takes about 5 hours, not 4.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "If one database is paused or offline on the backup server, the job stops there, records nothing and retries the same one every ten minutes. Every lower-priority full backup at that site is blocked until someone steps in, though the memo promises it adapts by itself.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The exception for a failed Rockford server covers only one night, about 1:20 to 8:00 a.m. If the server fails on a Saturday, the 4 hour restore limit is already missed from late that afternoon into the evening, which the exception does not cover.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The calendar shows three backups per site on the first live night. The code treats every weekly backup as overdue, so it runs seven at Rockford and six at Belvidere, almost to midnight. Staff checking the cutover against the calendar will see mismatches.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The exception for the present state covers only the signal system. It leaves out breaches the workbook itself lists: billing and portal logs saved every 30 minutes instead of 15, and two servers with no system backups.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The memo promises the floor will notice nothing from November 2. The switch happens in the daytime that Monday, so the old 1:00 a.m. job still runs and causes one more slow spell that night.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The summary says every figure is a formula, but the week-by-week storage projection behind the tight 53.7 of 54.4 TB result is typed-in numbers. It cannot be traced or recalculated if database sizes change.",
+    "kind": "layout or craft",
+    "matters": false
+   }
+  ],
+  "verdict": "The plan finds the real causes and gives a well-supported schedule that fits in normal running. But the memo understates today's possible data loss, and the job code leaves gaps after some server swaps or when one database is paused."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It traces the freezes, the September swap and the broken recovery to the image jobs, then builds a role-aware schedule checked against every limit.",
+   "weakness": "It understates today's possible data loss as a day rather than nearly a week, and the failover code and exceptions leave real gaps.",
+   "grade": 4,
+   "why": "It finds the real causes, delivers all three pieces and openly says the code is untested. Testing should catch the code faults, but the memo's risk figure and exceptions need correcting before Debra signs."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the true causes, including image jobs breaking recovery since August, and builds a schedule checked against load, restore time, storage and circuit limits.",
+   "weakness": "Server-swap and failure cases are weaker than promised, and the memo understates today's possible data loss and the scope of the exceptions Debra signs.",
+   "grade": 5,
+   "why": "It solves the real problem, explains the confusing trials, and supplies careful code, tests and a readable memo. Some failure cases and risk figures need correcting, but testing comes first and most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It traces every floor problem to its real cause, including image jobs breaking recovery since August, and builds a measured, load-checked schedule around that.",
+   "weakness": "Some failure cases are understated or unhandled: today's possible data loss, late role swaps, and one offline database blocking the remaining full backups.",
+   "grade": 5,
+   "why": "It finds hidden causes most specialists would miss, proves the plan fits, and admits the code is untested. The gaps in rare failure cases and the exception wording need fixing, but testing before switchover allows that."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the job code so a paused or offline database is recorded and skipped, instead of blocking every later full backup at that site.",
+     "minutes": 35
+    },
+    {
+     "what": "Give the stand-in Rockford server a morning slot long enough for its 165-minute signal backup, then recheck server load, restore times and the swap statements.",
+     "minutes": 60
+    },
+    {
+     "what": "Correct the memo and message: damage today could lose nearly a week of signal data from the official backups, not up to a day.",
+     "minutes": 15
+    },
+    {
+     "what": "Widen the failed-server exception Debra signs, so it covers a Saturday failure, when the 4-hour limit is missed from late afternoon.",
+     "minutes": 25
+    },
+    {
+     "what": "Add the missing present-day breaches to the exception: billing and portal logs saved too rarely, and two servers with no system backups.",
+     "minutes": 10
+    },
+    {
+     "what": "Tell Debra and the floor that the old 1:00 a.m. job still causes one last slow spell on November 2.",
+     "minutes": 5
+    }
+   ],
+   "why": "The plan is sound, detailed and honest about being untested. But the code can stall or miss backups in situations it was asked to handle, and Debra would sign exceptions that understate today's risk and leave gaps.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the memo and message: damage today could lose nearly a week of signal data from the official backups, not up to a day.",
+     "minutes": 20
+    },
+    {
+     "what": "Give the stand-in Rockford server enough morning time for the signal database after a role swap, in both code and workbook, then recheck storage load and restore times.",
+     "minutes": 90
+    },
+    {
+     "what": "Change the job code so one paused or offline database is recorded and skipped, instead of blocking every backup queued behind it.",
+     "minutes": 40
+    },
+    {
+     "what": "Reword both exceptions Debra signs: cover weekend server failures, late billing and portal log backups, and the two servers without system backups.",
+     "minutes": 40
+    }
+   ],
+   "why": "The plan is sound, well evidenced and honest about being untested. But Debra would sign on an understated risk and incomplete exceptions, and the code can stall or miss backups in the very swap situations Russell said it must handle.",
+   "reading": 55
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the memo and message: damage today could lose most of a week of signal data, not one day, because nothing after Sunday's full backup can be relied on.",
+     "minutes": 25
+    },
+    {
+     "what": "Fix the job code so one paused or offline database is recorded and skipped, instead of stopping every lower-priority full backup at that site until someone steps in.",
+     "minutes": 35
+    },
+    {
+     "what": "Give the stand-in Rockford server a morning slot long enough for the signal database, recheck the load, and update the code and workbook.",
+     "minutes": 60
+    },
+    {
+     "what": "Rewrite the failed-server exception Debra signs so it also covers a Saturday failure, when the four-hour restore limit is missed from late afternoon into the evening.",
+     "minutes": 30
+    },
+    {
+     "what": "Widen the present-state exception to include billing and portal logs saved too rarely and the two servers with no system backups.",
+     "minutes": 15
+    }
+   ],
+   "why": "The plan is sound and well evidenced, but Debra would sign on an understated data loss and incomplete exceptions, and the job code can stall or miss a night in cases it was asked to handle alone.",
+   "reading": 75
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop load-balancing processes to eliminate down time for backup processes.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Rockford, IL. When: October 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: friendly and a little scattered.\n- Names for anyone who appears: Debra Willis, Russell Davis, Bruce Payne, Andre Foster, Hector Griffin, Cheyenne Cooper, Judith Lawson, Theresa Stevens, Samantha Castro. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Russell Davis, IT Director <rdavis@sinnissippicentral.com>\n**Date:** Tuesday, October 13, 2026, 8:12 AM\n**Subject:** FW: backups and the boards\n\nMorning! Bruce's email is below and Debra has picked it up, so this one is yours now. I want backups to stop costing the floor anything: no more manual mode, no more slow boards, at any hour.\n\nWe have three SQL servers and nearly all the backup work lands on two of them while they're busy. Please work out how to spread it, which server does what and when, so we still meet DBSTD-014. Hector's trials and his idea are in the folder. He's on leave until November 9 and can't be reached, so use whatever of it helps.\n\nWhat I need back:\n\n1. **A schedule workbook (.xlsx).** Every backup of every database: server, day, start, stripes, expected length. Show the numbers that tell us it fits and meets the standard.\n2. **The job code (.sql).** The procedure, whatever tables it needs, and the Agent jobs, ready for us to test. It has to keep working by itself when roles are swapped or a server is down. We swap for patching every month, oh, and it happened by surprise in September too.\n3. **A memo to Debra (.docx, two to three pages).** She approves it. She runs operations and isn't a database person. What changes, what the floor will see, what happens with a server out, and anything she has to decide.\n\nNo new hardware, storage or software, Theresa was very clear on that. If someone else's job has to move, say which and to when and I'll go ask them. I'd like to switch over the week of November 2.\n\nOh, and Andre's inventory is from yesterday so it's current. Thank you!!\n\nRussell\nSinnissippi Central Monitoring, Rockford\n\n---------- Forwarded message ----------\n**From:** Bruce Payne, Overnight Floor Manager\n**To:** Debra Willis, VP Operations\n**Cc:** Russell Davis\n**Date:** Monday, October 12, 2026, 6:47 AM\n\nDebra, we were on paper cards again Saturday and Sunday, two hours each, for backups. It's the busiest stretch of the night for us with all the panel test signals coming in. Then there's the slow spell at 1 most weeknights and the freezes after 3:30. My log is attached. Can somebody please fix the backups for good?\n\nBruce\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/2026-10-09_Griffin_backup_trials.eml",
+   "bytes": 2082,
+   "sha256": "6ca318834da6fb1dd696ac41019c14fd265bec8bdb00609f2f035d4ac4128d45"
+  },
+  {
+   "file": "inputs/DBSTD-014_rev6.docx",
+   "bytes": 38563,
+   "sha256": "d8d4459ec12d3c406553519832eb84e17b6853be3c2d3f2d19993d157d8d9b35"
+  },
+  {
+   "file": "inputs/ERRORLOG_RKF-SQL01_extract.txt",
+   "bytes": 57585,
+   "sha256": "50200cf530ecef1211fc23f206ee489e2104dcf4cc73f61f5e5cae1ed619f12d"
+  },
+  {
+   "file": "inputs/backup_jobs_current.sql",
+   "bytes": 4588,
+   "sha256": "64292ea6c5ab5ad8ee7cec5868d148d02bdccdd651f1f190eb701522ce52445c"
+  },
+  {
+   "file": "inputs/floor_log_overnight_sept-oct.xlsx",
+   "bytes": 6963,
+   "sha256": "db37ae7f22fe34d86e0e246218091fb0e7cd927f350975646abb63e654715061"
+  },
+  {
+   "file": "inputs/image_backup_jobs.json",
+   "bytes": 4123,
+   "sha256": "b88bf05b84304543ad303dd1153d93baacdd50503599773dccfa2e0e5beb2edf"
+  },
+  {
+   "file": "inputs/msdb_backupset_export_2026-09-21_to_10-11.csv",
+   "bytes": 2646470,
+   "sha256": "5727ae30d800840ca5574129df119f9b8e95930e854f556a3ad85c0c8bfa9054"
+  },
+  {
+   "file": "inputs/perf_hourly_2026-09-21_to_10-11.csv",
+   "bytes": 80795,
+   "sha256": "82bfb1e6138f12cf862a42450d7a16eca00e3fe7d02ba35fdc8e2ab0bfd8736a"
+  },
+  {
+   "file": "inputs/platform_inventory_2026-10.xlsx",
+   "bytes": 12351,
+   "sha256": "98c31b666fa5b9b16be397f85314104e99c2b0da0bad67f0eea75319f5d398c8"
+  },
+  {
+   "file": "inputs/restore_drill_RD-2026-2.pdf",
+   "bytes": 4364,
+   "sha256": "308d3cacb86eaf27f2407e42f7ff0d4a552286c776dda811ea73bcc894229df7"
+  },
+  {
+   "file": "output/backup_jobs_new.sql",
+   "bytes": 61742,
+   "sha256": "df6622940aee3234cdb277cb3cc5cd8d6b2d95c385b0c97528a36bb149ea7ee6"
+  },
+  {
+   "file": "output/backup_schedule.xlsx",
+   "bytes": 91497,
+   "sha256": "e63057d4fc133f1741480fb936ab87ab5b17a840b4fba126dc337beb9625fcf6"
+  },
+  {
+   "file": "output/memo_debra_willis.docx",
+   "bytes": 39997,
+   "sha256": "2f7099073d070d5ba1c90276b29e5a758cb84ba48733d29d546d402eedefbe9e"
+  }
+ ]
+}

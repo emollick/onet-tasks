@@ -1,0 +1,267 @@
+# trweb01.tablerockanalytical.com  -  config bundle
+# CentOS Linux release 7.9.2009 (Core)   httpd-2.4.6   mod_php (php 7.4 remi)
+# collected 2026-01-05 by tle with:  for f in $(cat list); do echo "===== $f"; cat $f; done
+# secrets replaced with ######## before this left the server
+
+===== /etc/httpd/conf.d/00-global.conf
+ServerTokens Prod
+ServerSignature Off
+Timeout 600
+KeepAlive On
+<Directory />
+    AllowOverride All
+    Require all denied
+</Directory>
+<Directory "/var/www/html">
+    Options FollowSymLinks Indexes
+    AllowOverride All
+    Require all granted
+</Directory>
+<FilesMatch "^\.ht">
+    Require all denied
+</FilesMatch>
+
+===== /etc/httpd/conf.d/10-www.conf
+<VirtualHost *:80>
+    ServerName  www.tablerockanalytical.com
+    ServerAlias tablerockanalytical.com
+    # labels on the 250 mL and 1 L bottles carry http://www.tablerockanalytical.com/coc/ as a QR
+    # do not force https on /coc/ - old tablets in the field do not have current roots   (mb 2022-03)
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/coc/
+    RewriteRule ^ https://www.tablerockanalytical.com%{REQUEST_URI} [R=301,L]
+    DocumentRoot /var/www/html/www
+</VirtualHost>
+<VirtualHost *:443>
+    ServerName  www.tablerockanalytical.com
+    ServerAlias tablerockanalytical.com
+    DocumentRoot /var/www/html/www
+    SSLEngine on
+    SSLCertificateFile    /var/www/ssl/www.tablerockanalytical.com.crt
+    SSLCertificateKeyFile /var/www/ssl/www.tablerockanalytical.com.key
+    ErrorLog  logs/www-error_log
+    CustomLog logs/www-access_log combined
+    php_value upload_max_filesize 64M
+</VirtualHost>
+
+===== /etc/httpd/conf.d/20-portal.conf
+<VirtualHost *:443>
+    ServerName portal.tablerockanalytical.com
+    DocumentRoot /var/www/html/portal/public
+    SSLEngine on
+    SSLCertificateFile    /var/www/ssl/portal.tablerockanalytical.com.crt
+    SSLCertificateKeyFile /var/www/ssl/portal.tablerockanalytical.com.key
+    # 2016: report mails link straight to the PDF, e.g. /reports/2016/16C0188_R0.pdf
+    # served through the public/reports symlink, see ticket WEB-212
+    Alias /exports /tmp/portal-exports
+    <Directory /tmp/portal-exports>
+        Options -Indexes
+        Require all granted
+    </Directory>
+    <Directory /data/reports>
+        Options -Indexes
+        Require all granted
+    </Directory>
+    ErrorLog  logs/portal-error_log
+    CustomLog logs/portal-access_log combined
+    php_value memory_limit 1024M
+</VirtualHost>
+
+===== /etc/httpd/conf.d/30-edd.conf
+<VirtualHost *:80>
+    ServerName edd.tablerockanalytical.com
+    DocumentRoot /var/www/html/edd
+    # consultants' loaders fetch the XSD by full URL: /v1/... /v2/... /v3/... and /current/...
+    ErrorLog  logs/edd-error_log
+    CustomLog logs/edd-access_log combined
+</VirtualHost>
+<VirtualHost *:443>
+    ServerName edd.tablerockanalytical.com
+    DocumentRoot /var/www/html/edd
+    SSLEngine on
+    SSLCertificateFile    /var/www/ssl/edd.tablerockanalytical.com.crt
+    SSLCertificateKeyFile /var/www/ssl/edd.tablerockanalytical.com.key
+</VirtualHost>
+
+===== /etc/httpd/conf.d/90-staging.conf
+<VirtualHost *:443>
+    ServerName staging-www.tablerockanalytical.com
+    DocumentRoot /var/www/html/staging/www
+    SSLEngine on
+    SSLCertificateFile    /var/www/ssl/staging.crt
+    SSLCertificateKeyFile /var/www/ssl/staging.key
+</VirtualHost>
+<VirtualHost *:443>
+    ServerName staging-portal.tablerockanalytical.com
+    DocumentRoot /var/www/html/staging/portal/public
+    SSLEngine on
+    SSLCertificateFile    /var/www/ssl/staging.crt
+    SSLCertificateKeyFile /var/www/ssl/staging.key
+</VirtualHost>
+
+===== /var/www/html/www/.htaccess
+# BEGIN WordPress
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /
+RewriteRule ^index\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.php [L]
+</IfModule>
+# END WordPress
+Redirect 301 /bottle-orders /sample-kits/
+Redirect 301 /certifications /accreditation/
+
+===== /var/www/html/www/.gitignore
+/wp-config.php
+/wp-content/uploads/
+/wp-content/cache/
+/wp-content/upgrade/
+/forms/
+/Forms
+/coc/
+/accreditation/
+/sample-kits/
+/internal-sop/
+/old/
+/_backup_2019/
+*.sql.gz
+
+===== /var/www/html/www/wp-content/uploads/.htaccess
+php_flag engine off
+<FilesMatch "\.(php|phtml|phar)$">
+    Require all denied
+</FilesMatch>
+
+===== /var/www/html/www/wp-content/uploads/careers-applications/.htaccess
+# BEGIN Gravity Forms
+Order Deny,Allow
+Deny from all
+Allow from 10.20.4.0/24
+# END Gravity Forms
+
+===== /var/www/html/www/internal-sop/.htaccess
+AuthType Basic
+AuthName "Table Rock staff"
+AuthUserFile /var/www/html/.htpasswd-staff
+Require valid-user
+
+===== /var/www/html/portal/public/.htaccess
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+===== /var/www/html/portal/public/pricing/.htaccess
+Require ip 10.20.0.0/16
+
+===== /var/www/html/edd/.htaccess
+Header set Access-Control-Allow-Origin "*"
+ExpiresActive On
+ExpiresByType application/xml "access plus 1 day"
+
+===== /var/www/html/staging/.htaccess
+Require ip 10.20.0.0/16
+
+===== /etc/systemd/system/httpd.service.d/override.conf
+[Service]
+PrivateTmp=false
+LimitNOFILE=16384
+
+===== /etc/cron.d/portal
+SHELL=/bin/bash
+MAILTO=webdev@tablerockanalytical.com
+*/5  * * * *  apache    /usr/local/bin/ingest-reports.sh
+*/2  * * * *  exporter  /usr/local/bin/send-exports.sh
+17   * * * *  exporter  find /tmp/portal-exports -type f -mmin +1440 -delete
+40   1 * * *  apache    /usr/local/bin/build-state-edd.sh
+12   3 * * 0  apache    /usr/local/bin/rotate-ack.sh
+*    * * * *  apache    cd /var/www/html/portal && php artisan schedule:run >> /dev/null 2>&1
+
+===== /etc/cron.d/nightly-tar
+30 0 * * *  root  /usr/local/bin/nightly-tar.sh     # superseded by agent backup 2021, never switched off
+
+===== /usr/local/bin/ingest-reports.sh
+#!/bin/bash
+# picks up finished sets from LabStream and files them by login year
+R=/data/reports
+for x in $R/ready/*_index.xml; do
+  [ -e "$x" ] || exit 0
+  b=$(basename "$x" _index.xml); o=${b%%_*}; y=20${o:0:2}
+  mv $R/ready/${b}.pdf $R/ready/${b}_EDD.csv $R/ready/${b}_COC.pdf $R/$y/ 2>/dev/null
+  [ -e $R/ready/${b}_L4.zip ] && mv $R/ready/${b}_L4.zip /data/packages/$y/
+  mv "$x" $R/$y/
+  echo "<ack set=\"$b\"><StoredPath>$y/$b.pdf</StoredPath></ack>" > $R/ack/${b}_ack.xml
+done
+
+===== /usr/local/bin/send-exports.sh
+#!/bin/bash
+# portal writes <token>.zip plus <token>.to (recipient) when an export finishes
+cd /tmp/portal-exports || exit 1
+for t in *.to; do
+  [ -e "$t" ] || exit 0
+  k=${t%.to}; [ -s "$k.zip" ] || continue
+  /usr/local/bin/mail-export-link "$(cat $t)" "https://portal.tablerockanalytical.com/exports/$k.zip" && rm -f "$t"
+done
+
+===== /usr/local/bin/build-state-edd.sh
+#!/bin/bash
+# nightly compliance EDD for the state program; they collect from /edd/outbound at 04:00
+cd /var/www/html/portal && php artisan edd:state --out=/data/edd-out/state
+find /data/edd-out/state -name '*.xml' -mtime +400 -delete
+
+===== /var/www/html/portal/.env   (path and store keys only)
+APP_ENV=production
+APP_URL=https://portal.tablerockanalytical.com
+SESSION_DRIVER=file
+CACHE_DRIVER=file
+FILESYSTEM_DISK=local
+REPORTS_ROOT=/data/reports
+PACKAGES_ROOT=/data/packages
+COC_UPLOAD_ROOT=/var/www/html/portal/storage/app/coc-uploads
+INVOICE_ROOT=/var/www/html/portal/storage/app/invoices
+PRICING_ROOT=/var/www/html/portal/public/pricing
+EXPORT_TMP=/tmp/portal-exports
+EXPORT_KEEP_HOURS=24
+EXPORT_MAX_CONCURRENT=3
+EXPORT_MAX_GB=9
+DB_HOST=db02.tablerockanalytical.com
+DB_PASSWORD=########
+MAIL_PASSWORD=########
+
+===== /var/www/html/staging/portal/.env   (path and store keys only)
+APP_ENV=staging
+APP_URL=https://staging-portal.tablerockanalytical.com
+REPORTS_ROOT=/data/reports
+PACKAGES_ROOT=/data/packages
+EXPORT_TMP=/tmp/portal-exports
+DB_HOST=db02.tablerockanalytical.com
+DB_DATABASE=portal_staging
+DB_PASSWORD=########
+
+===== /var/www/html/portal/docs/RELEASE-5.2.md   (portal 5.2, ships with trweb02)
+ * Every root is an .env key. Separate keys per store and per tier:
+     STORE_REPORTS_ROOT, STORE_REPORTS_ARCHIVE_ROOT, STORE_PACKAGES_ROOT, STORE_PACKAGES_ARCHIVE_ROOT,
+     COC_UPLOAD_ROOT, INVOICE_ROOT, PRICING_ROOT, EXPORT_ROOT, STATE_EDD_ROOT, LIMS_DROP_ROOT
+ * documents table carries storage_root (which key) and storage_key (path below it). Nothing in the
+   application assumes a depth or a naming pattern. `php artisan documents:rekey map.csv` updates both in bulk.
+ * Downloads: the app checks the login, then answers with X-Accel-Redirect. The web server sends the file.
+   Needs one internal location per root. Old mail links (/reports/2016/16C0188_R0.pdf) resolve by file name
+   in the application, so /reports/ must reach index.php and must not exist on disk under public/.
+ * `php artisan ingest:reports` replaces ingest-reports.sh. Runs as the portal account. Reads the index XML,
+   creates the order's directory, rename()s the set out of LIMS_DROP_ROOT/ready into the store, writes the ack.
+ * documents also has retention_class, last_issued_on and legal_hold, filled from the index XML and by Records.
+
+===== /etc/ssh/sshd_config   (tail)
+Subsystem sftp /usr/libexec/openssh/sftp-server
+PasswordAuthentication no
+AllowUsers tle deploy lims xf-*
+# no Match blocks
+
+===== /etc/fstab
+/dev/mapper/vg0-root   /         xfs   defaults          0 0
+/dev/mapper/vg0-data   /data     xfs   defaults,noatime  0 0
+/dev/mapper/vg0-bk     /backup   xfs   defaults          0 0

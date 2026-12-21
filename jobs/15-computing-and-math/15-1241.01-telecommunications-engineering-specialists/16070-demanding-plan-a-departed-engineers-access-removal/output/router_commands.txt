@@ -1,0 +1,1119 @@
+ROUTER COMMANDS - FERNANDEZ LEAVER WORK (REQ0091842, TS-214)
+For Katherine Nelson. Job 4 is typed by Jeanette Herrera.
+Written for each router as its configuration stood in the 02:10 archive on
+10 April 2026. If a router has been changed since, stop and compare first.
+
+JOBS
+  Job 1   Mon 13 April, daytime      Billy's own logins off, backup login moved
+          Step 1A  4 routers         add the backup login
+          Step 1B  10 routers        remove Billy's login or SSH key
+  Job 2   Wed 15 April, 23:00        Router visit, all 24 routers
+  Job 3   Thu 16 April, 23:00        TACACS+ keys, 23 routers (not hay-acc-r1)
+  Job 4   Wed 29 April, 00:00-00:45  Carrier trunk password, 2 voice gateways
+          (the window named Tue 28 April; J. Herrera types, carrier on the line)
+  Job 5   Tue 12 May, 23:00          can-acc-r1 only, take off the Telnet block
+
+HOW TO READ THIS FILE
+  - Lines starting with ! are notes. The router ignores them.
+  - Anything in << >> is a value from the vault. Put the value in by hand.
+    NEVER paste a line that still has << >> in it: the router would accept the
+    text as the new password.
+        <<TC-003>>       new netadm password, access routers and voice gateways
+        <<TC-001>>       new netadm password, core routers
+        <<TC-012 LOGIN>>, <<TC-012 PRIVACY>>   the two nmspoll secrets
+        <<TC-013>>       read-only community now in the vault (set 8 April)
+        <<OLD TC-013>>   the community before that. Copy it from the router screen
+        <<OLD TC-014>>   the retired read-write community. Copy it from the screen
+        <<TC-017>>       new svc-cfgbak password
+        <<TC-007>> <<TC-008>> <<TC-009>>   new TACACS+ keys: core, agg, access
+        <<TC-042>>       new carrier trunk password
+        <<SVC-NETBAK>>   backup login password (new vault record, see plan)
+  - New values: 20 characters from the vault generator, no ? and no space.
+    (A ? typed at the router opens help and spoils the value. TC-042: up to 32.)
+  - Keep your first session open until the check has passed. Type
+    "write memory" only then. Until it is saved, the old values are still in
+    startup-config.
+  - "no username" may ask "Do you want to continue? [no/yes]". Answer yes.
+
+FOUR ROUTERS DO NOT LOG IN THE WAY THE REST DO
+  hay-acc-r1   no TACACS+ at all. Local logins only.
+  mer-agg-r1   SSH lines use the local list MAINT. Local logins only.
+  sim-acc-r1   checks local logins first, then TACACS+.
+  col-acc-r1   its TACACS+ key does not match the other access routers (two
+               digits are swapped), so it falls back to local logins. Log in as
+               netadm there until Job 3 has put the key right.
+  On these four, turning Billy off on tac01 and tac02 does NOT lock him out.
+
+==============================================================================
+JOB 1   MONDAY 13 APRIL, DAYTIME. No window needed (TS-214 3.3)
+==============================================================================
+Order for the day (plan steps 4 to 8):
+  1. Copy last night's archive to a held folder on nms01. This is the saved copy
+     TS-214 3.2 asks for before a router login is removed.
+  2. Step 1A below.
+  3. nms01: change the backup job to log in as svc-netbak. Run it by hand.
+     All 24 routers must save. hay, mer, sim and col must have a new file too.
+  4. tac01 and tac02: turn off bfernandez.
+  5. Step 1B below.
+Do not start 4 or 5 until 3 has saved 24 of 24.
+
+STEP 1A   ADD THE BACKUP LOGIN - hay, mer, sim, col
+The backup reaches these four on Billy's LOCAL login. svc-netbak was tested on
+the other 20 on 24 March and on none of these. Same password as on tac01.
+
+------------------------------------------------------------------------------
+1A-1  hay-acc-r1   10.20.0.32   Haystack Mountain   (IOS 12.4)
+------------------------------------------------------------------------------
+Log in as: knelson (local login)
+configure terminal
+ username svc-netbak privilege 15 secret <<SVC-NETBAK>>
+end
+show running-config | include ^username
+! expect: vreid, bfernandez, netadm, knelson, svc-netbak
+! check: a second SSH session as svc-netbak reaches the # prompt
+write memory
+
+------------------------------------------------------------------------------
+1A-2  mer-agg-r1   10.20.0.15   Meriden   (IOS 16.12)
+------------------------------------------------------------------------------
+Log in as: knelson (local login)
+configure terminal
+ username svc-netbak privilege 15 algorithm-type scrypt secret <<SVC-NETBAK>>
+end
+show running-config | include ^username
+! expect: knelson, netadm, bfernandez, svc-netbak
+! check: a second SSH session as svc-netbak reaches the # prompt
+write memory
+
+------------------------------------------------------------------------------
+1A-3  sim-acc-r1   10.20.0.37   Simsbury   (IOS 15.1)
+------------------------------------------------------------------------------
+Log in as: knelson (local login)
+configure terminal
+ username svc-netbak privilege 15 secret <<SVC-NETBAK>>
+end
+show running-config | include ^username
+! expect: knelson, bfernandez, netadm, svc-netbak
+! check: a second SSH session as svc-netbak reaches the # prompt
+write memory
+
+------------------------------------------------------------------------------
+1A-4  col-acc-r1   10.20.0.38   Colchester   (IOS 15.7)
+------------------------------------------------------------------------------
+Log in as: netadm (present TC-003 from the vault)
+configure terminal
+ username svc-netbak privilege 15 algorithm-type scrypt secret <<SVC-NETBAK>>
+end
+show running-config | include ^username
+! expect: netadm, bfernandez, svc-netbak
+! check: a second SSH session as svc-netbak reaches the # prompt
+write memory
+
+Back out 1A: configure terminal / no username svc-netbak / end / write memory.
+             Put the old login file back on nms01. Leave Billy's logins in place
+             until it is fixed, and say so to the leaver-work owner the same day.
+
+STEP 1B   REMOVE BILLY'S LOCAL LOGINS (8) AND HIS SSH KEY (2)
+
+------------------------------------------------------------------------------
+1B-1  hay-acc-r1   10.20.0.32   Haystack Mountain   (IOS 12.4)
+------------------------------------------------------------------------------
+Log in as: knelson (local login)
+! This login works today, even with Billy turned off on tac01 and tac02.
+configure terminal
+ no username bfernandez
+end
+show running-config | include ^username
+! expect: vreid, netadm, knelson, svc-netbak.  No bfernandez.
+write memory
+
+------------------------------------------------------------------------------
+1B-2  mer-agg-r1   10.20.0.15   Meriden   (IOS 16.12)
+------------------------------------------------------------------------------
+Log in as: knelson (local login)
+! This login works today, even with Billy turned off on tac01 and tac02.
+configure terminal
+ no username bfernandez
+end
+show running-config | include ^username
+! expect: knelson, netadm, svc-netbak.  No bfernandez.
+write memory
+
+------------------------------------------------------------------------------
+1B-3  sim-acc-r1   10.20.0.37   Simsbury   (IOS 15.1)
+------------------------------------------------------------------------------
+Log in as: knelson (local login)
+! This login works today, even with Billy turned off on tac01 and tac02.
+configure terminal
+ no username bfernandez
+end
+show running-config | include ^username
+! expect: knelson, netadm, svc-netbak.  No bfernandez.
+write memory
+
+------------------------------------------------------------------------------
+1B-4  col-acc-r1   10.20.0.38   Colchester   (IOS 15.7)
+------------------------------------------------------------------------------
+Log in as: netadm
+! This login works today, even with Billy turned off on tac01 and tac02.
+configure terminal
+ no username bfernandez
+end
+show running-config | include ^username
+! expect: netadm, svc-netbak.  No bfernandez.
+write memory
+
+------------------------------------------------------------------------------
+1B-5  put-acc-r1   10.20.0.39   Putnam   (IOS 15.1)
+------------------------------------------------------------------------------
+Log in as: knelson
+configure terminal
+ no username bfernandez
+end
+show running-config | include ^username
+! expect: netadm.  No bfernandez.
+write memory
+
+------------------------------------------------------------------------------
+1B-6  brs-agg-r1   10.20.0.12   Bristol   (IOS 15.7)
+------------------------------------------------------------------------------
+Log in as: knelson
+configure terminal
+ no username bfernandez
+end
+show running-config | include ^username
+! expect: netadm.  No bfernandez.
+write memory
+
+------------------------------------------------------------------------------
+1B-7  tor-agg-r1   10.20.0.17   Torrington   (IOS 15.7)
+------------------------------------------------------------------------------
+Log in as: knelson
+configure terminal
+ no username bfernandez
+end
+show running-config | include ^username
+! expect: netadm.  No bfernandez.
+write memory
+
+------------------------------------------------------------------------------
+1B-8  hfd-core-r2   10.20.0.2   Hartford HQ   (IOS 17.9)
+------------------------------------------------------------------------------
+Log in as: knelson
+configure terminal
+ no username bfernandez
+end
+show running-config | include ^username
+! expect: netadm.  No bfernandez.
+write memory
+
+------------------------------------------------------------------------------
+1B-9  nbr-agg-r1   10.20.0.11   New Britain   (IOS 16.12)
+------------------------------------------------------------------------------
+Log in as: knelson
+! Billy's laptop key sits under netadm. It opens netadm with no password.
+! Remove the KEY only. Do not type "no username netadm" here.
+configure terminal
+ ip ssh pubkey-chain
+  username netadm
+   no key-hash ssh-rsa 32B27B60ACA7E862DB151F2C315FAEAB
+end
+show running-config | include ^username|key-hash
+! expect: "username netadm privilege 15 secret 9 ..." still there, no key-hash line
+write memory
+
+------------------------------------------------------------------------------
+1B-10  wfd-agg-r1   10.20.0.18   Wethersfield   (IOS 16.12)
+------------------------------------------------------------------------------
+Log in as: knelson
+! Billy's laptop key sits under netadm. It opens netadm with no password.
+! Remove the KEY only. Do not type "no username netadm" here.
+configure terminal
+ ip ssh pubkey-chain
+  username netadm
+   no key-hash ssh-rsa 32B27B60ACA7E862DB151F2C315FAEAB
+end
+show running-config | include ^username|key-hash
+! expect: "username netadm privilege 15 secret 9 ..." still there, no key-hash line
+write memory
+
+hfd-core-r1 also has an SSH key. It is Katherine's own (FRPG-LT-0388). Leave it.
+
+Back out 1B: do not put Billy back. If a router cannot be reached afterwards,
+             log in as netadm. The removed lines are in the held archive copy.
+
+==============================================================================
+JOB 2   WEDNESDAY 15 APRIL, 23:00 TO ABOUT 03:40. Window: WAN, Servers
+==============================================================================
+Items: TC-001, 003, 012, 013 (last 3 routers), 014 (last router), 017.
+10 minutes a router. Type in the order shown.
+Before 23:00: tell the NOC and Electric Operations that routers will go grey on
+the NMS and on the outage map until both ends match.
+
+  23:00  2-1  to 2-12   aggregation, then core
+  01:00  nms01          change the nmspoll profile to the new TC-012 (15 min).
+                        Routers 2-1 to 2-12 go green. The rest go grey.
+  01:15  file01         change svc-cfgbak to the new TC-017 (20 min)
+  01:35  2-13 to 2-24   access and voice gateways. Each goes green when done.
+                        can-acc-r1 last (15 min with the Telnet block).
+
+nmspoll does not show in "show running-config". Use "show snmp user nmspoll".
+The commands assume it uses SHA and AES-128. Look at the first "show snmp user"
+on every router: if it says MD5, DES, 3DES, AES-192 or AES-256, use those words
+in place of "sha" and "aes 128". The NMS has one profile, so all should agree.
+
+netadm cannot be tested over SSH on most routers while TACACS+ is answering.
+hay, sim and col can be tested tonight. The others are tested in Job 3.
+The aggregation routers keep their netadm password (TC-002 is not changed).
+
+------------------------------------------------------------------------------
+2-1  nbr-agg-r1   10.20.0.11   New Britain   (IOS 16.12)
+------------------------------------------------------------------------------
+Items: TC-012, TC-017     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ ip ftp password <<TC-017>>
+end
+show snmp user nmspoll
+write memory
+
+------------------------------------------------------------------------------
+2-2  brs-agg-r1   10.20.0.12   Bristol   (IOS 15.7)
+------------------------------------------------------------------------------
+Items: TC-012, TC-017     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ ip ftp password <<TC-017>>
+end
+show snmp user nmspoll
+write memory
+
+------------------------------------------------------------------------------
+2-3  mnc-agg-r1   10.20.0.13   Manchester   (IOS 16.12)
+------------------------------------------------------------------------------
+Items: TC-012, TC-017     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ ip ftp password <<TC-017>>
+end
+show snmp user nmspoll
+write memory
+
+------------------------------------------------------------------------------
+2-4  enf-agg-r1   10.20.0.14   Enfield   (IOS 16.12)
+------------------------------------------------------------------------------
+Items: TC-012, TC-013, TC-017     Log in as: knelson
+show snmp user nmspoll
+show running-config | include snmp-server community
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+! This router was missed on 7/8 April and still has the old community.
+ snmp-server community <<TC-013>> RO 20
+ no snmp-server community <<OLD TC-013>>
+ ip ftp password <<TC-017>>
+end
+show snmp user nmspoll
+show running-config | include community
+! expect: one community line, ending RO 20, and it is the new one
+write memory
+
+------------------------------------------------------------------------------
+2-5  mer-agg-r1   10.20.0.15   Meriden   (IOS 16.12)
+------------------------------------------------------------------------------
+Items: TC-012, TC-017     Log in as: knelson (local login)
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ ip ftp password <<TC-017>>
+end
+show snmp user nmspoll
+write memory
+
+------------------------------------------------------------------------------
+2-6  wlm-agg-r1   10.20.0.16   Willimantic   (IOS 16.12)
+------------------------------------------------------------------------------
+Items: TC-012     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+end
+show snmp user nmspoll
+write memory
+
+------------------------------------------------------------------------------
+2-7  tor-agg-r1   10.20.0.17   Torrington   (IOS 15.7)
+------------------------------------------------------------------------------
+Items: TC-012     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+end
+show snmp user nmspoll
+write memory
+
+------------------------------------------------------------------------------
+2-8  wfd-agg-r1   10.20.0.18   Wethersfield   (IOS 16.12)
+------------------------------------------------------------------------------
+Items: TC-012     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+end
+show snmp user nmspoll
+write memory
+
+------------------------------------------------------------------------------
+2-9  hfd-core-r2   10.20.0.2   Hartford HQ   (IOS 17.9)
+------------------------------------------------------------------------------
+Items: TC-001, TC-012, TC-017     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ ip ftp password <<TC-017>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-001>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-10  wby-core-r1   10.20.0.4   Waterbury   (IOS 17.9)
+------------------------------------------------------------------------------
+Items: TC-001, TC-012, TC-017     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ ip ftp password <<TC-017>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-001>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-11  mid-core-r1   10.20.0.3   Middletown Operations Center   (IOS 17.9)
+------------------------------------------------------------------------------
+Items: TC-001, TC-012, TC-017     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ ip ftp password <<TC-017>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-001>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-12  hfd-core-r1   10.20.0.1   Hartford HQ   (IOS 17.9)
+------------------------------------------------------------------------------
+Items: TC-001, TC-012, TC-017     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ ip ftp password <<TC-017>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-001>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #
+write memory
+
+>>> STOP. nms01 (15 min) and file01 (20 min) now, then go on. <<<
+
+------------------------------------------------------------------------------
+2-13  glb-acc-r1   10.20.0.36   Glastonbury   (IOS 15.7)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-14  sim-acc-r1   10.20.0.37   Simsbury   (IOS 15.1)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: knelson (local login)
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ username netadm privilege 15 secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! expect: the netadm line says "secret". It must not say "password 7"
+! check: a second SSH session as netadm, new password, reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-15  col-acc-r1   10.20.0.38   Colchester   (IOS 15.7)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: netadm (present TC-003)
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as netadm, new password, reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-16  tal-acc-r1   10.20.0.31   Talcott Mountain   (IOS 15.7)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-17  hay-acc-r1   10.20.0.32   Haystack Mountain   (IOS 12.4)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: knelson (local login)
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+! netadm is stored as "password" here. The router will not take a "secret"
+! beside it, so the old line goes first.
+ no username netadm
+ username netadm privilege 15 secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! expect: the netadm line says "secret". It must not say "password 7"
+! check: a second SSH session as netadm, new password, reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-18  soa-acc-r1   10.20.0.34   Soapstone Mountain   (IOS 15.7)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012, TC-013     Log in as: knelson
+show snmp user nmspoll
+show running-config | include snmp-server community
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+! This router was missed on 7/8 April and still has the old community.
+ snmp-server community <<TC-013>> RO 20
+ no snmp-server community <<OLD TC-013>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username|community
+! expect: one community line, ending RO 20, and it is the new one
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-19  wpk-acc-r1   10.20.0.35   West Peak   (IOS 15.7)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012, TC-013     Log in as: knelson
+show snmp user nmspoll
+show running-config | include snmp-server community
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+! This router was missed on 7/8 April and still has the old community.
+ snmp-server community <<TC-013>> RO 20
+ no snmp-server community <<OLD TC-013>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username|community
+! expect: one community line, ending RO 20, and it is the new one
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-20  put-acc-r1   10.20.0.39   Putnam   (IOS 15.1)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012, TC-014     Log in as: knelson
+show snmp user nmspoll
+show running-config | include snmp-server community
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+! Retired in August 2025 but never taken off here, and it has no access list.
+ no snmp-server community <<OLD TC-014>>
+! netadm is stored as "password" here. The router will not take a "secret"
+! beside it, so the old line goes first.
+ no username netadm
+ username netadm privilege 15 secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username|community
+! expect: one community line, ending RO 20. No line ending RW
+! expect: the netadm line says "secret". It must not say "password 7"
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-21  lit-acc-r1   10.20.0.40   Litchfield   (IOS 12.4)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+! netadm is stored as "password" here. The router will not take a "secret"
+! beside it, so the old line goes first.
+ no username netadm
+ username netadm privilege 15 secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! expect: the netadm line says "secret". It must not say "password 7"
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-22  hfd-vgw-r2   10.20.0.52   Hartford HQ   (IOS 16.12)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-23  hfd-vgw-r1   10.20.0.51   Hartford HQ   (IOS 16.12)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: knelson
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-003>>
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #
+write memory
+
+------------------------------------------------------------------------------
+2-24  can-acc-r1   10.20.0.33   Canaan Mountain   (IOS 15.7)
+------------------------------------------------------------------------------
+Items: TC-003, TC-012     Log in as: knelson
+! No road access before 11 May and no second way in. The timer brings the old
+! configuration back if you lose the router. Answer "no" if asked to save,
+! then Enter to confirm.
+reload in 30
+show snmp user nmspoll
+configure terminal
+ no snmp-server user nmspoll NMSRO v3
+ snmp-server user nmspoll NMSRO v3 auth sha <<TC-012 LOGIN>> priv aes 128 <<TC-012 PRIVACY>>
+ username netadm privilege 15 algorithm-type scrypt secret <<TC-003>>
+! Telnet to the two Harrier radios is blocked until their password is changed
+! on 11 May (extension for TC-029). Everything else passes.
+ ip access-list extended HARRIER-NO-TELNET
+  deny tcp any host 10.20.74.15 eq telnet
+  deny tcp any host 10.20.74.16 eq telnet
+  permit ip any any
+  exit
+ interface GigabitEthernet0/2
+  ip access-group HARRIER-NO-TELNET out
+end
+show snmp user nmspoll
+show running-config | include ^username
+! check: a second SSH session as knelson reaches #, and the Harrier radios
+!        refuse Telnet from jump01
+reload cancel
+write memory
+
+Check for the night: 24 of 24 routers green on the NMS. poll01 is reading enf,
+                     soa and wpk again. A test file goes to file01 from hfd-core-r1
+                     and from nbr-agg-r1 with svc-cfgbak.
+Back out, one router: not saved yet: type the same lines with the previous vault
+                     values. Do not put back the read-write community on put-acc-r1.
+Back out, the night: last time to decide is 02:45. Put the previous TC-012 on nms01
+                     and on every router already done. TC-001, 003, 013 and 017 do
+                     not depend on it and can stay.
+
+==============================================================================
+JOB 3   THURSDAY 16 APRIL, 23:00 TO ABOUT 03:36. Window: WAN, Servers
+==============================================================================
+Items: TC-009, then TC-007, then TC-008. 12 minutes a router.
+hay-acc-r1 is not on TACACS+. Do not touch it tonight.
+
+  23:00  3-1  to 3-11   ACCESS group, TC-009
+  01:12  3-12 to 3-15   CORE group, TC-007
+  02:00  3-16 to 3-23   AGG group, TC-008
+The 02:10 backup will miss any AGG router already changed. Run it by hand for
+those once the AGG group is finished.
+
+FOR EACH GROUP
+  a. Do the routers one by one, as below. The moment a router has the new key it
+     stops talking to tac01 and tac02, and only local logins work on it.
+  b. So the check on each router is a second session as netadm. That proves the way
+     back in, and it is also the first real test of the netadm password from Job 2.
+     Give it up to 20 seconds while the router tries both servers.
+  c. When every router in the group is done, change the group key on tac01 and
+     tac02.
+  d. Log in again to each router as knelson. tac01 must log a PASS for each one.
+     On mer and sim the login is local, so look on tac01 for the accounting record
+     from that router instead.
+  e. Finish the group the same night. The server cannot hold two keys.
+The NOC's read-only logins fail on a changed router until step c. Tell them.
+
+>>> GROUP ACCESS: new key <<TC-009>> <<<
+
+------------------------------------------------------------------------------
+3-1  glb-acc-r1   10.20.0.36   Glastonbury   (IOS 15.7)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-009>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-2  sim-acc-r1   10.20.0.37   Simsbury   (IOS 15.1)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson (local login)
+configure terminal
+ tacacs-server host 10.20.8.21 timeout 5 key <<TC-009>>
+ tacacs-server host 10.20.12.21 timeout 5 key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-3  col-acc-r1   10.20.0.38   Colchester   (IOS 15.7)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: netadm (new TC-003)
+! Its present key is wrong. This puts it right.
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-009>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-4  tal-acc-r1   10.20.0.31   Talcott Mountain   (IOS 15.7)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-009>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-5  soa-acc-r1   10.20.0.34   Soapstone Mountain   (IOS 15.7)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-009>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-6  wpk-acc-r1   10.20.0.35   West Peak   (IOS 15.7)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-009>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-7  put-acc-r1   10.20.0.39   Putnam   (IOS 15.1)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+configure terminal
+ tacacs-server host 10.20.8.21 timeout 5 key <<TC-009>>
+ tacacs-server host 10.20.12.21 timeout 5 key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-8  lit-acc-r1   10.20.0.40   Litchfield   (IOS 12.4)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+configure terminal
+ tacacs-server host 10.20.8.21 timeout 5 key <<TC-009>>
+ tacacs-server host 10.20.12.21 timeout 5 key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-9  hfd-vgw-r2   10.20.0.52   Hartford HQ   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-009>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-10  hfd-vgw-r1   10.20.0.51   Hartford HQ   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-009>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-11  can-acc-r1   10.20.0.33   Canaan Mountain   (IOS 15.7)
+------------------------------------------------------------------------------
+Item: TC-009     Log in as: knelson
+! Answer "no" if asked to save, then Enter to confirm.
+reload in 30
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-009>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-009>>
+end
+! check: a second SSH session as netadm (new TC-003) reaches #
+reload cancel
+write memory
+
+>>> ACCESS: now set the new TC-009 on tac01 and tac02, then step d for all 11 routers. <<<
+
+! After step d, on col-acc-r1 only. It now uses TACACS+, so the stand-by backup
+! login added in Job 1 is not needed there. First run the backup by hand for col and
+! see svc-netbak PASS for col-acc-r1 on tac01. Keep it on hay, mer and sim.
+configure terminal
+ no username svc-netbak
+end
+show running-config | include ^username
+! expect: netadm only
+write memory
+
+>>> GROUP CORE: new key <<TC-007>> <<<
+
+------------------------------------------------------------------------------
+3-12  hfd-core-r2   10.20.0.2   Hartford HQ   (IOS 17.9)
+------------------------------------------------------------------------------
+Item: TC-007     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-007>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-007>>
+end
+! check: a second SSH session as netadm (new TC-001) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-13  wby-core-r1   10.20.0.4   Waterbury   (IOS 17.9)
+------------------------------------------------------------------------------
+Item: TC-007     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-007>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-007>>
+end
+! check: a second SSH session as netadm (new TC-001) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-14  mid-core-r1   10.20.0.3   Middletown Operations Center   (IOS 17.9)
+------------------------------------------------------------------------------
+Item: TC-007     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-007>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-007>>
+end
+! check: a second SSH session as netadm (new TC-001) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-15  hfd-core-r1   10.20.0.1   Hartford HQ   (IOS 17.9)
+------------------------------------------------------------------------------
+Item: TC-007     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-007>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-007>>
+end
+! check: a second SSH session as netadm (new TC-001) reaches #
+write memory
+
+>>> CORE: now set the new TC-007 on tac01 and tac02, then step d for all 4 routers. <<<
+
+>>> GROUP AGG: new key <<TC-008>> <<<
+
+------------------------------------------------------------------------------
+3-16  nbr-agg-r1   10.20.0.11   New Britain   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-008     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-008>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-008>>
+end
+! check: a second SSH session as netadm (TC-002, unchanged) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-17  brs-agg-r1   10.20.0.12   Bristol   (IOS 15.7)
+------------------------------------------------------------------------------
+Item: TC-008     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-008>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-008>>
+end
+! check: a second SSH session as netadm (TC-002, unchanged) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-18  mnc-agg-r1   10.20.0.13   Manchester   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-008     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-008>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-008>>
+end
+! check: a second SSH session as netadm (TC-002, unchanged) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-19  enf-agg-r1   10.20.0.14   Enfield   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-008     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-008>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-008>>
+end
+! check: a second SSH session as netadm (TC-002, unchanged) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-20  mer-agg-r1   10.20.0.15   Meriden   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-008     Log in as: knelson (local login)
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-008>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-008>>
+end
+! check: a second SSH session as netadm (TC-002, unchanged) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-21  wlm-agg-r1   10.20.0.16   Willimantic   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-008     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-008>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-008>>
+end
+! check: a second SSH session as netadm (TC-002, unchanged) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-22  tor-agg-r1   10.20.0.17   Torrington   (IOS 15.7)
+------------------------------------------------------------------------------
+Item: TC-008     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-008>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-008>>
+end
+! check: a second SSH session as netadm (TC-002, unchanged) reaches #
+write memory
+
+------------------------------------------------------------------------------
+3-23  wfd-agg-r1   10.20.0.18   Wethersfield   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-008     Log in as: knelson
+configure terminal
+ tacacs server TAC-HFD
+  key <<TC-008>>
+  exit
+ tacacs server TAC-MID
+  key <<TC-008>>
+end
+! check: a second SSH session as netadm (TC-002, unchanged) reaches #
+write memory
+
+>>> AGG: now set the new TC-008 on tac01 and tac02, then step d for all 8 routers. <<<
+
+Check for the night: a knelson PASS on tac01 for 21 routers, and an accounting record
+                     for mer and sim. svc-netbak PASS from the hand-run backup.
+Back out, a group:   put the previous key back on tac01 and tac02 and on the routers
+                     already changed (log in as netadm). Same commands, previous
+                     vault value. About 3 minutes a router.
+                     col-acc-r1 takes the same previous TC-009 as the others, not
+                     the wrong key it has today.
+Do not start the AGG group after 02:15. Leave it whole for Thu 23 April.
+
+==============================================================================
+JOB 4   WEDNESDAY 29 APRIL, 00:00 TO 00:45. Window of Tue 28 April: Voice
+==============================================================================
+Item: TC-042. Typed by Jeanette Herrera with her own login (level 15 on both voice
+gateways). The Quinnipiac engineer must be on the line. Their side and both gateways
+change together. Calls already up stay up; new calls may fail for a few minutes.
+Open both gateways and type as far as "sip-ua" on each. Enter the rest when the
+engineer says their side is changed.
+
+------------------------------------------------------------------------------
+4-1  hfd-vgw-r1   10.20.0.51   Hartford HQ   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-042     Log in as: jherrera
+configure terminal
+ sip-ua
+  credentials username frpg8605550100 password 0 <<TC-042>> realm sip.quinnipiaccarrier.net
+  authentication username frpg8605550100 password 0 <<TC-042>>
+! the next two lines make it register now instead of within the hour
+  no registrar
+  registrar dns:sip.quinnipiaccarrier.net expires 3600
+end
+show running-config | section sip-ua
+! expect: one credentials line, one authentication line, one registrar line
+show sip-ua register status
+! expect: frpg8605550100 registered "yes"
+! check: one call out and one call in through this gateway, then:
+write memory
+
+------------------------------------------------------------------------------
+4-2  hfd-vgw-r2   10.20.0.52   Hartford HQ   (IOS 16.12)
+------------------------------------------------------------------------------
+Item: TC-042     Log in as: jherrera
+configure terminal
+ sip-ua
+  credentials username frpg8605550100 password 0 <<TC-042>> realm sip.quinnipiaccarrier.net
+  authentication username frpg8605550100 password 0 <<TC-042>>
+! the next two lines make it register now instead of within the hour
+  no registrar
+  registrar dns:sip.quinnipiaccarrier.net expires 3600
+end
+show running-config | section sip-ua
+! expect: one credentials line, one authentication line, one registrar line
+show sip-ua register status
+! expect: frpg8605550100 registered "yes"
+! check: one call out and one call in through this gateway, then:
+write memory
+
+Back out: the engineer puts the old password back. Type the same lines on both
+          gateways with the previous TC-042. Decide by 00:30.
+
+==============================================================================
+JOB 5   TUESDAY 12 MAY, 23:00. Window: WAN. 10 minutes
+==============================================================================
+Only after Vikram has changed both Harrier radios at Canaan (planned 11 May).
+
+------------------------------------------------------------------------------
+5-1  can-acc-r1   10.20.0.33   Canaan Mountain   (IOS 15.7)
+------------------------------------------------------------------------------
+Log in as: knelson
+configure terminal
+ interface GigabitEthernet0/2
+  no ip access-group HARRIER-NO-TELNET out
+  exit
+ no ip access-list extended HARRIER-NO-TELNET
+end
+show running-config | include HARRIER
+! expect: nothing
+! check: from jump01 both radios take the new password and refuse the old one
+write memory
+
+Back out: type the access list and interface lines from 2-24 again.
+
+END OF FILE

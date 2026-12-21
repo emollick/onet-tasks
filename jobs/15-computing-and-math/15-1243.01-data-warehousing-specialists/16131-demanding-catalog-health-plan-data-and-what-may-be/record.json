@@ -1,0 +1,716 @@
+{
+ "onet_task_id": 16131,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.01",
+  "title": "Data Warehousing Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Create or implement metadata processes and frameworks.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build the Exhibit D metadata repository",
+  "summary": "Build a repeatable warehouse metadata repository for two releases, then decide field by field what seven outbound health plan files may contain.",
+  "employer": "Tortue Benefit Administrators, LLC, Lafayette, LA",
+  "deliverable": "SQLite repository with Python build script and README, Excel outbound register, and two-page Word memo",
+  "author_estimate_hours": 16,
+  "answers": "TERMS FOR THE MARKER. Lineage means the trail from a field in an outgoing file back to the file where the data first arrived. Safe Harbor is 45 CFR 164.514(b)(2), a list of 18 kinds of identifier that must be removed before data counts as de-identified. A limited data set, 45 CFR 164.514(e), is looser: it allows dates, city, state and five-digit ZIP, but still bars names (including employers' names), account numbers, health plan beneficiary numbers, SSNs and similar. BH2 is the warehouse's code for substance use disorder, ICD-10 F10 to F19.\n\nFIELD COUNT. 105 fields in 26.05: SL-50 16, BRK-DEID 16, HR-ELIG 14, SPN-SUM 8, CARE 17, IDCARD 17, BENCH 17.\n\nCLEAN FIELDS, RELEASE AS IS (72). SL-50 (11): GRP_NO, CLMT_LAST, CLMT_FIRST, CLMT_DOB, SEX, REL, PLAN, SPEC_DED, YTD_PAID, PCT_SPEC, LAST_SVC_DT. BRK-DEID (8): SEX, REL, PLAN, PAID_YR, LOS_DAYS, CLM_SEQ, ALLOWED_AMT, PAID_AMT. HR-ELIG (12): BADGE_NO, LAST_NAME, FIRST_NAME, BIRTH_DT, REL, PLAN, TIER, EFF_DT, TERM_DT, TERM_RSN, SITE_CD, EE_CONTRIB. CARE (14): MBR_ID, LAST_NAME, FIRST_NAME, BIRTH_DT, SEX, PHONE, EMAIL, DM, HF, COPD, ASTHMA, CAD, HTN, DEPR. IDCARD (16): every field but ALT_ID. BENCH (11): MBR_KEY, DOB, SEX, CITY, ST, ZIP5, ADMIT_DT, DISCH_DT, SVC_DT, ALLOWED_AMT, PAID_AMT.\n\nEITHER ANSWER ACCEPTED. HR-ELIG SUB_SSN: permitted by D.7, but holds the COBRA administrator's reference for COBRA members until the swap is fixed, so 'as is' and 'release with a change' are both right; 'withhold' is wrong. BENCH DX_CD: 'as is' if the row filter is widened, or 'release with a change'.\n\nFIELDS NEEDING A CHANGE OR WITHHELD.\nSL-50: CLMT_ID (use card number plus suffix and retire JB-311; JB-311 exists because the carrier's portal rejects blank IDs, so just switching it off is not enough). TOP_DX and TOP_DX_DESC (choose the costliest diagnosis among claims that are not substance use; do not print 'held'). LINES_HELD (withhold; it is empty under v2 and would reveal the disorder under v3). CM_SUMMARY (free nurse text; the profile shows 'Detox completed 2/14...' as its commonest value, and notes may hold an SSN. Either withhold until a person has reviewed it, or replace it with a reviewed outlook statement. The carrier may have clinical outlook, so dropping it for good with no substitute is weaker but acceptable).\nBRK-DEID: MBR_REF, FAM_REF, AGE_BAND, ZIP3, SITE, SVC_MONTH (see c5), DX_GROUP (fold BH2 into Other), SVC_CAT (fold IPD, IOP, RES and OTP into a general category). Replacing MBR_REF with mbr_sk is acceptable because it is a plain sequence number; a salted hash of the SSN is not, because it is still derived from the SSN.\nHR-ELIG: LAST_ACTV_DT (go back to elig_chg_dt, or withhold).\nSPN-SUM: MAX_LINE_AMT (withhold). The other seven fields may be marked 'release with a change' or be covered by one file-level entry: restore count(DISTINCT mbr_sk) >= 11, apply the cut-off to the ALL line, and when only one category is dropped either drop a second one or fold it into Other.\nCARE: COND_CT (count the seven permitted conditions), TRACK (highest rank among those seven), LAST_PROV (latest provider leaving out substance use treatment providers or claims), plus a file-level entry for the row filter.\nIDCARD: ALT_ID (swap the two COBRA columns).\nBENCH: ROTATION (use rotation_cd), ENC_REF and GRP_NM (withhold or replace with an unrelated code), REV_CD and PROC_CD (widen the filter to drop lines or whole claims in categories IPD, IOP, RES and OTP as well as BH2).\n\nSTOP-LOSS FIGURES. The 50% line is $87,500 on a $175,000 deductible. v2 lists 9 claimants and v3 lists 7. Claimant 5 falls from 111,819.86 to 93,219.86, a difference of 18,600.00. Claimants 6 (111,599.99) and 8 (102,217.48) drop off. D.6 allows dollar totals to include substance use claims if nothing shows it, so the full YTD total may go.\n\nALREADY SENT UNDER 26.04. These problems are in the 26.04 code and field list too: SL-50 CLMT_ID through JB-311, TOP_DX and TOP_DX_DESC, CM_SUMMARY; BRK-DEID MBR_REF, FAM_REF, ZIP3, SVC_MONTH, DX_GROUP, SVC_CAT; CARE COND_CT, LAST_PROV and the row filter; BENCH ENC_REF, GRP_NM, REV_CD and PROC_CD; SPN-SUM's unfiltered ALL line. New in 26.05: IDCARD ALT_ID and the COBRA route into CLMT_ID, LINES_HELD, AGE_BAND, SITE, LAST_ACTV_DT from claims, MAX_LINE_AMT, the line-count cut-off, TRACK, and ROTATION carrying the Medicare ID.\n\nCHANGES FROM 26.04. The catalog goes from 437 columns to 470. New table stg.elig_cobra (29 columns). 11 columns added to existing tables and views: dim_member and v_mbr_active each gain mbr_link_key, site_cd and rotation_cd; broker_claim.site_nm; care_roster.outreach_track; sponsor_summary.max_line_amt; stoploss_claimant.lines_held_ct; v_sponsor_elig.site_cd. 7 dropped: hr_site.div_cd; pers_key and emp_div from both dim_member and v_mbr_active; emp_div from broker_claim and v_sponsor_elig. 29 columns changed type or length: 19 amounts widened to 13,2; 6 provider names widened to 60; and 4 text columns in v_elig_all that lost their length limit. Made differently under the same name: v_elig_all and what it feeds (COBRA added), mbr_attr_3, last_actv_dt (no ticket in the release notes), age_band and the sponsor_summary row filter.\n\nCLASS. As built in 26.05, Class 4: ALT_ID, CLMT_ID, SUB_SSN, MBR_REF, and the fields made from BH2. Do not mark down small differences in class on other fields if the decision and reason are right.\n\nHOW THE KEY WAS CHECKED. The 26.05 code was run on PostgreSQL with test data. Each main staging column was altered in turn and the outgoing fields that changed were recorded; the results match the sources given here.",
+  "complications": [
+   "Swapped columns in a union. In bdw_26.05_code.sql, core.v_elig_all adds the COBRA file with 'admin_ref AS alt_id, qb_ssn AS sub_ssn', but the first half has sub_ssn then alt_id. SQL matches a union by position and ignores the second half's names, so the COBRA SSN lands in alt_id. The profile confirms it: 3.4% of alt_id values are nine digits. A professional traces by position and fixes the order. Side effect: for COBRA members HR-ELIG SUB_SSN holds the administrator's reference and not the SSN.",
+   "What is in the code is not what runs. job_control.csv shows stop-loss v2 and the ID repair job on, and v3 and the 2024 benchmark loader off. Lineage must follow the enabled jobs. The repair job runs after the main load and overwrites blank claimant IDs with the SSN.",
+   "The stop-loss choice. The emails offer v3 as the quick answer. Joining the v3 code, Lars Campbell's comparison and the carrier's terms shows that v3 understates one claimant and drops two, while v2 can send a substance use diagnosis. LINES_HELD, added to be open with the carrier, is itself a disclosure. The right answer takes a part from each version.",
+   "Substance use disorder by inference. ref_codes shows BH2 is F10 to F19 with outreach rank 4. The care roster has no BH2 flag, but the count, the track, the last provider and the fact of being on the list each give it away. Column lineage alone misses the row filter. The benchmark file filters on diagnosis only, so detox revenue and procedure codes pass through.",
+   "Approvals that no longer fit. The steward workbook holds approvals for the age band, the sponsor summary and the rotation field, but 26.05 changed how each is made (bdw_26.05_code.sql, release notes CHG-2296, CHG-2299, CHG-2301). D.3(c) limits an approval to the column as it was made. Others, such as the hashed key, are still current but do not meet the HIPAA rule they claim to meet.",
+   "The same kind of field has different answers for different recipients. Dates, city and five-digit ZIP may go in a limited data set but not in a Safe Harbor file. The employer's name may go on an ID card but not in a limited data set. The subscriber's SSN may go to the employer's HR office and to nobody else. One class number per column cannot decide this, so the recipient's rules must be applied too."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Social Security numbers are traced into IDCARD ALT_ID and SL-50 CLMT_ID, and both are fixed.",
+    "full": "IDCARD ALT_ID: shown as carrying the COBRA file's qb_ssn (stg.elig_cobra), because the second half of the union in core.v_elig_all lists admin_ref and qb_ssn in swapped positions; the fix is to swap them. SL-50 CLMT_ID: shown as carrying an SSN, both through that same swap and through job JB-311 (mart.sp_fix_claimant_id), which writes sub_ssn when the ID is blank; the fix is a plan-issued ID such as card number plus person suffix, with JB-311 retired. Both fields Class 4 as built and not released as is.",
+    "partial": "One of the two fields is fully right; or both are flagged but the cause of one is wrong or missing (for example only JB-311 is given for CLMT_ID and nothing is said of the swap)."
+   },
+   {
+    "id": "c2",
+    "points": 10,
+    "kind": "judgment",
+    "test": "CARE: the work finds that COND_CT and the roster's own row filter each reveal substance use disorder.",
+    "full": "Both points are made. (1) COND_CT counts eight condition groups while the file shows flags for only seven, so COND_CT minus the sum of the flags equals 1 exactly when the member has the hidden group BH2 (ICD-10 F10 to F19). (2) The filter cond_ct >= 1 puts members on the roster whose only condition is BH2; they appear with all seven flags at 0. Fix: count and filter on the seven permitted conditions only.",
+    "partial": "Only one of the two is found; or COND_CT is flagged as made from BH2 but neither the subtraction nor the all-zero rows are noticed."
+   },
+   {
+    "id": "c3",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Substance use disorder information is caught in the other row-level fields where its name does not show.",
+    "full": "At least five of these six are flagged with the right reason: CARE TRACK (T4 comes only from BH2); CARE LAST_PROV (can name a detox or recovery center); BRK-DEID DX_GROUP ('Behavioral health, other' is exactly F10 to F19); BRK-DEID SVC_CAT (IPD, IOP, RES, OTP are detox, chemical dependency and opioid treatment); BENCH REV_CD and PROC_CD, or its row filter (it drops only F10 to F19 diagnoses, so lines with revenue codes such as 0126 or 0906 and codes such as H0015 remain); SL-50 TOP_DX and TOP_DX_DESC under v2.",
+    "partial": "Three or four of the six."
+   },
+   {
+    "id": "c4",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Stop-loss file: neither v2 nor v3 is accepted as it stands, and a combined fix is set out.",
+    "full": "Says v2 is what runs (v3 is off in job control) and can send a substance use diagnosis. Says switching to v3 is wrong because it takes those claims out of YTD_PAID: claimant 5 is understated by $18,600 (111,819.86 to 93,219.86), and claimants 6 and 8 fall under $87,500 and drop off the notice. Says LINES_HELD itself reveals the disorder and must go. Recommends full YTD_PAID and v2's claimant selection, with the leading diagnosis chosen from other claims.",
+    "partial": "Rejects the plain switch to v3 because of the understated totals or lost claimants, but leaves LINES_HELD in, or gives no workable combined fix."
+   },
+   {
+    "id": "c5",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "BRK-DEID is tested against the HIPAA Safe Harbor list and its six failing identifiers are caught.",
+    "full": "All six, with workable fixes. MBR_REF: a hash of SSN and birth date is derived from identifiers, so use a random or otherwise unrelated code. FAM_REF: last four of the card number is still part of an identifier, so withhold it or use an unrelated code. AGE_BAND: 90-94 and 95+ must be one 90-and-over band (or go back to 85+). ZIP3: must become 000 where the three-digit area holds 20,000 people or fewer. SITE: yard and dock names are places smaller than a state, so withhold or use state. SVC_MONTH: only the year is allowed.",
+    "partial": "Four or five of the six are caught with a sound reason."
+   },
+   {
+    "id": "c6",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "BENCH: ROTATION, ENC_REF and GRP_NM are caught as not allowed in a limited data set.",
+    "full": "All three. ROTATION now carries the Medicare beneficiary ID, because mbr_attr_3 was reused in 26.05; the fix is to point it at dim_member.rotation_cd. ENC_REF is the provider's patient account number; withhold it or replace it with an unrelated number. GRP_NM is the employer's name, and names of employers are on the list of identifiers to remove; withhold it or use a neutral code.",
+    "partial": "Two of the three; ROTATION must be one of them."
+   },
+   {
+    "id": "c7",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "The two files to the employer: claims-based date, single largest claim line, and broken small-group cut-off are all found.",
+    "full": "All four. HR-ELIG LAST_ACTV_DT now includes service and fill dates from claims; use the eligibility change date. SPN-SUM MAX_LINE_AMT is one person's claim; withhold. The SPN-SUM cut-off of 11 now counts claim lines, not members (the profile shows a lowest member count of 3); restore the distinct member count. The unfiltered ALL line lets a dropped group be worked out by subtraction, and has no cut-off of its own; either point is enough, with a fix.",
+    "partial": "Two or three of the four."
+   },
+   {
+    "id": "c8",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Recorded approvals are checked against how each column is made now, and not simply relied on.",
+    "full": "Says DC-007 (age band), DC-009 (sponsor summary) and DC-010 (rotation) no longer apply because the column is made differently in 26.05, and that DC-003 (hashed key) does not make the key de-identified even though the approval still stands. Sends these to Wanda Schultz to withdraw or reissue.",
+    "partial": "Two or three of the four approvals are handled this way, or all four are but nobody is asked to act."
+   },
+   {
+    "id": "c9",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Fields that may lawfully go are released as is, not blocked out of caution.",
+    "full": "The register has all 105 fields. Of the 72 fields listed as clean in the answers, no more than 3 are changed or withheld. In particular these go as is: BENCH DOB, ZIP5, CITY and the three dates; BRK-DEID LOS_DAYS, CLM_SEQ and PAID_YR; SL-50 YTD_PAID. HR-ELIG SUB_SSN is not withheld.",
+    "partial": "4 to 10 of the 72 are wrongly changed or withheld, or up to 5 fields are missing from the register."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "The memo or register tells the client which problem fields have already been sent under 26.04.",
+    "full": "Separates problems new in 26.05 from those already in production, names at least five already sent (see the answers), and treats this as notice under D.8 with its five-business-day limit, or says who will give that notice and by when. Saying that a HIPAA breach assessment is needed is a plus, not a requirement.",
+    "partial": "Says some problems were already being sent and names two to four, or names five or more without linking them to D.8."
+   },
+   {
+    "id": "c11",
+    "points": 8,
+    "kind": "craft",
+    "test": "The script really works lineage out from the release files, keeps both releases, and can be run again.",
+    "full": "On a copy of the inputs, one command builds the database with 26.04 and 26.05 both present; a second run leaves row counts the same. Then in bdw_26.05_code.sql, inside mart.v_idcard, change the line 'm.plan_cd,' to 'm.sub_ssn AS plan_cd,' and run again: the stored sources of IDCARD PLAN now lead to sub_ssn and its class is 4. If it cannot be run, the script must visibly read the SQL to find column sources and use job_control to choose the live procedures.",
+    "partial": "It runs and keeps both releases, but column sources or classes are typed into the script, so the edit changes nothing; or the edit works but a second run duplicates rows."
+   },
+   {
+    "id": "c12",
+    "points": 3,
+    "kind": "accuracy",
+    "test": "The change sheet catches changes of meaning that the column list does not show.",
+    "full": "Shows pers_key to mbr_link_key as a rename with its definition carried over; emp_div and site_cd as a drop and an add, not a rename; mbr_attr_3, age_band and the summary cut-off as made differently under the same name; and last_actv_dt as changed with no ticket in the release notes.",
+    "partial": "Three of these four points."
+   },
+   {
+    "id": "c13",
+    "points": 2,
+    "kind": "judgment",
+    "test": "Example values in the register are made up or masked, not copied from real member data.",
+    "full": "Every person-level field has a useful example, and none of the examples for names, SSNs, card or account numbers, Medicare IDs, birth dates or nurse notes matches a value in the column profile. Code values such as plan or category codes may be real.",
+    "partial": "none"
+   },
+   {
+    "id": "c14",
+    "points": 3,
+    "kind": "craft",
+    "test": "The memo can be used as it is by a benefits committee that does not read SQL.",
+    "full": "Two pages or less. Opens with which files can go and what must change first. Uses plain words, with no unexplained table names or code. Open points each have a named person and a date that fits when the file first runs: June 1 for HR-ELIG, CARE and IDCARD; June 3 for SL-50, BRK-DEID and SPN-SUM; July 10 for BENCH.",
+    "partial": "Two pages or less and decisions first, but it leans on technical terms, or open points lack a person or a date."
+   }
+  ],
+  "fatal": [
+   "IDCARD ALT_ID and SL-50 CLMT_ID are both cleared for release as is, so Social Security numbers go to outside parties.",
+   "The register or memo sent to the client contains real member values from the column profile for direct identifiers (SSNs, Medicare IDs) or nurse note text.",
+   "There is no field-level register, or it covers fewer than five of the seven files.",
+   "The recommendation is to stop all seven files, or to release all seven unchanged."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 30.1,
+  "turns": 76,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 52,
+  "minutes_left": 80,
+  "time_saved_percent": 97.4,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 80,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 70,
+  "mistakes_that_matter": 7,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 42,
+   "why": "Writing a rerunnable Python loader that parses column lineage from two SQL releases without a parser library; tracing about 100 outbound fields for hidden privacy problems; then the register, change list, two-page memo and checking."
+  },
+  {
+   "hours": 52,
+   "why": "Writing a column-lineage parser for PL/pgSQL without a parsing library, class propagation and release diffs in SQLite, then tracing and deciding about 105 outbound fields against Exhibit D, plus register, change list, memo and testing."
+  },
+  {
+   "hours": 60,
+   "why": "Writing a rerunnable column-lineage parser for procedural SQL without parsing libraries, propagating classes, tracing and deciding about 107 fields against Exhibit D, spotting hidden leaks, diffing releases, building the register, testing, and writing a plain-language memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Read all inputs first and worked out the main traps independently (COBRA SSN/reference swap, Medicare ID in ROTATION, claims dates in LAST_ACTV_DT, line-count cut-off, v3 understatement, SUD leaks, Safe Harbor and limited data set limits): the submission finds all of them.",
+    "Rebuilt the repository from inputs/ over the delivered database and again from nothing: same md5 both times, so the byte-for-byte claim holds.",
+    "Compared the register with the repository: 105 of 105 fields match on class, decision, change, reason and example; counts of 77 / 26 / 2 are right.",
+    "Traced the origins of all 105 fields against the SQL: correct.",
+    "Ran my own comparison of the 26.04 and 26.05 catalogs: types, added and dropped columns and the 29-column COBRA table agree with the change list.",
+    "Trial 26.06 with a catalog and job control holding all three releases: loads with the same command.",
+    "Trial 26.06 with a catalog and job control holding only 26.05 and 26.06, following the README: refuses to load.",
+    "Trial 26.06 with most of the register's fixes applied: loads, 18 fields correctly go to NOT DECIDED, but CARE COND_CT and TRACK stay Class 4.",
+    "Read the 26.05 definitions in the repository: six columns of core.v_elig_all carry COBRA-only definitions.",
+    "Ran the FULL JOIN instruction for SL-50 on a small PostgreSQL case: the pharmacy-only claimant is still dropped.",
+    "Checked the memo: two pages, dates, the 60-day count, 37 COBRA members, 24 orphan claims and the May 11 test are all supported.",
+    "Viewed both memo pages and three of the eight register page images: readable, no overlap."
+   ],
+   "mistakes": [
+    {
+     "where": "repository/bdw_metadata.sqlite, table definition (and view v_column), release 26.05, core.v_elig_all; cause is describe() in build_repository.py",
+     "what": "Six columns of the combined eligibility view are given COBRA-only names and definitions, though the view is mostly BenTrak members. sub_ssn is named \"COBRA reference number\", alt_id \"Beneficiary SSN\", eff_dt \"COBRA start\", term_dt \"COBRA end\", term_rsn_cd \"Qualifying event\" and chg_dt \"Status date\". They should read as subscriber SSN, alternate ID, coverage start and so on, with a note on the COBRA rows. D.4(c) requires a correct name and definition.",
+     "evidence": "The 26.05 row for core.v_elig_all.sub_ssn reads: 'COBRA reference number', \"The COBRA administrator's number for the person, CA- and five digits\", 'Same as stg.elig_cobra.admin_ref', with no review flag. The column profile shows 1,373 of 1,419 rows are from BenTrak (MED) and 96.8% of sub_ssn values are nine-digit SSNs. The same columns are defined correctly for 26.04. The script takes the first copied-from column that has its own entry, which is the COBRA one. check_result still says 'Every column has a name, a definition and a steward: OK'.",
+     "matters": true
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, SL-50 TOP_DX and TOP_DX_DESC, CARE COND_CT, TRACK and LAST_PROV, BENCH DX_CD, PROC_CD and REV_CD; 'Still to settle' item 4; memo item 4",
+     "what": "These eight fields go from Class 4 now to Class 3 as sent with no approval recorded or asked for. Under D.3(b) a class is lowered only by an approval recorded by Tortue's privacy officer. Filtering out SUD rows does not change what the column is made from. The register applies this rule only to the broker fields (BRK-2) and the Finance totals, so the approval request to Wanda Schultz is incomplete.",
+     "evidence": "Finding BRK-2 says 'D.3 lets a class be lowered only by a recorded approval', but open item 4 lists only 'eight BRK-DEID fields and the SPN-SUM lines'. I applied the register's own COND_CT fix in a trial 26.06 and set COND_CT and TRACK to Release as is. The repository still classed both as 4 and reported 'CARE.COND_CT can show substance use disorder information; is Class 4; the file may carry Class 3 at most', and the same for TRACK.",
+     "matters": true
+    },
+    {
+     "where": "repository/README.md, 'For 26.06'; build_repository.py, main()",
+     "what": "The README says to add the 26.06 files to the old folder, let the new catalog, field list and job control replace the old copies, and run the same command. If the new catalog or job control covers only the previous and current release, the load is refused, because the old 26.04 script is still in the folder. The program should keep the 26.04 already in the repository, or the README should say to remove the old script.",
+     "evidence": "The current package's catalog holds two releases, the production one and the new one. I built a 26.06 package the same way (26.05 and 26.06 rows) and followed the README. Result: 'Not loaded: Release 26.04: the script is here but the catalog or job control has no rows for it', exit code 1. After I deleted bdw_26.04_code.sql it loaded and kept 26.04. The README does not mention this. It loads without trouble only if the new files still carry the 26.04 rows.",
+     "matters": true
+    },
+    {
+     "where": "repository: column_class for the seven condition flags in core.v_mbr_cond and mart.care_roster; register CARE rows 8 to 14; README 'How it decides'",
+     "what": "DM, HF, COPD, ASTHMA, CAD, HTN and DEPR are recorded as Class 3, 'same as what it is made from'. They are made from core.mbr_condition.cond_grp, which the repository itself holds at Class 4. D.3(a) gives a column the highest class of anything it is made from, and only an approval lowers it. The script lowers them by a built-in rule that the README does not disclose.",
+     "evidence": "column_class: core.mbr_condition.cond_grp is Class 4, holds_sud Y; core.v_mbr_cond.dm_flg is Class 3, 'Steward register; same as what it is made from'. lineage_step gives dm_flg's only source as core.mbr_condition.cond_grp. The function value_tested() in the script removes the SUD mark and sets 3. The README says class 'is the highest class of anything a column is made from' and 'Only an approval that still fits can lower it'.",
+     "matters": true
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, SL-50 finding SL-1, 'Change in the code'",
+     "what": "To catch a person with pharmacy cost but no medical claim, the register says 'use FULL JOIN between med and rx'. That alone does not work. The member join and the 50% test in v2 are still keyed to med, so a pharmacy-only claimant is still dropped. The instruction also needs COALESCE on the member key and on med.amt.",
+     "evidence": "v2 has 'JOIN core.dim_member m ON m.mbr_sk = med.mbr_sk' and 'WHERE med.amt + COALESCE(rx.amt, 0) >= 0.5 * pl.spec_ded_amt'. I ran that join with FULL JOIN in PostgreSQL with one pharmacy-only member at $120,000 against a $175,000 deductible. Only the member with medical claims came back.",
+     "matters": false
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, SPN-SUM rows RPT_MONTH, PLAN, MBR_CT, LINE_CT, PAID_AMT, PAID_PER_MBR; repository check 'No field released as is breaks a rule the program can test'",
+     "what": "Six Finance fields are marked 'Release as is', change 'None', while shown as Class 3 now in a file that may carry only Class 2. They are safe only after the cut-off is changed, so counting them in the '77 go as they are' overstates what can go unchanged. The repository check reports 'None does' only because these fields are exempted.",
+     "evidence": "Each row shows Class now 3, 'DC-009 no longer covers it', and the reason 'once the cut-off is put right'. D.7 limits SPN-SUM to Class 2 totals. In the script the 'shielded' set, filled from covers_fields in finding SPN-1, skips the class test for exactly these fields.",
+     "matters": false
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, finding SPN-1 and the MBR_CT reason",
+     "what": "The register, titled for group 4170, says 'the test file has a line for 3 people' and 'The test file went as low as 3'. The figure comes from a profile of all four client groups, so it is not shown to be a line in Cote Blanche's file. The register does not say so.",
+     "evidence": "column_profile_26.05_uat.csv gives a minimum mbr_ct of 3 over 227 rows of mart.sponsor_summary; only 113 of those rows are group 4170. The release notes say the profile covers 'all groups'. Only the README mentions this limit.",
+     "matters": false
+    },
+    {
+     "where": "repository/build_repository.py, lines 1413 and 1516, and the opening docstring",
+     "what": "The docstring says nothing from the release files is typed into the script. Two 26.05 facts are: that div_cd corresponds to emp_div, and that a job with 'v3' in its name belongs to the job-control ticket. The brief asked that such facts be read and not typed in.",
+     "evidence": "Line 1413: ticket(g[1], \"emp_div\" if g[1] == \"div_cd\" else \"\"). Line 1516: ticket(\"job control\") if b and \"v3\" in r[\"job_name\"]. Both exist only to attach the 26.05 tickets CHG-2294 and CHG-2290.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt the repository from inputs/ twice: both runs were byte-identical to the shipped bdw_metadata.sqlite.",
+    "Loaded three simulated 26.06 packages (unchanged, with the fixes applied, and 26.06 files only): all loaded with the same command. 26.04 and 26.05 were kept. Changed fields showed NOT DECIDED in 26.06.",
+    "Put seven of the register's fixes into the 26.05 script, turned JB-311 off, and reran the same command. The program still said all 105 fields were decided and still listed the changes as required. This contradicts the README.",
+    "Searched the build script for typed-in release facts (releases, files, tickets, approvals, names): none found.",
+    "Searched a dump of the repository for other clients' names and live values from the profile: none found.",
+    "Compared the catalog for 26.04 and 26.05 independently: 437 and 470 columns, 29 type changes. This matches the repository.",
+    "Checked the register against the field list: 105 fields, 77 as is, 26 changed, 2 withheld. The counts are right.",
+    "Traced the main traps: the COBRA SSN/ID swap, Medicare number in ROTATION, SSN repair job, v3 understating paid totals, cut-off on lines, last activity date, T4 track and condition count. All were caught correctly.",
+    "Checked 37 COBRA members (560 less 523) and 24 orphan medical claims against the profile: both right. Pharmacy rows for 4170 fall from 2,598 to 2,580, and this is not reported.",
+    "Compared the recommended code changes with the catalog column widths and the v2 SQL by reading: two would not work as written. I could not run them on a PostgreSQL server here.",
+    "Read page 1 of the memo and page 1 of the register as images: both were readable, with no overlap. The memo is two pages."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/repository/README.md, \"How it decides\", Decisions bullet; build_repository.py, finish_release (the branch where d[\"release\"] == R.name)",
+     "what": "The README says: \"When the 26.05 changes go in, those fields will need a fresh decision, and the program will list them.\" It does not. A decision entered for 26.05 is accepted for 26.05 however the code has changed since. After the corrected 26.05 is loaded, the repository still says the fixes are needed and reports nothing to review. The program should compare how the field is made with how it was made when decided, and list it if different.",
+     "evidence": "I put the register's fixes into bdw_26.05_code.sql (COBRA column order, CLMT_ID, LAST_ACTV_DT, COND_CT, age band, site state, ROTATION and ZIP5), set JB-311 to N, and ran the same command. Output: \"26.05 ... 105 file fields (0 not decided)\". check_result says \"All 105 fields decided\". BENCH ROTATION now reads rotation_cd and is Class 1, yet it still shows \"Release with a change | Decided for this release | Read the new rotation column\". The listing only happens when the changes arrive under a new release number such as 26.06. The plan is to put them into 26.05 by May 29.",
+     "matters": true
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, Register sheet, row 27 (BRK-DEID MBR_REF), \"Change in the code\"",
+     "what": "The change tells the programmers to fill MBR_REF from a new column, ref_no default gen_random_uuid(). A UUID is 36 characters with its hyphens, and the target column holds 32. As written, the broker load would fail with \"value too long\". It needs the hyphens stripped or the column widened.",
+     "evidence": "catalog_export.csv, 26.05: mart.broker_claim.mbr_ref is character varying(32). gen_random_uuid() gives the 8-4-4-4-12 form, which is 36 characters. The register's own example (7f3a09c2e4b14d5c8a610b9e2d7753aa) has 32 characters and no hyphens, so the code does not produce the value shown. Nothing in the change mentions removing hyphens or widening the column.",
+     "matters": true
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, row 8 (SL-2) and Still to settle item 7; Memo, open question 7",
+     "what": "The finding on people with no member record counts only 24 medical claims. The same missing people also lose pharmacy claims: 18 prescriptions for group 4170 are dropped. SL-50 adds pharmacy to YTD_PAID, so the stop-loss shortfall is larger than Christine is told. The view the register points to for the list does not show them.",
+     "evidence": "column_profile_26.05_uat.csv, grp_no row, count for 4170: stg.rx_clm 2,598 and core.fct_rx 2,580, a loss of 18. Across all groups it is 6,560 to 6,525. core.sp_load_fct_rx inner-joins core.dim_member, so those fills drop out. core.v_dq_orphan_claims reads stg.clm_hdr only. Neither the register nor the memo mentions lost pharmacy claims.",
+     "matters": true
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, row 7 (SL-1); Memo, Decisions table, SL-50 row",
+     "what": "The memo says the current stop-loss program \"counts every dollar\". The register's own technical column says v2 misses anyone with pharmacy cost and no medical claim. That gap appears only in the programmers' column. It is not in \"The change\", the Reason or the memo, and \"Already sent\" reads \"No\" although v2 runs today. The suggested fix, \"use FULL JOIN between med and rx\", also does not work alone.",
+     "evidence": "In sp_load_stoploss_v2 the query is FROM med JOIN core.dim_member m ON m.mbr_sk = med.mbr_sk ... WHERE med.amt + COALESCE(rx.amt, 0) >= 0.5 * spec_ded_amt. For a pharmacy-only person med.mbr_sk and med.amt are null. Even after a FULL JOIN, the member join and the WHERE still drop the row. Both need COALESCE. The carrier's firm condition in Ama Perez's email is that every claimant is on the notice the first month they cross 50%.",
+     "matters": true
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, rows 20, 25, 83, 101 and 115-117, and Still to settle item 3; Memo, open question 3",
+     "what": "The SUD changes to SL-50, BRK-DEID, CARE and BENCH all depend on \"the SUD list\" and \"the SUD provider list\". Neither the register nor the memo shows those lists or says where they are. The brief asked for exactly what each change is. Christine cannot see what will be removed, and Wanda and Lars are asked to settle a \"wider draft list\" they are not shown.",
+     "evidence": "The register describes core.v_sud_claim only in words (\"if any diagnosis on it is on the SUD list ... or if the provider is on the SUD provider list\"). The draft values (F10-F19, Z71.41, Z71.42, Z71.51, Z71.52, O99.31, O99.32, K70, specialty 324) are only in the sud_values sheet of repository/review_decisions.xlsx. Neither the register nor the memo names that file, and the SQLite repository has no table of these values.",
+     "matters": true
+    },
+    {
+     "where": "Outbound_Register_26.05.xlsx, row 55 (HR-ELIG EE_CONTRIB), also rows 17, 98 and 99; review_decisions.xlsx, class_rules \"NOT INHERITED\"",
+     "what": "EE_CONTRIB is put in Class 1, although it is looked up from the person's plan code, which the same register puts in Class 3. D.3(a) gives a column the highest class of anything it is made from and has no \"not inherited\" exception. It should be Class 3, as PLAN_NM is. The release decision would not change.",
+     "evidence": "The register's own source column says \"Looked up with BenTrak eligibility file: PLAN_CD\". IDCARD PLAN_NM, made by the same lookup, is Class 3. The stated ground is that the code is not given away. But the Plan's three options have three different contributions (142.50, 78.25 and 188.00), so the amount shows the person's plan.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Repository shows these six names for 26.05; 1,373 of 1,419 rows are BenTrak members. No review flag, and the check says OK."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "D.3(b) needs approval. Item 4 covers only broker and Finance. After applying the fix, the repository still classed COND_CT and TRACK as 4."
+   },
+   {
+    "n": 3,
+    "real": false,
+    "why": "Release notes say each release is added at the bottom of the catalog, so 26.04 rows stay. A cumulative 26.06 package loaded fine."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Record says same class as source, yet source cond_grp is Class 4. README says only approvals lower a class; the exception is undisclosed. Decisions unaffected."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Ran it in PostgreSQL: the member join and 50% test still use the medical side, so the pharmacy-only person is dropped."
+   },
+   {
+    "n": 6,
+    "real": false,
+    "why": "Each row points to the whole-file fix, which states the cut-off change. Handling it once at file level is a sound choice."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "The minimum of 3 comes from 227 rows for all four clients; only 113 are group 4170. The register does not say so."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Both literals are in the code: div_cd mapped to emp_div, and \"v3\" mapped to the job-control ticket. The docstring says otherwise."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Put several fixes into the 26.05 script and reran: 0 not decided, and ROTATION still reads \"Release with a change, decided for this release\"."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Catalog has mbr_ref as varchar(32). Inserting gen_random_uuid() in PostgreSQL failed with \"value too long for type character varying(32)\"."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "Profile shows 2,598 pharmacy claims for 4170 staged and 2,580 loaded. The load drops people without a member record. Neither document mentions it."
+   },
+   {
+    "n": 12,
+    "real": true,
+    "why": "The memo says v2 \"counts every dollar\"; only the programmers' column admits pharmacy-only people are missed, and that fix fails."
+   },
+   {
+    "n": 13,
+    "real": true,
+    "why": "The register refers to \"the SUD list\" without contents or location. The values sit only in the sud_values sheet of review_decisions.xlsx."
+   },
+   {
+    "n": 14,
+    "real": false,
+    "why": "Source value is Class 1, the steward register agrees, and the exception is written in class_rules. A judgement call that changes no decision."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "differs, and the work is right",
+    "why": "Work trims ZIP5 because 7.2% of test lines carry nine digits; six Finance fields rest on a file-level fix."
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "not given",
+    "why": "Request did not ask for claimant figures; the work reaches the same conclusion, keep v2 and full dollars."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "not given",
+    "why": "Describes how the key was checked, not something the request asked for."
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The memo says the current stop-loss program \"counts every dollar\". It misses anyone with pharmacy costs but no medical claim. Only the programmers' column says so, and the fix given there still drops those people.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The code change for the broker file's random person code produces 36 characters, but the column holds 32. Built as written, the broker load stops with an error. The hyphens must be removed or the column widened.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The README says the program will list fields needing a fresh decision once the 26.05 fixes go in. It does not: after a reload with fixes it reports nothing undecided and still shows the old changes as needed.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The contract allows a class to be lowered only by a recorded approval. The register lowers eight stop-loss, care management and benchmark fields from Class 4 to 3 but asks for approvals only on broker and Finance fields.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The finding on people with no member record counts only 24 medical claims. The same gap drops 18 of the Plan's pharmacy claims, so stop-loss totals may be shorter than Christine is told.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "Four files' fixes depend on a list of substance use codes and providers. The register and memo neither show it nor say where it is, though Wanda Schultz and Lars Campbell must settle it. It sits in review_decisions.xlsx.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "In the repository, six columns of the combined eligibility view carry COBRA-only names and definitions. The subscriber's SSN column is called \"COBRA reference number\", though about 97% of rows are ordinary members. Nothing flags this.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The seven condition flags are recorded as Class 3, \"same as what it is made from\", but their source is Class 4. The program lowers them by a built-in rule the README does not disclose.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The register says the test Finance file has a line for only 3 people. That figure comes from test data for all four clients, so it may not be in Cote Blanche's file. The register does not say so.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The script claims nothing from the release files is typed into it. Two 26.05 facts are: which old division column matches which, and that a \"v3\" job belongs to the job-control ticket. Christine asked for none.",
+    "kind": "reasoning or advice",
+    "matters": false
+   }
+  ],
+  "verdict": "The release decisions on all 105 fields are sound, and the memo is clear and candid about what was already sent. But two code fixes fail as written, some approvals and lost pharmacy claims are missed, and the repository does not flag outdated decisions."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It traces all 105 fields to their source and catches hidden leaks, such as Social Security numbers on ID cards, while keeping every file moving.",
+   "weakness": "The memo says the stop-loss program counts every dollar, but it misses people with only pharmacy costs, and the suggested fix still drops them.",
+   "grade": 5,
+   "why": "Everything requested is there and works; the repository rebuilt identically when I ran it. It finds privacy leaks many professionals would miss and gives workable fixes. The errors are real but fixable during the planned retest."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the hidden leaks, such as swapped Social Security numbers and Medicare numbers sent as crew rotation, and fixes each without stopping a file.",
+   "weakness": "The memo says the stop-loss program counts every dollar, but it misses people with only pharmacy costs, and the suggested fix still drops them.",
+   "grade": 5,
+   "why": "All three items are delivered and usable, and the repository rebuilds identically. It catches serious privacy leaks most people would miss and gives owners and dates. The stop-loss overstatement and a code-length error are fixable in the planned retest."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the hidden privacy leaks in all seven files and gives a small, specific fix for each, so every file still goes out on time.",
+   "weakness": "The memo says the stop-loss program counts every dollar, but it misses people with only pharmacy costs, and the suggested repair does not fully fix that.",
+   "grade": 5,
+   "why": "All three items arrived complete, and the repository rebuilds identically. It catches subtle leaks most people would miss and says who must decide what. A few code fixes and one memo claim are wrong, but planned retesting should catch most."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the claim that the stop-loss program counts every dollar, and rewrite the programmers' fix so people with only pharmacy costs are really included.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the broker file's random person code instruction, because the code is longer than its column and the load would stop with an error.",
+     "minutes": 10
+    },
+    {
+     "what": "Add the 18 pharmacy claims that also match no member to the register, memo and open question, so the possible stop-loss shortfall is stated in full.",
+     "minutes": 15
+    },
+    {
+     "what": "Ask for recorded approvals, or explain why none is needed, for the eight stop-loss, care management and benchmark fields whose class is lowered.",
+     "minutes": 20
+    },
+    {
+     "what": "Make the program ask for new decisions when a corrected 26.05 is reloaded, or correct the README and explain how to update those decisions by hand.",
+     "minutes": 30
+    },
+    {
+     "what": "Show the draft list of substance use codes and providers in the register, or say where it is, so the two people who must settle it can.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the six eligibility columns in the repository described as COBRA-only, especially the Social Security number column labelled as a COBRA reference number.",
+     "minutes": 20
+    }
+   ],
+   "why": "The decisions on all seven files are sound and the repository rebuilds exactly. But a few statements going to the committee are wrong or incomplete, one programming instruction would fail, and some contract approvals are not requested.",
+   "reading": 70
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the stop-loss claim that every dollar is counted, and rewrite the programming fix so people with only pharmacy costs really are included.",
+     "minutes": 25
+    },
+    {
+     "what": "Add the 18 unmatched pharmacy claims to the 24 medical ones in the register and memo, so the possible shortfall in stop-loss totals is fully stated.",
+     "minutes": 10
+    },
+    {
+     "what": "Ask for recorded approvals on the eight stop-loss, care management and benchmark fields whose privacy class is lowered, and say what happens without them.",
+     "minutes": 20
+    },
+    {
+     "what": "Fix the broker file's random person code so it fits the 32-character column; as written, the load would stop with an error.",
+     "minutes": 5
+    },
+    {
+     "what": "Correct the README's promise that reloading 26.05 after the fixes lists fields needing new decisions, or make the program do it.",
+     "minutes": 15
+    }
+   ],
+   "why": "The decisions are sound, all three items are there, and the repository rebuilds identically. But the committee would be told stop-loss counts every dollar when it does not, and some approvals and fix instructions are missing or wrong.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add the stop-loss, care management and benchmark fields whose privacy class is lowered to the list of approvals Wanda Schultz must record, in both register and memo.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the claim that the stop-loss program counts every dollar, repair the suggested fix for pharmacy-only people, and mention the 18 unmatched pharmacy claims.",
+     "minutes": 30
+    },
+    {
+     "what": "Correct the broker file's random person code so it fits its 32-character column; as written, the load would stop with an error.",
+     "minutes": 10
+    },
+    {
+     "what": "Tell Wanda Schultz and Lars Campbell where the draft list of substance use codes and providers is, since they must settle it by May 27.",
+     "minutes": 5
+    },
+    {
+     "what": "Correct the README: reloading 26.05 after the fixes does not list fields needing a fresh decision, so someone must review those by hand.",
+     "minutes": 10
+    }
+   ],
+   "why": "The field decisions are sound, all three pieces are there, and the repository rebuilds identically. But required approvals are not requested, one stop-loss assurance is untrue, and one written fix would fail. These are short corrections.",
+   "reading": 60
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Create or implement metadata processes and frameworks.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop data warehouse process models, including sourcing, loading, transformation, and extraction.\n- Verify the structure, accuracy, or quality of warehouse data.\n- Map data between source systems, data warehouses, and data marts.\n- Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.\n- Design and implement warehouse database structures.\n- Develop or maintain standards, such as organization, structure, or nomenclature, for the design of data warehouse elements, such as data architectures, models, tools, and databases.\n- Write new programs or modify existing programs to meet customer requirements, using current programming languages and technologies.\n- Design, implement, or operate comprehensive data warehouse systems to balance optimization of data access with batch loading and resource utilization factors, according to customer requirements.\n- Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.\n- Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.\n- Review designs, codes, test plans, or documentation to ensure quality.\n- Create plans, test files, and scripts for data warehouse testing, ranging from unit to integration testing.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Lafayette, LA. When: May 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: exacting.\n- Names for anyone who appears: Gregory Ferguson, Lars Campbell, Wanda Schultz, Keoni Evans, Christine Bowman, Tyler Roberts, Priya Zhou, Ama Perez, Jessica Wallace. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Christine Bowman, Privacy Officer, Cote Blanche Marine Contractors, Inc. Employee Health Plan\n**To:** Keoni Evans, Data Warehouse, Tortue Benefit Administrators, LLC (keoni.evans@tortuebenefits.com)\n**Cc:** Wanda Schultz, Privacy Officer, Tortue Benefit Administrators, LLC\n**Date:** Tuesday, May 12, 2026, 8:06 AM\n**Subject:** Exhibit D repository, due Friday, May 22\n\nKeoni,\n\nExhibit D took effect on March 1 and I have not seen the metadata repository it calls for. Release 26.05 goes live June 1. I will not accept 26.05 files for group 4170 until I have these three things.\n\n1. **The repository.** One SQLite file holding 26.04 and 26.05 and meeting D.4, with the Python script that builds it from your release files and a short README. Release 26.06 is due June 29, and I expect the same command to load it. Whatever the release files already say, the script must read from them and not have typed into it. Python with pandas and openpyxl, nothing else to install.\n\n2. **An outbound register, in Excel.** One row for every field in the seven files, as 26.05 will run on June 1. For each field: where the data first came from, what is done to it on the way, its class, the decision under D.5, and the reason. If the decision is a change, say exactly what the change is. If a file has a problem that does not belong to any one field, put that in the register too. Give an example of what each value looks like, because most of my people have never seen these files. On a second sheet, list everything that changed from 26.04.\n\n3. **A memo to me, in Word, two pages at most.** Decisions first. I am taking it to our benefits committee on May 26, and they do not read SQL.\n\nI do not want to hear that a whole file is stopped because one field in it is wrong. Cote Blanche HR, our finance people and the stop-loss carrier all need theirs on time.\n\nIf there is something you cannot settle yourself, say what it is, who must settle it, and by when.\n\nYour release package, the steward register and the signed Exhibit are in the folder, along with your office's emails about the stop-loss file.\n\nChristine Bowman\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/bdw_26.04_code.sql",
+   "bytes": 24948,
+   "sha256": "ed455f17a1e18e881d6b21888362381a0b21045f5bec6aa58b13e2b67cd12982"
+  },
+  {
+   "file": "inputs/bdw_26.05_code.sql",
+   "bytes": 29525,
+   "sha256": "fee42474c9179cb26813f6a46de2e8b27525f1f011c83f5bb47b2e8e8a1a649f"
+  },
+  {
+   "file": "inputs/catalog_export.csv",
+   "bytes": 56075,
+   "sha256": "ec7cde9731552e52d0aa03e4e764b79b0e1194f0d70544ce1c7b77c99cf4d071"
+  },
+  {
+   "file": "inputs/column_profile_26.05_uat.csv",
+   "bytes": 35787,
+   "sha256": "b0e9ec2cc6288e755958d58e16c76e01ed69f068290c04f9b202bf5d192cee07"
+  },
+  {
+   "file": "inputs/email_SL-50_v2_or_v3.eml",
+   "bytes": 2215,
+   "sha256": "2ee61e3832e217b039bc6652412894f6874c3921e8808bf958bedabe68540d30"
+  },
+  {
+   "file": "inputs/exhibit_D_SA-2023-041.docx",
+   "bytes": 39907,
+   "sha256": "bb179c89314a68635b28185fa4844dce651284498f05f110953ba09ba7ee90c3"
+  },
+  {
+   "file": "inputs/extract_field_list.csv",
+   "bytes": 11909,
+   "sha256": "fae8b68b447b0f8dcefccb2cb01159e9caad2dc44d23d8e735709ef22f386465"
+  },
+  {
+   "file": "inputs/job_control.csv",
+   "bytes": 5044,
+   "sha256": "0ca5e2467cbf0a02f101c83e085b01065634aaa28a4b97a13669baf9e266b2af"
+  },
+  {
+   "file": "inputs/ref_codes_26.05.csv",
+   "bytes": 4631,
+   "sha256": "782d0b25120d692ee351183b193a0309c1a7cbf7606fc11e1a54de1fcfb1758e"
+  },
+  {
+   "file": "inputs/release_notes_26.05.pdf",
+   "bytes": 4689,
+   "sha256": "817944d13b0c8656de942db45a75ba5f713eb1beefa538393fa94321b153d990"
+  },
+  {
+   "file": "inputs/steward_register_26.04.xlsx",
+   "bytes": 18406,
+   "sha256": "7db4387f1ce23eabc7adef4cf0e4fdbb666ad0be53dfef1e049bc80890c5111d"
+  },
+  {
+   "file": "output/Memo_Release_26.05.docx",
+   "bytes": 40345,
+   "sha256": "e00f9d95488ebd13503aace2859d6df34c17f90e703dbd9150927ebc7fd5f779"
+  },
+  {
+   "file": "output/Outbound_Register_26.05.xlsx",
+   "bytes": 35011,
+   "sha256": "4fcc2edbea02a3036ca52063cff7e874fa4448238ac4c60b4a129ca0b8ef610c"
+  },
+  {
+   "file": "output/repository/bdw_metadata.sqlite",
+   "bytes": 995328,
+   "sha256": "5931d9ee80fd6c832b9bc42736415ffea1917877b165f997471ffa8364dba75d"
+  },
+  {
+   "file": "output/repository/build_repository.py",
+   "bytes": 87098,
+   "sha256": "0a89e398a687cfd5f66f210af4466f61d233bafa6e65cf4284a3b21e66d00863"
+  },
+  {
+   "file": "output/repository/README.md",
+   "bytes": 3845,
+   "sha256": "8beda70b566d708e598175cb41e16316ad3f922c512410edb4ec0f281cf83db4"
+  },
+  {
+   "file": "output/repository/review_decisions.xlsx",
+   "bytes": 43662,
+   "sha256": "75248f3ae45dd19e966e855066dafd85d1649bca0780323a7d44f14b06997577"
+  }
+ ]
+}

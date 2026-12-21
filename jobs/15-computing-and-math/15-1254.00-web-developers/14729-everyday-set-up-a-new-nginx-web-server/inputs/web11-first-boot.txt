@@ -1,0 +1,96 @@
+hladmin@web11:~$ # captured at the VM console 2026-08-11, nothing installed yet beyond the server image  (TM)
+
+hladmin@web11:~$ hostnamectl | sed -n '1,9p'
+ Static hostname: web11
+       Icon name: computer-vm
+         Chassis: vm
+      Machine ID: 5d0c7be1f3a94a0e9b6c2f8841d7e635
+         Boot ID: 9e24a6c7701b4f6a8a7c34d2b0f1c958
+  Virtualization: vmware
+Operating System: Ubuntu 24.04.4 LTS
+          Kernel: Linux 6.8.0-117-generic
+    Architecture: x86-64
+
+hladmin@web11:~$ nproc ; free -m
+4
+               total        used        free      shared  buff/cache   available
+Mem:            7939         512        7018           1         671        7427
+Swap:           4095           0        4095
+
+hladmin@web11:~$ lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+NAME                       SIZE TYPE FSTYPE      MOUNTPOINTS
+sda                         60G disk
+├─sda1                       1M part
+├─sda2                       2G part ext4        /boot
+└─sda3                      58G part LVM2_member
+  └─ubuntu--vg-ubuntu--lv   58G lvm  ext4        /
+sdb                        250G disk
+sr0                       1024M rom
+
+hladmin@web11:~$ ip -br a
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+ens192           UP             10.20.12.187/24 metric 100 fe80::250:56ff:fe9a:41c2/64
+
+hladmin@web11:~$ ls -l /etc/netplan ; sudo cat /etc/netplan/50-cloud-init.yaml
+total 4
+-rw------- 1 root root 366 Aug 11 10:07 50-cloud-init.yaml
+# This file is generated from information provided by the datasource.  Changes
+# to it will not persist across an instance reboot.  To disable cloud-init's
+# network configuration capabilities, write a file
+# /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg with the following:
+# network: {config: disabled}
+network:
+    ethernets:
+        ens192:
+            dhcp4: true
+    version: 2
+
+hladmin@web11:~$ timedatectl | sed -n '1,7p'
+               Local time: Tue 2026-08-11 14:31:08 UTC
+           Universal time: Tue 2026-08-11 14:31:08 UTC
+                 RTC time: Tue 2026-08-11 14:31:08
+                Time zone: Etc/UTC (Etc, +0000)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+
+hladmin@web11:~$ systemctl is-active systemd-timesyncd chrony ufw unattended-upgrades ssh.socket
+active
+inactive
+active
+active
+active
+
+hladmin@web11:~$ sudo ufw status
+Status: inactive
+
+hladmin@web11:~$ sudo ss -tlnp
+State   Recv-Q  Send-Q   Local Address:Port   Peer Address:Port  Process
+LISTEN  0       4096     127.0.0.53%lo:53          0.0.0.0:*      users:(("systemd-resolve",pid=742,fd=15))
+LISTEN  0       4096        127.0.0.54:53          0.0.0.0:*      users:(("systemd-resolve",pid=742,fd=17))
+LISTEN  0       4096                 *:22                *:*      users:(("systemd",pid=1,fd=102))
+
+hladmin@web11:~$ ls -l /etc/ssh/sshd_config.d ; sudo cat /etc/ssh/sshd_config.d/50-cloud-init.conf
+total 4
+-rw------- 1 root root 27 Aug 11 10:07 50-cloud-init.conf
+PasswordAuthentication yes
+
+hladmin@web11:~$ id ; getent group www-data
+uid=1000(hladmin) gid=1000(hladmin) groups=1000(hladmin),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),101(lxd)
+www-data:x:33:
+
+hladmin@web11:~$ sudo apt-get update 2>&1 | tail -2
+Fetched 4,118 kB in 2s (2,059 kB/s)
+Reading package lists... Done
+
+hladmin@web11:~$ for p in nginx php8.3-fpm php8.3-mysql chrony ufw unattended-upgrades; do printf '%-22s' $p; apt-cache policy $p | awk '/Installed/{i=$2} /Candidate/{print "installed " i "   candidate " $2}'; done
+nginx                 installed (none)   candidate 1.24.0-2ubuntu7.16
+php8.3-fpm            installed (none)   candidate 8.3.6-0ubuntu0.24.04.10
+php8.3-mysql          installed (none)   candidate 8.3.6-0ubuntu0.24.04.10
+chrony                installed (none)   candidate 4.5-1ubuntu4.2
+ufw                   installed 0.36.2-6   candidate 0.36.2-6
+unattended-upgrades   installed 2.9.1+nmu4ubuntu1   candidate 2.9.1+nmu4ubuntu1
+
+hladmin@web11:~$ ls -l /srv /root 2>/dev/null
+/srv:
+total 0

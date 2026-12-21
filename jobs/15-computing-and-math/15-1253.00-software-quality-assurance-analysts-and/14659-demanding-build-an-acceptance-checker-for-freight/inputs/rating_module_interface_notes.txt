@@ -1,0 +1,104 @@
+HELLGATE MOTOR FREIGHT, INC.
+CUSTOMER RATING MODULE - INTERFACE NOTES
+Account pack 41877, Sapphire Stoveworks            Rev. 11    April 10, 2026
+Questions: Olga Cunningham, Rating Systems, ocunningham@hellgatemotorfreight.com
+
+
+1. RUNNING IT
+
+   python rater_<build>.py --fuel fuel_index.csv --in request.json --out response.json
+
+   The module is one Python file. It needs Python 3.9 or later and nothing
+   else. It keeps no files of its own between runs. The exit code is 0 when the
+   response file has been written.
+
+   Class rates, the zone guide and the account terms are inside the module and
+   change only with a new build. The fuel index is outside it. Add a line to
+   the fuel file each week when the government publishes the number:
+
+       published,us_avg_diesel
+       2026-04-06,3.771
+
+   "published" is the date of publication, not the date it takes effect.
+
+
+2. REQUEST
+
+   A JSON list of up to 5,000 shipments.
+
+   [
+     {
+       "id": "SO-88213",
+       "pickup_date": "2026-04-14",
+       "dest_zip": "59801",
+       "lines": [
+         {"class": "200", "weight": 93, "length_in": 0},
+         {"class": "70",  "weight": 476.5}
+       ],
+       "accessorials": ["LIFT", "NOTIFY"]
+     }
+   ]
+
+   id            any text, returned unchanged
+   pickup_date   YYYY-MM-DD
+   dest_zip      five digits, as text
+   class         50 55 60 65 70 77.5 85 92.5 100 110 125 150 175 200 250 300
+                 400 500, as text
+   weight        pounds, decimals allowed
+   length_in     longest piece on the line, inches; may be left out
+   accessorials  LIFT RES LTD NOTIFY INSIDE HAZ; may be left out or empty.
+                 Extreme length is worked out from length_in and is not sent.
+
+   Origin is always the Stevensville plant.
+
+
+3. RESPONSE
+
+   {"module": "x.y.z", "account": "41877", "results": [ ... ]}
+
+   One result for each shipment, in the order sent. Each shipment is rated on
+   its own. What else is in the file makes no difference to its charges.
+
+   {"id": "SO-88213", "status": "OK", "linehaul": "131.97",
+    "fuel_pct": "28.4", "fuel": "37.48",
+    "accessorials": {"LIFT": "65.00", "NOTIFY": "0.00"}, "total": "234.45"}
+
+   linehaul is after discount and minimum. Money is text with two decimals.
+
+   A shipment that cannot be rated comes back like this, with no charges:
+
+   {"id": "SO-88214", "status": "REJECT", "code": "E04",
+    "message": "volume quote required"}
+
+   E01  missing or malformed field
+   E02  weight not greater than zero
+   E03  destination not served
+   E04  20,000 lb or more, volume quote required
+   E05  no rates or no fuel index in effect for the pickup date
+
+   They are checked in that order and the first one found is returned. Message
+   wording may change between builds. Codes will not.
+
+
+4. BUILD NOTES
+
+   6.4.0   April 10, 2026
+     - HMF 500 rates effective 5/4/2026 added (5/5/2025 rates kept for earlier
+       pickups)
+     - Large files run faster
+     - Deficit weight class selection rewritten
+     - RES and LTD on the same shipment: only the larger is charged
+     - General cleanup
+
+   6.3.1   January 16, 2026
+     - Fuel surcharge no longer taken on accessorials
+     - Minimum charge 118.50 from 12/1/2025
+     - Class 77.5 included in the class 70 FAK
+     - 144 inch pieces charged in the 144 inch tier
+     - Deficit weight charged at the lowest class
+     - Amendment 2 terms loaded, effective 3/2/2026
+     - Rates: HMF 500 effective 5/5/2025
+
+   6.2.0   November 14, 2025                         WITHDRAWN January 16, 2026
+     - Amendment 1 terms loaded, effective 12/1/2025
+     - Rates: HMF 500 effective 5/5/2025

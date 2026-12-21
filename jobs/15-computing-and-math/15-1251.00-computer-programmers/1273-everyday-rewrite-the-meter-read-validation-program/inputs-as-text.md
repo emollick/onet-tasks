@@ -1,0 +1,1845 @@
+# The files that came with the request, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## hdd\_daily.csv
+
+[Open the file](inputs/hdd_daily.csv) · CSV table, 3 KB
+
+| DATE | TMAX | TMIN | HDD65 |
+|---|---|---|---|
+| 20251101 | 61 | 49 | 10.0 |
+| 20251102 | 70 | 54 | 3.0 |
+| 20251103 | 74 | 56 | 0.0 |
+| 20251104 | 65 | 51 | 7.0 |
+| 20251105 | 66 | 44 | 10.0 |
+| 20251106 | 65 | 43 | 11.0 |
+| 20251107 | 57 | 43 | 15.0 |
+| 20251108 | 56 | 38 | 18.0 |
+| 20251109 | 51 | 27 | 26.0 |
+| 20251110 | 55 | 33 | 21.0 |
+| 20251111 | 56 | 33 | 20.5 |
+| 20251112 | 52 | 39 | 19.5 |
+| 20251113 | 52 | 35 | 21.5 |
+| 20251114 | 58 | 45 | 13.5 |
+| 20251115 | 65 | 43 | 11.0 |
+| 20251116 | 59 | 42 | 14.5 |
+| 20251117 | 53 | 38 | 19.5 |
+| 20251118 | 52 | 38 | 20.0 |
+| 20251119 | 63 | 39 | 14.0 |
+| 20251120 | 62 | 45 | 11.5 |
+| 20251121 | 70 | 48 | 6.0 |
+| 20251122 | 67 | 52 | 5.5 |
+| 20251123 | 70 | 56 | 2.0 |
+| 20251124 | 63 | 50 | 8.5 |
+| 20251125 | 61 | 49 | 10.0 |
+| 20251126 | 57 | 44 | 14.5 |
+| 20251127 | 56 | 32 | 21.0 |
+| 20251128 | 50 | 37 | 21.5 |
+| 20251129 | 63 | 48 | 9.5 |
+| 20251130 | 60 | 45 | 12.5 |
+| 20251201 | 47 | 27 | 28.0 |
+| 20251202 | 48 | 25 | 28.5 |
+| 20251203 | 47 | 29 | 27.0 |
+| 20251204 | 41 | 26 | 31.5 |
+| 20251205 | 42 | 27 | 30.5 |
+| 20251206 | 42 | 29 | 29.5 |
+| 20251207 | 48 | 25 | 28.5 |
+| 20251208 | 39 | 24 | 33.5 |
+| 20251209 | 45 | 32 | 26.5 |
+| 20251210 | 46 | 32 | 26.0 |
+| 20251211 | 49 | 25 | 28.0 |
+| 20251212 | 48 | 26 | 28.0 |
+| 20251213 | 40 | 26 | 32.0 |
+| 20251214 | 38 | 16 | 38.0 |
+| 20251215 | 36 | 23 | 35.5 |
+| 20251216 | 42 | 26 | 31.0 |
+| 20251217 | 41 | 28 | 30.5 |
+| 20251218 | 41 | 23 | 33.0 |
+| 20251219 | 40 | 20 | 35.0 |
+| 20251220 | 34 | 20 | 38.0 |
+| 20251221 | 44 | 23 | 31.5 |
+| 20251222 | 41 | 19 | 35.0 |
+| 20251223 | 38 | 24 | 34.0 |
+| 20251224 | 47 | 26 | 28.5 |
+| 20251225 | 51 | 35 | 22.0 |
+| 20251226 | 55 | 33 | 21.0 |
+| 20251227 | 40 | 24 | 33.0 |
+| 20251228 | 53 | 30 | 23.5 |
+| 20251229 | 51 | 30 | 24.5 |
+
+… (72 more rows in the original file)
+
+## mstr\_20260310.txt
+
+[Open the file](inputs/mstr_20260310.txt) · text, 80 KB
+
+```
+ACCT|COMM|METER|RATE|DIALS|MULT|STAT|PREV_RDG|PREV_DT|PREV_TYP|CONS_EST|LY_USE|LY_DAYS|BASE_DAY|HEAT_SLOPE
+4107002709|E|E14264932|R|5|1|A|29788|20260209|A|0|582|29|16.23|0.122
+4107002709|G|G88419212|D|4|1.0000|A|4449|20260209|A|0|131|31|0.70|0.178
+4107003456|E|K67397778|R|5|1|A|78422|20260209|A|0|669|30|15.31|0.115
+4107003456|G|G69203154|D|4|1.0000|A|2837|20260209|A|0|88|28|0.32|0.081
+4107007174|E|E75227729|R|5|1|A|39091|20260209|A|0|1054|31|30.88|0.232
+4107007174|G|G44059610|D|4|1.0000|A|7860|20260209|A|0|129|29|0.87|0.222
+4107010574|E|E64258693|R|5|1|A|40999|20260209|A|0|553|28|19.43|0.146
+4107010574|G|G65398000|D|4|1.0000|A|5823|20260209|A|0|131|29|0.54|0.137
+4107011780|E|E58680841|R|5|1|A|69034|20260210|A|0|617|28|17.71|0.133
+4107011780|G|G37181332|D|4|1.0000|A|7531|20260209|A|0|95|31|0.53|0.135
+4107012033|E|E37148845|R|5|1|A|82829|20260206|A|0|484|30|10.75|0.081
+4107012305|E|K80772421|R|5|1|A|74709|20260210|A|0|556|29|18.11|0.000
+4107012305|G|G29440294|D|4|1.0000|A|4590|20260209|A|0|46|29|0.28|0.072
+4107013167|E|E90982706|R|5|1|A|8161|20260209|A|0|680|29|21.34|0.160
+4107017066|E|E43766032|GS|5|1|A|31178|20260209|A|0|2067|30|46.21|0.536
+4107018970|E|K51369560|RH|5|1|A|69355|20260209|A|0|765|30|11.60|0.785
+4107021315|E|K32757416|R|5|1|A|39683|20260209|A|0|389|31|9.88|0.074
+4107025118|E|E24095193|R|5|1|A|84253|20260206|E|1|372|29|14.01|0.105
+4107025806|E|E39454430|R|5|1|A|62138|20260210|A|0|514|29|19.62|0.000
+4107029674|E|E16064082|R|5|1|A|32411|20260209|A|0|493|29|15.85|0.000
+4107029674|G|G11284102|D|4|1.0000|A|1578|20260209|A|0|72|31|0.37|0.094
+4107033609|E|K97483946|R|5|1|A|14897|20260209|A|0|631|29|17.40|0.000
+4107037021|E|K66732074|RH|5|1|A|37541|20260209|A|0|596|30|9.50|0.643
+4107039238|E|E73965860|R|5|1|A|37751|20260209|A|0|409|28|15.43|0.116
+4107039238|G|G46239905|D|4|1.0000|A|7272|20260209|A|0|131|28|0.64|0.165
+4107042800|E|E68506764|GS|5|1|A|67315|20260209|A|0|833|30|29.74|0.000
+4107044960|E|E23858952|R|5|1|A|73824|20260209|A|0|693|30|20.53|0.154
+4107044960|G|G72771809|D|4|1.0000|A|8315|20260209|A|0|72|29|0.42|0.108
+4107046193|E|E82237865|R|5|1|A|81352|20260209|A|0|0|0|0.00|0.000
+4107048758|E|E43659700|RH|5|1|A|6696|20260209|A|0|377|28|15.78|1.067
+4107050722|E|E17810587|R|5|1|A|15198|20260209|E|3|949|28|22.16|0.166
+4107050722|G|G60016867|D|4|1.0000|A|7727|20260209|E|3|70|29|0.47|0.120
+4107051820|E|E62516246|R|5|1|A|12085|20260209|A|0|437|28|11.52|0.086
+4107055046|E|K93289124|R|5|1|A|66452|20260209|A|0|0|0|0.00|0.000
+4107055046|G|G74645820|D|4|1.0000|A|5475|20260209|A|0|65|29|0.37|0.094
+4107058739|E|K50407194|RH|5|1|A|85131|20260209|A|0|2162|28|26.92|1.821
+4107062115|E|K96297364|R|5|1|A|63529|20260209|A|0|390|29|14.70|0.000
+4107062115|G|G58536867|D|4|1.0000|A|1321|20260209|A|0|66|29|0.30|0.078
+4107065882|E|E10796040|R|5|1|A|67017|20260209|A|0|353|28|12.80|0.096
+4107066492|E|E19838594|GS|5|1|A|74340|20260209|A|0|944|28|28.35|0.000
+4107066492|G|G65545277|C|4|1.1353|A|1206|20260210|A|0|217|29|2.07|0.350
+4107068106|E|K52432265|R|5|1|A|73807|20260209|A|0|259|30|6.75|0.051
+4107068106|G|G63891419|D|4|1.0000|A|1923|20260209|A|0|61|29|0.33|0.084
+4107070792|E|K77836049|GS|5|1|A|58722|20260209|A|0|1322|28|57.15|0.000
+4107070792|G|G53054352|C|4|1.0000|A|4885|20260209|A|0|351|28|2.57|0.746
+4107072707|E|K23807379|R|5|1|A|52157|20260209|A|0|257|28|11.86|0.089
+4107072707|G|G11082446|D|4|1.0000|A|7274|20260209|A|0|2|31|0.05|0.000
+4107076791|E|K96768401|R|5|1|A|36419|20260209|A|0|580|30|16.24|0.122
+4107076791|G|G44915582|D|4|1.0000|A|2298|20260209|A|0|45|29|0.00|0.000
+4107080448|E|E91774213|R|5|1|A|76683|20260209|A|0|526|28|18.48|0.139
+4107080448|G|G26037053|D|4|1.0000|A|6380|20260209|A|0|5|29|0.22|0.000
+4107082389|E|E65669392|RH|5|1|A|51708|20260209|E|3|331|29|12.81|0.867
+4107085323|E|K84853187|RH|5|1|A|69728|20260209|A|0|1570|28|19.80|1.339
+4107085641|E|K62944641|R|5|1|A|20968|20260209|A|0|349|28|11.70|0.000
+4107085641|G|G51443108|D|4|1.0000|A|2277|20260209|A|0|138|31|0.55|0.139
+4107088147|E|K70219913|R|5|1|A|80542|20260209|A|0|498|29|14.64|0.000
+4107088147|G|G50697485|D|4|1.0000|A|2345|20260209|A|0|120|29|0.81|0.206
+4107089853|E|E31699937|R|5|1|A|76799|20260209|A|0|402|29|9.74|0.073
+4107092103|E|K75206153|R|5|1|A|34019|20260209|A|0|328|30|8.89|0.067
+4107092103|G|G30242700|D|4|1.0000|A|7133|20260209|A|0|36|29|0.19|0.049
+4107092697|E|E61944337|RH|5|1|A|16021|20260209|A|0|942|29|13.61|0.921
+4107094962|E|K66350112|R|5|1|A|63853|20260209|A|0|512|29|15.47|0.116
+4107094962|G|G43144602|D|4|1.0000|A|7204|20260209|A|0|86|29|0.41|0.105
+4107096590|E|K96012835|R|5|1|A|84665|20260209|A|0|327|29|12.29|0.000
+4107096590|G|G20820640|D|4|1.0000|A|3162|20260209|A|0|48|28|0.26|0.066
+4107099220|E|K32020766|R|5|1|A|78820|20260209|A|0|832|30|20.04|0.150
+4107099220|G|G56252174|D|4|1.0000|A|1492|20260209|A|0|72|29|0.42|0.109
+4107100657|E|E26238427|R|5|1|A|57549|20260210|A|0|822|29|27.15|0.000
+4107100657|G|G19082894|D|4|1.0000|A|7056|20260206|A|0|113|29|0.40|0.101
+4107103904|E|E69994638|R|5|1|A|60628|20260209|A|0|634|31|23.25|0.000
+4107103904|G|G81078265|D|4|1.0000|A|2351|20260209|A|0|87|29|0.49|0.126
+4107105836|E|K26070036|R|5|1|A|59554|20260209|A|0|376|29|17.29|0.000
+4107105836|G|G79171625|D|4|1.0000|A|3989|20260209|A|0|4|31|0.12|0.000
+4107107334|E|E43227449|RH|5|1|A|71134|20260210|A|0|973|28|13.07|0.884
+4107108023|E|E32050739|RH|5|1|A|52994|20260209|A|0|1194|29|16.69|1.129
+4107111589|E|E14064473|R|5|1|A|62379|20260209|A|0|660|29|20.81|0.000
+4107112332|E|K42200130|R|5|1|A|72179|20260209|E|2|457|29|15.38|0.115
+4107115463|E|K17047235|R|5|1|A|31650|20260209|A|0|455|31|11.45|0.000
+4107115463|G|G43221341|D|4|1.0000|A|7496|20260209|A|0|100|29|0.65|0.166
+4107119197|E|E96042329|R|5|1|A|17282|20260209|A|0|859|28|16.80|0.126
+4107119589|E|E52530580|R|5|1|A|20939|20260210|A|0|547|29|16.29|0.122
+4107119589|G|G12299225|D|4|1.0000|A|8259|20260209|A|0|180|29|1.10|0.282
+4107122895|E|K41458767|R|5|1|A|75364|20260209|A|0|371|28|11.39|0.085
+4107122895|G|G33578082|D|4|1.0000|A|740|20260209|A|0|108|28|0.42|0.107
+4107123862|E|E79292503|RH|5|1|A|29264|20260209|A|0|1398|29|16.77|1.135
+4107124545|E|K19369201|R|5|1|A|6158|20260209|A|0|556|28|23.27|0.000
+4107124545|G|G19478443|D|4|1.0000|I|2736|20260209|A|0|107|29|0.63|0.161
+4107126226|E|K68835203|R|5|1|A|59250|20260209|E|1|493|28|13.90|0.104
+4107126226|G|G94793836|D|4|1.0000|A|5128|20260209|E|1|110|29|0.66|0.170
+4107127784|E|K16279631|R|5|1|A|62934|20260209|A|0|450|29|18.53|0.000
+4107127784|G|G27461697|D|4|1.0000|A|6682|20260209|A|0|164|29|0.86|0.220
+4107131553|E|K41162527|R|5|1|A|43632|20260209|A|0|362|29|13.19|0.099
+4107135750|E|K74632791|R|5|1|A|81880|20260209|A|0|364|28|10.22|0.077
+4107137951|E|K40797536|R|5|1|A|40930|20260209|A|0|197|29|6.72|0.000
+4107138361|E|E39377333|GS|5|1|A|38525|20260206|A|0|1365|31|38.81|0.218
+4107142303|E|E87557732|R|5|1|A|62196|20260209|A|0|369|29|12.59|0.094
+4107144153|E|E28027624|GS|5|1|A|73520|20260209|A|0|4188|29|0.00|0.000
+4107144153|G|G70891553|C|4|1.0000|A|4905|20260209|A|0|590|28|1.81|0.902
+4107147760|E|K35318863|R|5|1|A|82112|20260210|A|0|485|29|0.00|0.000
+4107147760|G|G40264889|D|4|1.0000|A|2230|20260209|A|0|96|31|0.55|0.140
+4107151423|E|E87535514|R|5|1|A|64291|20260209|A|0|550|28|17.58|0.132
+4107153711|E|K95229577|GS|5|20|A|83191|20260206|A|0|6371|29|213.40|0.873
+4107157775|E|K98089713|R|5|1|A|39930|20260209|E|2|838|28|20.87|0.000
+4107157775|G|G20336934|D|4|1.0000|A|4849|20260209|A|0|159|31|0.83|0.213
+4107160031|E|K24516995|GS|5|40|A|48360|20260209|A|0|3032|29|83.40|0.966
+4107160817|E|E83187437|R|5|1|A|53329|20260209|A|0|368|31|9.84|0.074
+4107164243|E|E31619864|R|5|1|A|16339|20260209|A|0|364|29|12.53|0.094
+4107165129|E|E60282399|RH|5|1|A|80188|20260209|A|0|1428|31|23.43|1.585
+4107167349|E|E43084601|R|5|1|A|76431|20260209|A|0|382|29|14.19|0.000
+4107171181|E|K80921842|GS|5|1|A|13616|20260209|E|1|3400|29|69.04|0.315
+4107171181|G|G94168024|C|4|1.0000|A|1889|20260216|E|1|357|29|2.29|0.576
+4107174760|E|E20284548|R|5|1|A|34123|20260209|A|0|436|29|17.46|0.131
+4107178319|E|K59239594|RH|5|1|A|52073|20260209|A|0|983|29|11.02|0.746
+4107179188|E|K73289843|R|5|1|A|26314|20260209|A|0|414|28|13.71|0.103
+4107179188|G|G88465130|D|4|1.0000|A|8557|20260209|A|0|64|30|0.32|0.083
+4107180477|E|K43153812|R|5|1|A|31712|20260209|A|0|549|28|17.84|0.134
+4107180477|G|G75737787|D|4|1.0000|A|6922|20260209|A|0|4|28|0.18|0.000
+4107182858|E|E33574324|R|5|1|A|73374|20260209|A|0|179|31|12.24|0.092
+4107182858|G|G48992399|D|4|1.0000|A|8198|20260209|A|0|58|29|0.38|0.096
+4107183534|E|K17887721|RH|5|1|A|44279|20260209|A|0|1833|31|23.98|1.622
+4107183845|E|E61225790|R|5|1|A|16440|20260209|A|0|200|29|8.16|0.000
+4107185594|E|E39759846|R|5|1|A|84761|20260210|A|0|385|30|12.17|0.091
+4107185594|G|G46386222|D|4|1.0000|A|3153|20260209|A|0|102|29|0.45|0.116
+4107187479|E|E30759999|R|5|1|A|41912|20260209|A|0|0|0|0.00|0.000
+4107187479|G|G58591726|D|4|1.0000|A|632|20260209|A|0|103|31|0.43|0.110
+4107189887|E|K72263799|R|5|1|A|34345|20260209|A|0|1081|29|0.00|0.000
+4107189887|G|G38441630|D|4|1.0000|A|3400|20260209|A|0|36|28|0.25|0.064
+4107191403|E|E24276028|RH|5|1|A|13919|20260209|A|0|0|0|0.00|0.000
+4107191877|E|E37822498|R|5|1|I|14611|20260209|A|0|710|30|19.19|0.144
+4107191877|G|G15255934|D|4|1.0000|A|2153|20260209|A|0|34|28|0.64|0.164
+4107196072|E|K11895063|R|5|1|A|11484|20260210|A|0|1246|29|38.03|0.285
+4107199980|E|K15724184|R|5|1|A|55843|20260209|A|0|468|29|16.14|0.121
+4107199980|G|G87345755|D|4|1.0000|A|1927|20260209|A|0|73|29|0.37|0.095
+4107201423|E|E63619512|GS|5|1|A|9169|20260206|A|0|1558|28|42.05|0.000
+4107202815|E|E43591505|R|5|1|A|11822|20260209|A|0|708|29|21.06|0.158
+4107202815|G|G88794213|D|4|1.0000|A|6035|20260209|A|0|101|29|0.47|0.121
+4107206925|E|K63774431|WH|4|1|A|6940|20260209|A|0|205|29|7.65|0.000
+4107210202|E|K15839492|R|5|1|A|56415|20260210|A|0|456|29|14.70|0.000
+4107210202|G|G72881058|D|4|1.0000|A|8225|20260209|A|0|167|31|0.76|0.195
+4107212436|E|K18163600|R|5|1|A|6198|20260209|A|0|264|31|21.92|0.000
+4107213565|E|E66597052|R|5|1|A|6781|20260209|A|0|467|28|18.06|0.000
+4107213831|E|E86736306|R|5|1|A|44124|20260209|A|0|404|29|9.91|0.074
+4107217479|E|E56318600|R|5|1|A|52019|20260209|A|0|1014|29|25.63|0.000
+4107221625|E|E12961350|R|5|1|A|34875|20260209|A|0|428|31|10.08|0.076
+4107221625|G|G48569921|D|4|1.0000|A|8309|20260209|A|0|115|29|0.69|0.175
+4107225546|E|K67012592|R|5|1|A|6938|20260209|A|0|265|28|20.54|0.000
+4107225546|G|G70291023|D|4|1.0000|A|4852|20260209|A|0|46|29|0.23|0.059
+4107228101|E|K19223187|GS|5|20|A|18644|20260218|A|0|2828|30|114.24|0.466
+4107228101|G|G64768966|C|4|1.1353|A|3424|20260209|A|0|509|29|1.88|0.831
+4107230618|E|E41825124|R|5|1|A|29011|20260209|A|0|634|31|25.06|0.188
+4107230618|G|G97111283|D|4|1.0000|A|6761|20260210|A|0|87|31|0.39|0.100
+4107232935|E|K31320234|R|5|1|A|43778|20260209|A|0|370|29|12.49|0.094
+4107232935|G|G31327143|D|4|1.0000|A|5526|20260209|A|0|131|29|0.69|0.177
+4107233726|E|E70941542|R|5|1|A|10481|20260209|A|0|463|28|14.48|0.109
+4107233726|G|G30418258|D|4|1.0000|A|2268|20260210|A|0|137|31|0.70|0.179
+4107234548|E|E24163967|R|5|1|A|66801|20260209|E|3|317|30|10.05|0.000
+4107234548|G|G65210346|D|4|1.0000|A|6238|20260209|A|0|151|31|0.27|0.070
+4107235137|E|E69820356|R|5|1|A|83294|20260209|A|0|169|29|0.00|0.000
+4107235465|E|K29668470|RH|5|1|A|41303|20260209|A|0|1329|29|17.29|1.170
+4107236138|E|E81036713|R|5|1|A|62444|20260210|A|0|555|29|12.93|0.097
+4107236138|G|G67115303|D|4|1.0000|A|4198|20260209|A|0|135|28|0.60|0.153
+4107237068|E|K15357729|R|5|1|A|80641|20260209|A|0|263|31|7.69|0.058
+4107237068|G|G33229566|D|4|1.0000|A|3756|20260209|A|0|105|31|0.46|0.119
+4107239272|E|E16190783|R|5|1|A|41534|20260209|A|0|255|29|18.00|0.000
+4107239272|G|G25417346|D|4|1.0000|A|7743|20260209|A|0|97|28|0.44|0.112
+4107240419|E|K93732575|R|5|1|A|58081|20260209|A|0|442|31|12.28|0.092
+4107240419|G|G23737224|D|4|1.0000|A|1283|20260210|A|0|78|28|0.40|0.102
+4107244297|E|K58453992|R|5|1|A|25892|20260209|A|0|298|28|7.95|0.060
+4107244297|G|G15725635|D|4|1.0000|A|5068|20260209|A|0|154|31|0.63|0.161
+4107247279|E|E18901234|R|5|1|A|46762|20260210|A|0|658|28|14.54|0.109
+4107250797|E|K15568133|R|5|1|A|26082|20260209|A|0|302|29|9.04|0.068
+4107250797|G|G76744183|D|4|1.0000|A|989|20260209|E|2|58|29|0.25|0.064
+4107254460|E|E79482947|RH|5|1|A|12384|20260209|A|0|1160|29|0.00|0.000
+4107255762|E|K82382257|R|5|1|A|20247|20260206|A|0|489|28|11.49|0.086
+4107257094|E|E47452628|R|5|1|A|67366|20260209|E|1|690|31|23.11|0.173
+4107260490|E|K42819050|R|5|1|A|29785|20260209|A|0|484|29|14.54|0.109
+4107261783|E|E36930620|R|5|1|A|51744|20260210|A|0|729|30|18.83|0.141
+4107262576|E|E39389568|R|5|1|A|74137|20260206|A|0|477|29|14.46|0.108
+4107262576|G|G77405714|D|4|1.0000|A|6648|20260209|A|0|66|28|0.38|0.098
+4107265768|E|E32336645|R|5|1|A|20725|20260209|A|0|348|28|10.39|0.078
+4107265768|G|G21990045|D|4|1.0000|A|6722|20260214|A|0|103|28|0.64|0.163
+4107269427|E|E79482374|GS|5|40|A|10774|20260209|A|0|2579|28|75.16|0.440
+4107273549|E|E96026046|R|5|1|A|69688|20260209|E|1|287|28|13.02|0.000
+4107275946|E|K38444445|R|5|1|A|83537|20260209|A|0|557|29|15.92|0.119
+4107278783|E|K33214342|R|5|1|A|50247|20260206|A|0|237|29|24.79|0.000
+4107278783|G|G54282447|D|4|1.0000|A|1309|20260209|A|0|74|29|0.28|0.071
+4107281553|E|E91144550|R|5|1|A|64373|20260209|A|0|402|28|17.61|0.132
+4107285632|E|K47791293|RH|5|1|A|54860|20260209|A|0|689|31|10.28|0.695
+4107286147|E|K52107923|R|5|1|A|47630|20260209|E|1|798|29|26.77|0.201
+4107286147|G|G17824898|D|4|1.0000|A|664|20260209|A|0|47|28|0.35|0.089
+4107290003|E|K58653636|RH|5|1|A|47763|20260209|A|0|1773|30|24.13|1.632
+4107290360|E|K36426992|R|5|1|A|68584|20260209|A|0|428|28|17.64|0.000
+4107290360|G|G68404384|D|4|1.0000|A|1714|20260209|A|0|45|28|0.42|0.107
+4107294198|E|E26508751|GS|5|40|A|23116|20260209|A|0|5422|28|151.81|0.885
+4107294198|G|G80827250|C|4|1.1353|A|5319|20260209|A|0|179|31|1.92|0.257
+4107296849|E|E96873306|R|5|1|A|81501|20260209|A|0|250|31|7.80|0.058
+4107300343|E|E73207749|R|5|1|A|77184|20260209|A|0|303|28|7.74|0.000
+4107304459|E|E47999035|R|5|1|A|11385|20260209|A|0|344|28|8.27|0.062
+4107304459|G|G78079452|D|4|1.0000|A|3442|20260209|A|0|83|29|0.38|0.096
+4107306677|E|K70879666|R|5|1|A|52311|20260209|A|0|448|30|15.03|0.113
+4107307855|E|E59734440|R|5|1|A|31662|20260209|E|3|499|28|17.38|0.130
+4107307855|G|G18157746|D|4|1.0000|A|4274|20260209|A|0|85|28|0.56|0.144
+4107308685|E|K42656379|R|5|1|A|21411|20260209|A|0|1569|31|17.35|0.130
+4107308685|G|G29065266|D|4|1.0000|A|7788|20260209|A|0|75|28|0.57|0.145
+4107311124|E|E10199429|R|5|1|A|41133|20260209|A|0|597|28|18.89|0.000
+4107311124|G|G60184744|D|4|1.0000|A|3950|20260209|A|0|40|29|0.18|0.046
+4107313375|E|E91321573|R|5|1|A|42477|20260209|A|0|612|31|18.83|0.000
+4107313375|G|G56819811|D|4|1.0000|A|764|20260210|A|0|57|30|0.42|0.108
+4107316967|E|K27945425|RH|5|1|A|20634|20260210|A|0|2721|29|23.24|1.572
+4107319032|E|E18976004|R|5|1|A|49095|20260209|A|0|643|29|19.22|0.144
+4107319032|G|G43214630|D|4|1.0000|A|6589|20260206|A|0|4|30|0.14|0.000
+4107320837|E|E15635105|R|5|1|A|33702|20260209|A|0|238|28|12.22|0.000
+4107323479|E|K98754018|R|5|1|A|41006|20260209|A|0|631|29|0.00|0.000
+4107323479|G|G21962068|D|4|1.0000|A|1373|20260210|A|0|46|29|0.21|0.055
+4107327398|E|K87400423|R|5|1|A|67591|20260209|A|0|487|31|16.03|0.120
+4107327398|G|G30777392|D|4|1.0000|A|5210|20260209|A|0|83|30|0.53|0.136
+4107329297|E|E79816810|RH|5|1|A|49534|20260209|A|0|872|31|15.46|1.046
+4107333312|E|E76008994|GL|5|80|A|15969|20260209|A|0|83236|29|2480.22|6.013
+4107335069|E|K46849648|RH|5|1|A|69963|20260210|E|1|2897|28|35.79|2.421
+4107335992|E|E78802042|R|5|1|A|9110|20260209|A|0|388|28|14.07|0.000
+4107335992|G|G85299323|D|4|1.0000|A|1001|20260209|A|0|125|30|0.72|0.183
+4107337375|E|K72748111|R|5|1|A|43820|20260209|A|0|493|29|12.34|0.093
+4107337375|G|G14298509|D|4|1.0000|A|7671|20260210|A|0|71|28|0.34|0.086
+4107340720|E|E62898382|RH|5|1|A|30369|20260209|A|0|1500|29|21.31|1.442
+4107342667|E|E50135642|R|5|1|A|32175|20260209|A|0|561|31|14.32|0.107
+4107342667|G|G82969731|D|4|1.0000|A|5989|20260209|A|0|2|30|0.07|0.000
+4107344154|E|E63671281|GS|5|1|A|58126|20260209|A|0|2833|29|95.88|0.508
+4107344154|G|G58666033|C|4|1.1353|A|733|20260209|E|1|229|28|1.17|0.403
+4107346715|E|E96402581|R|5|1|A|19652|20260209|A|0|462|28|11.92|0.089
+4107346715|G|G39517903|D|4|1.0000|A|1321|20260209|E|1|63|28|0.37|0.095
+4107348227|E|E48058853|GS|5|1|A|59172|20260209|A|0|2000|30|80.12|0.534
+4107351236|E|K10325772|RH|5|1|A|39080|20260209|A|0|1909|28|28.93|1.957
+4107354040|E|E68639009|R|5|1|A|78377|20260209|A|0|496|30|14.83|0.000
+4107354040|G|G70094597|D|4|1.0000|A|4425|20260209|A|0|98|29|0.44|0.111
+4107358091|E|K37283287|GL|5|40|A|19239|20260210|A|0|50611|29|1211.02|2.936
+4107359388|E|E97013230|R|5|1|A|82395|20260209|A|0|690|29|21.74|0.000
+4107359388|G|G16082419|D|4|1.0000|A|6094|20260209|A|0|52|29|0.27|0.069
+4107361646|E|K48768814|R|5|1|A|30860|20260210|A|0|324|29|10.57|0.079
+4107361646|G|G97299697|D|4|1.0000|A|1045|20260210|A|0|84|28|0.54|0.139
+4107364623|E|K29808499|R|5|1|A|78340|20260209|A|0|659|29|18.03|0.135
+4107366479|E|K78549517|RH|5|1|A|78661|20260209|A|0|1104|29|20.45|1.383
+4107370587|E|K70586248|R|5|1|A|37897|20260209|A|0|315|29|8.19|0.061
+4107370587|G|G71550328|D|4|1.0000|A|781|20260209|E|2|59|28|0.34|0.086
+4107371005|E|K51754652|RH|5|1|A|80015|20260209|A|0|1221|28|21.01|1.421
+4107374685|E|K17702570|R|5|1|A|73849|20260210|E|7|259|28|10.69|0.000
+4107374685|G|G51331888|D|4|1.0000|A|7153|20260210|E|1|4|31|0.20|0.000
+4107375564|E|E73572251|RH|5|1|A|65698|20260209|A|0|1519|29|20.16|1.364
+4107379521|E|K22354201|RH|5|1|A|68449|20260209|A|0|594|28|8.34|0.564
+4107382287|E|E99021680|R|5|1|A|48745|20260209|A|0|460|28|18.27|0.000
+4107382897|E|E62399242|R|5|1|A|81807|20260210|A|0|380|28|13.03|0.098
+4107382897|G|G67202030|D|4|1.0000|A|3676|20260220|A|0|126|30|0.46|0.116
+4107383628|E|E13614388|R|5|1|A|76298|20260209|A|0|413|28|12.60|0.094
+4107383628|G|G27946592|D|4|1.0000|A|3003|20260209|A|0|64|29|0.38|0.097
+4107386670|E|K65176477|R|5|1|A|21348|20260209|A|0|577|28|16.03|0.120
+4107386670|G|G11377754|D|4|1.0000|A|4016|20260209|A|0|111|31|0.60|0.154
+4107389931|E|E14281634|R|5|1|A|55449|20260209|A|0|462|30|16.18|0.121
+4107393277|E|K29476396|R|5|1|A|44738|20260209|A|0|441|29|8.85|0.066
+4107393277|G|G67522691|D|4|1.0000|A|4505|20260209|A|0|57|30|0.30|0.076
+4107397447|E|K92557977|R|5|1|A|35223|20260209|A|0|993|28|29.09|0.218
+4107397928|E|K48178621|R|5|1|A|35885|20260209|A|0|428|28|15.82|0.000
+4107401745|E|E43438470|R|5|1|A|70734|20260209|A|0|496|29|18.35|0.138
+4107401745|G|G52908334|D|4|1.0000|A|6317|20260209|A|0|5|30|0.16|0.000
+4107403061|E|K72661582|GS|5|20|A|31422|20260209|A|0|2488|29|71.39|0.557
+4107403061|G|G64826032|C|4|1.1353|A|2120|20260209|A|0|133|31|0.93|0.182
+4107407177|E|K33810638|RH|5|1|A|29696|20260209|A|0|894|28|13.26|0.897
+4107408386|E|E86116373|R|5|1|A|9624|20260209|A|0|454|28|14.87|0.000
+4107408386|G|G52725667|D|4|1.0000|A|5166|20260209|E|1|4|28|0.17|0.000
+4107408581|E|K68172449|R|5|1|A|38585|20260209|E|7|995|30|26.58|0.000
+4107409411|E|K23938416|R|5|1|A|17161|20260209|A|0|448|29|12.38|0.093
+4107409411|G|G44511638|D|4|1.0000|A|7983|20260209|A|0|94|29|0.48|0.122
+4107411157|E|K55766772|R|5|1|A|42499|20260209|A|0|642|29|18.64|0.140
+4107411157|G|G62694073|D|4|1.0000|A|780|20260210|A|0|92|29|0.48|0.124
+4107413992|E|E36521923|R|5|1|A|49605|20260209|A|0|508|29|16.98|0.000
+4107416026|E|E26143168|R|5|1|A|39071|20260209|A|0|530|29|15.27|0.115
+4107420045|E|E32010358|R|5|1|A|35368|20260209|E|1|756|30|20.13|0.151
+4107420045|G|G97484360|D|4|1.0000|A|8009|20260209|A|0|95|31|0.61|0.156
+4107422346|E|K60558633|R|5|1|A|99983|20260209|A|0|263|30|7.79|0.058
+4107426192|E|E51083237|R|5|1|A|32383|20260209|A|0|751|29|21.23|0.159
+4107427851|E|E81723809|R|5|1|A|61349|20260209|A|0|730|28|19.50|0.146
+4107430213|E|K97347874|GS|5|1|A|36044|20260209|A|0|684|30|22.57|0.264
+4107430213|G|G98222332|C|4|1.0000|A|7303|20260210|A|0|477|30|1.88|0.551
+4107432214|E|K17599025|GS|5|1|A|72625|20260209|A|0|3341|29|0.00|0.000
+4107432214|G|G71148266|C|4|1.3407|A|2081|20260209|A|0|153|28|1.91|0.213
+4107433500|E|K92089620|R|5|1|A|79514|20260209|A|0|371|28|11.81|0.089
+
+… (the rest is in the original file)
+```
+
+## mtrval.parm
+
+[Open the file](inputs/mtrval.parm) · PARM file, 1 KB
+
+```
+# mtrval.parm      03/09/26 GJ  added rev 4 items, old script skips them
+#
+THERM_FACTOR 202510 1.0362
+THERM_FACTOR 202511 1.0368
+THERM_FACTOR 202512 1.0391
+THERM_FACTOR 202601 1.0402
+THERM_FACTOR 202602 1.0397
+THERM_FACTOR 202603 1.0374      # Gas Supply memo 02/27
+#
+# ---- rev 4 ----
+MAX_EST   3
+ROLL_HI   90        # percent of dial capacity
+ROLL_LO   10
+#
+#    RATE  LO_PCT  HI_PCT  MIN_DIFF   (MIN_DIFF in kWh or therms)
+TOL  R      45      200      150      # residential electric
+TOL  RH     55      170      250      # residential electric heat
+TOL  GS     50      190      300      # small general service
+TOL  GL     70      150     1500      # large general service
+TOL  D      55      165       15      # residential gas
+TOL  C      60      160       40      # commercial gas
+TOL  **     50      200      100      # any rate not listed
+```
+
+## mtrval.pl
+
+[Open the file](inputs/mtrval.pl) · PL file, 8 KB
+
+```
+#!/usr/bin/perl
+# ---------------------------------------------------------------------
+# mtrval.pl   METER READ VALIDATION - nightly, one run per read cycle
+#
+#   usage:  mtrval.pl YYYYMMDD          (called by scheduler job CSMV0410)
+#
+#   in   reads_YYYYMMDD.dat    meter reads from the collection system
+#        mstr_YYYYMMDD.txt     meter master extract from CIS
+#        mtrval.parm           parameters
+#   out  valout_YYYYMMDD.dat   validated reads, to CIS loader CSMV0420
+#        valctl_YYYYMMDD.txt   control report
+#   rc   0 ok   4 ok but look at the control report   8 stopped, no output
+#
+#  06/14/06  R Fisher    new, replaces step 3 of the mainframe job
+#  11/02/07  R Fisher    winter switch
+#  02/19/09  R Fisher    winter switch off, per Rates
+#  04/08/13  D Williams  AMI reads come in on the same file as handheld
+#  09/30/13  D Williams  duplicate reads
+#  08/22/16  D Williams  tighter limits for GL
+#  05/06/19  J Woods     inactive meters
+#  10/11/21  J Woods     trailer hash check
+# ---------------------------------------------------------------------
+#
+# READS FILE  (fixed, 1-based columns)
+#   H  1 'H'  2-3 cycle  4-11 cycle read date  12-19 source system
+#   D  1 'D'  2-11 account  12 commodity E/G  13-21 meter no
+#      22-29 read date  30-31 source  32-33 trouble code
+#      34-40 reading (dial units, zero filled, blank on a skip)  41-44 route
+#        source: AM ami   HH handheld   CU customer card   SK skipped
+#        handheld puts ? for a dial it could not read
+#   T  1 'T'  2-8 count of D records  9-20 hash total of readings
+#
+# MASTER  (pipe delimited, first line is headings, one line per meter)
+#   ACCT COMM METER RATE DIALS MULT STAT PREV_RDG PREV_DT PREV_TYP
+#   CONS_EST LY_USE LY_DAYS
+#     STAT A active I inactive     PREV_TYP A actual E estimated
+#     CONS_EST estimated bills in a row up to now
+#     LY_USE, LY_DAYS same billing month last year (kWh or therms)
+#
+# VALOUT  (fixed, 62 bytes, loader reads by column)
+#   1-10 account  11 commodity  12-20 meter (from master)  21-28 read date
+#   29-32 disposition BILL/ESTM/HOLD  33-34 reason  35 read type A/E/N
+#   36-42 reading  43-51 usage  52-60 expected usage  61-62 cons est
+#   last line:  TRAILER, count of lines 8-14, total usage 15-26
+
+$dt = $ARGV[0];
+if ($dt !~ /^\d{8}$/) { print STDERR "MTRVAL: bad or missing date\n"; exit 8; }
+
+$HIPCT = 200; $LOPCT = 50;
+$WINTER_SW = 0;                     # 02/19/09 leave off
+
+# --- parms -----------------------------------------------------------
+open(P, "mtrval.parm") || &bad("cannot open mtrval.parm");
+while (<P>) {
+    chomp; s/\r$//; s/#.*//;
+    next if /^\s*$/;
+    @p = split;
+    if ($p[0] eq 'THERM_FACTOR') { $TF{$p[1]} = $p[2]; }
+}
+close(P);
+$tfac = $TF{substr($dt,0,6)};
+&bad("no THERM_FACTOR for " . substr($dt,0,6)) if !$tfac;
+
+# --- reads -----------------------------------------------------------
+open(R, "reads_$dt.dat") || &bad("cannot open reads_$dt.dat");
+$n = 0; $hash = 0; $dups = 0; $gotT = 0;
+while ($l = <R>) {
+    chomp $l; $l =~ s/\r$//;
+    $t = substr($l,0,1);
+    if ($t eq 'H') {
+        $cyc = substr($l,1,2); $hdt = substr($l,3,8);
+        &bad("reads file is for $hdt not $dt") if $hdt ne $dt;
+        next;
+    }
+    if ($t eq 'T') {
+        $tn = substr($l,1,7) + 0; $th = substr($l,8,12) + 0; $gotT = 1;
+        next;
+    }
+    $n++;
+    $k = substr($l,1,11);           # account + commodity
+    $r = substr($l,33,7);
+    $hash += $r if $r =~ /^\d{7}$/;
+    if (defined $RD{$k}) { $dups++; }
+    $RD{$k} = $l;                   # 09/30/13 last one in wins
+}
+close(R);
+&bad("no trailer on reads file") if !$gotT;
+&bad("trailer count $tn, read $n") if $tn != $n;
+&bad("trailer hash $th, got $hash") if $th != $hash;
+
+# --- main loop, master order -----------------------------------------
+open(M, "mstr_$dt.txt") || &bad("cannot open mstr_$dt.txt");
+open(O, ">valout_$dt.dat") || &bad("cannot open output");
+$_ = <M>;
+$nm = 0; $inact = 0; $nout = 0; $tot = 0;
+
+NEXTM:
+$m = <M>;
+goto DONE if !defined $m;
+chomp $m; $m =~ s/\r$//;
+goto NEXTM if $m eq '';
+($acct,$comm,$mtr,$rate,$dials,$mult,$stat,$prev,$pdt,$ptyp,$cons,$lyu,$lyd) = split(/\|/, $m);
+$nm++;
+$k = $acct . $comm;
+$conv = $mult; $conv = $mult * $tfac if $comm eq 'G';   # dial units to kWh / therms
+$use = 0; $exp = 0; $curr = 0; $rtyp = 'A'; $ncons = $cons;
+$rdt = $dt; $src = ''; $rdg = '';
+if (defined $RD{$k}) {
+    $USED{$k} = 1;
+    $rmtr = substr($RD{$k},12,9);
+    $rdt  = substr($RD{$k},21,8);
+    $src  = substr($RD{$k},29,2);
+    $rdg  = substr($RD{$k},33,7);
+}
+
+# 05/06/19 inactive
+if ($stat eq 'I') {
+    if ($src ne '' && $src ne 'SK' && $rdg =~ /^\d{7}$/ && $rdg - $prev > 5) {
+        $curr = $rdg + 0;
+        $use = int(($curr - $prev) * $conv + .5);
+        $disp = 'HOLD'; $rsn = 'UI';
+        goto WRITE;
+    }
+    $inact++;
+    goto NEXTM;
+}
+
+$days = &jul($rdt) - &jul($pdt);
+if ($lyd > 0) { $exp = int($lyu / $lyd * $days + .5); }
+# if ($exp == 0) { $exp = $DEFUSE{$rate}; }     # RF 7/06 Rates said no
+
+if ($src eq '')   { $rsn = 'MR'; goto EST; }
+if ($src eq 'SK') { $rsn = 'SK'; goto EST; }
+if ($src eq 'CU') { $rsn = 'CU'; goto EST; }    # customer card, do not trust
+if ($rmtr ne $mtr) {
+    $curr = $rdg + 0 if $rdg =~ /^\d{7}$/;
+    $disp = 'HOLD'; $rsn = 'MX';
+    goto WRITE;
+}
+if ($rdg !~ /^\d{7}$/) { $rsn = 'BR'; goto EST; }
+
+$curr = $rdg + 0;
+$d = $curr - $prev;
+$d = $d + 10 ** $dials if $d < 0;               # dial went round
+$use = int($d * $conv + .5);
+
+if ($exp == 0) { $disp = 'BILL'; $rsn = 'NH'; $ncons = 0; goto WRITE; }
+$hi = $HIPCT; $lo = $LOPCT;
+if ($rate eq 'GL') { $hi = 150; $lo = 70; }
+if ($WINTER_SW) {
+    if ($comm eq 'G' && substr($dt,4,2) =~ /12|01|02|03/) { $hi = 300; }
+}
+if ($use * 100 > $exp * $hi) { $disp = 'HOLD'; $rsn = 'HI'; goto WRITE; }
+if ($use * 100 < $exp * $lo) {
+    $disp = 'HOLD'; $rsn = 'LO';
+    $rsn = 'ZU' if $use == 0;
+    goto WRITE;
+}
+$disp = 'BILL'; $rsn = 'OK'; $ncons = 0;
+goto WRITE;
+
+EST:
+if ($exp == 0) {
+    $disp = 'HOLD'; $rsn = 'NH'; $rtyp = 'N'; $curr = 0; $use = 0;
+    goto WRITE;
+}
+$use = $exp;
+$curr = ($prev + int($use / $conv + .5)) % (10 ** $dials);
+$disp = 'ESTM'; $rtyp = 'E'; $ncons = $cons + 1;
+
+WRITE:
+printf O "%-10s%1s%-9s%8s%4s%2s%1s%07d%09d%09d%02d\n",
+    $acct, $comm, $mtr, $rdt, $disp, $rsn, $rtyp, $curr, $use, $exp, $ncons;
+$nout++; $tot += $use;
+$CT{"$disp $rsn"}++;
+$DT{$disp}++;
+$UT{"$disp$comm"} += $use;
+goto NEXTM;
+
+DONE:
+printf O "TRAILER%07d%012d\n", $nout, $tot;
+close(O); close(M);
+
+# --- reads with no master --------------------------------------------
+foreach $k (sort keys %RD) {
+    push(@un, $k) if !$USED{$k};
+}
+
+# --- control report --------------------------------------------------
+$rc = 0;
+$rc = 4 if @un || $dups;
+open(C, ">valctl_$dt.txt") || &bad("cannot open control report");
+print C "PATAPSCO GAS & ELECTRIC          METER READ VALIDATION          MTRVAL\n";
+printf C "CYCLE %s   READ DATE %s/%s/%s   THERM FACTOR %s\n\n",
+    $cyc, substr($dt,4,2), substr($dt,6,2), substr($dt,0,4), $tfac;
+printf C "%-36s%9d\n", "READS ON FILE", $n;
+printf C "%-36s%9d\n", "  DUPLICATES DROPPED", $dups;
+printf C "%-36s%9d\n", "  NOT ON MASTER", scalar(@un);
+printf C "%-36s%9d\n", "METERS ON MASTER", $nm;
+printf C "%-36s%9d\n", "  INACTIVE, NO ACTION", $inact;
+printf C "%-36s%9d\n\n", "  WRITTEN TO VALOUT", $nout;
+foreach $x ('BILL','ESTM','HOLD') {
+    printf C "%-36s%9d\n", $x, $DT{$x};
+    foreach $y (sort keys %CT) {
+        printf C "  %-34s%9d\n", substr($y,5,2), $CT{$y} if substr($y,0,4) eq $x;
+    }
+}
+print C "\nUSAGE                          ELECTRIC KWH      GAS THERMS\n";
+foreach $x ('BILL','ESTM','HOLD') {
+    printf C "  %-25s%16d%16d\n", $x, $UT{$x."E"}, $UT{$x."G"};
+}
+if (@un) {
+    print C "\nREADS NOT ON MASTER\n";
+    foreach $k (@un) {
+        printf C "  %s %s  METER %s  READING %s  ROUTE %s\n", substr($k,0,10), substr($k,10,1),
+            substr($RD{$k},12,9), substr($RD{$k},33,7), substr($RD{$k},40,4);
+    }
+}
+print C "\nRETURN CODE $rc\n";
+close(C);
+exit $rc;
+
+# ---------------------------------------------------------------------
+sub bad { print STDERR "MTRVAL: $_[0]\n"; exit 8; }
+
+sub jul {                                   # day number, good for subtracting
+    my($y,$m,$d) = (substr($_[0],0,4), substr($_[0],4,2), substr($_[0],6,2));
+    if ($m < 3) { $y--; $m += 12; }
+    return 365*$y + int($y/4) - int($y/100) + int($y/400) + int((153*($m-3)+2)/5) + $d;
+}
+
+sub fmtdt { return substr($_[0],4,2) . '/' . substr($_[0],6,2) . '/' . substr($_[0],2,2); }
+```
+
+## mtrval\_flow\_rev4.pdf
+
+[Open the file](inputs/mtrval_flow_rev4.pdf) · PDF, 44 KB
+
+```
+--- page 1 of 4 ---
+PATAPSCO GAS & ELECTRIC COMPANY
+Customer Systems, Meter-to-Cash   MTRVAL: job flow
+Drawn G. Jensen
+Checked R. Haddad
+MTC-FC-0410
+Sheet 1 of 4
+Rev 4   03/09/26
+START   run date
+Read mtrval.parm
+Read hdd_daily.csv
+1
+Parms complete and
+HDD through
+run date?
+1
+N
+Y
+Read all reads
+keep by account + commodity
+last one in file wins
+Header date = run
+date, trailer count and
+hash agree?
+N
+Y
+STOP   rc 8, no output
+1
+1
+Get next meter from
+mstr, in file order
+End of
+master?
+Y
+N
+Validate the meter
+sheets 2 and 3
+W
+Write valout line
+and add to counts
+next meter
+Inactive with no action is counted and skips the write.
+Write valout trailer
+List reads with
+no master
+Write control report
+valctl
+Unmatched reads
+or duplicates?
+Y
+N
+END   rc 0
+END   rc 4
+Numbered triangles mark what is new in rev 4. No triangle = same as mtrval.pl today.
+File layouts, report layout, rounding and return codes are as in mtrval.pl unless sheet 4 says otherwise.
+REVISIONS
+1  06/14/06  R. Fisher
+2  04/08/13  D. Williams   AMI reads, duplicates
+3  05/06/19  J. Woods   inactive meters
+4  03/09/26  G. Jensen   see list on sheet 4
+
+--- page 2 of 4 ---
+PATAPSCO GAS & ELECTRIC COMPANY
+Customer Systems, Meter-to-Cash   MTRVAL: expected use, read
+Drawn G. Jensen
+Checked R. Haddad
+MTC-FC-0410
+Sheet 2 of 4
+Rev 4   03/09/26
+IN
+STAT = I?
+Y
+N
+Inactive rule as today
+HOLD UI or no action
+W
+BASE_DAY > 0?
+1
+Y
+N
+EXP = BASE_DAY x DAYS
++ HEAT_SLOPE x HDD
+1
+LY_DAYS > 0?
+Y
+N
+EXP = LY_USE / LY_DAYS
+x DAYS
+EXP = 0
+2
+EXP rounded to a whole kWh or therm.
+DAYS, HDD, CONV and CAP are defined on sheet 4.
+2
+Read on file, and
+source not SK?
+4
+N
+Y
+3
+estimate, reason MR if no
+read on file, SK if skipped
+CU reads now
+take the Y side
+Read type = C if source
+is CU, otherwise A
+4
+Meter number
+= master?
+N
+Y
+HOLD   MX
+W
+Every dial
+read (no ?)
+N
+Y
+3
+estimate, reason BR
+4
+All HOLD, BILL and ESTM boxes go to W on sheet 1. What each one writes is in the table on sheet 4.
+
+--- page 3 of 4 ---
+PATAPSCO GAS & ELECTRIC COMPANY
+Customer Systems, Meter-to-Cash   MTRVAL: check, estimate
+Drawn G. Jensen
+Checked R. Haddad
+MTC-FC-0410
+Sheet 3 of 4
+Rev 4   03/09/26
+4
+CURR < PREV?
+Y
+N
+USE = (CURR - PREV)
+x CONV
+PREV >= ROLL_HI %
+of CAP and CURR <
+ROLL_LO % of CAP?
+5
+N
+Y
+USE = (CURR + CAP - PREV)
+x CONV
+PREV_TYP
+= E?
+5
+Y
+HOLD   OE
+5
+W
+N
+HOLD   NR
+5
+W
+EXP = 0?
+Y
+N
+BILL   NH
+W
+USE > HI_PCT % of EXP
+and USE - EXP
+> MIN_DIFF?
+2
+N
+Y
+HOLD   HI
+W
+5
+5
+USE < LO_PCT % of EXP
+and EXP - USE
+> MIN_DIFF?
+2
+N
+Y
+BILL   OK
+W
+USE = 0?
+Y
+N
+HOLD   ZU
+W
+HOLD   LO
+W
+3
+EXP = 0?
+Y
+N
+HOLD   NH
+W
+CONS_EST + 1
+> MAX_EST?
+3
+Y
+N
+HOLD   ME
+3
+W
+USE = EXP
+est. reading = PREV + USE / CONV
+whole dial units, rolled at CAP
+ESTM
+MR, SK or BR
+W
+LO_PCT, HI_PCT, MIN_DIFF: TOL line for the rate, ** line if the rate is not listed.
+USE is rounded to a whole kWh or therm before any of the tests.
+
+--- page 4 of 4 ---
+PATAPSCO GAS & ELECTRIC COMPANY
+Customer Systems, Meter-to-Cash   MTRVAL: tables and notes
+Drawn G. Jensen
+Checked R. Haddad
+MTC-FC-0410
+Sheet 4 of 4
+Rev 4   03/09/26
+REVISION 4
+New in rev 4
+1
+Expected usage from base load and heating slope with degree days. Last year only if BASE_DAY is 0.
+2
+High and low limits by rate from mtrval.parm (TOL lines), with a minimum difference. Replaces 200/50 and the GL limits.
+3
+After MAX_EST estimated bills in a row the next one is held for a field visit.
+4
+Customer card reads are checked and billed like any other read. Reason CU goes away.
+5
+Reading below the last one is only a rollover near the top of the dials. Otherwise held, OE or NR.
+WHAT EACH OUTCOME WRITES TO VALOUT
+Disp
+Rsn
+Meaning
+Type
+Reading
+Usage
+Cons est
+New
+BILL
+OK
+read passed
+A or C
+as read
+USE
+0 for type A, unchanged for type C
+BILL
+NH
+nothing to check against
+A or C
+as read
+USE
+0 for type A, unchanged for type C
+ESTM
+MR
+no read on file
+E
+estimated
+EXP
+CONS_EST + 1
+ESTM
+SK
+read skipped
+E
+estimated
+EXP
+CONS_EST + 1
+ESTM
+BR
+a dial could not be read
+E
+estimated
+EXP
+CONS_EST + 1
+HOLD
+NH
+estimate needed, nothing to base it on
+N
+0
+0
+unchanged
+HOLD
+ME
+too many estimates, field visit
+N
+0
+0
+unchanged
+3
+HOLD
+MX
+meter number differs from master
+A or C
+as read, 0 if ?
+0
+unchanged
+HOLD
+OE
+last bill over-estimated, cancel/rebill
+A or C
+as read
+0
+unchanged
+5
+HOLD
+NR
+reading went backwards
+A or C
+as read
+0
+unchanged
+5
+HOLD
+HI
+high
+A or C
+as read
+USE
+unchanged
+HOLD
+LO
+low
+A or C
+as read
+USE
+unchanged
+HOLD
+ZU
+zero use
+A or C
+as read
+0
+unchanged
+HOLD
+UI
+use on inactive meter
+A
+as read
+as today
+unchanged
+Expected usage (52-60) is EXP on every line, held or not; 0 on UI as today. C in column 35 is already accepted by CSMV0420.
+Read date is the date on the read, or the run date when there is no read, as today.
+MASTER FIELDS 14 AND 15 (on the extract since January)
+Field
+Name
+What it is
+14
+BASE_DAY
+kWh or therms a day with no heating, from CIS
+15
+HEAT_SLOPE
+kWh or therms per degree day, from CIS
+TERMS
+Term
+Definition
+DAYS
+read date minus PREV_DT
+HDD
+sum of HDD65 for the day after PREV_DT through the read date
+CONV
+MULT for electric, MULT x THERM_FACTOR for gas
+CAP
+10 to the power DIALS
+CURR, PREV
+this reading and PREV_RDG, in dial units
+USE, EXP
+kWh or therms, whole units, half rounds up
+NEW LINES IN MTRVAL.PARM
+Setting
+Value
+MAX_EST
+3
+ROLL_HI
+90, percent of CAP
+ROLL_LO
+10, percent of CAP
+TOL
+rate, LO_PCT, HI_PCT, MIN_DIFF
+NOTES
+Control report keeps its layout. Reason lines print only for reasons that
+occur, so ME, OE and NR show up by themselves.
+No cooling term yet. EXP for summer cycles is a later revision.
+The 2007 winter switch is off and does not carry over.
+```
+
+## old\_valctl\_20260310.txt
+
+[Open the file](inputs/old_valctl_20260310.txt) · text, 2 KB
+
+```
+PATAPSCO GAS & ELECTRIC          METER READ VALIDATION          MTRVAL
+CYCLE 07   READ DATE 03/10/2026   THERM FACTOR 1.0374
+
+READS ON FILE                            1139
+  DUPLICATES DROPPED                        6
+  NOT ON MASTER                             4
+METERS ON MASTER                         1162
+  INACTIVE, NO ACTION                      21
+  WRITTEN TO VALOUT                      1141
+
+BILL                                      918
+  NH                                       13
+  OK                                      905
+ESTM                                      109
+  BR                                        9
+  CU                                       21
+  MR                                       27
+  SK                                       52
+HOLD                                      114
+  HI                                       66
+  LO                                       25
+  MX                                        8
+  NH                                        3
+  UI                                        3
+  ZU                                        9
+
+USAGE                          ELECTRIC KWH      GAS THERMS
+  BILL                              1225529           37431
+  ESTM                               217325            5736
+  HOLD                              1392290           68010
+
+READS NOT ON MASTER
+  4107093597 E  METER E84274972  READING 0000029  ROUTE 0730
+  4107751938 E  METER K43931335  READING 0000055  ROUTE 0713
+  4107829411 E  METER E40001750  READING 0000010  ROUTE 0733
+  4108186584 G  METER G35674949  READING 0000032  ROUTE 0713
+
+RETURN CODE 4
+```
+
+## old\_valout\_20260310.dat
+
+[Open the file](inputs/old_valout_20260310.dat) · DAT file, 70 KB
+
+```
+4107002709EE1426493220260310BILLOKA003040900000062100000058200
+4107002709GG8841921220260310BILLOKA000459800000015500000012300
+4107003456EK6739777820260310HOLDZUA007842200000000000000064700
+4107003456GG6920315420260310BILLOKA000290100000006600000009100
+4107007174EE7522772920260310BILLOKA003995200000086100000098600
+4107007174GG4405961020260310BILLOKA000806100000020900000012900
+4107010574EE6425869320260310BILLOKA004162400000062500000057300
+4107010574GG6539800020260310ESTMMRE000594900000013100000013101
+4107011780EE5868084120260310ESTMBRE006965100000061700000061701
+4107011780GG3718133220260310BILLOKA000763000000010300000008900
+4107012033EE3714884520260310BILLOKA008333900000051000000051600
+4107012305EK8077242120260310BILLOKA007514300000043400000053700
+4107012305GG2944029420260310BILLOKA000465400000006600000004600
+4107013167EE9098270620260310BILLOKA000916700000100600000068000
+4107017066EE4376603220260310ESTMMRE003317600000199800000199801
+4107018970EK5136956020260310BILLOKA007047000000111500000074000
+4107021315EK3275741620260310BILLOKA003999300000031000000036400
+4107025118EE2409519320260310ESTMSKE008466300000041000000041002
+4107025806EE3945443020260310BILLOKA006274000000060200000049600
+4107029674EE1606408220260310BILLOKA003290300000049200000049300
+4107029674GG1128410220260310BILLOKA000168800000011400000006700
+4107033609EK9748394620260310BILLOKA001540500000050800000063100
+4107037021EK6673207420260310HOLDZUA003754100000000000000057600
+4107039238EE7396586020260310BILLOKA003819400000044300000042400
+4107039238GG4623990520260310BILLOKA000739800000013100000013600
+4107042800EE6850676420260310BILLOKA006809400000077900000080500
+4107044960EE2385895220260310BILLOKA007464700000082300000067000
+4107044960GG7277180920260310BILLOKA000839400000008200000007200
+4107046193EE8223786520260310BILLNHA008134300009999100000000000
+4107048758EE4365970020260310HOLDHIA000777300000107700000039000
+4107050722EE1781058720260310ESTMBRE001618100000098300000098304
+4107050722GG6001686720260310ESTMSKE000779400000007000000007004
+4107051820EE6251624620260310BILLOKA001262300000053800000045300
+4107055046EK9328912420260310HOLDNHN000000000000000000000000000
+4107055046GG7464582020260310BILLOKA000556100000008900000006500
+4107058739EK5040719420260310BILLOKA008702100000189000000223900
+4107062115EK9629736420260310BILLOKA006395000000042100000039000
+4107062115GG5853686720260310BILLOKA000137400000005500000006600
+4107065882EE1079604020260310BILLOKA006743400000041700000036600
+4107066492EE1983859420260310BILLOKA007511300000077300000097800
+4107066492GG6554527720260310ESTMMRE000138400000021000000021001
+4107068106EK5243226520260310BILLOKA007407500000026800000025000
+4107068106GG6389141920260310BILLOKA000198800000006700000006100
+4107070792EK7783604920260310BILLOKA006026800000154600000136900
+4107070792GG5305435220260310HOLDHIA000568300000082800000036400
+4107072707EK2380737920260310BILLOKA005251200000035500000026600
+4107072707GG1108244620260310BILLOKA000727600000000200000000200
+4107076791EK9676840120260310BILLOKA003703100000061200000056100
+4107076791GG4491558220260310BILLOKA000238500000009000000004500
+4107080448EE9177421320260310BILLOKA007726800000058500000054500
+4107080448GG2603705320260310HOLDHIA000639100000001100000000500
+4107082389EE6566939220260310ESTMSKE005203900000033100000033104
+4107085323EK8485318720260310BILLOKA007114000000141200000162600
+4107085641EK6294464120260309BILLOKA002124300000027500000034900
+4107085641GG5144310820260310BILLOKA000237400000010100000012900
+4107088147EK7021991320260310BILLOKA008093500000039300000049800
+4107088147GG5069748520260310BILLOKA000254400000020600000012000
+4107089853EE3169993720260310BILLOKA007708300000028400000040200
+4107092103EK7520615320260310BILLOKA003432900000031000000031700
+4107092103GG3024270020260310BILLOKA000718300000005200000003600
+4107092697EE6194433720260310BILLOKA001720500000118400000094200
+4107094962EK6635011220260310BILLOKA006435300000050000000051200
+4107094962GG4314460220260310BILLOKA000728700000008600000008600
+4107096590EK9601283520260310BILLOKA008500200000033700000032700
+4107096590GG2082064020260310BILLOKA000322700000006700000005000
+4107099220EK3202076620260310BILLOKA007952400000070400000080400
+4107099220GG5625217420260310BILLOKA000157100000008200000007200
+4107100657EE2623842720260310BILLOKA005834800000079900000079400
+4107100657GG1908289420260310ESTMSKE000717600000012500000012501
+4107103904EE6999463820260310BILLOKA006131600000068800000059300
+4107103904GG8107826520260310BILLOKA000246000000011300000008700
+4107105836EK2607003620260310BILLOKA006006100000050700000037600
+4107105836GG7917162520260310HOLDHIA000400100000001200000000400
+4107107334EE4322744920260310BILLOKA007228000000114600000097300
+4107108023EE3205073920260310BILLOKA005438500000139100000119400
+4107111589EE1406447320260310BILLOKA006303900000066000000066000
+4107112332EK4220013020260310ESTMCUE007263600000045700000045703
+4107115463EK1704723520260310BILLOKA003203500000038500000042600
+4107115463GG4322134120260310BILLOKA000762400000013300000010000
+4107119197EE9604232920260310BILLOKA001798700000070500000089000
+4107119589EE5253058020260310BILLOKA002138700000044800000052800
+4107119589GG1229922520260310BILLOKA000852400000027500000018000
+4107122895EK4145876720260310BILLOKA007588400000052000000038400
+4107122895GG3357808220260310BILLOKA000085700000012100000011200
+4107123862EE7929250320260310BILLOKA003075800000149400000139800
+4107124545EK1936920120260310BILLOKA000696900000081100000057600
+4107126226EK6883520320260310ESTMSKE005976100000051100000051102
+4107126226GG9479383620260310ESTMCUE000523400000011000000011002
+4107127784EK1627963120260309BILLOKA006350200000056800000043400
+4107127784GG2746169720260310BILLOKA000686900000019400000016400
+4107131553EK4116252720260310BILLOKA004409600000046400000036200
+4107135750EK7463279120260310BILLOKA008229600000041600000037700
+4107137951EK4079753620260310BILLOKA004117100000024100000019700
+4107138361EE3937733320260310BILLOKA003995300000142800000140900
+4107142303EE8755773220260310BILLOKA006261600000042000000036900
+4107144153EE2802762420260310HOLDLOA007505300000153300000418800
+4107144153GG7089155320260310BILLOKA000596200000109700000061100
+4107147760EK3531886320260310BILLOKA008257000000045800000046800
+4107147760GG4026488920260310BILLOKA000236600000014100000009000
+4107151423EE8753551420260310BILLOKA006500400000071300000057000
+4107153711EK9522957720260310ESTMMRE008354300000703000000703001
+4107157775EK9808971320260310ESTMSKE004079800000086800000086803
+4107157775GG2033693420260310BILLOKA000500500000016200000014900
+4107160031EK2451699520260310BILLOKA004843800000312000000303200
+4107160817EE8318743720260310BILLOKA005374500000041600000034400
+4107164243EE3161986420260310BILLOKA001674300000040400000036400
+4107165129EE6028239920260310BILLOKA008178300000159500000133600
+4107167349EE4308460120260310BILLOKA007685000000041900000038200
+4107171181EK8092184220260310ESTMMRE001701600000340000000340002
+4107171181GG9416802420260310ESTMMRE000215000000027100000027102
+4107174760EE2028454820260310BILLOKA003463800000051500000043600
+4107178319EK5923959420260310BILLOKA005278400000071100000098300
+4107179188EK7328984320260309BILLOKA002694000000062600000041400
+4107179188GG8846513020260310BILLOKA000862700000007300000006200
+4107180477EK4315381220260310BILLOKA003221500000050300000056900
+4107180477GG7573778720260310BILLOKA000692500000000300000000400
+4107182858EE3357432420260310HOLDHIA007385900000048500000016700
+4107182858GG4899239920260310BILLOKA000829900000010500000005800
+4107183534EK1788772120260310BILLOKA004622700000194800000171500
+4107183845EE6122579020260310BILLOKA001665300000021300000020000
+4107185594EE3975984620260310BILLOKA008533600000057500000035900
+4107185594GG4638622220260309BILLOKA000323800000008800000009800
+4107187479EE3075999920260310HOLDNHN000000000000000000000000000
+4107187479GG5859172620260310BILLOKA000072200000009300000009600
+4107189887EK7226379920260310BILLOKA003514400000079900000108100
+4107189887GG3844163020260310BILLOKA000345400000005600000003700
+4107191403EE2427602820260310HOLDNHN000000000000000000000000000
+4107191877EE3782249820260310HOLDUIA001464900000003800000000000
+4107191877GG1525593420260310HOLDHIA000227500000012700000003500
+4107196072EK1189506320260310BILLOKA001301200000152800000120300
+4107199980EK1572418420260310BILLOKA005638200000053900000046800
+4107199980GG8734575520260310BILLOKA000202500000010200000007300
+4107201423EE6361951220260310BILLOKA001048300000131400000178100
+4107202815EE4359150520260310BILLOKA001261500000079300000070800
+4107202815GG8879421320260310BILLOKA000614700000011600000010100
+4107206925EK6377443120260310BILLOKA000719000000025000000020500
+4107210202EK1583949220260310BILLOKA005690800000049300000044000
+4107210202GG7288105820260309BILLOKA000840400000018600000015100
+4107212436EK1816360020260310HOLDLOA000629900000010100000024700
+4107213565EE6659705220260310BILLOKA000727700000049600000048400
+4107213831EE8673630620260310ESTMCUE004452800000040400000040401
+4107217479EE5631860020260310BILLOKA005270900000069000000101400
+4107221625EE1296135020260310BILLOKA003520300000032800000040000
+4107221625GG4856992120260310HOLDHIA000826900001033300000011500
+4107225546EK6701259220260310HOLDHIA000768000000074200000027400
+4107225546GG7029102320260310BILLOKA000489800000004800000004600
+4107228101EK1922318720260310BILLOKA001877400000260000000188500
+4107228101GG6476896620260310BILLOKA000407600000076800000050900
+4107230618EE4182512420260310HOLDHIA003241400000340300000059300
+4107230618GG9711128320260310BILLOKA000683800000008000000007900
+4107232935EK3132023420260310BILLOKA004425700000047900000037000
+4107232935GG3132714320260310BILLOKA000567700000015700000013100
+4107233726EE7094154220260310BILLOKA001099300000051200000048000
+4107233726GG3041825820260310BILLOKA000242600000016400000012400
+4107234548EE2416396720260310ESTMSKE006710700000030600000030604
+4107234548GG6521034620260310BILLOKA000631800000008300000014100
+4107235137EE6982035620260310BILLOKA008355400000026000000016900
+4107235465EK2966847020260310BILLOKA004284600000154300000132900
+4107236138EE8103671320260310BILLOKA006282600000038200000053600
+4107236138GG6711530320260310BILLOKA000432800000013500000014000
+4107237068EK1535772920260310BILLOKA008085000000020900000024600
+4107237068GG3322956620260310BILLOKA000386700000011500000009800
+4107239272EE1619078320260310HOLDHIA004209600000056200000025500
+4107239272GG2541734620260310BILLOKA000784800000010900000010000
+4107240419EK9373257520260310BILLOKA005844800000036700000041300
+4107240419GG2373722420260310BILLOKA000135500000007500000007800
+4107244297EK5845399220260310HOLDZUA002589200000000000000030900
+4107244297GG1572563520260310BILLOKA000521200000014900000014400
+4107247279EE1890123420260310BILLOKA004718300000042100000065800
+4107250797EK1556813320260310BILLOKA002644600000036400000030200
+4107250797GG7674418320260310ESTMCUE000104500000005800000005803
+4107254460EE7948294720260310BILLOKA001381100000142700000116000
+4107255762EK8238225720260310BILLOKA002075700000051000000055900
+4107257094EE4745262820260310HOLDHIA006706200009969600000064501
+4107260490EK4281905020260310BILLOKA003028300000049800000048400
+4107261783EE3693062020260310BILLOKA005231300000056900000068000
+4107262576EE3938956820260310BILLOKA007467400000053700000052600
+4107262576GG7740571420260310ESTMMRE000671400000006800000006801
+4107265768EE3233664520260310BILLOKA002108600000036100000036000
+4107265768GG2199004520260309BILLOKA000682700000010900000008500
+4107269427EE7948237420260310BILLOKA001082300000196000000267100
+4107273549EE9602604620260310ESTMMRE006998500000029700000029702
+4107275946EK3844444520260310BILLOKA008430300000076600000055700
+4107278783EK3321434220260310HOLDHIA005111900000087200000026200
+4107278783GG5428244720260310BILLOKA000136700000006000000007400
+4107281553EE9114455020260309BILLOKA006496300000059000000040200
+4107285632EK4779129320260310BILLOKA005550100000064100000064500
+4107286147EK5210792320260310BILLOKA004859500000096500000079800
+4107286147GG1782489820260310BILLOKA000074500000008400000004900
+4107290003EK5865363620260310BILLOKA004945600000169300000171400
+4107290360EK3642699220260310BILLOKA006922700000064300000044300
+4107290360GG6840438420260310HOLDZUA000171400000000000000004700
+4107294198EE2650875120260310BILLOKA002325000000536000000561600
+4107294198GG8082725020260310BILLOKA000553200000025100000016700
+4107296849EE9687330620260310BILLOKA008171300000021200000023400
+4107300343EE7320774920260310BILLOKA007745700000027300000031400
+4107304459EE4799903520260310BILLOKA001168100000029600000035600
+4107304459GG7807945220260310BILLOKA000351300000007400000008300
+4107306677EK7087966620260310BILLOKA005282600000051500000043300
+4107307855EE5973444020260310ESTMSKE003217900000051700000051704
+4107307855GG1815774620260309BILLOKA000440200000013300000008500
+4107308685EK4265637920260310HOLDLOA002202400000061300000146800
+4107308685GG2906526620260310BILLOKA000790800000012400000007800
+4107311124EE1019942920260310BILLOKA004164100000050800000061800
+4107311124GG6018474420260310HOLDHIA000394700001037100000004000
+4107313375EE9132157320260310BILLOKA004301100000053400000057300
+4107313375GG5681981120260310BILLOKA000084500000008400000005300
+4107316967EK2794542520260310BILLOKA002215800000152400000262700
+4107319032EE1897600420260310BILLOKA004978600000069100000064300
+4107319032GG4321463020260309BILLOKA000659200000000300000000400
+4107320837EE1563510520260310BILLOKA003400200000030000000024700
+4107323479EK9875401820260310BILLOKA004160200000059600000063100
+4107323479GG2196206820260310BILLOKA000142500000005400000004400
+4107327398EK8740042320260310BILLOKA006813000000053900000045600
+4107327398GG3077739220260310HOLDHIA000537900000017500000008000
+4107329297EE7981681020260310BILLOKA005076800000123400000081600
+4107333312EE7600899420260310ESTMMRE001700900008323600008323601
+4107335069EK4684964820260310ESTMSKE007286000000289700000289702
+4107335992EE7880204220260310BILLOKA000956900000045900000040200
+4107335992GG8529932320260309BILLOKA000116400000016900000011700
+4107337375EK7274811120260310BILLOKA004430600000048600000049300
+4107337375GG1429850920260310HOLDHIA000794300000028200000007100
+4107340720EE6289838220260310BILLOKA003229700000192800000150000
+4107342667EE5013564220260310BILLOKA003283500000066000000052500
+4107342667GG8296973120260310BILLOKA000599100000000200000000200
+4107344154EE6367128120260310BILLOKA006134300000321700000283300
+4107344154GG5866603320260310ESTMMRE000093400000023700000023702
+4107346715EE9640258120260310BILLOKA002009400000044200000047900
+4107346715GG3951790320260310ESTMMRE000138400000006500000006502
+4107348227EE4805885320260310BILLOKA006166500000249300000193300
+4107351236EK1032577220260310BILLOKA004182000000274000000197700
+4107354040EE6863900920260310BILLOKA007877300000039600000047900
+4107354040GG7009459720260310BILLOKA000450800000008600000009800
+4107358091EK3728328720260310BILLOKA002017000003724000004886600
+4107359388EE9701323020260310BILLOKA008303200000063700000069000
+4107359388GG1608241920260310BILLOKA000614200000005000000005200
+4107361646EK4876881420260310BILLOKA003128900000042900000031300
+4107361646GG9729969720260310HOLDHIA000135400000032100000008400
+4107364623EK2980849920260310BILLOKA007890900000056900000065900
+4107366479EK7854951720260310BILLOKA008025600000159500000110400
+4107370587EK7058624820260310BILLOKA003817800000028100000031500
+4107370587GG7155032820260310ESTMSKE000084000000006100000006103
+4107371005EK5175465220260310BILLOKA008178600000177100000126500
+4107374685EK1770257020260310ESTMSKE007410800000025900000025908
+4107374685GG5133188820260310ESTMCUE000715700000000400000000402
+4107375564EE7357225120260310BILLOKA006736500000166700000151900
+4107379521EK2235420120260310BILLOKA006918300000073400000061500
+4107382287EE9902168020260310BILLOKA004922900000048400000047600
+4107382897EE6239924220260310HOLDHIA008180400009999700000038000
+4107382897GG6720203020260310BILLOKA000373200000005800000007600
+4107383628EE1361438820260310BILLOKA007674000000044200000042800
+4107383628GG2794659220260310BILLOKA000309000000009000000006400
+4107386670EK6517647720260310BILLOKA002199700000064900000059800
+4107386670GG1137775420260310BILLOKA000411100000009900000010400
+4107389931EE1428163420260310BILLOKA005596500000051600000044700
+4107393277EK2947639620260310BILLOKA004506200000032400000044100
+4107393277GG6752269120260310HOLDZUA000450500000000000000005500
+4107397447EK9255797720260310BILLOKA003642100000119800000102800
+4107397928EK4817862120260310BILLOKA003624000000035500000044300
+4107401745EE4343847020260310BILLOKA007138100000064700000049600
+4107401745GG5290833420260310BILLOKA000632300000000600000000500
+4107403061EK7266158220260310BILLOKA003158300000322000000248800
+4107403061GG6482603220260309BILLOKA000225300000015700000012000
+4107407177EK3381063820260310BILLOKA003095500000125900000092600
+4107408386EE8611637320260310BILLOKA001005500000043100000047000
+4107408386GG5272566720260310ESTMSKE000517000000000400000000402
+4107408581EK6817244920260310ESTMSKE003954700000096200000096208
+4107409411EK2393841620260310BILLOKA001761500000045400000044800
+4107409411GG4451163820260310BILLOKA000812100000014300000009400
+4107411157EK5576677220260310BILLOKA004331100000081200000064200
+4107411157GG6269407320260310BILLOKA000088000000010400000008900
+4107413992EE3652192320260310ESTMSKE005011300000050800000050801
+4107416026EE2614316820260310BILLOKA003964400000057300000053000
+4107420045EE3201035820260310ESTMSKE003609900000073100000073102
+4107420045GG9748436020260310BILLOKA000809700000009100000008900
+4107422346EK6055863320260310BILLOKA000025300000027000000025400
+4107426192EE5108323720260310BILLOKA003322500000084200000075100
+4107427851EE8172380920260310BILLOKA006214300000079400000075600
+4107430213EK9734787420260310BILLOKA003690400000086000000066100
+4107430213GG9822233220260310BILLOKA000778600000050100000044500
+4107432214EK1759902520260310BILLOKA007565800000303300000334100
+4107432214GG7114826620260310BILLOKA000224000000022100000015800
+4107433500EK9208962020260310BILLOKA007998000000046600000038400
+4107433500GG5292873920260310BILLOKA000819000000009500000008700
+4107435902EE5565369020260310HOLDLOA006933100000176000000361000
+4107439408EK6766790620260310BILLNHA006885800000080500000000000
+4107439408GG7238943020260310BILLOKA000509100000013800000011700
+4107442248EK4721221420260310BILLOKA005266800000055900000070200
+4107442248GG1935879820260310BILLOKA000752700000011800000008100
+4107445331EE8271521120260310BILLOKA006847500000042800000031300
+4107448516EE1694140920260310BILLOKA008575300000050100000065700
+4107448516GG9117522120260310BILLOKA000838800000000300000000300
+4107450747EE1449162920260310BILLOKA001144300000042900000048100
+4107450747GG8611474220260310HOLDHIA000135200000009300000002800
+4107454455EE1507034720260310ESTMCUE007821500000308900000308901
+4107457133EK3165620420260310BILLOKA006697000000043000000046100
+4107458402EK8728952320260310BILLOKA008231400011936000012323700
+4107460669EK3139626720260310BILLOKA003187200000050800000057200
+4107460669GG8246823420260310BILLOKA000469100000017000000015000
+4107463550EK9197766320260310BILLOKA000871300000054200000034700
+4107466799EK5190082820260310BILLOKA008518900000079300000057600
+4107468491EK6814182920260309BILLOKA005285500000055400000064600
+4107468491GG1782629020260310BILLOKA000587000000009200000008600
+4107471362EE4378114020260310BILLOKA008192900000062100000098500
+4107471362GG8076750220260310BILLOKA000358000000006800000004600
+4107472437EE2336954820260310BILLOKA006517600000068500000053100
+4107472437GG7277751420260310BILLOKA000646100000004900000003300
+4107476347EE6169385820260310BILLOKA004618600000061100000053500
+4107476347GG7428185020260310BILLOKA000458000000012600000016300
+4107477116EE7563752320260310BILLOKA005387700000069800000068400
+4107477116GG6157093320260310BILLNHA000685800000013800000000000
+4107481100EE7853219420260310BILLOKA002124700000053100000047000
+4107484292EK9565744520260310BILLOKA007969500004432000005059000
+4107487803EE9812977420260310BILLOKA003092000000118200000072800
+4107491685EK9641192320260310BILLOKA005616500000115200000119900
+4107493807EK1895457420260310BILLOKA004570800000108500000104300
+4107497675EK8350609120260310BILLOKA006796400000136500000129800
+
+… (the rest is in the original file)
+```
+
+## reads\_20260310.dat
+
+[Open the file](inputs/reads_20260310.dat) · DAT file, 50 KB
+
+```
+H0720260310MDCOLL  
+D4107119589EE5253058020260310AM  00213870711
+D4107119589GG1229922520260310HH  00085240711
+D4107275946EK3844444520260310AM  00843030711
+D4107340720EE6289838220260310AM  00322970711
+D4107408386EE8611637320260310AM  00100550711
+D4107408386GG5272566720260310SKLK       0711
+D4107457133EK3165620420260310AM  00669700711
+D4107562564EK6693709220260310CU  00549100711
+D4107562564GG2410431220260310HH  00039760711
+D4107567246EE8571142420260310AM  00705260711
+D4107567246GG5138504320260310AM  00054320711
+D4107635885EE9592605820260310AM  00428330711
+D4107635885GG8534231320260310HH  00050060711
+D4107759844EE4770400120260310AM  00775290711
+D4107759844GG7763271420260310HH  00054620711
+D4107851481EE9801503020260310HH  00186680711
+D4107851481GG2948528820260310AM  00083230711
+D4107873338EE1371892220260310AM  00491790711
+D4107942042EK4159767620260310HH  00305260711
+D4107942042GG7661365220260310HH  00059770711
+D4107962274EE7395780020260310AM  00344570711
+D4108104484EE2933605620260310CU  00759730711
+D4108104484GG8871443520260309HH  000?9980711
+D4108152951EE4601572920260310HH  00181220711
+D4108188727EK3706500220260310AM  00399850711
+D4108188727GG2136545420260309AM  00017880711
+D4108206002EK4877235320260310AM  00306000711
+D4108209623EK3840499820260310AM  00759470711
+D4108329938EK4962731920260310AM  00539890711
+D4108329938GG4734123320260310HH  00031700711
+D4108339071EE6194647720260310AM  00767530711
+D4108340167EK9548095520260310AM  00348010711
+D4108340167GG4753839420260310AM  00041440711
+D4108407274EE2476373920260310HH  00728150711
+D4108443409EK8368204620260310AM  00756170711
+D4108443409GG5857689420260310AM  00018720711
+D4108453755EE2431392720260310AM  00713440711
+D4108453755GG5778240420260310HH  00083010711
+D4108506549EE3496818320260310AM  00285290711
+D4108506549GG1578513020260310AM  00085020711
+D4108532860EE2018085120260310AM  00003480711
+D4108566753EE2201877220260310AM  00803270711
+D4108605284EK8750096520260309AM  00777020711
+D4108605284GG5777231620260310HH  00064470711
+D4108668766EE8792955720260310AM  00634250711
+D4108750517EE5703560920260310AM  00811790711
+D4108762739EE5848284020260310AM  00189840711
+D4107048758EE4365970020260310AM  00077730712
+D4107100657EE2623842720260310AM  00583480712
+D4107100657GG1908289420260310SKDG       0712
+D4107201423EE6361951220260310AM  00104830712
+D4107416026EE2614316820260310AM  00396440712
+D4107450747EE1449162920260310HH  00114430712
+D4107450747GG8611474220260310HH  00013520712
+D4107481100EE7853219420260310AM  00212470712
+D4107516179EE8156208120260310HH  00716040712
+D4107605838EK4577338720260310AM  00404790712
+D4107605838GG5197498520260310HH  00062390712
+D4107799469EK8401418920260310AM  00222160712
+D4107799469GG1367295620260310AM  00030190712
+D4107808939EK9477554920260310AM  00339690712
+D4107808939GG9295014120260310HH  00014910712
+D4107829136EE2223085520260310AM  00272470712
+D4107829136GG4674757120260310HH  00007910712
+D4107953970EK5403705720260310AM  00117020712
+D4107995103EK3207359020260310AM  00263100712
+D4107995103GG7350171220260310HH  00042960712
+D4108159867EK2798415320260310AM  00096250712
+D4108159867GG9685292720260310AM  00018910712
+D4108166453EE5682422420260310HH  00214480712
+D4108196618EK5350799720260310AM  00139740712
+D4108196618GG7720785620260310CU  00045440712
+D4108240459EK5348814920260310AM  00390330712
+D4108240459GG1207622520260310HH  00067540712
+D4108255701EE1035978620260310AM  00478790712
+D4108464866EE1339696420260310AM  00820080712
+D4108498251EE2134640720260310AM  00602130712
+D4108510856EK7995566920260310SKLK       0712
+D4108520317EK9595029020260310AM  00484850712
+D4108608687EE2622444320260310AM  00290880712
+D4108608687GG1933075520260310AM  00049760712
+D4108621804EK6450127720260310HH  00132500712
+D4107007174EE7522772920260310AM  00399520713
+D4107007174GG4405961020260310HH  00080610713
+D4107012305EK8077242120260310AM  00751430713
+D4107012305GG2944029420260309SKNA       0713
+D4107012305GG2944029420260310HH  00046540713
+D4107096590EK9601283520260310AM  00850020713
+D4107096590GG2082064020260310HH  00032270713
+D4107122895EK4145876720260310AM  00758840713
+D4107122895GG3357808220260310HH  00008570713
+D4107142303EE8755773220260310AM  00626160713
+D4107239272EE1619078320260310AM  00420960713
+D4107239272GG2541734620260310AM  00078480713
+D4107255762EK8238225720260310AM  00207570713
+D4107306677EK7087966620260310AM  00528260713
+D4107374685EK1770257020260310SKNA       0713
+D4107374685GG5133188820260310CU  00071710713
+D4107393277EK2947639620260310AM  00450620713
+D4107393277GG6752269120260310HH  00045050713
+D4107408581EK6817244920260310SKLK       0713
+D4107426192EE5108323720260310AM  00332250713
+D4107609444EK1059159320260310AM  00805410713
+D4107671649EK7430627020260310AM  00482690713
+D4107751938EK4393133520260310HH  00000550713
+D4107764061EE5086483220260310CU  00452130713
+D4107885569EK7476977520260310AM  00435000713
+D4107885569GG4969846320260310HH  00081450713
+D4107888187EK7307346720260310AM  00385730713
+D4107904011EK7590717720260309SKNA       0713
+D4107904011EK7590717720260310HH  00122580713
+D4107904011GG1711275020260310AM  00028460713
+D4107985409EK9096434220260310AM  00210500713
+D4108001086EE5550172620260310AM  00424670713
+D4108043527EK1914667820260310AM  00623710713
+D4108043527GG1289898420260310SKSN       0713
+D4108169071EE6677140220260310AM  00862450713
+D4108174176EK2622846720260310AM  00733230713
+D4108186584GG3567494920260310HH  00000320713
+D4108215822EE2698891320260310AM  00236930713
+D4108215822GG8427111520260310HH  00046640713
+D4108237254EK7405155120260310AM  00232780713
+D4108334050EK1560726220260310AM  00533930713
+D4108334050GG1050304320260310AM  00031300713
+D4108337312EE5439894120260310HH  00684480713
+D4108350008EK2431970420260310AM  00565120713
+D4108350008GG6440263020260310HH  00017210713
+D4108419004EE8002701120260310AM  00158490713
+D4108419004GG4290980820260310AM  00075900713
+D4108447896EE7864666520260310AM  00739240713
+D4108594344EE9616985520260310AM  00456340713
+D4108594344GG9559095220260310HH  00075430713
+D4108635744GG3073323620260309HH  00018490713
+D4108686842EE3604896820260310AM  00435690713
+D4108686842GG9347688620260310AM  00068150713
+D4108707796EK5187712420260310AM  00719430713
+D4108707796GG3264726220260310HH  00014850713
+D4107105836EK2607003620260310HH  00600610714
+D4107105836GG7917162520260310HH  00040010714
+D4107107334EE4322744920260310AM  00722800714
+D4107126226EK6883520320260310SKNA       0714
+D4107126226GG9479383620260310CU  00052760714
+D4107304459EE4799903520260310AM  00116810714
+D4107304459GG7807945220260310AM  00035130714
+D4107344154EE6367128120260310AM  00613430714
+D4107370587EK7058624820260310AM  00381780714
+D4107370587GG7155032820260310SKSN       0714
+D4107538801EE9930823320260310AM  00304050714
+D4107538801GG2477074320260310HH  00057630714
+D4107628549EK7359506820260310AM  00848810714
+D4107663357EE3714968720260310AM  00110270714
+D4107663357GG3275804220260310HH  00082320714
+D4107677951EK5786242720260310AM  00599270714
+D4107744099EE8343878720260310AM  00155610714
+D4107744099GG7785762420260310HH  00066770714
+D4107749078EK7058110120260310HH  00855980714
+D4107749078GG6403892720260310HH  00022290714
+D4107777822EE7585395920260310AM  00281510714
+D4107801248EE6916390120260310AM  00484090714
+D4107842362EE2173869920260310AM  00664070714
+D4107920029EE6785171620260310SKSN       0714
+D4107951146EK5133924520260310AM  00304220714
+D4107951146GG3388443120260310HH  00049870714
+D4107973115EK6049991920260310HH  00659630714
+D4107979297EK2138431020260310CU  00097940714
+D4107979297GG4004135920260310HH  00048720714
+D4108039064EK6118702620260310HH  00750420714
+D4108039064GG3660327620260310HH  00035030714
+D4108065488EE4901016720260310AM  00759350714
+D4108138382EK4135057420260310AM  00788980714
+D4108309241EE3428559220260310AM  00677180714
+D4108309241GG8921386220260310HH  00008970714
+D4108433536EE3438915920260310AM  00369720714
+D4108533366EE4931194920260310AM  00217990714
+D4108580293EE3138501420260310AM  00638940714
+D4108607164EK1708189920260310AM  00658570714
+D4108607164GG4503456620260310HH  00013060714
+D4108661266EK9307197320260310AM  00394100714
+D4108661266GG3723873120260310HH  00060630714
+D4108702058EE4699661920260310AM  00123080714
+D4108702058GG1958113420260310HH  00029140714
+D4108737188EE1049919720260310AM  00634150714
+D4107042800EE6850676420260310AM  00680940715
+D4107082389EE6566939220260310SKLK       0715
+D4107089853EE3169993720260310AM  00770830715
+D4107094962EK6635011220260310AM  00643530715
+D4107094962GG4314460220260310AM  00072870715
+D4107151423EE8753551420260310AM  00650040715
+D4107160031EK2451699520260310AM  00484380715
+D4107189887EK7226379920260310AM  00351440715
+D4107189887GG3844163020260310AM  00034540715
+D4107269427EE7948237420260310AM  00108230715
+D4107286147EK5210792320260310AM  00485950715
+D4107286147GG1782489820260310HH  00007450715
+D4107433500EK9208962020260310AM  00799800715
+D4107433500GG5292873920260310AM  00081900715
+D4107549345EE2851174020260310AM  00098490715
+D4107549345GG9869797320260310HH  00014160715
+D4107679509EK6587384420260310SKSN       0715
+D4107707309GG4674482920260310HH  00000060715
+D4107878744EE6427197120260310AM  00411930715
+D4107903933EK5894619320260310AM  00274120715
+D4107903933GG3694855920260310AM  00063920715
+D4107959130EE7015625520260310AM  00219340715
+D4107959130GG2729974720260310HH  00031750715
+D4108072079EK2593812220260310AM  00456440715
+D4108117099EK5505798120260310AM  00807440715
+D4108176530EE2379894920260309HH  00152250715
+D4108251185EE7530374820260310AM  00538630715
+D4108252523EK1715586620260310SKSN       0715
+D4108321407EK1730029320260310AM  00788890715
+D4108321407GG8507423720260310HH  00029380715
+D4108356931EE7686294720260310AM  00847640715
+D4108356931GG6183553720260310AM  00039470715
+D4108451652EK4264578820260310AM  00198150715
+D4108465214EK5747567720260310HH  00649090715
+D4108465214GG2309588020260310HH  00045560715
+D4108534742EE7520275320260310AM  00792130715
+D4108534742GG6355847920260310HH  00058720715
+D4108598607EK9458888120260310AM  00221620715
+D4107002709EE1426493220260310AM  00304090716
+D4107002709GG8841921220260310AM  00045980716
+D4107062115EK9629736420260310AM  00639500716
+D4107062115GG5853686720260310HH  00013740716
+D4107080448EE9177421320260310AM  00772680716
+D4107080448GG2603705320260310HH  00063910716
+D4107131553EK4116252720260310AM  00440960716
+D4107210202EK1583949220260310AM  00569080716
+D4107210202GG7288105820260309AM  00084040716
+D4107237068EK1535772920260310AM  00808500716
+D4107237068GG3322956620260310AM  00038670716
+D4107240419EK9373257520260310AM  00584480716
+D4107240419GG2373722420260310AM  00013550716
+D4107244297EK5845399220260310AM  00258920716
+D4107244297GG1572563520260310HH  00052120716
+D4107348227EE4805885320260310AM  00616650716
+D4107476347EE6169385820260310AM  00461860716
+D4107476347GG7428185020260310HH  00045800716
+D4107552812EK9817375420260310AM  00238560716
+D4107552812GG1821990520260310HH  00028100716
+D4107556533EK1460819320260310AM  00351720716
+D4107650846EE5015611320260310HH  00383560716
+D4107650846GG8182808620260310HH  00018700716
+D4107733301EK7510546620260310AM  00296350716
+D4107793734EK1918804820260310AM  00453740716
+D4107811507EK6282784220260310AM  00080950716
+D4107811507GG5795053320260310HH  00024300716
+D4107831302EK8894617820260310HH  00624880716
+D4107993167EE1229206120260310HH  00177710716
+D4108023932EE1253296720260310AM  00343390716
+D4108127685EE9552472420260310AM  00267130716
+D4108202084EK8374466820260310AM  00414790716
+D4108202084GG5298377220260310SKNA       0716
+D4108262421EK5606561020260310AM  00744060716
+D4108262421GG5944793020260310AM  00027600716
+D4108267942EE9297080020260310AM  00450600716
+D4108333868EE5494357120260310AM  00474870716
+D4108333868GG7506770620260310HH  00076700716
+D4108383144EK8621326020260310AM  00781230716
+D4108417536EK1743881220260310AM  00416910716
+D4108417536GG5249415720260310AM  00009630716
+D4108462903EK2948814120260310AM  00400520716
+D4108462903GG5055139220260310SKSN       0716
+D4108513482EE6360646520260310HH  00314000716
+D4108561557EK6901593020260309HH  00070?00716
+D4108628978EE1650874120260310AM  00825010716
+D4108628978GG1723137120260309SKNA       0716
+D4108628978GG1723137120260310HH  00037240716
+D4108688612EK7278681620260309AM  00390740716
+D4107199980EK1572418420260310AM  00563820717
+D4107199980GG8734575520260310HH  00020250717
+D4107257094EE4745262820260310AM  00670620717
+D4107493807EK1895457420260310AM  00457080717
+D4107498169EK7949408820260310AM  00607190717
+D4107510508EK1667657820260310HH  00646820717
+D4107512730EE6811616020260310AM  00525000717
+D4107661090EK8055549720260310AM  00713340717
+D4107695840EE4308080820260310AM  00832990717
+D4107695840GG8163745620260310AM  00008900717
+D4107885078EK2337150620260310AM  00833170717
+D4107905927EE4226927020260310AM  00512060717
+D4108161517EK1168602220260310AM  00367630717
+D4108161517GG3803690720260310AM  00007920717
+D4108230662EE7442074120260310AM  00130250717
+D4108230662GG5286419620260310HH  00074190717
+D4108255221EE3469035920260310AM  00221200717
+D4108299736EK6290399820260310AM  00661200717
+D4108314819EE3195379520260310AM  00337730717
+D4108314819GG1664101220260310HH  00012670717
+D4108338113EK4206294620260310AM  00372860717
+D4108341371EE5287290520260310AM  00747370717
+D4108495323EE4143246220260310AM  00423720717
+D4108507010EK9287185920260310AM  00459410717
+D4108518413EE5455650920260310AM  00350240717
+D4108552989EE8095754420260310AM  00783540717
+D4108552989GG9773525420260310HH  00066240717
+D4108601841EK9921536420260310AM  00543880717
+D4108639700EE8441349220260310AM  00615320717
+D4108639700GG1644268220260309SKDG       0717
+D4108723613EE8418996120260310AM  00845440717
+D4107119197EE9604232920260310AM  00179870718
+D4107185594EE3975984620260310HH  00853360718
+D4107185594GG4638622220260309HH  00032380718
+D4107213565EE6659705220260310AM  00072770718
+D4107364623EK2980849920260310AM  00789090718
+D4107403061EK7266158220260310AM  00315830718
+D4107403061GG6482603220260309HH  00022530718
+D4107432214EK1759902520260310AM  00756580718
+D4107432214GG7114826620260310AM  00022400718
+D4107472437EE2336954820260310AM  00651760718
+D4107472437GG7277751420260310HH  00064610718
+D4107504096EE4555715720260310AM  00642200718
+D4107558596EK9916281420260310AM  00397310718
+D4107558596GG8823411520260310HH  00062120718
+D4107617952EK5632175320260310SKLK       0718
+D4107633751EK6619440420260310AM  00196410718
+D4107633751GG4114188820260309AM  00029350718
+D4107659008EK2807289720260310AM  00394280718
+D4107669031EE2579947420260310AM  00796570718
+D4107669031GG3496491820260310HH  00017140718
+D4107683782EK7321133320260310AM  00530360718
+D4107713531EK3474971820260310AM  00775250718
+D4107713531GG2888909320260310HH  00048310718
+D4107761701EK1912850920260310AM  00723570718
+D4107761701GG3049930920260310HH  00011210718
+D4107789938EK4131277820260310AM  00786650718
+D4107945553EE2070153520260310AM  00078210718
+D4107945553GG5326775120260309HH  00079570718
+D4108077039EE8456834620260310AM  00822090718
+D4108298040EK2504084420260310AM  00079390718
+D4108414608EE6147414820260310AM  00000940718
+D4108414608GG8092564120260310AM  00041340718
+D4108454139EK5291749720260310SKLK       0718
+D4108454139GG5664180420260310AM  00003140718
+D4108456989EK2899243220260310AM  00722260718
+D4108475683EE2575707920260310AM  00072560718
+D4108523796EK1281029420260310AM  00386390718
+D4108544218EE1410915920260310HH  00101650718
+D4108544218GG8015551020260310HH  00034760718
+D4108547111EE8779560320260310AM  00729870718
+D4108547111GG3385140320260310AM  00068760718
+D4108603785EE5729536520260310AM  00619070718
+D4108625715EE4946238020260310AM  00826530718
+D4108625715GG8574163520260310AM  00050720718
+D4107025118EE2409519320260310SKSN       0719
+D4107111589EE1406447320260310AM  00630390719
+D4107234548EE2416396720260310SKNA       0719
+D4107234548GG6521034620260310HH  00063180719
+D4107445331EE8271521120260310AM  00684750719
+D4107621245EK5209179420260310AM  00678880719
+D4107699045EE5047144420260310AM  00513070719
+D4107703513EE4144107120260310AM  00780470719
+D4107709524EE4541981820260310AM  00150680719
+D4107753430EK9111841720260310AM  00497420719
+D4107753430GG6328625020260310AM  00050520719
+D4107832408EE2991438920260310AM  00119660719
+D4107832408GG8725478620260310SKSN       0719
+D4107858139EE1020528020260310AM  00560850719
+D4107924418EK4206517620260310AM  00295550719
+D4107924418GG9740044520260310AM  00009380719
+D4108220894EE9384599220260310HH  00423140719
+D4108220894GG5863517220260310AM  00072330719
+D4108265347EE4374166820260309AM  00350980719
+D4108265347GG8548176320260310HH  00026090719
+D4108301314EK8133089820260310AM  00413990719
+D4108301314GG2930035420260310HH  00047820719
+D4108309159EE8171089920260310AM  00321240719
+D4108480586EE1662391620260310AM  00489870719
+D4108480586GG2038582420260310HH  00071670719
+D4108614502EE4459051620260310AM  00607960719
+D4108614502GG8550703320260310HH  00050440719
+D4108664658EE9772859020260310AM  00066500719
+D4108664658GG2732658520260310HH  00046230719
+D4107039238EE7396586020260310AM  00381940720
+D4107039238GG4623990520260310HH  00073980720
+D4107065882EE1079604020260310AM  00674340720
+D4107088147EK7021991320260310AM  00809350720
+D4107088147GG5069748520260310HH  00025440720
+D4107138361EE3937733320260310AM  00399530720
+D4107164243EE3161986420260310AM  00167430720
+D4107165129EE6028239920260310HH  00817830720
+D4107183534EK1788772120260310AM  00462270720
+D4107576003EE5621299320260310AM  00736620720
+D4107643987EK7618148620260310AM  00849950720
+D4107658583EE6379075620260310AM  00000300720
+D4107658583GG7383834120260310SKSN       0720
+D4107663982EE3539360820260310AM  00760220720
+D4107663982GG4719866720260310HH  00029600720
+D4107797195EK1839695820260310AM  00146140720
+D4107821311EE4960879220260310AM  00822210720
+D4107821311GG5194403520260310HH  00054870720
+D4107834594EE2951988020260310AM  00708900720
+D4107957745EE1998442620260310AM  00392400720
+D4107981301EE9995479620260310AM  00438550720
+D4108102328EK7184086920260310AM  00465030720
+D4108287259EK4402234020260310AM  00486440720
+D4108287259GG5158226220260310HH  00068030720
+D4108328384EK1869075720260309AM  00261400720
+D4108383522EK2568327120260310AM  00138870720
+D4108383522GG5541383620260310AM  00007430720
+D4108406704EK7149202620260310AM  00817150720
+D4108406704GG8487699520260309SKNA       0720
+D4108406704GG8487699520260310HH  00020930720
+D4108415719EK6466549420260310AM  00521810720
+D4108543037EE4906900320260310AM  00604040720
+D4108543037GG2899923220260310HH  00055360720
+D4108544749EK7858088820260310SKDG       0720
+D4108544749GG9282449620260310HH  00025600720
+D4108592370EK8159492520260310AM  00627530720
+D4108592370GG5538658820260310HH  00022310720
+D4108744201EE4734118720260310HH  00209940720
+D4108757419EK8894975620260310HH  00703130720
+D4108757419GG7433086020260310AM  00084480720
+D4107050722EE1781058720260310HH  0015?360721
+D4107050722GG6001686720260310SKDG       0721
+D4107072707EK2380737920260310AM  00525120721
+D4107072707GG1108244620260310HH  00072760721
+D4107112332EK4220013020260310CU  00726490721
+D4107115463EK1704723520260310AM  00320350721
+D4107115463GG4322134120260310HH  00076240721
+D4107137951EK4079753620260310AM  00411710721
+D4107174760EE2028454820260310HH  00346380721
+D4107247279EE1890123420260310AM  00471830721
+D4107520382EK4714003420260310AM  00076320721
+D4107520382GG4560774920260310HH  00066710721
+D4107582501EK9317453220260309AM  00465530721
+D4107618916EK4173066320260310HH  00229460721
+D4107618916GG2494432920260310HH  00067560721
+D4107723506EE4569463520260310AM  00567160721
+D4107769055EK7530110220260310AM  00709620721
+D4107769055GG6095514420260310HH  00058050721
+D4107865351EE5657711820260310AM  00472640721
+D4107988805EK3656878020260310AM  00477260721
+D4107988805GG4487385420260310HH  00057870721
+D4108004651EE4574072020260310HH  00265660721
+D4108004651GG5885440520260310AM  00042690721
+D4108038866EE8128450320260310CU  00385780721
+D4108038866GG7699037020260310HH  00013210721
+D4108113993EK2777695520260310CU  00699660721
+D4108113993GG5416306320260310HH  00039170721
+D4108141299EK8494629720260310AM  00606000721
+D4108141299GG8678837620260309AM  00069300721
+D4108213903EE1588603820260310AM  00182170721
+D4108213903GG2505569820260310HH  00075510721
+
+… (the rest is in the original file)
+```

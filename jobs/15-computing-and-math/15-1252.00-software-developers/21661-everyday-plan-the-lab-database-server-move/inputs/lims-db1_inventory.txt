@@ -1,0 +1,171 @@
+lims-db1 : what is in the LIMS database
+collected Thu 10 Dec 2026 07:12, jivanova, from lims-db1 (read only)
+
+$ lsb_release -ds ; ldd --version | head -1
+Ubuntu 18.04.6 LTS
+ldd (Ubuntu GLIBC 2.27-3ubuntu1.6) 2.27
+
+$ psql -h localhost -U jivanova lims
+psql (12.22)
+
+lims=# select version();
+PostgreSQL 12.22 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+
+lims=# \l lims
+ Name |   Owner    | Encoding |   Collate   |    Ctype
+------+------------+----------+-------------+-------------
+ lims | lims_owner | UTF8     | en_US.UTF-8 | en_US.UTF-8
+(1 row)
+
+lims=# select pg_size_pretty(pg_database_size('lims'));
+ 221 GB
+
+-- tables. counters are since stats reset 2026-01-02 06:10
+-- last_write comes from the app (max modified_at), '-' = nothing this year
+       table       | total_mb | index_mb | rows_est |   ins    |  upd   |  del   | last_write
+-------------------+----------+----------+----------+----------+--------+--------+------------
+ raw_result_2025   |    24166 |     9885 | 43099871 |        0 |   1284 |      0 | 2026-11-24
+ raw_result_2026   |    23654 |     9564 | 42604414 | 42604414 |  40112 |      0 | 2026-12-10
+ raw_result_2024   |    23450 |     9218 | 42417968 |        0 |      0 |      0 | -
+ raw_result_2023   |    20070 |     7930 | 37108867 |        0 |      0 |      0 | -
+ raw_result_2022   |    18227 |     6834 | 32741479 |        0 |      0 |      0 | -
+ raw_result_2021   |    16282 |     6301 | 29960652 |        0 |      0 |      0 | -
+ raw_result_2019   |    14950 |     5554 | 27083923 |        0 |      0 |      0 | -
+ raw_result_2018   |    13824 |     5147 | 25117468 |        0 |      0 |      0 | -
+ raw_result_2020   |    13312 |     4963 | 23784137 |        0 |      0 |      0 | -
+ raw_result_2017   |    12390 |     4850 | 22385087 |        0 |      0 |      0 | -
+ raw_result_2016   |    10650 |     4218 | 19013168 |        0 |      0 |      0 | -
+ raw_result_2015   |     8397 |     3216 | 15038990 |        0 |      0 |      0 | -
+ audit_trail       |     5325 |     2013 | 38116420 |  4410213 |      0 |      0 | 2026-12-10
+ result            |     4710 |     1493 | 21344871 |  2388140 | 310552 |      0 | 2026-12-10
+ temp_reading      |     1946 |      587 | 16204377 |  1472180 |      0 |      0 | 2026-12-10
+ qc_point          |     1434 |      502 |  6930118 |   702355 |   1870 |     12 | 2026-12-10
+ sample            |     1331 |      475 |  1288406 |   121960 | 402117 |     38 | 2026-12-10
+ test_request      |      922 |      299 |  4017733 |   388214 | 401006 |    211 | 2026-12-10
+ import_log        |      614 |      212 |  5511902 |   641077 |      0 |      0 | 2026-12-10
+ invoice_line      |      318 |       91 |  1402266 |   130718 |   9044 |     17 | 2026-12-10
+ batch             |       96 |       29 |   402871 |    39556 |  78210 |      3 | 2026-12-10
+ instrument_event  |       77 |       27 |   611209 |    58804 |      0 |      0 | 2026-12-10
+ coa_document      |       41 |       12 |    94118 |     9023 |      0 |      0 | 2026-12-10
+ tmp_import_gc2    |       12 |        5 |    90114 |        0 |      0 |      0 | -
+ client            |        6 |        2 |     3127 |      166 |    702 |      0 | 2026-12-09
+ method_limit      |        3 |        1 |     9844 |      212 |    388 |      0 | 2026-11-18
+ label_queue       |        2 |        1 |      188 |   120344 | 120344 | 120301 | 2026-12-10
+ analyte           |        1 |        0 |      412 |        3 |      9 |      0 | 2026-10-06
+ holiday_old       |        1 |        0 |       61 |        0 |      0 |      0 | -
+ month_summary_log |        1 |        0 |       83 |       12 |      0 |      0 | 2026-12-01
+ raw_result_2027   |        0 |        0 |        0 |        0 |      0 |      0 | -
+(31 rows)
+
+lims=# \d+ raw_result
+                         Partitioned table "public.raw_result"
+    Column    |            Type             | Collation | Nullable |   Default
+--------------+-----------------------------+-----------+----------+-------------
+ run_uid      | uuid                        |           | not null |
+ acquired_at  | timestamp without time zone |           | not null |
+ sample_no    | text                        |           | not null |
+ analyte_code | text                        |           | not null |
+ instrument   | text                        |           | not null |
+ batch_no     | text                        |           |          |
+ reading      | double precision            |           |          |
+ flags        | text                        |           |          |
+ peak_data    | jsonb                       |           |          |
+ loaded_at    | timestamp without time zone |           | not null | now()
+ modified_at  | timestamp without time zone |           |          |
+Partition key: RANGE (acquired_at)
+Indexes:
+    "raw_result_pkey" PRIMARY KEY, btree (run_uid, acquired_at)
+    "raw_result_analyte_code_idx" btree (analyte_code)
+    "raw_result_batch_no_idx" btree (batch_no)
+    "raw_result_instrument_acquired_at_idx" btree (instrument, acquired_at)
+    "raw_result_sample_no_idx" btree (sample_no)
+Partitions: raw_result_2015 FOR VALUES FROM ('2015-01-01 00:00:00') TO ('2016-01-01 00:00:00'),
+            raw_result_2016 FOR VALUES FROM ('2016-01-01 00:00:00') TO ('2017-01-01 00:00:00'),
+            raw_result_2017 FOR VALUES FROM ('2017-01-01 00:00:00') TO ('2018-01-01 00:00:00'),
+            raw_result_2018 FOR VALUES FROM ('2018-01-01 00:00:00') TO ('2019-01-01 00:00:00'),
+            raw_result_2019 FOR VALUES FROM ('2019-01-01 00:00:00') TO ('2020-01-01 00:00:00'),
+            raw_result_2020 FOR VALUES FROM ('2020-01-01 00:00:00') TO ('2021-01-01 00:00:00'),
+            raw_result_2021 FOR VALUES FROM ('2021-01-01 00:00:00') TO ('2022-01-01 00:00:00'),
+            raw_result_2022 FOR VALUES FROM ('2022-01-01 00:00:00') TO ('2023-01-01 00:00:00'),
+            raw_result_2023 FOR VALUES FROM ('2023-01-01 00:00:00') TO ('2024-01-01 00:00:00'),
+            raw_result_2024 FOR VALUES FROM ('2024-01-01 00:00:00') TO ('2025-01-01 00:00:00'),
+            raw_result_2025 FOR VALUES FROM ('2025-01-01 00:00:00') TO ('2026-01-01 00:00:00'),
+            raw_result_2026 FOR VALUES FROM ('2026-01-01 00:00:00') TO ('2027-01-01 00:00:00'),
+            raw_result_2027 FOR VALUES FROM ('2027-01-01 00:00:00') TO ('2028-01-01 00:00:00')
+
+-- no foreign keys in or out of raw_result (dropped in 2019 to speed up loading)
+
+-- tables with no primary key
+      table
+------------------
+ holiday_old
+ import_log
+ instrument_event
+ label_queue
+ tmp_import_gc2
+(5 rows)
+
+-- one materialized view: mv_month_counts (4 MB), refreshed by cron
+-- no per-database or per-role settings (\drds is empty)
+
+-- large objects (the issued certificate PDFs, pointed at by coa_document.pdf_oid)
+lims=# select count(*) from pg_largeobject_metadata;
+ 93871
+
+lims=# select pg_size_pretty(pg_total_relation_size('pg_largeobject'));
+ 9626 MB
+
+lims=# \dx
+        Name        | Version |   Schema   |                            Description
+--------------------+---------+------------+-------------------------------------------------------------------
+ adminpack          | 2.0     | pg_catalog | administrative functions for PostgreSQL
+ citext             | 1.6     | public     | data type for case-insensitive character strings
+ pg_stat_statements | 1.7     | public     | track execution statistics of all SQL statements executed
+ pg_trgm            | 1.4     | public     | text similarity measurement and index searching based on trigrams
+ pgcrypto           | 1.3     | public     | cryptographic functions
+ plpgsql            | 1.0     | pg_catalog | PL/pgSQL procedural language
+ tablefunc          | 1.0     | public     | functions that manipulate whole tables, including crosstab
+(7 rows)
+
+-- our own aggregates, and what uses them
+lims=# \da public.array_accum
+ public | array_accum | anyarray | anyelement |
+
+CREATE AGGREGATE public.array_accum(anyelement) (
+    SFUNC = array_append,
+    STYPE = anyarray,
+    INITCOND = '{}'
+);
+
+lims=# \d+ v_batch_analytes
+View definition:
+ SELECT tr.batch_no,
+    array_accum(DISTINCT tr.analyte_code) AS analytes
+   FROM test_request tr
+  GROUP BY tr.batch_no;
+
+-- nothing else depends on array_accum. the app reads v_batch_analytes for the batch screen.
+
+-- sequences: 24. triggers: 6 (all audit_trail). plpgsql functions: 31. no plpython.
+
+-- indexes with at least one text/citext/varchar column: 111 (52 on raw_result partitions)
+
+-- roles. pw = first characters of the stored password in pg_authid
+   rolname    | super | login |  pw |                comment
+--------------+-------+-------+-----+---------------------------------------
+ backup       | t     | t     | md5 | nightly dump
+ bottle_app   | f     | t     | md5 | Access front end
+ instr_loader | f     | t     | md5 | instrument importers
+ jivanova     | t     | t     | md5 |
+ lims_app     | f     | t     | md5 | web app and worker
+ lims_owner   | f     | t     | md5 | owns every table, used for migrations
+ lims_read    | f     | f     | -   | group
+ metabase     | f     | t     | md5 |
+ monitor      | f     | t     | md5 | check_pg.sh
+ postgres     | t     | t     | -   | local peer only
+ qbsync       | f     | t     | md5 | QuickBooks sync
+ report_ro    | f     | t     | md5 | Excel
+ tarmstrong   | f     | t     | md5 |
+ temp_gw      | f     | t     | md5 | temperature gateway
+(14 rows)
+

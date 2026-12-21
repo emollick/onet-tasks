@@ -1,0 +1,63 @@
+sheet: E-D1
+status: DEPLOYED
+release: Rostrum 4.6.1
+title: The event feed is interrupted: the Exchange does not answer
+brief: Worked out from the code; the Exchange answered every event on June 11. The example takes lot 208: at $600 NX-7E42A9 leads, then a website bid of $650 displaces it, and the Exchange does not answer for some seconds. Times are from the first attempt.
+sidew: 240
+life: BID | Exchange bidder | | person | .9
+life: EX | Northway Exchange | | ext | 1.1
+life: GW | gateway-1 | through the edge | proc | 1.0
+life: PG | postgres | the permanent record | db | 1.1
+life: ENG | engine | decides internet bids | proc | 1
+life: CON | console | on the podium computer | proc | .9
+life: RED | redis | passes messages on, keeps none | proc | 1.2
+life: REL | relay | list of waiting events and last seq: in memory | proc | 1.2
+--- body
+ENG -> PG: website bid leads at $650; commit
+commit: PG | $650, website bidder W-2031 [[side=l]]
+ENG ->> RED: lot.price $650, displaces NX-7E42A9
+RED ->> REL: lot.price $650
+REL ->x EX: seq 10: $650, outbid_ref NX-7E42A9 [[t=0.0 s; id=a1]]
+timer: t1 | REL | 1,500 ms [[dx=9]]
+stop: t1 | runs out
+note: REL | waits 500 ms [[w=70]]
+REL ->x EX: seq 10, second attempt [[t=2.0]]
+timer: t2 | REL | 1,500 ms [[dx=9]]
+stop: t2 | runs out
+note: REL | waits 1,000 ms [[w=70]]
+REL ->x EX: seq 10, third attempt [[t=4.5]]
+timer: t3 | REL | 1,500 ms [[dx=9]]
+stop: t3 | runs out
+note: REL | Gives up. Seq 10 is never sent again [[t=6.0; cr=CR-7,CR-4; w=110; id=give]]
+par: while the relay was trying
+CON ->> RED: room bid: lot.price $700
+RED ->> REL: lot.price $700. It waits behind seq 10, up to 6 s [[w=190; cr=CR-10]]
+end
+REL -> EX: seq 11: $700, saleroom [[t=after 6.0; cr=CR-6; id=s11]]
+EX --> REL: 200 received. Held: seq 10 is missing
+EX -> GW: GET snapshot of the sale [[id=snap]]
+GW -> PG: read all lots
+PG --> GW: lots
+GW --> EX: every lot as it now stands, but no as_of_seq. A lot with no bid is shown with leader “saleroom” [[cr=CR-8; id=ans; w=270]]
+note: EX | The snapshot cannot be placed in the feed. The sale is marked “unsynchronized” [[w=170]]
+EX ->> BID: bidding on this sale is suspended until an operator steps in
+--- side
+# What happens
+The relay tries three times over 6 seconds and then drops the event. The next event leaves a gap. The Exchange asks for the whole position, as it should, but our answer does not say which event it is up to date with. The Exchange cannot use it and suspends the sale.
+# Guaranteed
+- Room bidding and the hammer go on. They do not depend on the line.
+- If an attempt did reach the Exchange and only its answer was lost, the repeat is ignored and answered 200. No harm is done.
+# Only happens to be so
+That June 11 went without this. An interruption of more than 6 s during a lot loses at least one event; a longer one loses an event every 6 s.
+# How long each party waits
+Relay: 1,500 ms for each answer; 500 ms, then 1,000 ms between attempts; 6,000 ms in all. The Exchange sets no limit for the snapshot in the Guide or the reference.
+# Departures from the rules
+- CR-7 The event is abandoned after three attempts (relay.js 15, 62–78).
+- CR-4 The Exchange is not told that NX-7E42A9 was displaced.
+- CR-6 Its number is used up and never delivered, which the Exchange sees as a number skipped.
+- CR-8 The snapshot has no as_of_seq (gateway.js 159–178).
+- CR-10 A lot.sold waiting behind a failing event is late, or is itself abandoned.
+--- foot
+From 6.0 s until the snapshot | $700. Leader the room. NX-7E42A9 accepted, displaced. | $600. Leader NX-7E42A9. NX-7E42A9 accepted. Seq 11 held. | It no longer leads, and the bidder is shown that it does.
+After the snapshot | $700. Leader the room. NX-7E42A9 accepted, displaced. | Lot as last applied, $600, NX-7E42A9; sale “unsynchronized”. NX-7E42A9 accepted. | The bidder can neither bid nor learn the true position until an operator intervenes. The lot may be sold meanwhile.
+Exchange had in fact received it; only its answer was lost | $650, then $700. NX-7E42A9 displaced. | The same. NX-7E42A9 displaced. | Displaced, and the bidder was told.

@@ -1,0 +1,51 @@
+@startuml
+!include style.iuml
+title SEQ-02 Upload and quote
+'@ subtitle: Customer picks a file and it goes up to S3. BenchTrack plays no part in SEQ-02.
+autonumber 1
+participant "Browser" as Browser
+participant "Portal API" as API
+participant "Postgres" as DB
+participant "Queue" as Queue
+participant "S3" as S3 <<outside>>
+
+activate Browser
+Browser -> API : POST /api/files  { name, bytes, alloy, qty }
+activate API
+break wrong file type, over 80 MB, or bad alloy or quantity
+  API -->> Browser : 422, shown next to the form
+end
+API -> DB : save file record
+note right : The API signs the upload link itself. S3 isn't contacted until step 6.
+DB -->> API : ok
+API -->> Browser : 201  { fileId, uploadUrl }, link good for 15 min
+deactivate API
+Browser -> S3 : PUT the file, straight to S3
+break S3 turns the upload down
+  S3 -->> Browser : error
+  Browser -> Browser : show "upload failed". "Try again" starts over at step 1
+end
+S3 -->> Browser : 200
+Browser -> API : POST /api/files/:id/complete
+activate API
+API -> DB : find this customer's file
+DB -->> API : file. If nothing, the browser gets 404
+API -> S3 : is the file there?
+break file never arrived
+  S3 -->> API : not found
+  API -->> Browser : 409 not_uploaded
+end
+S3 -->> API : yes
+API -> DB : create quote, status checking
+note right : "Get a new price" on an expired quote\njoins here (SEQ-03 step 7).
+DB -->> API : ok
+API ->> Queue : check-file  { quoteId }
+API -->> Browser : 202  { quoteId }
+loop show "checking" and ask every 3 s, until ready or needs_review (sheet 2)
+  Browser -> API : GET /api/quotes/:id
+  note right : After 2 min it stops asking and shows "we will email you".\nThe check carries on without the browser.
+  API -->> Browser : status from Postgres, with price once ready
+end
+deactivate API
+deactivate Browser
+@enduml

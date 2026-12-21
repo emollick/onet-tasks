@@ -1,0 +1,50 @@
+@startuml
+!include style.iuml
+title SEQ-02 Upload and quote
+'@ subtitle: The worker checks the mesh and prices it, or passes it to the desk. Runs while the browser keeps asking (steps 21 and 22). A failed email is logged, not resent.
+'@ gap: Browser 1.4
+'@ gap: DB 0.9
+autonumber 23
+participant "Browser" as Browser
+participant "Postgres" as DB
+participant "Queue" as Queue
+participant "Worker" as Worker
+participant "S3" as S3 <<outside>>
+participant "Spot feed" as Spot <<outside>>
+participant "Email" as Email <<outside>>
+
+activate Browser
+Queue ->> Worker : check-file
+activate Worker
+note right : If the check itself crashes (S3 out of reach, say) it gets 3 tries, 10 s apart, and status stays checking.\nAfter the third it goes to the desk as in steps 29 to 33, with "check crashed" as the problem.
+Worker -> DB : read quote, file and customer
+DB -->> Worker : details
+Worker -> S3 : get the file
+S3 -->> Worker : file
+Worker -> Worker : measure it. Look for holes, thin walls, too big for a flask
+alt mesh has a problem: the desk has to look
+  Worker -> DB : needs_review, with the problems
+  DB -->> Worker : ok
+  Worker -> Email : "quote needs review" to the desk, with the problems
+  Email -->> Worker : accepted
+  Browser -> Browser : next answer is needs_review: show "desk will call"
+  note right : The desk prices it by hand in the admin screens.
+else mesh is fine: price it
+  Worker -> Spot : GET gold and silver price, 4 s limit
+  alt price comes back
+    Spot -->> Worker : price
+    Worker -> DB : store it
+    DB -->> Worker : ok
+  else spot feed down, slow or no price
+    Worker -> DB : get the last price we stored
+    DB -->> Worker : last price
+  end
+  Worker -> DB : ready, with the price, held for 4 hours
+  DB -->> Worker : ok
+  Worker -> Email : "quote ready" to the customer, with the total
+  Email -->> Worker : accepted
+  Browser -> Browser : next answer is ready: show the price
+end
+deactivate Worker
+deactivate Browser
+@enduml

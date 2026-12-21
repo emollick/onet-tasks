@@ -1,0 +1,42 @@
+# mft02: starts the client SFTP services. One file runs all three.
+# Goes in /etc/systemd/system/sftp@.service
+#
+# Install, as root on mft02 (your own SSH on port 8022 is separate and not touched):
+#   1. Copy the three sftp-*.conf files to /etc/ssh/ and this file to
+#      /etc/systemd/system/
+#   2. Check every file. No output means it is good:
+#        for s in standard bvhp sunnybrook; do /usr/sbin/sshd -t -f /etc/ssh/sftp-$s.conf; done
+#   3. Check the length of every client key. RSA must be 2048 or more:
+#        for k in /etc/ssh/client_keys/*; do echo $k; ssh-keygen -lf $k; done
+#   4. systemctl daemon-reload
+#      systemctl enable --now sftp@standard sftp@bvhp
+#   5. On December 15, once the exception is signed:
+#        systemctl enable --now sftp@sunnybrook
+#   6. Confirm what is listening:  ss -ltnp | grep ':22 '
+#
+# Fingerprints of the new server keys, for Isabella's notices (Monday, December 7).
+# Run it twice. The second form is the one older client software shows:
+#   for k in ed25519 ecdsa rsa; do ssh-keygen -lf /etc/ssh/keys/ssh_host_${k}_key.pub; done
+#   for k in ed25519 ecdsa rsa; do ssh-keygen -E md5 -lf /etc/ssh/keys/ssh_host_${k}_key.pub; done
+
+[Unit]
+Description=Client SFTP service (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# The same folder your admin SSH uses. "Preserve" keeps it there if one of these stops.
+RuntimeDirectory=sshd
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ExecStartPre=/usr/sbin/sshd -t -f /etc/ssh/sftp-%i.conf
+ExecStart=/usr/sbin/sshd -D -f /etc/ssh/sftp-%i.conf
+ExecReload=/usr/sbin/sshd -t -f /etc/ssh/sftp-%i.conf
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=process
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=multi-user.target

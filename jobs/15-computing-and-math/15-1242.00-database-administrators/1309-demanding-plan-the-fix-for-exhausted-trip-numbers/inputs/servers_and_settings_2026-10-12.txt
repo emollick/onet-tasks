@@ -1,0 +1,84 @@
+Collected 2026-10-12 06:20 CDT by dba-collect 3.4   change record CHG0051877
+Sizes are GB = 10^9 bytes.
+
+=== tollprod-db1 (primary, Austin) ============================================
+PostgreSQL 16.15 on x86_64-pc-linux-gnu, Ubuntu 24.04
+64 cores, 512 GB memory
+
+$ df -BGB
+Filesystem              1GB-blocks     Used    Avail  Use%  Mounted on
+/dev/mapper/vg0-pgdata      2500GB   1612GB    888GB   65%  /pgdata
+/dev/mapper/vg0-pgwal        400GB     61GB    339GB   16%  /pgwal
+/dev/mapper/vg1-pgarch      1500GB    402GB   1098GB   27%  /pgarch
+/dev/mapper/vg0-root          80GB     19GB     61GB   24%  /
+
+/pgdata growth, last 30 days           1.1 GB/day
+WAL written, last 30 days, average      88 GB/day  (peak day 101 GB)
+/pgarch is cleared of files older than 3 days once the off-site copy is confirmed
+
+name                                  setting
+------------------------------------- -----------------
+autovacuum_freeze_max_age             800000000
+autovacuum_max_workers                6
+checkpoint_timeout                    15min
+default_toast_compression             lz4
+hot_standby_feedback                  on
+idle_in_transaction_session_timeout   10min
+lock_timeout                          0
+maintenance_work_mem                  8GB
+max_connections                       500
+max_locks_per_transaction             256
+max_parallel_maintenance_workers      4
+max_replication_slots                 10
+max_slot_wal_keep_size                250GB
+max_wal_senders                       12
+max_wal_size                          120GB
+max_worker_processes                  24
+session_replication_role              origin
+shared_buffers                        128GB
+synchronous_commit                    on
+TimeZone                              America/Chicago
+wal_compression                       lz4
+wal_level                             logical
+
+pg_stat_replication
+application_name | state     | sync_state | write_lag | flush_lag | replay_lag
+-----------------+-----------+------------+-----------+-----------+-----------
+tollprod-db2     | streaming | sync       | 00:00.001 | 00:00.002 | 00:00.011
+sub_rpt          | streaming | async      | 00:00.214 | 00:00.214 | 00:00.391
+
+pg_replication_slots
+slot_name     | plugin   | slot_type | database | active | wal_status | restart_lsn behind
+--------------+----------+-----------+----------+--------+------------+-------------------
+tollprod_db2  |          | physical  |          | t      | reserved   | 12 MB
+sub_rpt       | pgoutput | logical   | tollprod | t      | reserved   | 610 MB
+
+age(datfrozenxid)   tollprod   311,402,118
+Longest transaction seen in the last 7 days      38 min  (billing-run, Sat 10 Oct)
+
+=== tollprod-db2 (standby, San Antonio) =======================================
+Same build and volumes as db1. Failover only, no application traffic.
+
+=== tollrpt-db1 (reporting, Austin) ===========================================
+PostgreSQL 16.15 on x86_64-pc-linux-gnu, Ubuntu 24.04
+32 cores, 256 GB memory
+
+$ df -BGB
+Filesystem              1GB-blocks     Used    Avail  Use%  Mounted on
+/dev/mapper/vg0-pgdata      1200GB    655GB    545GB   55%  /pgdata
+/dev/mapper/vg0-pgwal        200GB     22GB    178GB   11%  /pgwal
+
+name                                  setting
+------------------------------------- -----------------
+hot_standby_feedback                  off
+maintenance_work_mem                  8GB
+max_connections                       200
+max_logical_replication_workers       8
+max_parallel_maintenance_workers      4
+max_sync_workers_per_subscription     2
+shared_buffers                        64GB
+TimeZone                              America/Chicago
+wal_level                             replica
+
+Apply processes running: 1 (sub_rpt)
+Catch-up after a stop, measured 13 Sep 2026: an hour of backlog clears in about 15 minutes

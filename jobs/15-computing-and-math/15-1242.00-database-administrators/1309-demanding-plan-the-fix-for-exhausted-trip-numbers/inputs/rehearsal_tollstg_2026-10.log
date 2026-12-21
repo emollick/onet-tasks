@@ -1,0 +1,392 @@
+tollstg-db1  |  typescript of rehearsal sessions 5-11 Oct 2026  |  S. Espinoza
+Box is the same build as tollprod-db1 (same CPU, memory, disk layout) and was restored from
+the Sunday 4 Oct backup, so row counts are a week behind production.
+\timing is on throughout. I trimmed prompts and the odd typo, nothing else.
+maintenance_work_mem 8GB, max_parallel_maintenance_workers 4, default_transaction_isolation read committed
+==========================================================================================
+
+### RUN 1  straight ALTER on toll.trip (manual 7.2)
+[2026-10-05 08:12:40] views on toll.trip dropped by hand first, inbound foreign keys left on
+tollstg=# ALTER TABLE toll.trip ALTER COLUMN trip_id TYPE bigint;
+^CCancel request sent
+ERROR:  canceling statement due to user request
+Time: 14711200.799 ms (04:05:11.200)
+[2026-10-05 12:17:51] stopped it. 30 of 96 partitions had been rewritten, every session touching toll.trip was waiting the whole time
+
+### RUN 2  shadow column on toll.trip (manual 7.3)
+[2026-10-06 07:30:05] tollrpt-stg subscribed to this box for this run, same settings as production
+tollstg=# ALTER TABLE toll.trip ADD COLUMN trip_id_new bigint;
+ALTER TABLE
+Time: 61.240 ms (00:00.061)
+tollstg=# \i backfill_shadow.sql     -- 50,000 rows a batch, commit each batch
+[2026-10-06 07:41:00] pause   0 ms   2h00m    29.2 M rows updated   (14.6 M rows/hour)   reporting lag: climbing, 1h52m behind after 2 hours
+[2026-10-06 10:06:00] pause 250 ms   2h00m    19.6 M rows updated   (9.8 M rows/hour)   reporting lag: climbing, 48m behind after 2 hours
+[2026-10-06 12:31:00] pause 500 ms   2h00m    14.8 M rows updated   (7.4 M rows/hour)   reporting lag: climbing slowly, 17m behind after 2 hours
+[2026-10-06 14:56:00] pause 700 ms   2h00m    12.4 M rows updated   (6.2 M rows/hour)   reporting lag: flat, 2-4 m
+[2026-10-06 17:21:00] 6.2 M rows/hour is the most the reporting feed keeps up with. It is one apply process however many tables it feeds.
+restored the box from backup before the next run
+
+### RUN 3  rebuild of toll.trip beside the original (manual 7.4)
+[2026-10-07 00:05:12] copy table built with the wide column, primary key in place, other indexes left until after. Copy table not published.
+tollstg=# \i copy_trip.sql           -- commits every 250,000 rows; one line per month
+trip_y2019m01: 7,881,760 rows
+Time: 281035.311 ms (04:41.035)
+trip_y2019m02: 7,910,984 rows
+Time: 299688.912 ms (04:59.689)
+trip_y2019m03: 8,869,205 rows
+Time: 331584.576 ms (05:31.584)
+trip_y2019m04: 9,067,282 rows
+Time: 357559.917 ms (05:57.560)
+trip_y2019m05: 9,728,967 rows
+Time: 364019.788 ms (06:04.019)
+trip_y2019m06: 9,715,108 rows
+Time: 355401.572 ms (05:55.401)
+trip_y2019m07: 9,531,824 rows
+Time: 357782.543 ms (05:57.782)
+trip_y2019m08: 10,064,380 rows
+Time: 357319.129 ms (05:57.319)
+trip_y2019m09: 9,789,264 rows
+Time: 363216.036 ms (06:03.215)
+trip_y2019m10: 10,543,758 rows
+Time: 410217.583 ms (06:50.217)
+trip_y2019m11: 10,179,872 rows
+Time: 391659.925 ms (06:31.659)
+trip_y2019m12: 10,436,517 rows
+Time: 388335.508 ms (06:28.335)
+trip_y2020m01: 9,781,269 rows
+Time: 367321.259 ms (06:07.321)
+trip_y2020m02: 9,812,298 rows
+Time: 379001.393 ms (06:19.001)
+trip_y2020m03: 11,356,663 rows
+Time: 446804.013 ms (07:26.804)
+trip_y2020m04: 5,149,779 rows
+Time: 203466.562 ms (03:23.466)
+trip_y2020m05: 5,399,881 rows
+Time: 202615.101 ms (03:22.615)
+trip_y2020m06: 9,191,099 rows
+Time: 353412.419 ms (05:53.412)
+trip_y2020m07: 9,433,056 rows
+Time: 371563.374 ms (06:11.563)
+trip_y2020m08: 9,853,683 rows
+Time: 348004.766 ms (05:48.004)
+trip_y2020m09: 9,521,852 rows
+Time: 339636.627 ms (05:39.636)
+trip_y2020m10: 10,194,103 rows
+Time: 389697.872 ms (06:29.698)
+trip_y2020m11: 9,459,183 rows
+Time: 361759.792 ms (06:01.760)
+trip_y2020m12: 9,642,577 rows
+Time: 342814.821 ms (05:42.814)
+trip_y2021m01: 12,086,909 rows
+Time: 474819.532 ms (07:54.819)
+trip_y2021m02: 11,576,803 rows
+Time: 410041.664 ms (06:50.041)
+trip_y2021m03: 13,463,863 rows
+Time: 518782.431 ms (08:38.782)
+trip_y2021m04: 13,686,095 rows
+Time: 486345.901 ms (08:06.345)
+trip_y2021m05: 14,376,626 rows
+Time: 530366.857 ms (08:50.366)
+trip_y2021m06: 14,127,237 rows
+Time: 505029.166 ms (08:25.029)
+trip_y2021m07: 14,011,227 rows
+Time: 497760.181 ms (08:17.760)
+trip_y2021m08: 14,463,437 rows
+Time: 570422.247 ms (09:30.422)
+trip_y2021m09: 14,234,887 rows
+Time: 524430.050 ms (08:44.429)
+trip_y2021m10: 15,035,643 rows
+Time: 568900.301 ms (09:28.900)
+trip_y2021m11: 14,175,862 rows
+Time: 551510.098 ms (09:11.510)
+trip_y2021m12: 14,770,054 rows
+Time: 538571.733 ms (08:58.571)
+trip_y2022m01: 13,978,893 rows
+Time: 503080.753 ms (08:23.080)
+trip_y2022m02: 13,855,100 rows
+Time: 488040.165 ms (08:08.040)
+trip_y2022m03: 15,491,167 rows
+Time: 605394.955 ms (10:05.394)
+trip_y2022m04: 16,157,208 rows
+Time: 624233.908 ms (10:24.234)
+trip_y2022m05: 16,146,150 rows
+Time: 595214.735 ms (09:55.214)
+trip_y2022m06: 16,413,113 rows
+Time: 627952.864 ms (10:27.952)
+trip_y2022m07: 16,629,638 rows
+Time: 646160.706 ms (10:46.160)
+trip_y2022m08: 17,151,487 rows
+Time: 669207.857 ms (11:09.207)
+trip_y2022m09: 16,267,725 rows
+Time: 595257.854 ms (09:55.257)
+trip_y2022m10: 17,437,212 rows
+Time: 688636.526 ms (11:28.636)
+trip_y2022m11: 16,617,897 rows
+Time: 619595.908 ms (10:19.595)
+trip_y2022m12: 16,626,734 rows
+Time: 623381.842 ms (10:23.381)
+trip_y2023m01: 15,979,828 rows
+Time: 623794.859 ms (10:23.794)
+trip_y2023m02: 15,732,974 rows
+Time: 592515.083 ms (09:52.514)
+trip_y2023m03: 18,142,887 rows
+Time: 643965.835 ms (10:43.965)
+trip_y2023m04: 17,953,380 rows
+Time: 659844.394 ms (10:59.844)
+trip_y2023m05: 19,005,047 rows
+Time: 745511.983 ms (12:25.511)
+trip_y2023m06: 18,671,304 rows
+Time: 712826.476 ms (11:52.826)
+trip_y2023m07: 18,724,309 rows
+Time: 718501.945 ms (11:58.501)
+trip_y2023m08: 19,286,007 rows
+Time: 748932.426 ms (12:28.932)
+trip_y2023m09: 18,507,894 rows
+Time: 730816.358 ms (12:10.816)
+trip_y2023m10: 19,535,544 rows
+Time: 741165.437 ms (12:21.164)
+trip_y2023m11: 18,225,659 rows
+Time: 697878.613 ms (11:37.879)
+trip_y2023m12: 19,102,610 rows
+Time: 724415.618 ms (12:04.415)
+trip_y2024m01: 17,765,232 rows
+Time: 683924.161 ms (11:23.924)
+trip_y2024m02: 17,940,969 rows
+Time: 709420.475 ms (11:49.420)
+trip_y2024m03: 20,622,110 rows
+Time: 725088.606 ms (12:05.089)
+trip_y2024m04: 20,126,049 rows
+Time: 710696.516 ms (11:50.696)
+trip_y2024m05: 20,985,131 rows
+Time: 814390.095 ms (13:34.389)
+trip_y2024m06: 20,790,736 rows
+Time: 807535.376 ms (13:27.535)
+trip_y2024m07: 21,149,245 rows
+Time: 749803.028 ms (12:29.802)
+trip_y2024m08: 21,279,614 rows
+Time: 784821.224 ms (13:04.821)
+trip_y2024m09: 21,196,621 rows
+Time: 790651.895 ms (13:10.651)
+trip_y2024m10: 21,755,092 rows
+Time: 795949.313 ms (13:15.949)
+trip_y2024m11: 20,724,385 rows
+Time: 781941.220 ms (13:01.940)
+trip_y2024m12: 21,036,476 rows
+Time: 801446.391 ms (13:21.446)
+trip_y2025m01: 20,332,031 rows
+Time: 777986.913 ms (12:57.987)
+trip_y2025m02: 19,358,509 rows
+Time: 766589.251 ms (12:46.589)
+trip_y2025m03: 22,072,534 rows
+Time: 809257.536 ms (13:29.257)
+trip_y2025m04: 22,217,150 rows
+Time: 830615.800 ms (13:50.615)
+trip_y2025m05: 23,716,357 rows
+Time: 871127.422 ms (14:31.127)
+trip_y2025m06: 23,490,604 rows
+Time: 896086.433 ms (14:56.086)
+trip_y2025m07: 23,233,456 rows
+Time: 863012.397 ms (14:23.012)
+trip_y2025m08: 24,242,584 rows
+Time: 954373.733 ms (15:54.373)
+trip_y2025m09: 23,122,196 rows
+Time: 841464.315 ms (14:01.464)
+trip_y2025m10: 24,880,280 rows
+Time: 907321.041 ms (15:07.321)
+trip_y2025m11: 22,892,096 rows
+Time: 867767.282 ms (14:27.767)
+trip_y2025m12: 23,523,255 rows
+Time: 911239.635 ms (15:11.239)
+trip_y2026m01: 21,895,812 rows
+Time: 822644.204 ms (13:42.644)
+trip_y2026m02: 21,777,026 rows
+Time: 852548.156 ms (14:12.548)
+trip_y2026m03: 24,811,131 rows
+Time: 919683.300 ms (15:19.683)
+trip_y2026m04: 25,209,659 rows
+Time: 953129.855 ms (15:53.129)
+trip_y2026m05: 25,595,978 rows
+Time: 999423.462 ms (16:39.423)
+trip_y2026m06: 25,260,189 rows
+Time: 896315.893 ms (14:56.316)
+trip_y2026m07: 25,590,029 rows
+Time: 974658.772 ms (16:14.658)
+trip_y2026m08: 26,086,814 rows
+Time: 957678.526 ms (15:57.678)
+trip_y2026m09: 25,801,629 rows
+Time: 1011776.163 ms (16:51.776)
+trip_y2026m10: 2,789,569 rows
+Time: 101706.090 ms (01:41.706)
+trip_y2026m11: 0 rows
+trip_y2026m12: 0 rows
+[2026-10-07 16:15:21] copy done, reporting lag never above 3m40s
+-- index unique (lane_id, passage_ts, trip_date)
+Time: 5561135.589 ms (01:32:41.135)
+-- index (account_id, trip_date)
+Time: 4299022.106 ms (01:11:39.022)
+-- index (plate_state, plate_no, trip_date) where account_id is null
+Time: 1661859.405 ms (27:41.859)
+-- index (last_modified)
+Time: 3663562.916 ms (01:01:03.562)
+tollstg=# VACUUM (FREEZE, ANALYZE) ...
+VACUUM
+Time: 5832000.933 ms (01:37:12.000)
+-- row counts and fare totals by month, old against new: 96 of 96 agree
+Time: 2664000.611 ms (44:24.000)
+ new table, heap + indexes |  438 GB
+ WAL written during run    |  455 GB
+[2026-10-07 22:50:08] finished
+
+### RUN 4  swap of names, toll.trip
+[2026-10-07 23:10:08] renames, counter, inbound foreign keys re-added without checking old rows
+Time: 128400.022 ms (02:08.400)
+-- then checked the old rows online
+tollstg=# ALTER TABLE billing.invoice_line VALIDATE CONSTRAINT invoice_line_trip_fk;
+ALTER TABLE
+Time: 7488000.726 ms (02:04:48.000)
+[2026-10-08 01:17:06] no publication on this box for runs 4, 6 and 7, and no application traffic
+
+### RUN 5  rebuild of billing.invoice_line, first go
+[2026-10-08 06:10:00] old copy of toll.trip still on disk
+ids 1M-50M: 34,083,372 rows
+Time: 1115456.349 ms (18:35.456)
+ids 50M-100M: 34,727,082 rows
+Time: 1136523.202 ms (18:56.523)
+ids 100M-150M: 35,737,075 rows
+Time: 1169577.032 ms (19:29.577)
+ERROR:  could not extend file "base/16402/918823.41": No space left on device
+HINT:  Check free disk space.
+[2026-10-08 07:07:05] staging volume is 2,000 GB, smaller than production. Dropped the old toll.trip, started over.
+
+### RUN 6  rebuild of billing.invoice_line, second go
+tollstg=# \i copy_invoice_line.sql   -- by invoice_line_id, commits every 250,000 rows
+ids 0M-50M: 34,993,260 rows
+Time: 1171283.376 ms (19:31.282)
+ids 50M-100M: 35,957,805 rows
+Time: 1173119.286 ms (19:33.119)
+ids 100M-150M: 32,156,668 rows
+Time: 1022708.188 ms (17:02.707)
+ids 150M-200M: 36,733,081 rows
+Time: 1180012.613 ms (19:40.012)
+ids 200M-250M: 36,490,823 rows
+Time: 1245582.399 ms (20:45.582)
+ids 250M-300M: 32,932,284 rows
+Time: 1042193.859 ms (17:22.193)
+ids 300M-350M: 37,555,683 rows
+Time: 1167484.439 ms (19:27.484)
+ids 350M-400M: 31,382,539 rows
+Time: 1000053.509 ms (16:40.053)
+ids 400M-450M: 34,779,885 rows
+Time: 1111167.016 ms (18:31.166)
+ids 450M-500M: 31,616,450 rows
+Time: 991099.482 ms (16:31.099)
+ids 500M-550M: 32,319,966 rows
+Time: 1017349.290 ms (16:57.349)
+ids 550M-600M: 35,420,974 rows
+Time: 1120485.097 ms (18:40.484)
+ids 600M-650M: 35,882,967 rows
+Time: 1220899.975 ms (20:20.899)
+ids 650M-700M: 34,323,960 rows
+Time: 1078084.067 ms (17:58.083)
+ids 700M-750M: 32,710,112 rows
+Time: 1070884.160 ms (17:50.884)
+ids 750M-800M: 34,777,185 rows
+Time: 1129507.302 ms (18:49.507)
+ids 800M-850M: 34,111,602 rows
+Time: 1078001.041 ms (17:58.001)
+ids 850M-900M: 33,664,534 rows
+Time: 1153387.910 ms (19:13.387)
+ids 900M-950M: 33,848,804 rows
+Time: 1128997.752 ms (18:48.997)
+ids 950M-1000M: 34,205,950 rows
+Time: 1064938.259 ms (17:44.938)
+ids 1000M-1050M: 33,569,103 rows
+Time: 1084166.682 ms (18:04.166)
+ids 1050M-1100M: 31,864,010 rows
+Time: 1084681.387 ms (18:04.681)
+ids 1100M-1150M: 34,445,486 rows
+Time: 1172422.930 ms (19:32.423)
+ids 1150M-1200M: 32,977,216 rows
+Time: 1120878.389 ms (18:40.878)
+ids 1200M-1250M: 36,486,363 rows
+Time: 1144801.396 ms (19:04.801)
+ids 1250M-1300M: 37,606,677 rows
+Time: 1230084.056 ms (20:30.084)
+ids 1300M-1350M: 36,158,123 rows
+Time: 1135109.124 ms (18:55.109)
+ids 1350M-1400M: 33,293,708 rows
+Time: 1107424.252 ms (18:27.424)
+ids 1400M-1450M: 34,305,772 rows
+Time: 1155534.774 ms (19:15.534)
+ids 1450M-1500M: 36,114,731 rows
+Time: 1182386.317 ms (19:42.386)
+ids 1500M-1550M: 32,599,207 rows
+Time: 1052207.371 ms (17:32.207)
+ids 1550M-1600M: 36,530,761 rows
+Time: 1158661.803 ms (19:18.661)
+ids 1600M-1650M: 31,324,184 rows
+Time: 1015796.261 ms (16:55.796)
+ids 1650M-1700M: 37,691,063 rows
+Time: 1277439.797 ms (21:17.439)
+ids 1700M-1750M: 34,859,568 rows
+Time: 1186103.075 ms (19:46.103)
+ids 1750M-1800M: 36,351,984 rows
+Time: 1146363.965 ms (19:06.363)
+ids 1800M-1850M: 35,159,580 rows
+Time: 1107000.381 ms (18:27.000)
+ids 1850M-1900M: 36,873,359 rows
+Time: 1144469.269 ms (19:04.468)
+ids 1900M-1950M: 33,936,932 rows
+Time: 1082943.515 ms (18:02.943)
+ids 1950M-2000M: 31,647,721 rows
+Time: 1006187.435 ms (16:46.187)
+ids 2000M-2050M: 32,439,898 rows
+Time: 1050136.647 ms (17:30.136)
+-- index (invoice_id)
+Time: 3651464.586 ms (01:00:51.464)
+-- index unique (trip_id, trip_date, line_kind) where line_status <> 'X'
+Time: 6718041.731 ms (01:51:58.042)
+-- index (last_modified)
+Time: 4288961.162 ms (01:11:28.960)
+tollstg=# VACUUM (FREEZE, ANALYZE) ...
+VACUUM
+Time: 4212000.820 ms (01:10:12.000)
+-- row counts and amount totals by id range: all agree
+Time: 2196000.763 ms (36:36.000)
+ new table, heap + indexes |  306 GB
+ WAL written during run    |  318 GB
+-- swap of names
+Time: 84900.431 ms (01:24.900)
+[2026-10-09 03:38:54] finished
+
+### RUN 7  straight ALTER on the smaller tables (manual 7.2), one at a time
+[2026-10-09 09:15:00] time includes rebuilding each table's indexes. Views in the way dropped first.
+table                                       rows   new size      WAL
+interop.away_trip                    210,900,457      31 GB    32 GB
+Time: 5038722.181 ms (01:23:58.721)
+audit.trip_change                    187,423,177     121 GB   124 GB
+Time: 3663428.314 ms (01:01:03.428)
+toll.trip_adjustment                  38,277,232       5 GB     5 GB
+Time: 1146890.550 ms (19:06.890)
+billing.dispute_item                   9,099,562     1.1 GB     1 GB
+Time: 363436.650 ms (06:03.436)
+billing.line_credit                   22,012,337     2.8 GB     3 GB
+Time: 663002.221 ms (11:03.001)
+enforcement.violation_case             6,404,177       1 GB     1 GB
+Time: 306030.503 ms (05:06.030)
+billing.statement_batch                3,100,345       9 GB     9 GB
+Time: 953891.015 ms (15:53.891)
+
+### RUN 8  tollrpt-stg, straight ALTERs, feed switched off
+views and the materialized view dropped first
+-- toll.trip
+Time: 54768887.482 ms (15:12:48.887)
+-- billing.invoice_line
+Time: 39743721.161 ms (11:02:23.721)
+-- the other replicated tables and rpt.trip_flag together
+Time: 6837304.736 ms (01:53:57.305)
+-- refill rpt.mv_daily_revenue
+Time: 1140000.731 ms (19:00.000)
+[2026-10-11 09:58:14] done. Needs room for the new copy of whichever table it is on: 339 GB for toll.trip, 262 GB for billing.invoice_line.
+
+end of typescript

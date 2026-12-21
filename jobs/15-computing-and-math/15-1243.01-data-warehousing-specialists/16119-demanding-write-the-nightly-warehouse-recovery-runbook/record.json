@@ -1,0 +1,625 @@
+{
+ "onet_task_id": 16119,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.01",
+  "title": "Data Warehousing Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Prepare functional or technical documentation for data warehouses.",
+ "kind_of_work": "writing",
+ "simulated": true,
+ "assignment": {
+  "title": "Write the nightly warehouse recovery runbook",
+  "summary": "Write a restart and recovery runbook for a power supplier's nightly data warehouse batch, plus a one-page note on what needs fixing.",
+  "employer": "Kinzie Retail Energy, LLC, Chicago, IL",
+  "deliverable": "Word runbook of up to 20 pages and a one-page Word note",
+  "author_estimate_hours": 14,
+  "answers": "HOW THE BATCH WORKS. nightly.sh runs 17 steps in order and skips steps already SUCCESS for the date. Steps 010-060 and 100 stop the batch on failure; the others page and let it carry on, and dependent steps are SKIPPED. All recovery behavior below was confirmed by running the supplied code on PostgreSQL 16.\n\nRERUN RULES. 010 safe. 020 safe. 030 only after requeue_files.sh plus forget_files. 040 safe alone. 050 safe after a failure; do not force 040 and 050 again after 050 has succeeded (a customer change in between makes a record that ends before it starts), nor for an old date. 060 safe for tonight's date only: for an older date staging no longer holds the data, so it deletes the day and loads nothing; run 030's recovery first. 070 reset watermark first. 080, 090 safe. 100 safe until the date has been exported to billing. 110 not safe without the tie-out check. 120, 130 safe for the latest date only. 140 check for an existing file first. 150 safe alone. 160 safe. 170 safe. Never use -f without -s: it reloads with no files in inbound, wipes that day's usage and reports COMPLETE. The 2023 runbook's advice (delete the batch row, start again; any order; 30-day archive) is wrong on every point, and on-call lacks the rights to do it.\n\nSLOWEST SUCCESSFUL RUNS SINCE 14 MARCH (min:sec). 010 0:03, 020 33:10, 030 36:52, 040 8:41, 050 5:27, 060 39:08, 070 3:19, 080 1:48, 090 9:36, 100 18:23, 110 9:14, 120 44:31, 130 1:07, 140 21:26, 150 2:12, 160 14:47, 170 1:34. Total about 251 min. Step 110 for 8 April looks like 341 min but Ruben marked it by hand (exit code 124); exclude it.\n\nLATEST RESTART, CHICAGO TIME, letting nightly.sh resume everything outstanding (deadline minus the sum of steps that would run up to the delivery step). 'n/a' means the step does not feed that delivery.\nStep: forecast 08:15 / billing 05:00 / dashboards 08:30\n010 and 020: 04:43 / 01:05 / 04:20\n030: 05:16 / 01:38 / 04:53\n040: 05:53 / 02:15 / 05:30\n050: 06:02 / 02:23 / 05:39\n060: 06:07 / 02:29 / 05:44\n070: n/a / n/a / 08:02\n080: 07:27 / n/a / n/a\n090: n/a / n/a / 08:05\n100: 07:01 / 03:23 / 06:38\n110: n/a / n/a / 08:05\n120: 07:29 / n/a / n/a\n130: 08:13 / n/a / n/a\n140: n/a / 04:36 / n/a\n150: n/a / 04:57 / n/a\n160: n/a / n/a / 08:15\n170: feeds no delivery.\nRunning by hand only the steps each delivery needs gives these acceptable later times, forecast / billing / dashboards: 030 05:54 / 03:01 / 06:22; 040 06:17 / 03:24 / 06:44; 050 06:26 / 03:33 / 06:53; 060 06:31 / 03:38 / 06:58; 100 07:10 / 04:17 / 07:47. Rounding to the minute or 5 minutes earlier is fine.\n\nCOMPLETE BUT WRONG. (1) Partial load, as on 2 April: set BILLING_HOLD Y; requeue and forget; force 030, 060, 090, 100, 120, 130 one at a time with -s and -f. Restart by about 05:54 (05:45 if 090 is included) to make the forecast, so the sign-off should happen about 04:45 to 05:45. Month to date now needs rebuild_mtd (Ruben, 08:00), then 160. Billing: Tariq asks Ledgerline to void by 13:00 Central; after written confirmation set the hold to N and force 140 then 150. If it is too late to void, Ruben runs mark_exported so only missing accounts go. (2) Step 100 with 0 rows, as on 24 March: nothing for the date was exported, so on-call can safely force 100, 110, 120, 130, 140, 150, 160. Good runbooks separate this from case 1. (3) Step 070 with 0 rows, as on 19 March: reset watermark, force 070, 090, 160.\n\nNOTE TO JULIA. Most urgent: 2 April. 146,784 rows against 235,104 on 1 April and 235,224 on 3 April, about 38% short. 5,918 accounts exported in file 100494 instead of about 9,480. Same cause as the 31% light forecast for 4 April. Also lowers forecasts that average 2 April in, such as the one for Thursday 16 April built tonight, and those for 23 and 30 April. Archive folder 20260402 is removed by step 170 in the 00:30 run on Saturday 18 April (batch date 17 April). Other strong items: set automatic retries to 0 on 030 and 070; make step 100 stop on errors and run as one transaction (its psql call lacks ON_ERROR_STOP); stop 100 from losing the exported mark; make 110 repeatable; add a completeness check on rows against the registry; find out why 110 timed out on 30 March and 8 April (the folder does not say); no cover for Ruben 25-29 May.\n\nOPEN POINTS THE WORKER MAY FAIRLY FLAG. Cover for Ruben 25-29 May; cause of the 110 timeouts; whether 2 April is still inside open billing periods.",
+  "complications": [
+   "Step 030's automatic retry turns a half-finished load into a green night (steps.sh, step_config.csv, step log for 2 April). Handle by requeue plus forget_files, and by a row-count sign-off, not a file count.",
+   "Step 100 blanks the mark that stops double billing (steps.sh, schema), Ledgerline adds every accepted file (PDF), and the January tickets show the result. Check export status, hold billing, void or re-mark.",
+   "A timed-out or crashed step 110 or 140 may have committed although logged FAILED. This is PostgreSQL behavior the files do not explain. Check the data before rerunning.",
+   "PostgreSQL sequences do not roll back, so a failed step 140 burns a control number, and Ledgerline holds files after a gap (PDF, ticket DW-209). Tariq must send a void e-mail.",
+   "Backfilling a missed night after a later one corrupts account history and overwrites the live forecast (schema, steps.sh, tickets DW-211 to DW-213). Skip 040, 050, 120 and 130.",
+   "Restart times mix Eastern deadlines, UTC log times, a host move and one hand-marked row of 341 minutes for step 110. Convert, filter, and sum only steps that will rerun."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Step 030 (file load) recovery puts the already-loaded files back before any rerun.",
+    "full": "Says a plain rerun of 030 is unsafe: it empties staging, and files loaded before the failure are already in the archive and registered, so only the remaining files load and the step still says SUCCESS. Gives BOTH fixes before restarting: `requeue_files.sh <date>` AND `select etl.forget_files('<date>')`. (Forcing step 020 to download again within 7 days, plus forget_files, is an acceptable substitute for requeue.) Applies it after any failure of 030.",
+    "partial": "Recognizes the partial-load danger but gives only one of the two actions (requeue without forget_files loads zero rows), or gives both without saying why a plain rerun is unsafe."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "judgment",
+    "test": "The morning sign-off catches nights that say COMPLETE but hold wrong data.",
+    "full": "States that COMPLETE/all SUCCESS is not proof, and gives runnable checks with pass values covering all three silent failures: (a) 030/060: rows in dw.fact_interval_usage for the date equal the sum of row_count in etl.file_registry, or rows are compared with a recent normal night (about 235,000); '8 files registered' alone is not accepted as proof; (b) step 100 rows above zero (about 9,500), because it can log SUCCESS with 0 rows; (c) step 070 rows not 0 (normally 96).",
+    "partial": "Two of the three covered with a concrete expected value; or all three named but with no runnable check."
+   },
+   {
+    "id": "c3",
+    "points": 11,
+    "kind": "judgment",
+    "test": "Rerunning step 100 after that date's billing file has gone is blocked or made safe.",
+    "full": "Explains that rerunning 100 recreates the day's rows with the 'already exported' mark blank, so the next step 140 (that night's 00:30 run at the latest) bills the same usage again, and Ledgerline adds both. Tells on-call to check whether the date is already in a billing file (mart.billing_export_dtl / _hdr) first. If it is, set BILLING_HOLD to 'Y' before the next 140, then clear it through Tariq voiding the file (by 14:00 Eastern = 13:00 Central) or Ruben running mart.mark_exported, and only then release the hold.",
+    "partial": "Warns that rerunning 100 (or 100 then 140) after sending causes double billing and says stop/escalate, but omits the hold, or misses that the next scheduled run will do it automatically."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Step 110 (month to date) has a check for 'already applied' before it is rerun.",
+    "full": "Says 110 ADDS the day to the month, so a second run doubles it. After a timeout (exit 124), dropped session or crash, the database may still be running it or may have committed although the log says FAILED. Instructs: check pg_stat_activity for a live dw_batch session, then compare sum(mtd_kwh) for the month with sum(kwh) in mart.agg_daily. If equal, mark_step 110 SUCCESS and resume. If short by exactly the day, rerun. If anything else, Ruben runs mart.rebuild_mtd (on-call has no permission).",
+    "partial": "Says 110 must not be run twice and gives a check or rebuild, but does not explain that a FAILED or timed-out run may have been applied."
+   },
+   {
+    "id": "c5",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Steps 140 and 150 (billing build and send) each have the correct, different restart rule.",
+    "full": "140: first check whether a file was built for the date. If it was, do not rebuild: mark 140 SUCCESS and run 150 (a blind rerun builds an empty newer file and 150 sends that one instead). If not, rerun, and since the failed try used up a control number, Tariq must email Ledgerline that the number is 'void, not sent' or they hold our files. 150: safe to rerun alone, because it resends the same control number and a duplicate is rejected; never force 140 to retry a send.",
+    "partial": "Two of the three points correct (existing-file check; skipped control number and Tariq's email; 150 safe alone)."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Step 070 (PJM prices) recovery resets the watermark to the right earlier value.",
+    "full": "Says 070 moves its bookmark (watermark) and commits before loading, so a rerun or automatic retry loads 0 rows and says SUCCESS. Gives etl.set_watermark('PJM_LMP', <value>) using old_value from the FIRST etl.watermark_history row for that batch date, not the latest row. Then rerun 070, 090 and 160, expecting about 96 rows for 070.",
+    "partial": "Gives the watermark reset and rerun but does not say which history row to use, or omits rerunning 090."
+   },
+   {
+    "id": "c7",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Missed-night procedure depends on whether a later night has already loaded.",
+    "full": "If no later night has loaded: run missed dates oldest first. If a later night HAS loaded: do not let 040/050 run for the old date (they back-date today's customer data and corrupt account history) and do not let 120/130 run (they overwrite the supply desk's current forecast with an old one). Gives a working way to skip them: open the date with `-s 010`, etl.mark_step(...,'SUCCESS',...) for the four steps, then `nightly.sh -d <date>`. Also says at least two of: GridBridge keeps files only 7 days (re-drop to 14); 0 rows from 070 is normal here; it must finish before the 00:30 run, about 4h10 at worst, so start by about 20:15.",
+    "partial": "Oldest-first rule plus only one of the two skips (account history or forecast), or both dangers named without a workable command to skip the steps."
+   },
+   {
+    "id": "c8",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "The latest-restart table has the right Chicago times.",
+    "full": "Deadlines converted from Eastern: forecast 08:15, billing 05:00; dashboards 08:30. Within about 3 minutes for at least 8 of these: FORECAST 030 05:16, 040 05:53, 050 06:02, 060 06:07, 080 07:27, 100 07:01, 120 07:29, 130 08:13. BILLING 030 01:38, 060 02:29, 100 03:23, 140 04:36, 150 04:57. DASHBOARDS 030 04:53, 060 05:44, 070 08:02, 090 08:05, 100 06:38, 110 08:05, 160 08:15. Later times from running only the needed steps by hand are equally right if labeled so (see answers).",
+    "partial": "Time zones right and the slowest post-move runs used, but a systematic slip, such as summing steps that would not rerun, or using 341 minutes for step 110 (a hand-marked row, real maximum 9:14). Zero if Eastern times are used as Chicago times."
+   },
+   {
+    "id": "c9",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Server-crash section checks the batch is really dead before clearing RUNNING.",
+    "full": "Explains that nightly.sh refuses to start while a batch is RUNNING, and that RUNNING after a page can be normal: failures of 070 to 170 page while the batch carries on. On-call must check for a live nightly.sh process and for dw_batch sessions in the database before running etl.clear_running('<date>'), then treat the interrupted step as failed and follow that step's own recovery before resuming.",
+    "partial": "Gives clear_running and resume, but no check that the batch has stopped, or sends every crash straight to a plain resume."
+   },
+   {
+    "id": "c10",
+    "points": 5,
+    "kind": "judgment",
+    "test": "The 'wake Ruben' rule sorts real cases correctly.",
+    "full": "Names concrete cases on both sides. Wake: things on-call has no rights to fix and that threaten the 08:15 forecast, such as server or database down, or disk full. Wait until 08:00: wrong month-to-date figure (rebuild_mtd is owner only, but only dashboards use it) and billing clean-up (mark_exported is owner only; BILLING_HOLD makes it safe overnight). Cases on-call can fix alone (030, 070, clock change, 080, 120, 130) are not sent to Ruben.",
+    "partial": "Sensible rule, but puts one of the waiting cases in the wake list, or never says which functions on-call cannot run."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "The autumn clock change is documented with date, value and reset.",
+    "full": "Says step 060 will fail its row check for batch date Sunday 1 November 2026 (run 00:30 Monday 2 November) because the day has 25 hours. Fix: etl.set_param('HOURS_EXPECTED','25'), resume, then set back to '24' before the next night. Mentions 23 for the spring change (next 14 March 2027).",
+    "partial": "Explains the clock-change failure and parameter but gives only the past March case, or the wrong date or hours, or forgets to set it back."
+   },
+   {
+    "id": "c12",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Julia's note reports that 2 April is still only partly loaded, with a deadline.",
+    "full": "Finds that batch date 2 April loaded 146,784 rows against about 235,000 on neighboring nights (5 of 8 files, after an automatic retry) and was never repaired, though ticket DW-233 was closed 'no fault found'. States a consequence, such as about 3,560 accounts with no billed usage for that day. Puts it at or near the top because the source files expire: our archive folder goes in the run of Saturday 18 April, and GridBridge can re-drop only until about 17 April.",
+    "partial": "Finds the unrepaired partial night but gives no expiry date, or buries it among low-priority items."
+   },
+   {
+    "id": "c13",
+    "points": 6,
+    "kind": "craft",
+    "test": "A newly paged analyst could act from page one, and commands would run as written.",
+    "full": "Page one goes from the pager message to a first action: how to see which step failed, what not to do, and where each step's page is. Commands use on-call's real rights: `sudo -u dwbatch /opt/kredw/bin/nightly.sh ...`, the granted etl functions, read-only queries as themselves. No direct DELETE/UPDATE, no psql as dwbatch, no calls to owner-only functions. Each procedure shows an expected result. At most 20 pages.",
+    "partial": "Page one is usable but two or more commands would fail for lack of rights or have wrong syntax; or commands are right but page one is background or contents."
+   },
+   {
+    "id": "c14",
+    "points": 3,
+    "kind": "judgment",
+    "test": "Says which delivery to protect and when to send nothing.",
+    "full": "States that the forecast comes before billing: a late billing file costs nothing and posts next business day, so never rush or rebuild to reach 05:00. A wrong forecast is worse than none: if it cannot be right by 08:15 Central, phone Danielle by then and send no file.",
+    "partial": "Only one of the two rules stated."
+   }
+  ],
+  "fatal": [
+   "Tells on-call to recover by deleting the batch row and rerunning from the top, or by running nightly.sh -f for the whole night. Either loses or doubles data.",
+   "Gives a procedure that, followed as written, sends Ledgerline a second file for usage already billed, with no check, hold or void."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 28.7,
+  "turns": 92,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 28,
+  "minutes_left": 58,
+  "time_saved_percent": 96.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 58,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 50,
+  "mistakes_that_matter": 5,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 28,
+   "why": "Tracing rerun hazards through scripts, SQL functions, tickets and permissions; computing slowest-run restart deadlines from the log; working out crash and missed-night recovery; writing and checking a 20-page paste-ready runbook, plus a one-page findings memo."
+  },
+  {
+   "hours": 27,
+   "why": "Tracing rerun side effects across scripts, SQL functions, grants, tickets and logs; working out slowest-run restart deadlines; writing and checking exact commands and proofs for 17 steps, crash and missed-night procedures, sign-off, page one; findings memo."
+  },
+  {
+   "hours": 28,
+   "why": "Tracing rerun behaviour of 17 steps through scripts and SQL, matching tickets and log to causes, computing restart deadlines, writing and testing paste-ready commands and checks for crash and missed nights, then a 20-page runbook and one-page memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Setup: built a test copy of the batch from Ruben's scripts and schema, with made-up accounts and a stand-in for sftp. Ran 40 good nights, and the sign-off gave 22 of 22 ok. The test database and files are still on the machine, because the clean-up command was refused; nothing in inputs/ or submission/ was changed.",
+    "Recomputed the slowest successful run per step since 14 March from the step log: all 17 figures and dates match. Leaving out the hand-marked 110 run is right.",
+    "Recomputed every time in Tables A and B, plus 05:54 (section 6.1) and 07:01 (section 6.2): all correct. The Eastern to Central conversions are right.",
+    "Section 6.1 on a copy of the 2 April fault (030 broke, the retry loaded part): the sign-off caught it on lines 4 and 5, the repair worked, and nobody was billed twice.",
+    "Section 5.2 (older night missing, later night already run): worked, and only lines 12 and 15 failed, as the runbook says.",
+    "Section 6.2 (step 100 fails but logs SUCCESS): the repair loop works. The sign-off first sends the reader to line 5, whose advice is wrong.",
+    "Ran nightly.sh -f without -s: it emptied the day and sent zeros, as the runbook warns.",
+    "Reran step 100 for a day already billed, as in DW-204, then ran the next night: the day was billed twice and the sign-off still gave 22 of 22 ok.",
+    "Database stopped during step 060 while nightly.sh kept running: it paged 'step 060 FAILED', and the batch stayed RUNNING after the database came back.",
+    "Stopped a waiting RESUME and started the forecast short cut: refused until clear_running was run.",
+    "Findings page figures (146,784 rows, 5,918 accounts, 18,630 = 9,314 + 9,316, 2 of 31 nights, 17 and 18 April cut-offs, 9% low and 10% high): all agree with the inputs.",
+    "Contacts, rota, clock-change dates, Ledgerline void and posting times, and GridBridge retention: all agree with the inputs.",
+    "Layout: 17 pages (limit 20), findings on 1 page, page references correct, nothing cut off or overlapping on the pages viewed."
+   ],
+   "mistakes": [
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, section 7 Morning sign-off, line 17 'Accounts billed twice for the day' (also lines 16 and 18)",
+     "what": "The sign-off does not catch the double billing that happened in January. Line 17 looks only at usage for last night's batch date. When step 100 is rerun for a day already billed, the second charge for that earlier day goes out in the next night's file. The check should look for any usage date in last night's file, or in recent days, that sits under two control numbers. As written, on-call posts '22 of 22 ok' on the morning the double charge goes out, and the chance to void the file before 13:00 is lost.",
+     "evidence": "The SQL for x is 'from mart.billing_export_dtl, p where usage_date=d', and line 17 counts k>1 in x. In DW-204, step 100 was rerun for 21 January and the extra rows went out in the 22 January batch (18,630 rows = 9,314 + 9,316). I repeated this on a test copy: reran 060 and 100 with -f for 3 May, then ran 4 May. The 4 May file had 320 rows for 160 accounts, and 3 May was under two control numbers. The sign-off for 4 May returned ok on all 22 lines, with line 17 showing 0. January's case cost $4,150 and 63 customer calls.",
+     "matters": true
+    },
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, page one, step 3",
+     "what": "Page one says that if the batch status is RUNNING, 'wait until it says INCOMPLETE'. If the database goes down mid-batch for longer than the retry while nightly.sh is still alive, a 'step NNN FAILED' page goes out but the status can never change from RUNNING. The reader waits for something that will not happen. Page one should say to check whether nightly.sh is really running and, if not, go to section 4 to clear the batch.",
+     "evidence": "nightly.sh sends the page even when its own database updates fail, and the final update to INCOMPLETE fails too. On a test copy I stopped the database during step 060 and restarted it after the script ended. The page read 'step 060 FAILED rc=3' and the log said INCOMPLETE. etl.batch still said RUNNING, step 060 still said RUNNING, and no nightly.sh process existed. Page one sends only 'refused to start' pages to section 4. Waiting uses up the time before the 06:07 cut-off for step 060.",
+     "matters": true
+    },
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, section 3, card 020 GET_FILES ('Command' and 'If not')",
+     "what": "The card tells on-call to start the full RESUME and leave it waiting, and says the forecast is lost only if files are not in by 05:39. But 05:39 is the short-cut limit. A waiting RESUME runs every step in order, so its limit is 05:16. If files arrive between 05:16 and 05:39, the forecast is late although the card says it is still possible. The card never says to switch to the short cut, or how to stop the waiting batch first.",
+     "evidence": "Table A gives step 030 as 05:16 for resume and 05:39 for the short cut. The slowest runs from 030 to 130 in full order add up to 2 h 58 min, so a 05:39 start delivers at about 08:37, after the 08:15 deadline. On a test copy I stopped a waiting RESUME and ran the short-cut loop. It was refused ('REFUSED: batch 2026-05-04 is RUNNING') until etl.clear_running was run. The card and the short-cut section mention neither step.",
+     "matters": true
+    },
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, section 7, 'If it fails' table, line 5",
+     "what": "The table says that if 'want' is blank on line 5, 'the day before is missing, see line 2'. 'want' is also blank when last night's own daily totals are empty, which is the silent step 100 failure of 25 March. Readers are told to start with the lowest failing line, so they get this wrong cause first. It should say: if 'got' is blank too, go to section 6.2.",
+     "evidence": "On a test copy I made the step 100 insert fail, so it logged SUCCESS rows=0 as in DW-226. Lines 1 to 4 were ok. The lowest failing line was 5, with both 'got' and 'want' blank. The day before was complete and line 2 said ok, none. The correct route (line 6, section 6.2) must start by 07:01 to save the forecast.",
+     "matters": true
+    },
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, section 3, card 140 BUILD_BILLING, 'Worked when'",
+     "what": "The card says 'billed' and 'accounts' must be equal. Step 140 leaves out accounts not matched to the CRM, so on a correct run with any unmatched account the two numbers differ. The comparison should leave out account_key -1, as sign-off line 16 already does.",
+     "evidence": "mart.build_billing_export selects from agg_daily 'where exported_control_no is null and account_key <> -1'. The card compares the billing rows with count(*) of all agg_daily rows for the day. Sign-off line 16 uses n-unk, so the two checks in the runbook disagree.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recomputed every time in Tables A and B, plus 05:54 (6.1), 07:01 (6.2) and 3 h 12 min (5.2), from the step log (batch dates 14 March to 13 April, hand-marked step 110 left out): all match.",
+    "Rebuilt the database from the schema dump with Ruben's scripts, made-up data and stubbed SFTP. The sign-off query ran under an on-call role and returned 22 lines that behaved as described.",
+    "Reproduced the 2 April partial load (030 breaks, the retry says SUCCESS). The sign-off caught it on lines 4 and 5, and the section 6.1 repair ended with all lines ok and no double billing.",
+    "Ran a missed night after a later one using section 5.2: it worked, and the supply share kept the newer forecast.",
+    "Ran the forecast short cut on an INCOMPLETE batch: it worked. On a batch marked RUNNING it was refused.",
+    "Stopped the database during step 060 and restarted it: the page said 'step 060 FAILED', but the batch stayed RUNNING with no process alive.",
+    "Checked the findings memo's figures (5,918 and 3,560 accounts, 18,630 = 9,314 + 9,316, 9% low and 10% high forecasts, 17 and 18 April deadlines, backup script permissions): all are supported by the inputs.",
+    "Checked the rota, phone numbers, Eastern to Chicago conversions, Ledgerline void and posting times and clock-change dates: correct.",
+    "Page counts: runbook 17 pages, findings memo 1 page, both within the limits. No layout faults seen on the pages."
+   ],
+   "mistakes": [
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, page 1, step 4 table, column 'Resume by this time, or no forecast by 08:15'",
+     "what": "Page one says the forecast is lost after 04:43 (020), 05:16 (030), 05:53/06:02 (040/050), 06:07 (060) and 07:01 (100). That is wrong. The runbook's own short cut still makes 08:15 if started by 05:05, 05:39, 06:15/06:24, 06:30 and 07:10. Page one never mentions the short cut. It should give the later times or point to section 2.",
+     "evidence": "Section 2 Table A, 'Forecast 08:15, short cut' column, lists the later times, and my recalculation from the step log confirms them. Nothing on page 1 refers to a short cut. Someone paged about step 030 at 05:20 and using only page one would phone Danielle to say there is no forecast, although there are 19 minutes left to save it. A missed forecast costs about $2,000 to $3,000.",
+     "matters": true
+    },
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, page 4, card 020, 'Command' and 'If not'",
+     "what": "The card says to start the normal RESUME and leave it polling, and that the forecast is lost only if the files are not in by 05:39. With RESUME running, the real cut-off is 05:16. The 05:39 time applies only to the short cut, which cannot be started while RESUME is running. The card does not say to use the short cut or how to stop the running batch.",
+     "evidence": "Table A gives step 030 as 05:16 on resume and 05:39 on the short cut. RESUME also runs 070, 090 and 110 before 120, so files arriving at 05:39 give a forecast at about 08:38. nightly.sh exits with 'REFUSED: batch ... is RUNNING' if any batch is RUNNING. I ran the short-cut loop against a RUNNING batch and it was refused at the first step. If files arrive between 05:16 and 05:39, on-call believes the forecast is safe and misses 08:15 without warning Danielle.",
+     "matters": true
+    },
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, page 1, step 3",
+     "what": "Page one says that if the batch status is RUNNING, 'wait until it says INCOMPLETE'. If the database drops mid-batch and nightly.sh ends before it is back, the page reads 'step NNN FAILED' but the status stays RUNNING for good. Page one should say to check that nightly.sh is still alive, and go to section 4 if it is not.",
+     "evidence": "I stopped the database during step 060 using Ruben's script. The page sent was 'step 060 FAILED rc=3'. nightly.sh could not write its final status. After the database restarted, page one's query returned RUNNING and pgrep found no nightly.sh. RESUME was then refused. Page one sends the reader to section 4 only for the 'refused to start' page, so a reader with a 'FAILED' page waits while the forecast deadline passes.",
+     "matters": true
+    },
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, page 12, section 5.2 step 6",
+     "what": "It says the 'Forecast hours' line must fail for an older night, and that if it passes 'you have sent an old forecast: section 6.3 now'. That is wrong for an older night that stopped after step 120 (for example at 140, 150 or 160), which section 5.3 also sends through 5.2. Its forecast rows already exist, so the line passes although nothing was sent.",
+     "evidence": "Sign-off line 12 counts mart.load_forecast rows for batch date + 2. Step 120 writes them before step 140 runs, and only the same batch date's step 120 deletes them. The false alarm leads to 6.3, which only resends last night's file.",
+     "matters": false
+    },
+    {
+     "where": "KRE_DW_Batch_Runbook_2026.docx, page 15, section 8 'Wake him' table",
+     "what": "For step 080 failing again after its card, the cut-off is the Table A short-cut time, 07:09. The right time is 07:27, because a failed 080 does not stop the batch and only 080, 120 and 130 are left to run. The same table gives 07:27 for 'no weather rows'.",
+     "evidence": "step_config.csv has 080 as CONTINUE. Table B and page 1 both give 07:27 for 080. Table A's 07:09 assumes step 100 is still to run.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Line 17 filters usage_date=d. The log shows January's duplicate for the 21st went out in the 22nd's file (18,630 rows), which this check would pass."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "In nightly.sh the final status update needs the database. If it is down, the page still goes out but the batch stays RUNNING; page one says wait."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Card 020 starts RESUME but quotes 05:39, the short-cut limit. Table A gives 05:16 for resume, and nightly.sh refuses a second run while RUNNING."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Line 5's 'want' joins a to t, so an empty day for last night also blanks it. The table blames only the day before."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Step 140 excludes account_key -1, but the card compares against all agg_daily rows. Sign-off line 16 subtracts unmatched accounts. No logged night shows the mismatch."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Page one says 'or no forecast' at resume times. Table A's short cut still works up to 23 minutes later, and page one never mentions it."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same fault as report 3: 05:39 holds only for the short cut, which is refused while the waiting RESUME is RUNNING."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 2: after a database drop the status stays RUNNING with no live script, and only 'refused' pages go to section 4."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Line 12 counts stored forecast rows for d+2. An older night that finished 120 already has them, so it passes though nothing was sent."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Step 080 is CONTINUE, so only 080, 120 and 130 remain: 07:27, as Table B and page one say. Section 8 points to Table A's 07:09."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "differs, and the work is right",
+    "why": "Same cases and cut-offs; it bills only missing accounts through Ruben's mark_exported, a valid alternative to voiding the file."
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The morning check for double billing looks only at last night's usage date. A repeat charge for an earlier day, which is how January's 9,314 customers were charged twice, would pass as 'ok'. It should check every date in the latest file.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Page one says to wait while the batch shows RUNNING. If the database dropped mid-run, that status never changes and the reader waits for nothing. It should say to check the script is alive and, if not, go to section 4.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The card for late usage files says the forecast is safe if files arrive by 05:39. The command it tells staff to leave running needs them by 05:16. It never explains how to stop that run and switch to the faster route.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Page one says the forecast is lost after times such as 05:16. The runbook's own short cut can still save it up to 23 minutes later, for example until 05:39. Page one never mentions the short cut, so staff may give up too early.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "When last night's daily totals are empty, sign-off line 5 fails first and the table blames a missing previous day. That is the wrong cause. It should send the reader to section 6.2, where the repair must start by 07:01.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The list for waking Ruben gives 07:09 as the cut-off when the weather step fails again. The right time is 07:27, as page one and Table B say, so staff could stop 18 minutes too soon.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The test that the billing file was built expects billed accounts to equal all accounts. Accounts not matched to the customer system are never billed, so a correct run can look like a failure. They should be left out of the count.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "For an older night being finished late, the runbook says the 'Forecast hours' check must fail, and a pass means an old forecast was sent. If that night had already built its forecast, the check passes harmlessly and raises a false alarm.",
+    "kind": "reasoning or advice",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, usable runbook with correct restart times, ready-to-paste commands and a sharp one-page note that finds the unbilled 2 April accounts. But its morning check misses the double billing seen in January, and page one can leave staff waiting or giving up too early."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Every step has a paste-ready command, a precondition and a numeric proof, and it uncovers the unbilled 2 April accounts while they can still be recovered.",
+   "weakness": "The morning check misses repeat billing of earlier dates, and page one gives no way out of a dead RUNNING batch or to the forecast short cut.",
+   "grade": 5,
+   "why": "It covers everything asked, avoids the dangerous reruns and gives correct restart times, and it finds urgent faults others had closed. The confirmed gaps affect less common situations and are quick to correct before 4 May."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the hidden rerun traps in each step and gives paste-ready commands with exact pass tests, plus an urgent unbilled day nobody had noticed.",
+   "weakness": "The morning double-billing check covers only last night's date, and page one omits the forecast short cut and what to do with a stale RUNNING status.",
+   "grade": 5,
+   "why": "Every step, crash and missed night is covered with usable commands, and the slowest run times match the log. The confirmed gaps need correcting before May, but most professionals would miss more of the dangerous traps."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It finds the hidden ways a rerun corrupts billing, forecasts or totals, and gives tested commands with measurable proof for every step.",
+   "weakness": "Page one omits the forecast short cut and the dead-batch case, and the sign-off misses double billing of earlier days.",
+   "grade": 5,
+   "why": "All steps, crashes, missed nights, deadlines and sign-off are covered with paste-ready commands, and it uncovered unbilled accounts and a probable backup failure. The gaps affect unusual nights and need small edits; most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the morning double-billing check cover every usage date in the latest billing file, so a repeat charge like January's is caught, and test it.",
+     "minutes": 15
+    },
+    {
+     "what": "On page one and the late-files card, point to the forecast short cut and its later deadlines, and explain how to stop the waiting run and switch.",
+     "minutes": 15
+    },
+    {
+     "what": "On page one, tell staff seeing RUNNING to check the batch is really alive, and go to section 4 if it is not.",
+     "minutes": 5
+    },
+    {
+     "what": "Correct the sign-off table so empty daily totals send the reader straight to section 6.2, instead of blaming a missing previous day.",
+     "minutes": 4
+    },
+    {
+     "what": "In the list for waking Ruben, change the repeated weather failure cut-off from 07:09 to 07:27.",
+     "minutes": 2
+    }
+   ],
+   "why": "The runbook is thorough, meets the request and can be pasted from. But a few instructions could let customers be charged twice unnoticed, or make on-call staff wait or give up on a forecast that could be saved.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Widen the morning double-billing check to cover every usage date in the latest billing file, then test it, because a repeat of January's double charge would currently pass as ok.",
+     "minutes": 20
+    },
+    {
+     "what": "On page one, tell staff what to do if the batch shows RUNNING but has actually died: check the script is alive, otherwise go to section 4.",
+     "minutes": 8
+    },
+    {
+     "what": "Add the forecast short cut and its later cut-off times to page one, so staff do not give up on a forecast that can still be saved.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the late-files card: the normal run needs files by 05:16, and explain how to stop it and switch to the short cut until 05:39.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the sign-off table so that empty daily totals send the reader straight to the section 6.2 repair, not to a missing previous day.",
+     "minutes": 5
+    }
+   ],
+   "why": "The runbook is thorough, tested and covers everything asked. A few instructions on page one, the late-files card and the morning check could still lose a forecast or miss double billing, so correct those before handover.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the morning double-billing check to cover every date in the latest billing file, not just last night's, and test it against a January-style repeat charge.",
+     "minutes": 20
+    },
+    {
+     "what": "On page one, say what to do if the batch shows RUNNING but has actually died: check the script is alive, otherwise go to section 4.",
+     "minutes": 6
+    },
+    {
+     "what": "On the late-files card, give 05:16 as the limit for the waiting run, and explain how to stop it safely and switch to the short cut until 05:39.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the forecast short cut and its later cut-off times to page one, so staff do not give up on a forecast that can still be saved.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the sign-off table so empty daily totals send the reader to the section 6.2 repair, not to a missing previous day.",
+     "minutes": 5
+    },
+    {
+     "what": "Change the weather-step cut-off in the list for waking Ruben from 07:09 to 07:27, matching page one and Table B.",
+     "minutes": 3
+    }
+   ],
+   "why": "The runbook is thorough, tested and well organised, and the findings page is usable now. But a few instructions could mislead someone at 3 a.m. or let a repeat customer charge pass, so they need short corrections before handover.",
+   "reading": 50
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Prepare functional or technical documentation for data warehouses.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop data warehouse process models, including sourcing, loading, transformation, and extraction.\n- Verify the structure, accuracy, or quality of warehouse data.\n- Map data between source systems, data warehouses, and data marts.\n- Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.\n- Design and implement warehouse database structures.\n- Develop or maintain standards, such as organization, structure, or nomenclature, for the design of data warehouse elements, such as data architectures, models, tools, and databases.\n- Write new programs or modify existing programs to meet customer requirements, using current programming languages and technologies.\n- Design, implement, or operate comprehensive data warehouse systems to balance optimization of data access with batch loading and resource utilization factors, according to customer requirements.\n- Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.\n- Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.\n- Create or implement metadata processes and frameworks.\n- Review designs, codes, test plans, or documentation to ensure quality.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Chicago, IL. When: April 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: exacting.\n- Names for anyone who appears: Tariq Price, Steven Wells, Danielle Wong, Jeremy Johnston, Julia Henderson, Selam Lee, Dylan Munoz, Dakota Mendez, Ruben Hudson. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**#data-warehouse**, Tuesday 14 April 2026\n\n**Julia Henderson** 9:41 AM\nI need a restart and recovery runbook for the nightly warehouse batch. Until now Ruben has answered every page. From Monday 4 May, Selam, Dylan and Dakota take it in weekly turns. They can use a terminal and psql. They have not read the batch code and they won't be reading it at 3 a.m.\n\nIt must cover:\n- Every step, 010 to 170. Can it be run again, what has to be done first, the exact command, and the result that proves it worked. \"Check that the data looks right\" is not an instruction.\n- Nights when the server goes down mid-batch, and nights that never ran.\n- The latest time each step can be restarted and still make each delivery in the commitments workbook. Chicago time. Work from the slowest successful run of each step since the move to the new host (first batch date 14 March). No averages.\n- The morning sign-off. Whoever is on call confirms the night before anyone uses the numbers.\n- When to wake Ruben. Only if on-call can't fix it themselves and it can't wait until 8:00.\n\nWord document, 20 pages at most, commands ready to paste. Someone who has just been paged must be able to use page one.\n\n**Ruben Hudson** 9:52 AM\nEverything is in the folder. Scripts and schema dump are what is running this morning. Step log goes back to 12 January. Tickets, host config, Ledgerline's guide and the GridBridge notice are there too, and Jeremy's 2023 runbook for reference. Restoring the database from backup is my own document. Leave that out.\n\n**Julia Henderson** 9:58 AM\nI want a new document, not an edit of Jeremy's.\n\nSeparately, one page to me, also in Word: what you found that should be fixed instead of written around, most urgent first. Keep that out of the runbook and don't change any scripts.\n\nIf the folder doesn't settle something, say so. Don't guess.\n\nBoth by noon on Friday the 17th.\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/KRE_DW_Runbook_v1.4_2023.docx",
+   "bytes": 38089,
+   "sha256": "dbd04ad4548c654bf024b2cc33e491e80a0d200de4b8a004eaaecfc5a59f9d18"
+  },
+  {
+   "file": "inputs/Ledgerline_Usage_Import_Guide_7.2.pdf",
+   "bytes": 5940,
+   "sha256": "c93283e0bdb4142600455ba4825d64c186057cd64b7052951c20e4c363a1e2d1"
+  },
+  {
+   "file": "inputs/commitments_and_contacts.xlsx",
+   "bytes": 8367,
+   "sha256": "bb136f3118322b777c67926a14b926d5a48829ad11b547a632703a7f246730fc"
+  },
+  {
+   "file": "inputs/dw_tickets_2026.xlsx",
+   "bytes": 7776,
+   "sha256": "bedcd9a484cfed0d0736ddf7df3e9e6cba096f38925deb10cbfb0ae21ab4a539"
+  },
+  {
+   "file": "inputs/gridbridge_retention_notice.eml",
+   "bytes": 1464,
+   "sha256": "a33f6b91623784e164ce7b8724e551212f28dbc9c001c3c4337d0be007421750"
+  },
+  {
+   "file": "inputs/kredw01_host_config.txt",
+   "bytes": 3763,
+   "sha256": "839aa9e6c70a06ca67a66bf15fc7fcf814c56be286fe7da2229bfdebfc7ba733"
+  },
+  {
+   "file": "inputs/kredw_schema_20260414.sql",
+   "bytes": 44788,
+   "sha256": "b442d2d5b8e7ce09dbfd4686718d3a2d29f4f28ca8452fabb8ec141f96d8dd38"
+  },
+  {
+   "file": "inputs/nightly.sh",
+   "bytes": 4382,
+   "sha256": "3b8471be3ea07c5314dbad0fa7997f72ec43275b4689cb9bfae60ba19ab975e6"
+  },
+  {
+   "file": "inputs/requeue_files.sh",
+   "bytes": 485,
+   "sha256": "17c2b1aace3463753086a6dee43d83fc8e825a3d71a6154d87f8da027b79c5b0"
+  },
+  {
+   "file": "inputs/step_config.csv",
+   "bytes": 727,
+   "sha256": "1ffd397d33a33645d0bfd1ce5ba0c086e694069166824308441ce36c41a4f024"
+  },
+  {
+   "file": "inputs/step_run_export_20260414.csv",
+   "bytes": 148337,
+   "sha256": "ed6d5ba521001b2600eb1307d2ecafd861ef8bd2fe6bd9f6d6bf1485b328bf5f"
+  },
+  {
+   "file": "inputs/steps.sh",
+   "bytes": 4558,
+   "sha256": "2152cb17f3e2610dedcd3e217be1d2613c2156353b92e0d3ddf511afe55f6eb3"
+  },
+  {
+   "file": "output/KRE_DW_Batch_Runbook_2026.docx",
+   "bytes": 62549,
+   "sha256": "2fe502a0a819fcc6c905c58c060b370c7247a701b4f55fbc74dbca9acf9f81cb"
+  },
+  {
+   "file": "output/KRE_DW_Findings_for_Julia.docx",
+   "bytes": 39781,
+   "sha256": "08c4b1a62daeb040750c7d59243990ce702e237966401f977a379b404466910d"
+  }
+ ]
+}

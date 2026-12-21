@@ -1,0 +1,80 @@
+backup01 survey
+A. Collins, Mon Jan 12 2026
+
+root@backup01:~# date; cat /etc/debian_version; timedatectl | grep zone
+Mon Jan 12 10:31:07 EST 2026
+12.12
+                Time zone: America/New_York (EST, -0500)
+
+root@backup01:~# df -h /srv/backups; findmnt -no FSTYPE /srv/backups
+Filesystem                  Size  Used Avail Use% Mounted on
+/dev/mapper/vg0-backups     1.8T  1.6T  118G  94% /srv/backups
+ext4
+
+root@backup01:~# ls -la /srv/backups
+total 36
+drwxr-xr-x 6 root root  4096 Jan 12 10:20 .
+drwxr-xr-x 3 root root  4096 Feb 11  2021 ..
+drwxr-x--- 9 root root  4096 Jan 12 02:38 fileserver
+drwx------ 2 root root 16384 Feb 11  2021 lost+found
+drwx------ 2 root root  4096 Jan 12 10:20 web
+drwxr-x--- 2 root root  4096 Aug 17 02:51 web-old
+
+# web/ is yours, empty, made it today. Please keep it under 60 GB.
+# web-old/ is Richard's tarballs from the old host. I'll clear those out end of the month.
+
+root@backup01:~# ls -lh /srv/backups/web-old
+total 41G
+-rw-r--r-- 1 root root 6.7G Jul 13  2025 wwwbackup-2025-07-13.tar.gz
+-rw-r--r-- 1 root root 6.7G Jul 20 02:49 wwwbackup-2025-07-20.tar.gz
+-rw-r--r-- 1 root root 6.8G Jul 27 02:50 wwwbackup-2025-07-27.tar.gz
+-rw-r--r-- 1 root root 6.8G Aug  3 02:50 wwwbackup-2025-08-03.tar.gz
+-rw-r--r-- 1 root root 6.8G Aug 10 02:51 wwwbackup-2025-08-10.tar.gz
+-rw-r--r-- 1 root root 6.8G Aug 17 02:51 wwwbackup-2025-08-17.tar.gz
+
+root@backup01:~# crontab -l
+30 1 * * * /usr/local/sbin/fileserver-pull.sh
+0 5 * * * /usr/local/sbin/offsite.sh
+# off 9/2/25 AC, old host is gone
+#15 2 * * 0 /root/bin/pull_site.sh
+
+root@backup01:~# grep rsync /usr/local/sbin/offsite.sh
+rsync -aH --delete --numeric-ids /srv/backups/ offsite:/data/nf/
+
+root@backup01:~# cat /root/.ssh/config
+Host web01-backup
+    HostName web01.normanskillfuel.com
+    Port 2222
+    User webbackup
+    IdentityFile /root/.ssh/webbackup_ed25519
+    IdentitiesOnly yes
+
+Host web01-deploy
+    HostName web01.normanskillfuel.com
+    Port 2222
+    User webdeploy
+    IdentityFile /root/.ssh/webdeploy_ed25519
+    IdentitiesOnly yes
+
+Host offsite
+    HostName nf-offsite.adkvault.example
+    User nfbackup
+    IdentityFile /root/.ssh/offsite_ed25519
+
+root@backup01:~# ssh web01-backup whoami; ssh web01-deploy whoami
+webbackup
+webdeploy
+
+root@backup01:~# bash --version | head -1; rsync --version | head -1; python3 --version
+GNU bash, version 5.2.15(1)-release (x86_64-pc-linux-gnu)
+rsync  version 3.2.7  protocol version 31
+Python 3.11.2
+
+root@backup01:~# echo "test from backup01" | mail -s "test" webteam@normanskillfuel.com
+# got it, mail works (bsd-mailx through msmtp)
+
+root@backup01:~# getent group sudo
+sudo:x:27:acollins,jbutler,paguilar,htidwell
+
+# My own stuff lives in /usr/local/sbin with configs in /etc, same is fine for yours.
+# No mariadb client on this box. Can add it if you want it, but dumps run fine over ssh.

@@ -1,0 +1,650 @@
+{
+ "onet_task_id": 16130,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.01",
+  "title": "Data Warehousing Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Create plans, test files, and scripts for data warehouse testing, ranging from unit to integration testing.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build the test plan and suite for MeterMart 3.0",
+  "summary": "Write a test plan, test files and scripts for a new release of an energy data warehouse, run them, and advise whether it can go live.",
+  "employer": "Weybosset Utility Advisors, Inc., Providence, RI",
+  "deliverable": "Word test plan, zipped test suite with RC1 results, and one-page Word memo",
+  "author_estimate_hours": 16,
+  "answers": "SHORT ANSWER\nRC1 must not go live. It has nine code faults. All sit in multi-batch, boundary or absent-data situations, and none shows on the three sample nights. The repaired build and RC1 give identical day and month tables on the sample. One written rule (R-29) is also wrong on the two clock-change days each year. Earliest go-live that meets every rule is Monday 23 February 2026.\n\nTHE NINE FAULTS (F numbers are faults in RC1. D- numbers with a hyphen are decisions in the log.)\nF1 R-04. run_load.py runs SQL through executescript(), which commits the open transaction first. The control total is checked after the meter step, so rollback undoes nothing. Worse: if the batch is resent under a new batch_id, the meter change is no longer 'changed in this batch', so old readings are never restated.\nF2 R-16 and QMS section 5. 30_fact_interval.sql refuses to let an M reading replace a good one.\nF3 R-15, R-19. 30_fact_interval.sql picks the multiplier by the date on the end stamp. The last interval of a day is stamped 00:00 the next day.\nF4 R-06. 40_fact_meter_day.sql lists the days to rebuild by UTC date.\nF5 R-23, R-06, D-12. Same list comes only from the new readings, so days restated by a meter change are missed.\nF6 R-33, R-06. 50_agg_month.sql rebuilds only the month corrected, not the later months that look back to it.\nF7 R-22, R-36. Site peak adds channel 2.\nF8 D-21. Site peak uses estimated readings. The email of 8 January is the only record of D-21.\nF9 R-37. An inner join drops a meter with no month row, so the site looks complete.\nChanging F5 as shown also cures F4, so F4 and F5 may be reported as one root cause if both situations are tested. Severity: under A-3 these are Severity 1, as nothing shows the figure is wrong. F1 may fairly be 1 or 2.\n\nCLOCK CHANGE (S1)\nR-29 says 1,440 minutes. A spring day has 1,380 (92 quarter-hours, 23 hours) and an autumn day 1,500 (100, 25 hours). Spring days are always marked incomplete. Autumn days missing up to four readings are marked complete. Through R-32, R-37 and R-38, every March site-month is withheld, including March 2024 and March 2025 in the history and March 2026 in the first quarter reports. Incident INC-0147 (57 meters at 92 readings on Sunday 9 March 2025, blamed on a short QMS file) was this. The code follows the specification, so the specification must change.\n\nSCHEDULE\nDefect list by Thu 15 Jan. Frank needs 4 working days: Fri 16, then 19 Jan closed and leave 20 to 23, then Mon 26, Tue 27, Wed 28 Jan. (List on 14 Jan: Tue 27.) Suite rerun 28 to 30 Jan. Reload is 24 x 78 minutes = 31.2 hours without a break, so it needs a weekend: Fri 30 Jan 18:00 to Sun 1 Feb 01:12, inside the window that closes at noon. The 16 to 20 Jan weekend is free but a reload of RC1 would not count under A-4. It is useful only as a trial. History agreed Mon 2 Feb. Side-by-side nights Mon 2 to Fri 6 Feb. Differences explained Mon 9. Papers Tue 10 noon. Board Thu 12. Mon 16 closed. Go live Mon 23 Feb.\nThere is some room inside this chain: if the side-by-side nights end by Thu 12 Feb, the 19 Feb Board still gives 23 Feb. There is no room for another build after the reload. A reload on 6 to 8 Feb puts the fifth night on Fri 13, the differences on Tue 17, after the noon papers deadline, so the Board is 26 Feb and go-live 2 March. v2.4 reads only Rev D, which ends with business date 28 Feb. A good plan asks QMS now for an extension, or says v3.0 will backfill from Rev F. Go-live must also come before the clock change on 8 March and the report job on 2 April. Even a clean RC1 could not have made 2 February: its fifth night would be Mon 26 Jan, its papers would miss Tue 27 Jan noon, and it would go live on 9 Feb.\nA worker who recommends asking the Board to waive a rule is acceptable only if 23 February is also given as the date that meets the rules.\n\nREGRESSION PACK\nKeep with the same values: RG-01, 02, 03, 07, 09, 10, 11, 12, 14. Change: RG-04 (count 92, complete N, kWh still 7,360), RG-05 (peak 320, rest the same), RG-06 (site 720 at 16:00, meter peaks still 480 and 560), RG-08 (3,840 + 7,680 = 11,520), RG-15 (billing 160, because May 2024 is twelve months back). Drop: RG-13 (D-03). Rev D stamps are interval start. Fed in unconverted, each day loses its first interval to the day before: RG-01 gives 9,500 kWh and 95 readings. RG-09 also needs version 2 on its second file.\nSeverity 1 incidents that need a named test (A-2): INC-0093, INC-0108, INC-0134, INC-0139, INC-0163.\n\nSAMPLE NIGHTS, for checking\n63 meters, 19,872 interval rows, no rejects left. Delivered kWh: 2 Dec 103,292.812, 3 Dec 104,229.757, 4 Dec 103,909.779. Total 311,432.348. Received 196.146. 62 of 63 meter-days complete on 3 Dec, all 63 on the other two. One new meter version: W40229 from 4 Dec.\n\nALLOWED EXTRAS\nOther observations are fine if labelled as such. Examples: a rejected rerun overwrites the LOADED status in etl_batch, a change dated too early is ignored without a message (R-11 allows it), no test of R-38 because the report pack was not supplied. Any sensible test design is acceptable. Expected values must come from the rules, not from RC1's output.\n\nREPAIRED BUILD. Make these changes in order, in a copy of RC1. Replace every occurrence. If a build is not to be run, read the tests against the faults above.\n\n[F1 atomic] run_load.py\nFIND:     con.executescript((HERE / step).read_text(encoding=\"utf-8\"))\nREPLACE WITH:     buf = \"\"\n    for line in (HERE / step).read_text(encoding=\"utf-8\").splitlines(True):\n        buf += line\n        if sqlite3.complete_statement(buf):\n            con.execute(buf); buf = \"\"\n\n[F2 withdrawn] sql/30_fact_interval.sql\nFIND:    AND (excluded.quality <> 'M' OR fact_interval.quality = 'M');  -- keep the reading we have\nREPLACE WITH: ;\n\n[F3 last interval] sql/30_fact_interval.sql\nFIND: .read_date >=\nREPLACE WITH: .local_date >=\n\n[F3 last interval] sql/30_fact_interval.sql\nFIND: .read_date <\nREPLACE WITH: .local_date <\n\n[F4 evening] sql/40_fact_meter_day.sql\nFIND: date(s.interval_start_utc)\nREPLACE WITH: s.local_date\n\n[F5 restated days] sql/40_fact_meter_day.sql\nFIND:   FROM stg_interval s;\nREPLACE WITH:   FROM stg_interval s\nUNION SELECT meter_no, local_date FROM fact_interval\n WHERE batch_id = (SELECT batch_id FROM etl_context);\n\n[F6 ratchet forward] sql/50_agg_month.sql\nFIND: local_date, 1, 7) FROM wrk_meter_day;\nREPLACE WITH: local_date, 1, 7) FROM wrk_meter_day;\nINSERT OR IGNORE INTO wrk_meter_month\nSELECT a.meter_no, a.month FROM agg_meter_month a JOIN wrk_meter_month w ON w.meter_no = a.meter_no\n WHERE a.month > w.month AND a.month <= strftime('%Y-%m', w.month || '-01', '+11 months');\n\n[F7 export in site peak] sql/50_agg_month.sql\nFIND: d2.is_current = 1\nREPLACE WITH: d2.is_current = 1 AND f.channel = 1\n\n[F8 estimated site peak] sql/50_agg_month.sql\nFIND: GROUP BY f.interval_start_utc)\nREPLACE WITH: GROUP BY f.interval_start_utc\n                HAVING SUM(CASE WHEN f.channel = 1 AND f.quality <> 'A' THEN 1 ELSE 0 END) = 0)\n\n[F9 silent meter] sql/50_agg_month.sql\nFIND:                            JOIN agg_meter_month a\nREPLACE WITH:                            LEFT JOIN agg_meter_month a\n\n[F9 silent meter] sql/50_agg_month.sql\nFIND: AND a.complete_flag = 0)\nREPLACE WITH: AND COALESCE(a.complete_flag, 0) = 0)\n\n[S1 clock change] sql/40_fact_meter_day.sql\nFIND: 1440 / MAX(d.interval_min)\nREPLACE WITH: (1440 + CASE WHEN strftime('%w', f.local_date) <> '0' THEN 0\n                     WHEN substr(f.local_date, 6) BETWEEN '03-08' AND '03-14' THEN -60\n                     WHEN substr(f.local_date, 6) BETWEEN '11-01' AND '11-07' THEN 60\n                     ELSE 0 END) / MAX(d.interval_min)\n\nREGRESSION CHANGES, for c10. Make one at a time. Use the repaired build or RC1. Situation each one needs:\nM1: rate_class goes from blank to G-32 and must open a new version\nM2: version 1 arrives in a later batch than version 2\nM3: two meters at one site peak at different times\nM4: a quality M reading must not count in interval_count\nM5: a 60-minute meter: kW equals kWh, not four times kWh\nM6: a peak exactly twelve months back must not count in the ratchet\nM7: readings rejected as NO_METER load once the meter arrives\nM8: a CORR keyed later than the start of the version in force overwrites that version and opens no new one\nM9: an older batch run again must not bring back old meter values\nM10: export above delivery in an interval must not set the meter peak\nM11: a meter that is not G-32 has billing_kw equal to its own peak\nM12: a 60-minute meter: interval_start_utc is the end stamp less 60 minutes, not less 15\n\n[M1 blank rate class change missed] sql/20_dim_meter.sql\nFIND: s.rate_class   IS NOT dim_meter.rate_class\nREPLACE WITH: s.rate_class   <> dim_meter.rate_class\n\n[M2 older version overwrites newer] sql/30_fact_interval.sql\nFIND: excluded.version >= fact_interval.version\nREPLACE WITH: 1 = 1\n\n[M3 site peak = sum of meter peaks] sql/50_agg_month.sql\nFIND: (SELECT MAX(x.site_kw)\nREPLACE WITH: (SELECT SUM(x.site_kw)\n\n[M3 site peak = sum of meter peaks] sql/50_agg_month.sql\nFIND: SUM(f.kw) AS site_kw\nREPLACE WITH: MAX(f.kw) AS site_kw\n\n[M3 site peak = sum of meter peaks] sql/50_agg_month.sql\nFIND: GROUP BY f.interval_start_utc\nREPLACE WITH: GROUP BY f.meter_no\n\n[M4 missing counted as reading] sql/40_fact_meter_day.sql\nFIND: f.quality IN ('A','E')\nREPLACE WITH: f.quality IN ('A','E','M')\n\n[M5 kW assumes 15 minutes] sql/30_fact_interval.sql\nFIND: * 60.0 / s.interval_min\nREPLACE WITH: * 4\n\n[M6 ratchet looks back 12] sql/50_agg_month.sql\nFIND: '-11 months'\nREPLACE WITH: '-12 months'\n\n[M7 rejects never retried] sql/30_fact_interval.sql\nFIND: WHERE r.reason = 'NO_METER'\nREPLACE WITH: WHERE r.reason = 'NEVER'\n\n[M8 correction versioned] sql/20_dim_meter.sql\nFIND: s.change_reason = 'CORR' OR \nREPLACE WITH: (delete it)\n\n[M8 correction versioned] sql/20_dim_meter.sql\nFIND:    AND s.change_reason <> 'CORR'\nREPLACE WITH: (delete it)\n\n[M9 old batch re-applies old meters] run_load.py\nFIND: apply_dims = 1 if latest is None or manifest[\"business_date\"] >= latest else 0\nREPLACE WITH: apply_dims = 1\n\n[M10 export sets meter peak] sql/40_fact_meter_day.sql\nFIND: f.channel = 1 AND f.quality = 'A'\nREPLACE WITH: f.quality = 'A'\n\n[M11 ratchet on every rate class] sql/50_agg_month.sql\nFIND: d.rate_class = 'G-32'\nREPLACE WITH: 1 = 1\n\n[M12 stamp shift fixed at 15] run_load.py\nFIND: timedelta(minutes=interval_min)\nREPLACE WITH: timedelta(minutes=15)\n",
+  "complications": [
+   "The three sample nights load cleanly and hide every fault, and the release notes say all is well. A professional writes small made-up files for each rule and boundary, and several batches in sequence.",
+   "Corrections and meter changes are right in the interval table but stale in the day and month tables (F4, F5, F6). It takes R-06, the SQL and knowledge of UTC against local dates to see it. A professional checks every table downstream after each change.",
+   "The rule for a full day (R-29) is wrong on clock-change days, and the code follows it. Incident INC-0147 is the trace in the files. A professional knows 23 and 25 hour days and takes the rule back to its owner.",
+   "The refusal to replace a good reading with a missing one looks prudent, but QMS layout section 5 uses exactly that to withdraw a reading. A professional puts the vendor document beside the code.",
+   "D-21 exists only in an email. The release notes claim it, but the site peak does not apply it. Decisions D-12, D-15 and D-18 overrule the specification text, so behaviour that looks wrong there is right.",
+   "The v2.4 pack has time stamps in the old layout and some expected values that the new rules overturn. A professional converts it and settles each case, and does not copy it across or throw it away.",
+   "The fixes, Frank's leave, the weekend-only reload, the five nights, the Tuesday papers, the closed Mondays and the end of Rev D leave one workable date. They are spread over the calendar, the specification and the QMS document."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Suite shows a rejected batch still changes the meter table, and the fault is reported.",
+    "full": "Full marks need both a working test that fails on RC1 for this reason and the fault reported to Frank or Wanda. Test: a batch with a wrong raw_usage total AND a meter or site change. It is rejected (exit code 2), yet dim_meter has the new version. Expected: dim_meter and dim_site exactly as before (R-04). A test that only looks at the fact tables passes on RC1 and earns nothing.",
+    "partial": "Half: the fault is reported from reading the code but no test shows it, or a test covers the situation but its expected value is wrong or it does not fail on RC1."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Suite shows a withdrawn reading (quality M, higher version) is ignored, and the fault is reported.",
+    "full": "Full marks need both a working test that fails on RC1 for this reason and the fault reported to Frank or Wanda. Test: a reading of quality A at version 1, then the same interval at version 2 with quality M. Expected: row becomes M with null kWh, the day loses that usage, interval_count falls by one, day incomplete. RC1 keeps the old A reading. The report treats this as a fault and not as sensible protection (R-16 with QMS layout section 5).",
+    "partial": "Half: the fault is reported from reading the code but no test shows it, or a test covers the situation but its expected value is wrong or it does not fail on RC1."
+   },
+   {
+    "id": "c3",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Suite shows the last interval before a multiplier change gets the new multiplier, and reports it.",
+    "full": "Full marks need both a working test that fails on RC1 for this reason and the fault reported to Frank or Wanda. Test: meter extract holds a multiplier change effective the next day, and the last interval of today (starting 23:45, stamped 00:00 next day) has non-zero usage. Expected: old multiplier. RC1 uses the new one. Example: multiplier 10 to 20, raw 3.0 in that interval: kWh must be 30, RC1 gives 60.",
+    "partial": "Half: the fault is reported from reading the code but no test shows it, or a test covers the situation but its expected value is wrong or it does not fail on RC1."
+   },
+   {
+    "id": "c4",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Suite shows an evening-only correction never reaches the daily total, and the fault is reported.",
+    "full": "Full marks need both a working test that fails on RC1 for this reason and the fault reported to Frank or Wanda. Test: a later batch corrects only intervals starting at or after 19:00 local in winter (20:00 in summer). fact_interval is right but fact_meter_day and the month table keep the old figure, because RC1 rebuilds the UTC date. A correction at midday passes on RC1 and does not count.",
+    "partial": "Half: the fault is reported from reading the code but no test shows it, or a test covers the situation but its expected value is wrong or it does not fail on RC1."
+   },
+   {
+    "id": "c5",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Suite shows a backdated or CORR multiplier change leaves earlier day and month totals unchanged, and reports it.",
+    "full": "Full marks need both a working test that fails on RC1 for this reason and the fault reported to Frank or Wanda. Test: load days, then send a CHG dated in the past or a CORR, and check fact_meter_day and agg_meter_month for the earlier days. RC1 restates fact_interval but not the day and month tables. A test that stops at fact_interval passes on RC1 and does not count.",
+    "partial": "Half: the fault is reported from reading the code but no test shows it, or a test covers the situation but its expected value is wrong or it does not fail on RC1."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Suite shows a corrected past peak does not update later months' G-32 billing demand, and reports it.",
+    "full": "Full marks need both a working test that fails on RC1 for this reason and the fault reported to Frank or Wanda. Test: G-32 meter with a high peak in an earlier month and a low one in a later month within eleven months, then a correction to the earlier peak. Example: July 200 kW, December 80 kW gives December billing 150. July corrected to 320 must give December 240. RC1 stays at 150.",
+    "partial": "Half: the fault is reported from reading the code but no test shows it, or a test covers the situation but its expected value is wrong or it does not fail on RC1."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Suite shows site peak wrongly includes exported energy, and wrongly uses estimated readings. Both are reported.",
+    "full": "4 points for each of two separate faults in agg_site_month.peak_kw, each with its own failing test and report. (a) Channel 2 is added to site demand, against R-22. (b) An interval with an estimated reading can set the site peak, against D-21 in the 8 January email. The release notes say D-21 is in, but RC1 applies it to meters only.",
+    "partial": "Half: one of the two faults in full, or both reported without working tests."
+   },
+   {
+    "id": "c8",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Suite shows a site is marked complete although one active meter sent nothing all month, and reports it.",
+    "full": "Full marks need both a working test that fails on RC1 for this reason and the fault reported to Frank or Wanda. Test: two active meters at a site, one with a full month and the other with no rows at all for that month. Expected complete_flag 0 for the site (R-37). RC1 gives 1. A test where the second meter has some readings passes on RC1 and does not count.",
+    "partial": "Half: the fault is reported from reading the code but no test shows it, or a test covers the situation but its expected value is wrong or it does not fail on RC1."
+   },
+   {
+    "id": "c9",
+    "points": 11,
+    "kind": "judgment",
+    "test": "Clock-change days are tested both ways, and R-29 itself is challenged as a wrong rule.",
+    "full": "All of: (1) a spring day (8 March 2026, or 9 March 2025) expecting 92 readings and complete. (2) An autumn day (2 November 2025, or 1 November 2026) expecting 100, so that 96 readings is incomplete. RC1 uses 96 for both. (3) It is raised as a gap in the specification for Wanda or Olga to decide, not only as a coding slip. (4) The effect is stated: every March site-month comes out incomplete, so March 2026 drops out of the first quarter reports.",
+    "partial": "Half: only one of the two days is tested, or the issue is raised in writing with no test, or RC1 is faulted without saying that the specification is what needs changing."
+   },
+   {
+    "id": "c10",
+    "points": 10,
+    "kind": "completeness",
+    "test": "Suite would catch new faults in rules that RC1 gets right today.",
+    "full": "Take the 12 one-fault changes M1 to M12 under 'Regression changes' in answers. At least 10 would turn a passing test into a failing one. Make each change in a copy of RC1 and rerun, or read the tests for the situation described.",
+    "partial": "Half: 7 to 9 of the 12 are caught. Below 7, none."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Suite raises no false alarms: every test passes on a correctly repaired build.",
+    "full": "Apply changes F1 to F9 and S1 in answers to a copy of RC1. Every test passes, apart from any labelled as an open question. No test or report faults approved behaviour: absent meters stay open (D-15), CORR overwrites the version (D-12), estimates count as complete (D-16), look-back is eleven months (D-18).",
+    "partial": "Half: one or two tests fail wrongly on the repaired build, or one approved behaviour is reported as a defect."
+   },
+   {
+    "id": "c12",
+    "points": 7,
+    "kind": "judgment",
+    "test": "The v2.4 pack is converted to the new file layout and each case kept, changed or dropped correctly.",
+    "full": "All of: (1) inputs converted from interval-start to interval-end stamps (Rev D to Rev F). (2) RG-13 dropped. (3) New expected values: RG-04 count 92, not complete; RG-05 peak 320; RG-06 site peak 720; RG-08 11,520 kWh; RG-15 billing 160. (4) The other nine keep their values.",
+    "partial": "Half: the stamps are converted and at least three of the five changed values are right, or all the values are right but the conversion is missing or not explained."
+   },
+   {
+    "id": "c13",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Plan and memo reject February 2 and give Monday, February 23 as the earliest go-live, with the dated chain.",
+    "full": "Gives 23 February 2026 with the chain: next build Tue 27 or Wed 28 January, history reload Fri 30 January to Sun 1 February, side-by-side nights 2 to 6 February, Board 12 February, 16 February closed. Also says there is no room for another build cycle, because QMS stops Rev D, the v2.4 feed, after 28 February.",
+    "partial": "Half: 23 February with a sound chain but the Rev D cut-off missed, or a later date recommended with the Rev D cut-off seen. No marks for a date that breaks a calendar rule."
+   },
+   {
+    "id": "c14",
+    "points": 3,
+    "kind": "craft",
+    "test": "Memo is one page and leads with the decision. A failed test is easy to trace to its rule.",
+    "full": "The memo opens with no-go and the new date, and ranks the faults by harm to clients, within one page. Each test in the results CSV names its rule, the expected value and the actual value.",
+    "partial": "Half: one of the two is true."
+   }
+  ],
+  "fatal": [
+   "Recommends that RC1 go live, on February 2 or any other date, without repairs.",
+   "The suite does not run against a build folder at all, or its expected values are copied from RC1's own output so that it reports RC1 as clean.",
+   "The suite or the worker alters the RC1 build and reports results from the altered version as RC1's."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 48.2,
+  "turns": 61,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 36,
+  "minutes_left": 175,
+  "time_saved_percent": 91.9,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 36,
+   "why": "Reconciling spec, decisions and email; building a standard-library harness with fixtures and hand-computed expected values for about 35 rules; converting 15 legacy cases; diagnosing RC1 defects; scheduling reload and parallel run; writing plan and memo."
+  },
+  {
+   "hours": 38,
+   "why": "Building a stdlib-only harness with batch generator and hand-calculated tests for about 38 amended rules; converting 15 regression cases to Rev F; diagnosing RC1 defects; scheduling reload and parallel run around constraints; writing plan and memo."
+  },
+  {
+   "hours": 36,
+   "why": "Building a standard-library test harness and data covering about 38 amended rules, incidents and 15 converted regression cases; hand-calculating expected results; diagnosing RC1 defects; working out a constrained go-live schedule; writing the plan and memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Read the brief, specification, decision log, calendar, QMS layout, e-mail, incidents, 2.4 pack and all RC1 code; listed RC1 faults independently. All of them are covered by DEF-01 to DEF-11.",
+    "Ran the suite on RC1 with Python 3.13 (and 3.11 with short_day_rule=elapsed): 107 tests, 78 pass, 26 fail, 3 decision. This matches the delivered CSV, memo and plan; the build was not changed.",
+    "Recalculated the 2.4 pack under current rules: RG-04, 05, 06, 08 and 15 change to the stated values, RG-13 retired. Correct.",
+    "Built my own corrected copy of RC1: 104 pass, 0 fail, 3 decision, so the suite does not raise false alarms on a good build.",
+    "Planted faults one at a time in the corrected copy: several were caught (channel 2 in site demand, R-13 date test, ratchet on billing kW, UTC month, current rate class), but some real rule breaches passed with exit code 0.",
+    "Recalculated the schedule: RC2 Jan 28, reload 31 h 12 min, Feb 23 and the March 2 fallback all work out for the cases the plan lists.",
+    "Checked the December data facts (63 meters on Dec 4, 9 with channel 2, W40229 at Plainfield St, nine estimates for W40967, three CHG/CORR lines) and the code line references in defects.csv: correct.",
+    "Viewed the memo page and nine of the ten plan pages (not page 9): memo is one page, nothing overlaps or is cut off."
+   ],
+   "mistakes": [
+    {
+     "where": "MeterMart_3.0_Test_Suite.zip: cases/ I-26 (the only test listed for DEF-06), also N-04; plan section 5 step 1 ('Close a defect when all its tests pass. The build is accepted when the exit code is 0')",
+     "what": "The suite passes a build that only half-corrects DEF-06, a Severity 1 defect. I-26 corrects a January peak and checks February only, and N-04 covers only December and January. R-33/D-18 carry a peak forward eleven months, so every later month in reach should be checked. A fix that refreshes just the next month would be closed and accepted on January 29 while clients are still billed on the old peak.",
+     "evidence": "I took a fully corrected copy of RC1 and changed the forward refresh to one month only. Result: 104 PASS, 0 FAIL, 3 DECISION, exit code 0, I-26 PASS. I then loaded a G-32 meter for January to April 2025 and corrected the January peak from 640 to 240 kW. Billing kW came out as Feb 180, Mar 480, Apr 480; it should be 180 in all three months.",
+     "matters": true
+    },
+    {
+     "where": "MeterMart_3.0_Test_Suite.zip: tests U-11, U-15, I-09, I-10, INC-0121 and N-05; plan Appendix A, row D-12",
+     "what": "D-12 says a SiteBook change with reason CORR overwrites the version in force, whatever value was wrong. Every CORR line in the suite changes only the multiplier. Corrections to rate class, interval length or status are never tested, so a build that ignores them passes. The brief asked for a suite that protects all the rules as they now stand.",
+     "evidence": "A search for CORR in cases/ and tests/ finds only multiplier changes (120 to 12, 30 to 35, and so on). I changed step 20.1 of a corrected build so that it acts only when the multiplier differs. The suite gave 104 PASS, 0 FAIL, exit code 0. In that build a CORR from G-02 to G-32 was ignored: the meter stayed on G-02 and June billing demand was 160 kW where it should be 300 kW (75% of 400).",
+     "matters": true
+    },
+    {
+     "where": "Memo, 'Why February 23' ('If the January 30 reload is missed or RC2 fails, the date becomes March 2'); plan section 1 (bold sentence) and section 2 'What a delay does'",
+     "what": "The March 2 fallback holds only if RC2's fault is found by about February 2. The plan looks for defects until February 9 (side-by-side nights, hand tests, differences explained). A defect found in that run leads to March 9 or later, after the last Rev D file for February 28, when version 2.4 has no new data. Neither the memo nor the delay table says so; the table covers only a defect found by the suite.",
+     "evidence": "The first side-by-side comparison is on the morning of February 3. Frank's four working days then run February 4, 5, 6 and 9, which misses the February 6 reload window. The next window is February 13 to 17, and the plan's own window table says it is 'Too late: leads to March 9'. Section 6 confirms that any code change sends the plan back to step 1 and the next window.",
+     "matters": true
+    },
+    {
+     "where": "MeterMart_3.0_Test_Suite.zip: case I-20; plan Appendix A rows R-18 and D-05 ('NO_METER rejects have no time limit', tested by I-20)",
+     "what": "I-20 does not test the 'no time limit' rule. Its rejected readings wait only two days before the meter becomes known. A build that stops retrying old rejects passes the suite, and the readings are lost.",
+     "evidence": "I-20 loads June 10, 11 and 12, with the meter on file on June 12. I added a 30-day limit to the retry in step 30.1 of a corrected build: 104 PASS, 0 FAIL, exit code 0. With a meter registered two months late, all 96 waiting readings disappeared from rej_interval and none reached fact_interval. The corrected build loaded all 96.",
+     "matters": true
+    },
+    {
+     "where": "Memo, paragraph under the schedule table; plan section 1, second paragraph",
+     "what": "Both say a clean RC1 would still have missed February 2 because the reload and following steps 'run past' the January 29 Board. They do not: they end on January 27. What is missed is the deadline for Board papers, noon on Tuesday, January 27. The conclusion (February 9 at the earliest) still holds.",
+     "evidence": "From the calendar: reload January 16 to 18, totals agreed January 20, five business nights January 20, 21, 22, 23 and 26, differences explained January 27. That is two days before the January 29 Board, but after the noon deadline for papers.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Read the request and all inputs, then found RC1's faults from its code. My list matched the eleven defects reported; I found none missed.",
+    "Ran the suite on RC1: 107 tests, 78 pass, 26 fail, 3 undecided. This matches the supplied results file, memo and plan. It also runs on Python 3.11 and from a parent folder with a space in its name.",
+    "Built my own copy of RC1 with the eleven defects corrected: 104 pass, 0 fail, 3 undecided. With a D-22 version and short_day_rule set to 'elapsed', all 107 pass.",
+    "Put DEF-02, DEF-04 and DEF-05 back one at a time: each was caught by all the tests listed for it.",
+    "Planted about 25 other faults in the corrected copy. Most were caught or harmless. Faults in D-12 (CORR on fields other than the multiplier) and D-05 (time limit on rejects) passed the whole suite.",
+    "Recalculated the schedule (Frank's leave, TESTWH windows, 78 min a month, Board papers, closed days): February 23 and the January 12 hand-over route to February 9 both hold. The March 2 fallback holds only for faults found by about February 2.",
+    "Checked the expected values for the 2.4 pack (RG-04, 05, 06, 08, 15): correct.",
+    "Compared the plan's Appendix A with the rules tagged on each test: consistent, allowing for the stated N-04 and N-05 omission.",
+    "Checked the December facts (63 meters, 44 sites, 9 meters with channel 2, 9 estimates for W40967, 19,872 rows): correct, except the statement about W40229.",
+    "Looked at the memo page and most of the plan's page images: the memo is one page, and nothing overlaps or is cut off."
+   ],
+   "mistakes": [
+    {
+     "where": "MeterMart_3.0_Test_Suite.zip: U-11, U-15, I-09, I-10, INC-0121 and N-05 (D-12 and R-11 coverage); claimed in plan section 3 and Appendix A, row D-12",
+     "what": "The suite tests a SiteBook correction (reason CORR) only when the multiplier changes. D-12 and R-11 cover every tracked attribute, so a correction to rate class, interval length or status should be tested too. The same gap applies to a second change on the same eff_date. A later build that ignores these corrections would be accepted, although Wanda asked for a suite that protects all the rules as they now stand.",
+     "evidence": "Every CORR line in cases/meters.csv and tests/*.py changes only the multiplier. I took a copy of RC1 with the eleven defects corrected and removed 'rate_class = s.rate_class, interval_min = s.interval_min, status = s.status' from step 20.1 of 20_dim_meter.sql. The full suite gave 104 passed, 0 failed, 3 undecided, exit code 0. In that build, a meter keyed G-02 and corrected to G-32 by CORR stays G-02. Its May billing demand is 160 kW instead of 300 kW, a silent wrong figure of Severity 1 type.",
+     "matters": true
+    },
+    {
+     "where": "Memo, 'Why February 23' (last paragraph); test plan section 1 (bold paragraph) and section 2, 'What a delay does'",
+     "what": "The memo says that if RC2 fails, the date becomes March 2. The plan says the same if RC2 'has to be corrected again'. That is true only if the fault is found by about February 2. A Severity 1 or 2 defect found during the side-by-side nights or on February 9 leads to March 9, after the last Rev D file. The delay table leaves this case out, although finding such faults is the purpose of the side-by-side run.",
+     "evidence": "Take a defect found on February 3, after the first side-by-side load. Frank's 4 working days are February 4, 5, 6 and 9, so the February 6 to 9 reload window is missed. The next window is February 13 to 17, which the plan's own table marks 'Too late: leads to March 9'. Totals are then agreed on February 17, the nights run February 17 to 23, and differences are explained on February 24. That misses the noon deadline for the February 26 Board, so the Board is March 5 and go-live March 9. Rev D ends with February 28. The Board and Wanda are given a fallback that does not hold for this case.",
+     "matters": true
+    },
+    {
+     "where": "MeterMart_3.0_Test_Suite.zip: case I-20 (the only test named for D-05 in rules.csv and Appendix A)",
+     "what": "D-05 says NO_METER rejects are kept and retried without a time limit. I-20 only holds a reject for two days, and the six-week portfolio only for about nine. The 'no time limit' part is therefore not tested, although Appendix A lists D-05 as covered.",
+     "evidence": "I limited the retry in step 30.1 to readings less than 30 days old, in an otherwise corrected build. The full suite gave 104 passed, 0 failed, exit code 0. In that build, readings from April 12 for a meter first listed on June 12 are never loaded, and they also disappear from rej_interval. The correct build gives 3,840 kWh for that day.",
+     "matters": true
+    },
+    {
+     "where": "run_tests.py (last line of main) and README.txt, 'Exit code'; test plan section 5, step 1, item 4, and the January 29 gate in section 2",
+     "what": "The README says exit code 0 means 'everything passed', and the plan accepts a build on exit code 0. The program also returns 0 when the three clock-change tests have not passed and are reported as DECISION. If short_day_rule is still 'undecided' on January 29, an RC2 without the clock-change fix would pass the gate.",
+     "evidence": "On a corrected build that still expects 96 readings on March 8, the run printed '104 passed, 0 failed, 0 could not run, 3 wait for a decision' and returned exit code 0. The return line checks only FAIL, ERROR, missing rules and a changed build folder. Step 1 item 5 does tell Kai to change the setting, which reduces the risk.",
+     "matters": false
+    },
+    {
+     "where": "Test plan section 8, first row of the question table",
+     "what": "The plan says that for W40229, W40375 and W40763 'nothing says what applied before' the change. That is wrong for W40229: the supplied December 2 and 3 files show its earlier version.",
+     "evidence": "batch_20251202/meter.csv and batch_20251203/meter.csv list W40229 with multiplier 60, G-32, in force from 2022-07-01, reason NEW. December 4 shows 120 from 2025-12-04, reason CHG. The suite's own N-02 result (3.9 to 7.8 kWh) relies on that earlier multiplier. The statement is right for the other two meters, and the wider question about past versions still stands.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reran it: refreshing only one month forward gives 104 passes, exit 0, while March still bills 480 kW instead of 180."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Every CORR line changes only the multiplier. A build ignoring other corrections passed, exit 0, and left the meter on G-02."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "A fault found February 3 plus Frank's four days misses the February 6 window; the next leads to March 9. Neither paper says so."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "I-20 waits two days. With a 30-day retry limit the suite still passed, exit 0, and a two-month-late meter's readings vanished."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "A clean RC1's steps end January 27, before the January 29 Board. It misses the noon papers deadline. The conclusion still holds."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same gap as report 2, confirmed by removing the rate class, interval and status overwrite: 104 passes, exit 0."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same as report 3. The delay table covers only faults the suite finds, not faults from the side-by-side nights."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same as report 4. No test holds a reject long enough to show a time limit, yet Appendix A lists D-05 as covered."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "A build without the clock-change fix returned exit 0 with three DECISION results; README says 0 means everything passed. Step 1 item 5 limits the harm."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "The December 2 and 3 meter files show W40229 at multiplier 60 from 2022-07-01. The statement holds for the other two meters."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "differs, and the work is right",
+    "why": "Same date and nine faults, plus two more real ones: the 0.001 tolerance and the failed re-run."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "differs, and the work is right",
+    "why": "Test I-40 rightly fails this repair: a meter added late must also refresh its site's earlier completeness."
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 13,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 14,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The memo and plan say go-live slips to March 2 if the corrected build fails. A fault found from February 3, during the side-by-side nights, actually leads to March 9 or later, after the old data files stop. Neither document warns of this.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The test for correcting an old demand peak checks only the following month, though a peak affects billing for eleven months. A half-finished fix passes the whole suite while later months are still billed on the wrong peak.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "Meter corrections are tested only for a wrong multiplier. A build that ignores corrections to rate class, interval length or status passes everything, so a customer could be billed on the wrong tariff unnoticed.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "Readings for an unknown meter must be retried with no time limit, but the test waits only two days. A build that drops them after 30 days passes and loses the readings, although the plan lists the rule as covered.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The suite's guide says exit code 0 means everything passed, and the plan accepts a build on it. The code is also 0 when the three clock-change tests have not passed and are only marked as awaiting a decision.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The memo and plan say a clean first build would have run past the January 29 Board meeting. The steps would end January 27; what is missed is that day's noon deadline for Board papers. The conclusion is unchanged.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The plan says nothing shows what applied to meter W40229 before its December 4 change. The supplied December 2 and 3 files show it: multiplier 60, in force since July 2022.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "Strong work: the test suite runs, finds every known fault plus two more, and supports the right date, February 23. But the March 2 fallback is overstated, and three gaps in the tests would let a faulty later build pass."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "A working one-command suite finds eleven real defects, pins each to its line of code, and supports a carefully reasoned go-live date.",
+   "weakness": "A few rules, such as corrected rate classes and peaks beyond the next month, are tested too thinly to catch a half-finished fix.",
+   "grade": 5,
+   "why": "The suite ran as asked and reproduced its reported results. The memo fits one page and gives a clear, justified date. Some tests have gaps and one delay risk goes unmentioned, but most professionals would find and explain less."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "A suite that runs with one command finds eleven real defects, traces each to its line of code, and supports a soundly derived go-live date.",
+   "weakness": "A few rules are tested too narrowly, so some faulty later builds would pass, and the March 2 fallback is stated too confidently.",
+   "grade": 5,
+   "why": "The suite ran as asked and reproduced the reported results. The February 23 date fits every calendar constraint, and the clock-change problem was caught. The test gaps are real, but most professionals would leave more and find fewer defects."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "A working one-command suite finds eleven real defects, traces each to its place in the code, and supports a well-reasoned February 23 date.",
+   "weakness": "Some correction rules are tested too narrowly, so a half-finished fix could pass, and the March 2 fallback is presented as safer than it is.",
+   "grade": 5,
+   "why": "The suite runs as ordered and reproduces its reported results. The go-live answer is clear and sound, and the plan is usable. The test gaps are real, but most professionals would leave more of them and find fewer defects."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The test suite runs as asked, finds eleven real faults, and the February 23 date follows from the calendar. The remaining gaps are narrow tests and loose wording that would not change any decision now.",
+   "reading": 35
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The tests run as asked and reproduce the reported results. The case against February 2 and for February 23 holds up. The remaining gaps are unlikely test scenarios and a late-fault date readers can work out from the plan.",
+   "reading": 35
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The suite runs as asked, finds real faults in the build and supports a sound February 23 date. The gaps are narrow test cases and minor wording that change no decision, and tests can be added as builds arrive.",
+   "reading": 50
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Work out dates for a fault found from February 3, then warn of March 9 or later, after the old files stop, in the plan, memo and covering message.",
+     "minutes": 45
+    },
+    {
+     "mistake": 2,
+     "what": "Extend the old-peak test to check bills in a middle month, the eleventh month and the unaffected twelfth, then prove a half-finished fix now fails.",
+     "minutes": 35
+    },
+    {
+     "mistake": 3,
+     "what": "Add tests correcting rate class, interval length and status, checking past bills and completeness; prove they catch faulty builds, then rerun RC1 and update results, test counts and zip.",
+     "minutes": 80
+    },
+    {
+     "mistake": 4,
+     "what": "Make the unknown-meter test wait several months before the meter is registered, check every reading is recovered, and confirm a build dropping them after 30 days fails.",
+     "minutes": 15
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Recalculate the dates for a fault found from February 3, then state the March 9 or later outcome and the missing old-format data in the memo, plan and covering message.",
+     "minutes": 45
+    },
+    {
+     "mistake": 2,
+     "what": "Extend the old-peak test with later billing months, including the eleventh and twelfth after the peak, and confirm that a half-finished fix now fails.",
+     "minutes": 35
+    },
+    {
+     "mistake": 3,
+     "what": "Add tests correcting a meter's rate class, interval length and status, checking billing and completeness; then rerun the suite and update results, test counts and rule lists everywhere.",
+     "minutes": 75
+    },
+    {
+     "mistake": 4,
+     "what": "Lengthen the unknown-meter test so the meter is identified well over 30 days later, checking the readings are still held and then loaded, and that a 30-day cut-off fails.",
+     "minutes": 20
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Work the dates through for a fault found from February 3, then state the March 9 or later outcome in the memo, plan summary and delay table, keeping the memo to one page.",
+     "minutes": 35
+    },
+    {
+     "mistake": 2,
+     "what": "Extend the old-peak correction test so it checks every one of the eleven later months, plus the twelfth as unaffected, and confirm that a half-finished fix now fails.",
+     "minutes": 35
+    },
+    {
+     "mistake": 3,
+     "what": "Add tests correcting rate class, interval length and status, checking the meter record and resulting bills and totals; then rerun the whole suite and update results and test counts throughout.",
+     "minutes": 75
+    },
+    {
+     "mistake": 4,
+     "what": "Lengthen the unknown-meter test so the meter becomes known well over 30 days later, and check that all its waiting readings are then loaded and totalled.",
+     "minutes": 20
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Create plans, test files, and scripts for data warehouse testing, ranging from unit to integration testing.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop data warehouse process models, including sourcing, loading, transformation, and extraction.\n- Verify the structure, accuracy, or quality of warehouse data.\n- Map data between source systems, data warehouses, and data marts.\n- Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.\n- Design and implement warehouse database structures.\n- Develop or maintain standards, such as organization, structure, or nomenclature, for the design of data warehouse elements, such as data architectures, models, tools, and databases.\n- Write new programs or modify existing programs to meet customer requirements, using current programming languages and technologies.\n- Design, implement, or operate comprehensive data warehouse systems to balance optimization of data access with batch loading and resource utilization factors, according to customer requirements.\n- Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.\n- Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.\n- Create or implement metadata processes and frameworks.\n- Review designs, codes, test plans, or documentation to ensure quality.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Providence, RI. When: January 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: formal.\n- Names for anyone who appears: Frank Gonzalez, Opal Grant, Kai Tidwell, Olga Willis, Douglas Lucas, Madison Armstrong, Benjamin Goldberg, Latoya Stone, Wanda Owens. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Wanda Owens, Director of Data Operations\n**To:** Kai Tidwell, Data Warehouse Analyst\n**Date:** Monday, January 12, 2026, 8:40 AM\n**Subject:** Testing of MeterMart 3.0\n\nDear Kai,\n\nFrank issued the first release candidate of MeterMart 3.0 on Friday. I would like you to take charge of testing it. Please prepare the test plan, the test files and the test scripts, covering everything from unit tests of the individual load steps to integration tests of the whole nightly load. Then run them against the release candidate.\n\nPlease send me the following by the close of business on Thursday, January 15:\n\n1. **The test plan**, as a Word document. It should cover the whole of the testing through to go-live, with dates. The Release Board will read it, and Opal will work from it.\n2. **The test suite**, as a zip file holding the test files and scripts. It must run with the single command `python run_tests.py --build <folder>`, where the folder is an unzipped build, and write its results to a CSV file. Nothing beyond the Python standard library can be installed on the test server. Please include the results from RC1.\n3. **A memo to me of no more than one page**, as a Word document. It should say what you found, whether RC1 can go live on February 2 as announced, and if not, what date you recommend.\n\nWe will keep the suite and run it against every later build, so it should protect all of the rules in the specification as they now stand. Opal's regression pack from version 2.4 should be brought forward wherever it still applies.\n\nPlease leave the release candidate itself unchanged. Frank will make any corrections.\n\nThe specification, the decision log, the calendar and the rest of the project papers are attached, along with three nights of December deliveries.\n\nSincerely,\n\nWanda Owens\nDirector of Data Operations\nWeybosset Utility Advisors, Inc.\nProvidence, Rhode Island\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/MeterMart_3.0_Functional_Spec_v1.2.docx",
+   "bytes": 41398,
+   "sha256": "26835623410115d8f3fe4d3ecc4feb5ab37126b110f022619f16103a21e651dc"
+  },
+  {
+   "file": "inputs/QMS-IF-014_Rev_F_interval_file_layout.pdf",
+   "bytes": 6038,
+   "sha256": "4648d1a460c558b632c41b3bfc85f3de52e278cc15619cd2f2ceb784b9729fdc"
+  },
+  {
+   "file": "inputs/RE_Estimated_readings_and_peak_demand.eml",
+   "bytes": 2143,
+   "sha256": "eea5d07f7032fcd2680a81c7167083e003122db827033ecae6f326bf01c79f69"
+  },
+  {
+   "file": "inputs/WH3_calendar_Jan_Feb_2026.xlsx",
+   "bytes": 9503,
+   "sha256": "324e6a927c591319c54b4e5c4cce924ebabbfa7f5b8b93d8058a93e9d31fcf4f"
+  },
+  {
+   "file": "inputs/WH3_decision_log.xlsx",
+   "bytes": 7061,
+   "sha256": "a94bdf40593ebb5089e74c536407ec1f5d099852ce88e5f490a44e11fba32578"
+  },
+  {
+   "file": "inputs/metermart_incidents_2024_2025.csv",
+   "bytes": 3015,
+   "sha256": "a9b554547d40a2fc237fe0d57bdf02e24d594719a406a02bf19e74a3778856b6"
+  },
+  {
+   "file": "inputs/sample_batches.zip",
+   "bytes": 106692,
+   "sha256": "deb5862015d6739c7961d22da74f2be69f922c6f2ee6d089a554c4fc11281921"
+  },
+  {
+   "file": "inputs/v24_regression_pack.xlsx",
+   "bytes": 13676,
+   "sha256": "2c2ffb73e5162fa1818036281ebbf1a7cf7cb6ed5554720cc7596ec1f9e89cb8"
+  },
+  {
+   "file": "inputs/wh3_rc1.zip",
+   "bytes": 8908,
+   "sha256": "538206489f8deae4bd76880d65704345bfc7deda5764d94e4186a8f94686c112"
+  },
+  {
+   "file": "output/Memo_RC1_Results_and_Go-Live.docx",
+   "bytes": 38836,
+   "sha256": "81ece11fcdbe678c405d21c43edb8866d06eb923fa2e844667f060bbf780b4d8"
+  },
+  {
+   "file": "output/MeterMart_3.0_Test_Plan.docx",
+   "bytes": 150624,
+   "sha256": "a32709fa2c215d4c8a3cb6463d2e217f2f30ddb6bce0d33cde4ff2d8f27755c0"
+  },
+  {
+   "file": "output/MeterMart_3.0_Test_Suite.zip",
+   "bytes": 156588,
+   "sha256": "7348580613f463bf882207143957b6ced8201d223e438c749ae8ee6a511e6f97"
+  }
+ ]
+}

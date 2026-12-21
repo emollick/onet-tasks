@@ -1,0 +1,431 @@
+{
+ "onet_task_id": 16126,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.01",
+  "title": "Data Warehousing Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build the nightly claims extract",
+  "summary": "Write the nightly program that pulls claims data from an insurer's claims system into warehouse landing files, then run it for two nights and tie the results out.",
+  "employer": "Loup & Platte Farmers Mutual Insurance Company, Grand Island, NE",
+  "deliverable": "Zip with Python extract program, updated config file, landing files for two nights and state file",
+  "author_estimate_hours": 6.0,
+  "answers": [
+   "June 9 FULL row counts: CLM_CLAIM 1,346; CLM_COVERAGE 1,788; CLM_TXN 5,971; CLM_PAYEE 841; CLM_ADJUSTER 8; CLM_CODE 41; CLM_DELETE 0 (header only). The 9 training claims, their coverages and transactions, and held payments are excluded; converted rows with empty updated_ts are included.",
+   "June 9 CLM_TXN control total is 19,597,887.18, the net incurred on the June 9 Claims Position report (net paid 18,088,986.49, recoveries -196,431.68, outstanding 1,705,332.37; 1,346 claims, 135 open).",
+   "June 10 INCR window is 2026-06-10 02:30:00 to 2026-06-11 04:30:00 UTC: the June 9 copy start of 04:30:00 less the two-hour look-back, up to the June 10 copy start.",
+   "June 10 INCR row counts: CLM_CLAIM 56; CLM_COVERAGE 59; CLM_TXN 125 with control total 733,012.40; CLM_PAYEE 12; CLM_ADJUSTER 9; CLM_CODE 41; CLM_DELETE 14 (2 claims, 5 coverages, 7 transactions; diary deletes left out).",
+   "The look-back brings 14 transactions stamped before the June 9 copy started: 8 are resent unchanged and 6 are new to the warehouse (check-run payments 25942, 25952, 25980 and reserve rows 26019, 26020, 26021).",
+   "Upserting June 10 onto June 9 and then applying deletes gives 1,381 claims (164 open), 1,834 coverages, 6,085 transactions and 851 payees, with net incurred 20,299,899.58, matching the June 10 Claims Position report and a FULL run of the June 10 copy.",
+   "Values land per the layout: UTC stamps become Central time with daylight saving (2026-06-10 14:31:44 UTC becomes 09:31:44), cents become two-decimal dollars, 0 dates become empty, leading zeros are kept (county 001, zip 07102), and payee TIN and street address are not landed.",
+   "State file after June 10 holds both dates' windows, with high mark 2026-06-11 04:30:00 UTC for the next night; re-running either date reproduces the same files apart from created_at in the control file."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 3.9,
+  "turns": 10,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "yes",
+  "words": "A line or two in your reply saying how the figures tied out is plenty."
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 9,
+  "minutes_left": 0,
+  "time_saved_percent": 100.0,
+  "no_human_effort_needed": true,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 12,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 9,
+   "why": "Absorbing the copy guide, 15 rules and billing script; writing the seven-file extract with windows, deletes, state and timezone handling; applying INCR over FULL to reconcile with both reports; testing re-runs and failures; packaging."
+  },
+  {
+   "hours": 8,
+   "why": "Absorbing the guide, layout rules and billing script; writing a windowed, rerunnable extract for seven files plus control; running both nights; applying INCR to FULL and reconciling to Marilyn's reports; testing reruns and failures; packaging."
+  },
+  {
+   "hours": 9,
+   "why": "Absorbing the guide, layout rules and billing script; writing and debugging the extract (windows, deletes, time zones, filters, state); running both nights; building an apply-and-reconcile check against two reports; testing re-runs and failures; packaging."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Zip contents: the script, the config, all 8 landing files for each date (control files included) and the state file are there. The config differs from the input only by the added [claims] section.",
+    "Ran extract_claims.py on Python 3.11 and 3.13, June 9 FULL then June 10 INCR: the landing files match the submission byte for byte apart from created_at in the control files. The state file was compared on the 3.13 run and is identical.",
+    "Wrote my own rebuild of the expected tables from both copies. June 9 full, and June 10 after upserts and deletes, have no missing or extra rows. The only value differences are a trailing space left by the 250-character cut on loss_desc, which the script trims (harmless).",
+    "Loss-year lines and totals for claims, open, net paid, recoveries, outstanding and net incurred, plus coverage and transaction counts, match both Claims Position PDFs to the penny.",
+    "Control file row counts and transaction totals (19,597,887.18 and 733,012.40) match the landed files. Windows are UTC with the 2-hour look-back, and are blank for adjuster and code.",
+    "Delete file: 14 rows, 7 of them skipped by the load. These are 5 rows of a training claim, 1 withdrawn held payment and 1 row deleted before the June 9 copy, as the message says.",
+    "Format: UTF-8 without BOM, LF line ends, unique keys in order, leading zeros kept, Central time with daylight saving, codes as stored, text cleaned.",
+    "Re-run of June 10 gives the same files. A missed night is picked up from the last good window. A FULL on a later date works, and an INCR after it gives the original window again.",
+    "Failure cases (missing copy, wrong date, INCOMPLETE status, no earlier run): each stops with an error and writes no new landing files. When saving the state fails, the script exits 1 and removes the control file.",
+    "No payee TIN or street address appears in the landing files or the logs."
+   ],
+   "mistakes": []
+  },
+  {
+   "tests": [
+    "Ran extract_claims.py for June 9 FULL and June 10 INCR on fresh folders: exit good, and all landing files are byte-identical to the submission except created_at in the control files. The state file is identical.",
+    "Re-ran June 10: same window, same row counts and same total (rule 5).",
+    "Rebuilt the expected rows for claim, coverage, transaction and payee independently from both copies. Loaded the full, then the June 10 upserts and deletes: zero differences in any row or column on either night.",
+    "Recomputed Claims Position by loss year for both dates: every line and total matches Marilyn's two PDFs, including 19,597,887.18 and 20,299,899.58, with 1,788 / 5,971 and 1,834 / 6,085 lines and transactions.",
+    "Checked the control files: row counts, TXN totals (19,597,887.18 and 733,012.40), windows and blank windows for ADJUSTER and CODE follow the layout.",
+    "Checked the 14 delete rows: 7 hit and 7 skip, as the message says. The skips are 5 training rows, 1 withdrawn held payment and 1 row deleted before the June 9 copy. Diary deletes are left out.",
+    "Checked file format: no BOM, LF line ends, rows in key order, quotes only where needed, Central time with daylight saving, leading zeros kept, loss_desc cut at 250.",
+    "Tested an INCOMPLETE copy and a missing copy: both stop with an error, and the INCOMPLETE run wrote no landing files.",
+    "Compared the config: only the [claims] section was added. TIN and addr1 are never selected by the script.",
+    "Checked zip contents: script, config, 8 files per night and the state file are all present."
+   ],
+   "mistakes": []
+  }
+ ],
+ "check": {
+  "rulings": [],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [],
+  "verdict": "The claims extract runs, follows the agreed layout, and its files match both nightly copies and both Claims Position reports to the penny. Re-runs, bad-copy checks and the next night's run also worked when tested, and nothing was found wrong."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "Both nights load cleanly and match Marilyn's reports to the penny on every loss-year line, including the late-stamped rows and deletes.",
+   "weakness": "The reply runs well past the line or two requested, and the control files carry a December creation date, which it does explain.",
+   "grade": 5,
+   "why": "I re-ran the script and got the same files. Both reports tie exactly, the traps in the source data are handled, failures leave nothing half-written, and Samir and Arjun get usable instructions. Most professionals would miss something here."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Both nights' files load to exactly Marilyn's report totals, and the second night applied on the first matches the June 10 copy row for row.",
+   "weakness": "The reply runs longer than the line or two requested, and control files carry a December creation time, which it openly explains.",
+   "grade": 5,
+   "why": "I reran the program and got identical files. Totals match both reports to the penny, the tricky late, deleted, training and held records are handled correctly, and reruns and failures are safe. Most professionals would miss something here."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Both nights load to exactly match Marilyn's two reports on every loss-year line, and rerunning the script reproduces the same files.",
+   "weakness": "The reply runs longer than the line or two requested, and the script was not tried on the Windows server.",
+   "grade": 5,
+   "why": "I reran it and loaded the files: every total matched both reports. It handles late-arriving changes, deletions, confidential fields and failed runs correctly, and warns the loader about skipped deletes. Many professionals would miss one of these."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I ran the program again and got the same files. Both nights match the claims system and Marilyn's two reports to the penny. Everything asked for is in the zip, so it can be loaded and scheduled as is.",
+   "reading": 12
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I re-ran the program and got the same files. Both nights match Marilyn's report totals to the penny, the files follow Samir's layout, and everything requested is in the zip, ready to load.",
+   "reading": 12
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I reran the program and got the same files. Loading both nights as the layout describes matches Marilyn's June 10 totals and the claims copy. Everything requested is in the zip and ready to load.",
+   "reading": 15
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop data warehouse process models, including sourcing, loading, transformation, and extraction.\n- Verify the structure, accuracy, or quality of warehouse data.\n- Map data between source systems, data warehouses, and data marts.\n- Design and implement warehouse database structures.\n- Develop or maintain standards, such as organization, structure, or nomenclature, for the design of data warehouse elements, such as data architectures, models, tools, and databases.\n- Write new programs or modify existing programs to meet customer requirements, using current programming languages and technologies.\n- Design, implement, or operate comprehensive data warehouse systems to balance optimization of data access with batch loading and resource utilization factors, according to customer requirements.\n- Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.\n- Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.\n- Create or implement metadata processes and frameworks.\n- Review designs, codes, test plans, or documentation to ensure quality.\n- Create plans, test files, and scripts for data warehouse testing, ranging from unit to integration testing.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Grand Island, NE. When: June 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as notes typed up after a meeting, with this as the action item. Tone: warm.\n- Names for anyone who appears: Janet Carter, Samir Williamson, Marilyn King, Peter Romero, Sharon Khoury, Tamika Hussain, Arjun Friedman, John Daniels, Laura Rice. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**Claims into the warehouse: notes from Thursday, June 11, 2026**\n\nMarilyn King, Samir Williamson, Arjun Friedman and me. Typed up by Janet Carter, Loup & Platte Farmers Mutual, jcarter@loupplattemutual.com\n\n- Monday night's hail has Marilyn's team taking 30 to 40 new claims a day. She would love to stop building her reports by hand.\n- The nightly ClaimTrail copies are arriving safely. We kept June 9 and June 10 for you.\n- Samir's load jobs for claims are built and waiting for files. His landing layout is final.\n- Arjun will add the job to the scheduler, right after billing.\n\n**Action item (yours, and thank you for taking it on!): build the nightly claims extract.**\n\nPlease write `extract_claims.py`, which reads the ClaimTrail copy and writes the claims landing files in Samir's layout. Make it a sister to `extract_billing.py`: same command line, config, logging and control file habits, so that Arjun can run it the same way. Then run it for real, June 9 as the FULL and June 10 as the first INCR.\n\nMarilyn ran her Claims Position report from each copy. June 9 should agree with your full files, and June 10 should agree once the second night is applied on top of the first. Please check both before you send anything.\n\nWhat we need back, in one zip:\n\n- `extract_claims.py`\n- `etl_config.ini` with the claims section added\n- the landing files from both runs, control files included\n- the state file as it stands after June 10, so the next night can carry on from there\n\nA line or two in your reply saying how the figures tied out is plenty. Samir would like to load on Monday the 15th, so Friday end of day would be wonderful.\n\nEverything is in the inputs folder. Thanks so much, all. This one will make a real difference to the claims folks.\n\nJanet\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 9,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 20,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Wrote an independent extract from both ClaimTrail copies and compared it row by row with all 14 data files. All match; the only difference is a trailing blank trimmed after the 250-character cut in loss_desc, which rule 12 supports.",
+     "June 9 FULL files against Marilyn's CL-210: every loss year and total agrees (1,346 claims, 135 open, net incurred 19,597,887.18, 1,788 coverages, 5,971 transactions).",
+     "June 10 INCR upserted on June 9, then deletes applied: every loss year and total agrees (1,381 claims, 164 open, net incurred 20,299,899.58, 1,834 coverages, 6,085 transactions). The result also equals a full extract of the June 10 copy.",
+     "Control files: row counts, TXN totals, UTC windows and the blank-window rules are all correct. June 10 window is 2026-06-10 02:30:00 to 2026-06-11 04:30:00.",
+     "Ran the submitted script on Python 3.11 and 3.13. It reproduces the submitted landing and state files exactly, apart from created_at in the control files.",
+     "Re-run of June 10 gives identical files. A FULL on June 10 followed by an INCR restores the same files and state.",
+     "Synthetic nights: an INCOMPLETE copy, a missing file, a wrong copy_date and a first run without a FULL all exit 1 with no landing files. A missed night is picked up by the next run.",
+     "Synthetic late-stamped and newly released payment is caught by the two-hour look-back. Accents, quotes, pipes and tabs in loss_desc are written correctly.",
+     "Training claims and held payments are absent. Scan for payee TINs and street addresses in the landing files and logs found none.",
+     "File format: pipe-delimited, LF line ends, no BOM, header row, key order, column names and lengths all match the layout.",
+     "etl_config.ini: original content unchanged, with only the [claims] section added. The zip holds every item requested."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Zip contents: the script, the config, 8 landing files for each night and the state file are all there. The config differs from the original only by the added [claims] section.",
+     "Re-ran the script for June 9 FULL and June 10 INCR. Every landing file is byte-identical to the submitted one, except created_at in the control files. The state file is identical.",
+     "Rebuilt all expected rows from the databases with my own code. CLAIM, COVERAGE, TXN and PAYEE match field by field on June 9, and again on June 10 after upserts and then deletes, with no extra, missing or different rows.",
+     "June 9 CL-210 report: every loss-year line and the totals tie out (1,346 claims, 135 open, net incurred 19,597,887.18, 1,788 coverages, 5,971 transactions).",
+     "June 10 CL-210 report, second night applied on the first: every line ties out (1,381 claims, 164 open, net incurred 20,299,899.58, 1,834 coverages, 6,085 transactions).",
+     "Control files: row counts, transaction totals, UTC windows and blank-window rules are correct for all seven files on both nights.",
+     "Format: LF line ends, no BOM, key order, quotes only where needed, Central time with daylight saving, 0 dates empty, text trimmed, loss_desc cut at 250.",
+     "Confidential data: no payee TIN or street address appears in any claim, coverage, transaction or payee file. The SQL never selects them.",
+     "Deletes: 14 rows in the window, diary entries left out, file names mapped correctly. Keys never landed are skipped as the layout allows.",
+     "Error cases: an incomplete copy, a wrong copy_date, a missing copy and an INCR with no earlier run each exit 1. The incomplete copy wrote no landing files and left the state unchanged.",
+     "Missed night: a June 12 run with no June 11 run started its window two hours before the June 10 copy, as the rules require.",
+     "Re-run: running June 10 again gives the same files, including after a FULL was run on that date in between.",
+     "Python 3.11: the script compiles and uses only the standard library."
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [],
+   "verdict": "The nightly claims extract is ready to load. Both nights match the Claims Position reports to the cent, re-runs give the same files, and confidential payee details stay out. Testing the program and its files turned up nothing wrong."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "Both nights' files match Marilyn's reports to the cent, and the second night applied over the first exactly equals a fresh full extract.",
+    "weakness": "No note saying how the figures tied out came with the zip, so the reader must check that for themselves.",
+    "grade": 5,
+    "why": "I re-ran the program and got the same files. Totals, counts and deletions all agree with the claims reports, confidential data stays out, and re-runs and failures are handled safely. Many professionals would miss one of these traps."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "Both nights' files, rebuilt and applied in order, match every line of Marilyn's two reports to the cent, including late check runs and deletions.",
+    "weakness": "The folder holds no note saying how the figures tied out, so the reader must take that from elsewhere or check it.",
+    "grade": 5,
+    "why": "I ran the script again and got the same files, and both nights match the claims reports exactly. It follows the layout rules, stops on incomplete copies and repeats safely. Many professionals would miss at least one of these."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "about the same",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Both nights match Marilyn's reports to the cent, and applying the second night to the first reproduces the June 10 copy exactly.",
+    "weakness": "The folder holds no note saying how the figures tied out, which Janet asked for in the reply.",
+    "grade": 5,
+    "why": "I reran the program and got the same files. Every total matched both reports. It handles late check runs, deletions, confidential fields and failed runs correctly, where many professionals would slip on at least one."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "I re-ran the program and got the same files. Both nights match Marilyn's reports to the cent, every requested piece is there, and Samir's layout rules are followed, so it can be loaded and scheduled.",
+    "reading": 20
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "I re-ran the program and got the same files. Both nights match Marilyn's reports to the cent, with every requested piece included, confidential data left out, and the next night ready to carry on.",
+    "reading": 15
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "I ran the program again and got the same files. Both nights match Marilyn's reports to the cent, every requested piece is in the zip, and confidential payee details stay out. It can be loaded on Monday.",
+    "reading": 25
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/ClaimTrail_nightly_copy_guide.pdf",
+   "bytes": 10590,
+   "sha256": "096a80e6e7ed42d210d6c45c25e2c27ffc2a0af33c7c67f3817dd9570153f6ed"
+  },
+  {
+   "file": "inputs/claims_20260609.db",
+   "bytes": 933888,
+   "sha256": "17e4731f1d405de0950d149e882e9eff7525aa7b4be934ec159c46e072c1aa34"
+  },
+  {
+   "file": "inputs/claims_20260610.db",
+   "bytes": 962560,
+   "sha256": "30a6fb84543e4283174ce8f44a0a8bed5ff4a7d6983937aaf8cfc7e7184e4519"
+  },
+  {
+   "file": "inputs/claims_landing_layout.xlsx",
+   "bytes": 12366,
+   "sha256": "6f3a0b752865cc5c8b4fb3eaf644cbb97cc583f88b0ff51fe773c25b363b5925"
+  },
+  {
+   "file": "inputs/claims_position_20260609.pdf",
+   "bytes": 2489,
+   "sha256": "01d1be1dad4e6383ccfee8384b0699c04afd7b903a4c2abdd92855e4e590714e"
+  },
+  {
+   "file": "inputs/claims_position_20260610.pdf",
+   "bytes": 2505,
+   "sha256": "d6a67076327ae5681c0aa8306463d6784f1ece961f9f13113d43c2d4b9b5e860"
+  },
+  {
+   "file": "inputs/etl_config.ini",
+   "bytes": 672,
+   "sha256": "8cb208704647c4350c7145b8fd1a880dd70d66f213619dcb883e1ddd78c683ad"
+  },
+  {
+   "file": "inputs/extract_billing.py",
+   "bytes": 7501,
+   "sha256": "19107129caa7868dcda64f2f0a2ea526128bb5b3fb8e1ff6f386c32c4fc41a88"
+  },
+  {
+   "file": "output/claims_extract_20260609_20260610.zip",
+   "bytes": 213512,
+   "sha256": "16f9bdaefc8fdffd2e7128c2ad21acac55ec3a20450ee476040c8d087456ba81"
+  }
+ ]
+}

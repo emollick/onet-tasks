@@ -1,0 +1,296 @@
+! sw-core1 changes, C9200L-48P-4G, IOS XE 17.9.5.   Goes with change-plan.docx.
+!
+! Paste one block at a time from JUMP1, in this order.  Lines starting with ! are ignored by the switch.
+! <SECRET> marks the five values Zachary fills in before Thursday.  None is needed on Sunday.
+!
+!   PART 1   with the lockout, Wednesday 22 April at the latest    1 line
+!   PART 2   Thursday 23 April, 03:00 to 05:00, weekday slot       drops nothing
+!   PART 3   Sunday 26 April, 02:00 to 04:00, plan step 6          blocks A to E, then F saves
+!
+! Sunday blocks A to E open with "configure terminal revert timer 10".  If the session is lost, or
+! "configure confirm" is not typed within 10 minutes, the switch puts the block back by itself.
+! Never use "reload in" as a safety net here: this is the only switch and everything hangs off it.
+!
+! By hand, all of Sunday:     configure replace flash:before-sunday.cfg force
+! By hand, all of Thursday:   configure replace flash:before-thursday.cfg force
+
+
+! =====================================================================================================
+! PART 1   Remove Jerry Bryant's login (Exhibit C 3.4)
+! =====================================================================================================
+! The "no username" line asks [confirm].  The empty line after it answers Enter.
+configure terminal
+no username jbryant
+
+end
+write memory
+show running-config | include ^username
+
+
+! =====================================================================================================
+! PART 2   THURSDAY 23 APRIL, 03:00 to 05:00
+! =====================================================================================================
+
+! ---- 2.1  Saved copy, and what the Sunday auto-revert needs -------------------------------------------
+configure terminal
+ file prompt quiet
+ archive
+  path flash:revert-
+  maximum 5
+end
+copy running-config flash:before-thursday.cfg
+
+! ---- 2.2  Named logins, SSH key, SNMPv3.  Telnet, SNMP v2c and "admin" keep working until Sunday. -----
+configure terminal
+ enable algorithm-type scrypt secret <SECRET>
+ no enable password
+ username zcox privilege 15 algorithm-type scrypt secret <SECRET>
+ username log1backup privilege 15 algorithm-type scrypt secret <SECRET>
+ crypto key generate rsa general-keys label LPX-SSH modulus 3072
+ ip ssh rsa keypair-name LPX-SSH
+ ip ssh version 2
+ ip access-list standard LOG1-ONLY
+  permit host 10.40.30.40
+ ip access-list standard JUMP1-ONLY
+  permit host 10.40.99.10
+ ip access-list standard ADMIN-HOSTS
+  permit host 10.40.99.10
+  permit host 10.40.30.40
+  deny any log
+ snmp-server view LPX-ALL iso included
+ snmp-server group LPX-RO v3 priv read LPX-ALL access LOG1-ONLY
+end
+configure terminal
+ snmp-server user log1poll LPX-RO v3 auth sha <SECRET> priv aes 128 <SECRET>
+end
+show ip ssh
+show snmp user
+! Now, before going on:
+!  - open a second window from JUMP1:  ssh zcox@10.40.99.2   and reach the # prompt
+!  - on LOG1 move the config backup to SSH (user log1backup) and the switch polling to SNMPv3 (user
+!    log1poll, SHA, AES-128).  Run both once by hand.  The 02:15 backup on Friday, Saturday and Sunday
+!    has to arrive by SSH before block E goes in.
+
+! ---- 2.3  DHCP snooping.  Must run from now so the table is full by Sunday. --------------------------
+! Phones renew at 48 hours, PCs at 12.  There are 71 hours from here to Sunday 02:00.
+! Trust goes on first, on the edge1 port only (Exhibit C 5.1).
+configure terminal
+ interface GigabitEthernet1/0/48
+  ip dhcp snooping trust
+ exit
+ no ip dhcp snooping information option
+ ip dhcp snooping database flash:dhcp-snoop.db
+ ip dhcp snooping database write-delay 60
+ ip dhcp snooping vlan 10,20,30,40,99
+ ip dhcp snooping
+end
+show ip dhcp snooping
+! Want: enabled, VLANs 10,20,30,40,99, GigabitEthernet1/0/48 trusted, option 82 insertion disabled.
+
+! ---- 2.4  Filters, written but not yet used ----------------------------------------------------------
+configure terminal
+ !
+ ! What PAGEGW may send: pages, answers to MSGDESK and to JUMP1's remote desktop, DNS and time.
+ ip access-list extended PAGEGW-IN
+  permit tcp host 10.40.30.25 host 198.51.100.140 eq 444
+  permit tcp host 10.40.30.25 host 198.51.100.172 eq 444
+  permit tcp host 10.40.30.25 eq 5500 host 10.40.30.20
+  permit tcp host 10.40.30.25 eq 3389 host 10.40.99.10
+  permit udp host 10.40.30.25 host 10.40.30.1 eq 53
+  permit tcp host 10.40.30.25 host 10.40.30.1 eq 53
+  permit udp host 10.40.30.25 host 10.40.30.1 eq 123
+  deny ip any any
+ !
+ ! What the other servers may send to PAGEGW: MSGDESK's page jobs, nothing else.  Their other traffic is free.
+ ip access-list extended SERVER-IN
+  permit tcp host 10.40.30.20 host 10.40.30.25 eq 5500
+  deny ip any host 10.40.30.25
+  permit ip any any
+ !
+ ! Positions 14 to 22, Windows 10.  PC: DHCP, DNS, time, CallScribe, label printer.  Phone: PBX, DNS, time.
+ ip access-list extended W10-SEAT-IN
+  permit udp any eq 68 any eq 67
+  permit udp 10.40.20.0 0.0.0.255 host 10.40.20.1 eq 53
+  permit tcp 10.40.20.0 0.0.0.255 host 10.40.20.1 eq 53
+  permit udp 10.40.20.0 0.0.0.255 host 10.40.20.1 eq 123
+  permit icmp 10.40.20.0 0.0.0.255 host 10.40.20.1
+  permit tcp 10.40.20.0 0.0.0.255 host 10.40.30.20 eq 443
+  permit tcp 10.40.20.0 0.0.0.255 host 10.40.30.20 eq 8443
+  permit ip 10.40.20.0 0.0.0.255 host 10.40.20.250
+  permit udp 10.40.10.0 0.0.0.255 host 10.40.30.10 eq 5060
+  permit udp 10.40.10.0 0.0.0.255 host 10.40.30.10 range 10000 14999
+  permit tcp 10.40.10.0 0.0.0.255 host 10.40.30.10 eq 443
+  permit udp 10.40.10.0 0.0.0.255 host 10.40.10.1 eq 53
+  permit tcp 10.40.10.0 0.0.0.255 host 10.40.10.1 eq 53
+  permit udp 10.40.10.0 0.0.0.255 host 10.40.10.1 eq 123
+  deny ip any any
+ !
+ ipv6 access-list NO-IPV6
+  deny ipv6 any any
+ !
+ ! Fixed addresses, so ARP inspection knows them without DHCP.  From edge1's neighbor table and this
+ ! switch's MAC table, 17 April.  10.40.30.10 is the shared PBX address and appears behind either box.
+ arp access-list FIXED-HOSTS
+  permit ip host 10.40.10.240 mac host 000b.82c0.7eb4
+  permit ip host 10.40.10.241 mac host 805e.c05a.cd41
+  permit ip host 10.40.20.250 mac host 0007.4d52.ed29
+  permit ip host 10.40.30.10 mac host 0cc4.7a58.45ac
+  permit ip host 10.40.30.10 mac host 0cc4.7a6e.1689
+  permit ip host 10.40.30.11 mac host 0cc4.7a58.45ac
+  permit ip host 10.40.30.12 mac host 0cc4.7a6e.1689
+  permit ip host 10.40.30.20 mac host 3c52.8235.ea4d
+  permit ip host 10.40.30.25 mac host 00d0.c97c.c326
+  permit ip host 10.40.30.30 mac host 0011.3201.7e77
+  permit ip host 10.40.30.40 mac host a036.9fc7.7637
+  permit ip host 10.40.40.245 mac host 0004.a337.d108
+  permit ip host 10.40.40.250 mac host 5838.7956.9be4
+  permit ip host 10.40.99.10 mac host 8cec.4bd0.7d70
+  permit ip host 10.40.99.20 mac host 7845.587f.a327
+end
+! In that list: ATA1, break room phone, label printer, PBX shared (two), PBX1, PBX2, MSGDESK, PAGEGW, NAS1,
+! LOG1, time clock, copier, JUMP1, AP-1.  The break room phone is fixed at .241 although the register
+! says DHCP, and the time clock is not in the register at all.
+
+! ---- 2.5  Rehearsal on a dead jack.  Gi1/0/31, Office 7, has nothing in it. --------------------------
+! This proves the switch takes every line Sunday will use.  Any "% Invalid input" here: stop and post it in the channel.
+configure terminal
+ interface GigabitEthernet1/0/31
+  switchport protected
+  switchport port-security maximum 3
+  switchport port-security violation restrict
+  switchport port-security aging time 5
+  switchport port-security aging type inactivity
+  switchport port-security
+  ip arp inspection limit rate 100
+  ip access-group W10-SEAT-IN in
+  ipv6 traffic-filter NO-IPV6 in
+end
+show running-config interface GigabitEthernet1/0/31
+configure terminal
+ default interface GigabitEthernet1/0/31
+ interface GigabitEthernet1/0/31
+  description Office 7, not in use
+  switchport access vlan 40
+  switchport mode access
+  switchport voice vlan 10
+  spanning-tree portfast
+end
+write memory
+
+
+! =====================================================================================================
+! PART 3   SUNDAY 26 APRIL, plan step 6
+! =====================================================================================================
+
+! ---- 3.0  Before block A: saved copy, and is the address table full? ----------------------------------
+copy running-config flash:before-sunday.cfg
+show ip dhcp snooping binding
+show interfaces status err-disabled
+! GO for block D needs: VLAN 10, 26 phones (ports 1 to 20 and 25 to 30).  VLAN 20, every agent PC in use.
+! VLAN 40 and Wi-Fi, whatever is switched on.  ATA1 and the break room phone are fixed and will not show.
+! Phone missing: unplug its network cable, count to five, plug it in.  It shows up in about two minutes.
+
+! ---- Block A   Jacks (Exhibit C 5.2, and PC-to-PC isolation for 4.2) -----------------------------------
+! Maximum 3 is one phone and one PC: the phone's address is also learned on the PC side (seen on ports
+! 4, 9, 16, 18 and 27).  Training room is five laptops.  An extra device is ignored and logged, and the
+! jack stays up.  Positions 21 and 22 stay open for storm seats.  AP-1 is a trunk and carries many devices.
+configure terminal revert timer 10
+ interface range GigabitEthernet1/0/1 - 23
+  switchport protected
+ interface range GigabitEthernet1/0/1 - 22, GigabitEthernet1/0/25 - 30
+  switchport port-security maximum 3
+ interface GigabitEthernet1/0/23
+  switchport port-security maximum 5
+ interface range GigabitEthernet1/0/24, GigabitEthernet1/0/32 - 45, GigabitEthernet1/0/47
+  switchport port-security maximum 1
+ interface range GigabitEthernet1/0/1 - 30, GigabitEthernet1/0/32 - 45, GigabitEthernet1/0/47
+  switchport port-security violation restrict
+  switchport port-security aging time 5
+  switchport port-security aging type inactivity
+  switchport port-security
+ interface range GigabitEthernet1/0/31, GigabitEthernet1/1/1 - 4
+  shutdown
+end
+show port-security
+! Want: every port "Restrict", SecurityViolation 0.  One floor call and one page still work.
+configure confirm
+
+! ---- Block B   PAGEGW cut off from everything it does not need (Exhibit C 4.2) -------------------------
+configure terminal revert timer 10
+ interface range GigabitEthernet1/0/37 - 39, GigabitEthernet1/0/41 - 42
+  ip access-group SERVER-IN in
+  ipv6 traffic-filter NO-IPV6 in
+ interface GigabitEthernet1/0/40
+  ip access-group PAGEGW-IN in
+  ipv6 traffic-filter NO-IPV6 in
+end
+show ip access-lists PAGEGW-IN
+! Want: a test page from CallScribe reaches the test pager.  Remote desktop from JUMP1 to PAGEGW opens.
+configure confirm
+
+! ---- Block C   Windows 10 seats, positions 14 to 22 (Exhibit C 4.2) ------------------------------------
+! When a seat gets Windows 11, take it off that port:
+!   no ip access-group W10-SEAT-IN in        and        no ipv6 traffic-filter NO-IPV6 in
+configure terminal revert timer 10
+ interface range GigabitEthernet1/0/14 - 22
+  ip access-group W10-SEAT-IN in
+  ipv6 traffic-filter NO-IPV6 in
+end
+show running-config interface GigabitEthernet1/0/14
+! Want: at position 14, CallScribe opens, screen pop arrives, a label prints, the phone makes a call,
+! and an outside web page does NOT open.
+configure confirm
+
+! ---- Block D   ARP inspection (Exhibit C 5.1).  Only if 3.0 was GO. -----------------------------------
+! The trusted port goes first.  One segment at a time, agents and phones last.  Building and guest are
+! left out: they carry no phones, workstations or servers.
+configure terminal revert timer 10
+ interface GigabitEthernet1/0/48
+  ip arp inspection trust
+ interface range GigabitEthernet1/0/1 - 30, GigabitEthernet1/0/32 - 47
+  ip arp inspection limit rate 100
+ exit
+ errdisable recovery cause arp-inspection
+ errdisable recovery interval 30
+ ip arp inspection filter FIXED-HOSTS vlan 10,20,30,40,99
+ ip arp inspection vlan 99
+ ip arp inspection vlan 40
+ ip arp inspection vlan 30
+ ip arp inspection vlan 20
+ ip arp inspection vlan 10
+end
+show ip arp inspection vlan 10,20,30,40,99
+show ip arp inspection statistics
+show logging | include SW_DAI
+! Want: all five Enabled and Active.  "Dropped" not climbing.  A SW_DAI line naming 0.0.0.0 is only a PC
+! checking its own address and is harmless.  A SW_DAI line with a real address is one of ours: find the
+! jack, replug it.  If more than two devices are stuck, let the timer put the block back.
+configure confirm
+
+! ---- Block E   Management (Exhibit C 3.1, 3.3) --------------------------------------------------------
+! Only if LOG1's 02:15 backup came in by SSH.  Be signed in as zcox, not admin.
+! "no username admin" asks [confirm].  The empty line after it answers Enter.
+configure terminal revert timer 10
+ no snmp-server community lpx-read
+ no snmp-server community lpx-write
+ no ip http server
+ ip http access-class ipv4 JUMP1-ONLY
+ line vty 0 4
+  no password
+ line vty 0 15
+  login local
+  transport input ssh
+  access-class ADMIN-HOSTS in
+ exit
+ no username admin
+
+end
+show running-config | include ^username|^snmp|^ip http|transport input|access-class
+! Want: a NEW window from JUMP1, ssh zcox@10.40.99.2, gets in.  Telnet is refused.  LOG1 still graphs the
+! switch.  Try all three before the next line.
+configure confirm
+
+! ---- Block F   Keep it --------------------------------------------------------------------------------
+write memory
+copy running-config flash:after-sunday.cfg
+show archive config differences flash:before-sunday.cfg flash:after-sunday.cfg

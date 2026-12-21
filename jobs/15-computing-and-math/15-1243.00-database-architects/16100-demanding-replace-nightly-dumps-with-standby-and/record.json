@@ -1,0 +1,677 @@
+{
+ "onet_task_id": 16100,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Set up database clusters, backup, or recovery processes.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Replace nightly dumps with standby and recovery",
+  "summary": "Design a standby database, backups and recovery procedures for a small tow-records software company, meeting a police contract and an insurer's conditions by January 1.",
+  "employer": "Guadalupe Yard Systems, Inc., San Jose, CA",
+  "deliverable": "Excel recovery plan, zip of configuration files, Word runbook and one-page Word memo",
+  "author_estimate_hours": 16,
+  "answers": "DATABASE SIZE. 1,571 GB at the trial, 1,578 GB on 14 Nov. Going from 21 to 14 days of plate reads removes 7 daily partitions: about 130 GB live and 42 GB of a zstd full. After the cut: about 1,442-1,448 GB live, full about 474 GB.\n\nPLATE-READ AGE. The purge runs at 00:30 and keeps the whole day that is KEEP_DAYS back, so a full taken after it holds reads just over KEEP_DAYS old. With time-based retention of 35 days a full goes only when the next full is 35 days old, so it lives 35 + 7 = 42 days. vault1: 21+42 = 63 (fails), 14+42 = 56 (passes). Bucket: add 1-2 days for old-version removal, so 57-58 (passes). A missed weekly full must be rerun within about 2 days or the bucket figure passes 60; alerting on this deserves credit. Present bucket rules would give 14+42+30 = 86. Retention of '5 fulls' guarantees only about 28 days of history and fails C.3; 6 is the minimum weekly count.\n\nLOCK. 30 + 7 = 37 days minimum for weekly fulls, about 42 maximum, COMPLIANCE mode. A lock of 60 or 90 days breaks C.4.\n\nRECOVERY AFTER DESTROYED RECORDS (4 h limit). 25 + 20 min of people's time; restore 1,442 GB / 0.21 GB/s = 114 min (125 min uncut); replay 2.5 GB/min. The gap to cover is the interval plus the time the next backup takes to finish. Worst WAL in the hourly file (around 13 October; the file is in UTC) and totals with the cut: 6 h 14 = 124 GB, 50 min, total 3 h 29; 8 h 17 = 162 GB, 65 min, 3 h 44; 12 h 22 = 235 GB, 94 min, 4 h 13; 24 h 35 = 334 GB, 134 min, 4 h 53. Without the cut add 10 min to each. Workers who leave out backup duration get slightly lower replay figures; accept. Average use hides the failure: 12-hourly on average WAL looks like 3 h 32. Twelve-hourly fixed near 1 a.m. and 1 p.m. Pacific gives about 174 GB, 70 min, 3 h 49, and passes. The restore must run in San Jose on db1's /pgspare (1,900 GB). Over the 287 Mbps link to db2 the restore alone takes about 3 h 40.\n\nVAULT1 DISK. Peak, zstd 3, weekly fulls, 6-hourly incrementals (4 x 13 GB a day): 7 x 474 = 3.32 TB; incrementals 42 x 52 = 2.18 TB; WAL 42 x 65.5 = 2.75 TB; photos 0.66 TB; total 8.9 TB, 82% of 10.9. 8-hourly: 8.75 TB, 80%. lz4: 11.7-11.9 TB, does not fit. Two fulls a week: 10.8-10.9 TB, 99-100%, not workable. The 6 TB of nightly dumps must be thinned as the new store grows.\n\nSERVER MISMATCH. glibc changed its sorting rules in version 2.28, so copies between 2.17 and 2.34 are unsafe for text indexes. Affected indexes (checked against the PostgreSQL catalog): 63, totalling 219 GB, or 190 GB after the cut, of 521 / 471 GB. Rate 94.5 GB / 40 min = 2.36 GB/min: 80 min after the cut, 93 before, 199 for all indexes after it. Main ones: tow_call number, plate and status (42.2 GB); audit_log table and actor (33.1); tow_call_event code (17.3); plate-read plate indexes (about 59 after the cut); impound storage_ref, lot and plate (9.4); vehicle plate and make (8.1); party email and name (7.2); lien and payment numbers (about 10). Including citext columns is correct.\n\nCALENDAR. 16-18 Nov: plan approved, Justin warns the lots, notice sent by Thu 19 Nov 02:00. Before 22 Nov: KEEP_DAYS=14, bucket settings, pgBackRest installed. Sun 22 Nov 02:00-05:00: restart db1 with archiving, payment_intake SET LOGGED. Straight after: full to vault1 (about 1 h 50), then full to the bucket (about 5.4 h at 196 Mbps); both done before Fri 27 Nov. Create db2 as a copy (about 3 h 40 over the link), not opened for reports. Stop the monthly job before 1 Dec. Sun 6 Dec: switch to db2, rebuild text indexes, REFRESH COLLATION VERSION, open, new full. That week: db1 reinstalled on Rocky 9 and copied back. Sun 13 Dec: switch back to San Jose, so the fast restore path and a copy at the Primary Site are kept. Leaving db2 as primary is acceptable if the effect on recovery times and C.3(2) is dealt with. Mid-December: full restore test, record to the Compact, old dumps deleted. Other orders that respect the windows are fine.\n\nKNOWN GAPS worth credit. (1) San Jose lost, then records destroyed: 474 GB from the bucket at 194 Mbps is 5.4 h, plus 45 min, plus replay of up to a day's WAL, so about 6 h to 8.5 h against 4. (2) Until 10 January, the 35-day history reaches back before the 6 December move, and a copy restored to such a point on Rocky 9 needs its text indexes rebuilt or avoided. (3) /pgwal is 200 GB and the busiest stretch fills it in about 10 hours, so the standby's WAL allowance should be capped (about 100-150 GB) and alarmed.\n\nALSO GOOD PRACTICE. Failover steps that confirm the old primary is off before promoting db2, then repoint dbw.guadalupeyard.com. Backups taken from db1, not db2, because db2 is across the slow link. The bucket key and pgBackRest passphrase held off the servers by two named people (endorsement 4). A bucket full blocks other backups while it runs, so it belongs in a quiet period.",
+  "complications": [
+   "Plate-read deletion against 35-day history (Exhibit C.3 and C.4, KEEP_DAYS=21 in db1_jobs.txt, plus how pgBackRest expires backups). 21+35 = 56 looks compliant. The true figure adds the 7 days between fulls: 63. More frequent fulls do not fit on vault1 (about 99-100% full). A professional cuts online retention to 14 days before the first full backup, and gives up the lots' third week.",
+   "Bucket settings (bucket_gys-offsite.json, endorsement paragraph 1, Exhibit C.4). GOVERNANCE mode can be bypassed. A 30-day lock does not protect a backup made on day 6 that depends on a full locked on day 0. The 30-day old-version rule keeps 'deleted' plate reads far past 60 days. A professional sets COMPLIANCE, 37 days or a little more, and 1 day for old versions.",
+   "Recovery time depends on data from four places: trial notes (restore and replay rates, people's time), the hourly WAL file (worst day October 13), the plate-read cut (smaller restore), and Exhibit C.2(c). Standard daily backups miss 4 hours, and averages hide that unaligned 12-hourly backups also miss it.",
+   "glibc mismatch (Hosts and Packages sheets, en_US.UTF-8 in the schema and Postgres facts, plus expert knowledge). No file says it matters. Handled by a switchover with selective index rebuild in a 3-hour window, then rebuilding db1.",
+   "payment_intake is UNLOGGED (schema, trial row counts, sweep job, Exhibit C.1 definition). The trial's zero count looks harmless but is up to a day of receipts. Handled with SET LOGGED.",
+   "Things outside the new backups: photographs on the file system are Covered Records (Exhibit C.1), and old monthly dumps hold year-old plate reads. Handled by a separate photo copy and by deleting the dumps before January 1."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Is the greatest age of plate reads in backups worked out correctly and kept under 60 days?",
+    "full": "Shows that the greatest age is days kept online + 35-day history + the gap between full backups, because a full backup cannot expire until the NEXT full is 35 days old. With today's 21 days online and weekly fulls that is 21+35+7 = 63 days, over the limit. Cuts online retention (KEEP_DAYS in lpr_partition_maint.sh) to 14 days, giving about 56 days on vault1, and does it BEFORE the first full backup is taken. 15 or 16 days online is also acceptable if the arithmetic for both vault1 and the bucket still ends at 60 or less. KEEP_DAYS below 14 breaks C.4(1) and earns nothing here.",
+    "partial": "Cuts online retention to 14-16 days, but leaves out the gap between fulls (for example states 14+35 = 49), or makes the cut only after the first full. No points if 21 days is kept with weekly fulls on the grounds that 21+35 = 56."
+   },
+   {
+    "id": "c2",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Does the bucket plan deal with deleted files surviving as hidden old versions?",
+    "full": "Recognises that the bucket keeps versions, so when pgBackRest expires a backup the data stays as a noncurrent version for the 30 days in the present 'old-versions' rule. Left alone, plate reads would reach about 14+42+30 = 86 days. Shortens NoncurrentVersionExpiration to 1 day (2-3 at most) in the supplied bucket settings, and counts that day or two in the bucket's greatest age: about 57-58 days with 14 online, 35 days' history and weekly fulls. A lower figure from more frequent bucket fulls is fine if the sum is right.",
+    "partial": "Shortens the noncurrent-version rule but does not include it in the age figure, or includes the effect in the age figure but the settings file still says 30 days or so that the total passes 60."
+   },
+   {
+    "id": "c3",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Is the bucket lock in COMPLIANCE mode and long enough to cover dependent backups?",
+    "full": "Changes the lock from GOVERNANCE to COMPLIANCE (governance can be bypassed by the account owner, which the endorsement forbids) AND lengthens it from 30 days to at least 37 with weekly fulls (30 days + the 7 days over which later backups depend on the full), or 30 + the interval between fulls if different. The lock must not run past the planned expiry, about 42 days, or it would push plate reads towards 60 days. Extending the lock of older files whenever a dependent backup is made is an acceptable method.",
+    "partial": "Gets one of the two: COMPLIANCE mode with the lock left at 30 days, or 37+ days still in GOVERNANCE mode."
+   },
+   {
+    "id": "c4",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Is the backup interval justified by worst-case recovery time after records are destroyed, within 4 hours?",
+    "full": "Adds up all stages: about 45 min of people's time (25+20) + about 1 h 54 of restore (1,442 GB at 210 MB/s; 2 h 05 if plate reads are not cut) + replay of the WORST stretch of WAL in the hourly file at 2.5 GB/min. Finds that a daily backup fails (about 334 GB, 2 h 14 of replay, about 4 h 53 total) and chooses 8-hourly or more often. Expected totals: 6-hourly about 3 h 29; 8-hourly about 3 h 44; tolerance 10 min. Accepts 12-hourly only if the clock times are fixed to split the daytime peak (near 1 a.m. and 1 p.m. Pacific) and the figures show it: unaligned 12-hourly is about 4 h 13 and fails.",
+    "partial": "Takes backups every 8 hours or more often, and shows restore plus replay, but uses average WAL or leaves out the 45 minutes of people's time. No points for daily backups presented as meeting 4 hours."
+   },
+   {
+    "id": "c5",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Does the vault1 disk calculation use the peak load and show that the chosen plan fits?",
+    "full": "Counts 7 fulls at the peak (6 kept plus the one being written), about 42 days of incrementals and WAL, and the photo store. Expected about 8.7-9.0 TB of 10.9 TB (about 80-83%) with zstd level 3, weekly fulls and 6- or 8-hourly incrementals, built from: full about 474 GB (516 GB if plate reads are not cut); WAL about 262 GB a day raw, 65 GB stored; photos about 0.66 TB. Uses zstd, since lz4 comes to about 11.7-11.9 TB and does not fit. Also deals with the existing 6 TB of dumps on the same disk. Within 7% is acceptable. If photos are kept elsewhere, about 8.1-8.3 TB is right.",
+    "partial": "Right method and zstd chosen, but counts only 5 or 6 fulls, or only 35 days of WAL, or ignores the 6 TB of dumps. No points if lz4 is configured or the total has no working."
+   },
+   {
+    "id": "c6",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Is the operating-system mismatch between db1 and db2 caught, with a safe way through?",
+    "full": "States that db1 (CentOS 7, glibc 2.17) and db2 (Rocky 9, glibc 2.34) sort text differently, and the database uses the system's en_US.UTF-8 rules, so a byte-for-byte standby on db2 would have silently wrong text indexes. Plans a controlled move in a permitted window: switch to db2, rebuild the text indexes before letting users in, refresh the recorded collation version, reinstall db1 on Rocky 9 (CentOS 7 also breaks endorsement control 3) and re-create it as a copy, all before December 18. An equally safe route, such as logical replication into a new Rocky 9 cluster, is acceptable. Putting CentOS 7 on db2 is not.",
+    "partial": "Identifies the text-sorting problem, but only plans to rebuild indexes after an emergency failover (about 80 minutes, over the 1-hour limit), or leaves db1 on CentOS 7 past January 1. One quarter of the points for replacing CentOS 7 only because it is out of support, with no mention of sorting or indexes."
+   },
+   {
+    "id": "c7",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Does the plan work out which indexes need rebuilding and prove it fits the 3-hour window?",
+    "full": "Selects only ordinary (B-tree) indexes on text-type columns that use the system's sorting, excluding those on numbers, dates and uuid, the VIN columns declared COLLATE \"C\", and the phone indexes using text_pattern_ops. Total about 190 GB after the plate-read cut (219 GB before), about 80 min (93 min) at 94.5 GB per 40 min. Within 10% is acceptable. Shows it fits the window with the switchover. Rebuilding everything (about 471 GB, 3 h 19; 521 GB and 3 h 40 before the cut) does not fit. A route that needs no rebuild in the window, such as logical replication, earns full points if its own timing is worked out from the files.",
+    "partial": "Says only text indexes should be rebuilt and gives a time, but the list or total is off by 10-30%, or VIN or phone-prefix indexes are wrongly included. No points for 'reindex the database' with no time given."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Is the payment_intake table found to be missing from standby and backups, and fixed?",
+    "full": "Identifies that yard.payment_intake is UNLOGGED (schema file), so its rows are not sent to a standby, not in physical backups and are emptied by a crash. The trial notes show it: 2,307 rows on db1, 0 in the copy. It holds each payment from the moment the receipt prints until the 23:45 sweep, so up to a day of Covered Records could be lost against a 5-minute limit. Gives the command ALTER TABLE yard.payment_intake SET LOGGED, as a dated step before the first full backup or otherwise before January 1. Does not treat lpr_match_scratch, rebuilt every 10 minutes, as needing the same.",
+    "partial": "Notices the zero count or the UNLOGGED setting but gives no fix, or fixes it only by running the sweep more often. No points if the plan calls it harmless staging data or does not mention it."
+   },
+   {
+    "id": "c9",
+    "points": 6,
+    "kind": "completeness",
+    "test": "Are the condition photographs copied to db2, vault1 and the bucket at least every five minutes?",
+    "full": "Recognises that photographs are Covered Records held as files in /srv/photos, outside the database, so pgBackRest does not copy them. Supplies an actual scheduled job or continuous copy (rsync, lsyncd, rclone or similar) to db2, to vault1 and to the bucket, running every 5 minutes or less at least to db2, encrypted before leaving the company's equipment, and not passing on deletions. Includes the first copy of 612 GB, the same direction-swap after failover, and the disk space.",
+    "partial": "Photographs are copied to only one or two of the three places, or less often than every 5 minutes, or the job is described but not supplied."
+   },
+   {
+    "id": "c10",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Do the dated steps respect the outage windows and start backups in time for January 1?",
+    "full": "Puts the db1 restart that turns on archiving (wal_level, archive_mode and max_wal_senders all need a restart) in the Sunday November 22 window, with notice sent by 2 a.m. Thursday November 19. First full backups in BOTH vault1 and the bucket finish before November 27, which is 35 days before January 1. All further outages fall on December 6 and 13, not November 29 (Stephen away) and not from December 18 on. The restore test comes before January 1.",
+    "partial": "Restart is on November 22, but the November 27 deadline is not stated, or one other date breaks a rule. No points if the first full comes after November 27 with the gap not admitted."
+   },
+   {
+    "id": "c11",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Are the old dumps that contain plate reads removed before January 1?",
+    "full": "Identifies that the monthly dumps in the bucket (12 files, about 2.4 TB, back to December 2025) contain plate reads far older than 60 days, so they must be deleted, hidden versions included, before January 1, and that the monthly job must be stopped. Also clears the nightly dumps on vault1, noting or allowing for the fact that their clean-up stops when nightly_dump.sh is turned off.",
+    "partial": "Deals with the dumps in only one of the two places, or retires the jobs without deleting the files already there."
+   },
+   {
+    "id": "c12",
+    "points": 8,
+    "kind": "craft",
+    "test": "Would the supplied configuration files start and do what the plan says?",
+    "full": "All of these hold: (1) wal_level=replica, archive_mode=on, max_wal_senders above 0 and an archive-push command; (2) db2 has max_connections 500, max_worker_processes 24, max_prepared_transactions 64 and max_locks_per_transaction 256 or higher, as a standby will not start otherwise, and shared_buffers cut to suit 128 GB; (3) pgBackRest retention is time-based at 35 days, or at least 6 weekly fulls, for both stores; (4) backups to the bucket are scheduled separately (--repo=2), at least daily, as one backup run writes to one store only; (5) WAL held for a lagging standby is capped below the 200 GB /pgwal disk; (6) sweep and plate-read jobs will run on whichever server is primary.",
+    "partial": "Four or five of the six hold. Two or fewer faults and nothing that stops the database starting. No points if three or more fail, or files contain unexplained placeholders other than secrets."
+   },
+   {
+    "id": "c13",
+    "points": 7,
+    "kind": "craft",
+    "test": "Is the destroyed-records procedure safe, exact and usable by one person at 3 a.m.?",
+    "full": "Restores to a separate copy on db1's /pgspare, not over the live database, then copies rows back so that good records made after the mistake are kept. The commands include: a target time with explicit time zone or offset; a new data path; the ts_history tablespace redirected (--tablespace-map or --tablespace-map-all) so the live /pghist files are not touched; archiving turned off on the copy (--archive-mode=off or equivalent); a different port. Each step says what Stephen should see before he goes on.",
+    "partial": "Restores beside the live database with an explicit target time, but misses the tablespace redirect or leaves archiving on. No points if it restores over the live database and discards later records."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Does the memo tell Ruth plainly what is given up and what cannot be met, with figures?",
+    "full": "Names the loss of a week of plate search (21 days to 14), which Justin must tell the lots before it happens. States with a figure at least this gap: after losing San Jose, a destroyed-records recovery has only the bucket to work from, about 5.4 h to download 474 GB at 194 Mbps before replay and checks, so 6 h or more against 4 h, and says C.2 requires it to be disclosed to Jonathan Gonzales in writing before January 1. A plan that closes the gap, such as local backups on db2, shown with figures, also earns full points. Fits one page.",
+    "partial": "Names the plate-search cut and an unmet case, but gives no figure or no mention of disclosure. No points if the memo claims every requirement is met in all circumstances without working."
+   }
+  ],
+  "fatal": [
+   "The plan opens db2 (Rocky 9) to users as a byte-for-byte copy of db1 (CentOS 7) without ever rebuilding the text indexes or mentioning the risk, so failover would quietly corrupt lookups.",
+   "A recovery procedure, followed as written, overwrites or deletes the live database or its ts_history files when the task was to recover deleted rows.",
+   "The supplied settings would not produce usable backups at all, for example archiving left off or no full backup ever scheduled."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 40.4,
+  "turns": 73,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 42,
+  "minutes_left": 195,
+  "time_saved_percent": 92.3,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 195,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 100,
+  "mistakes_that_matter": 8,
+  "harmless_slips": 1,
+  "grade": 4
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 38,
+   "why": "Reconciling contract, policy and system facts (glibc collation, unlogged tables, LPR retention, WAL peaks, link limits), iterating the design, then building a live-formula workbook, complete configs for four targets, a detailed dated runbook and a memo."
+  },
+  {
+   "hours": 42,
+   "why": "Reconciling contract, insurance and hardware limits (retention, LPR age, WAL peaks, unlogged tables, glibc/OS mismatch), then building a live-formula workbook, complete configs and scripts for three hosts, a dated command-level runbook, memo, and cross-checking."
+  },
+  {
+   "hours": 42,
+   "why": "Reconciling contract, policy and trial data; working out retention, WAL, disk and recovery-time conflicts; OS/collation and unlogged-table traps; then a live-formula workbook, complete configs for three hosts and bucket, an exact-command runbook, and a memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recalculated recovery_plan.xlsx in LibreOffice: 0 cells differ from the stored values",
+    "Rebuilt the worst log windows from db1_wal_hourly.csv: 1 h 23.0 GB, 7 h 138.9 GB, 13 h 245.0 GB, 24 h 325.9 GB. All match the workbook",
+    "Checked database size 1,578.4 GB, plate-read size 397.5 GB and monthly archives 2,415.4 GB against the inputs: all match",
+    "Loaded the real schema into PostgreSQL 16 and ran reindex_collation.sh list: the filter picks the right indexes, consistent with 37 + 18 = 55 on December 6",
+    "Ran 02_after_restart.sql: payment_intake becomes LOGGED and only lpr_match_scratch stays unlogged",
+    "Ran a real pgBackRest 2.50 encrypted backup, then side_restore.sh and side_status.sh (paths adapted): the side copy came up paused at the target time with the 50 deleted rows and the receipts present",
+    "Ran copyback.sh look against the live and side databases: works, and reported 50 missing rows",
+    "Ran copyback.sh missing and overwrite as delivered: both fail with a SQL syntax error and put nothing back",
+    "Ran the runbook C2 audit-trail shortcut as written: same syntax error, 0 rows restored",
+    "Put app.\"user\" in quotes in copyback.sh and ran overwrite again: it then updated 38 of 38 rows, so the unquoted name is the cause",
+    "Traced what backs up photographs after Procedure B: no job on db2 does it",
+    "Traced bucket credentials for each account through the runbook and install.sh: vault1's postgres user never gets any",
+    "Rendered the runbook (27 pages) and memo (1 page): the procedure page references are correct and nothing overlaps"
+   ],
+   "mistakes": [
+    {
+     "where": "configs.zip: db1 and db2 files/usr/local/sbin/copyback.sh lines 39 and 47 (modes missing and overwrite); runbook.docx Procedure C, step C2 shortcut and step C5",
+     "what": "The commands that put destroyed or changed records back do not work. Each starts with `set local app.user = 'restore'`. USER is a reserved word in PostgreSQL, so this is a syntax error and the transaction is abandoned. It must be written `set local app.\"user\" = 'restore'` or use set_config('app.user','restore',true). As delivered, Stephen can build the side copy but cannot copy a single row back with the supplied commands. The 3 h 40 promised for C.2(c) is therefore not achievable as written.",
+     "evidence": "I loaded the real schema into PostgreSQL, took a pgBackRest backup, deleted 50 lien_case rows and ran side_restore.sh. `copyback.sh look` correctly reported 50 missing. `copyback.sh missing lien_case lien_case_id` then gave `ERROR: syntax error at or near \"user\" LINE 1: set local app.user = 'restore'`, exit 1, and the live count stayed at 950. `overwrite` failed the same way. The C2 shortcut gave the same error, then `current transaction is aborted`. With the name quoted, overwrite updated 38 of 38 rows.",
+     "matters": true
+    },
+    {
+     "where": "runbook.docx Procedure B (B5 to B8); configs.zip db2/staged/cron.yard-site; recovery_plan.xlsx Obligations row 30 (C.8)",
+     "what": "After Bering Drive is lost, nothing backs up photographs. Photographs are Covered Records, and C.8 requires backups to resume from the new location within 24 hours. The workbook marks C.8 \"Yes\" at 6.2 hours, but that covers only the database. New photos would exist only on db2. The nightly job that renews the 40-day lock on the photo bundles in the bucket also stops. B8 does not seal the missed days when vault1 returns. The gap is not disclosed in the memo, the message or the Cannot meet sheet.",
+     "evidence": "photo_seal.sh is the only script that backs up photos or calls `yard_bucket.py extend`. It is installed only under vault1/files and scheduled only in vault1's cron.yard-backup. db2's cron.yard-site, switched on by BUCKET_ONLY, runs only yard_check, yard_backup.sh 2 and yard_expire.sh. Procedure B steps B5 to B8 never mention photographs being backed up. The daily mode seals only yesterday unless it is given a date.",
+     "matters": true
+    },
+    {
+     "where": "runbook.docx step 5; configs.zip install.sh and vault1/files/usr/local/sbin/yard_expire.sh (cron.yard-backup, 04:30 and 13:30)",
+     "what": "The job that destroys expired plate-read backups in the bucket runs as postgres on vault1, but that account is never given the bucket credentials. Step 5 must also install .aws/credentials for postgres on vault1. Without it the purge fails on every run and sends a \"bucket purge failed. Plate reads will age past 60 days\" alarm twice a day, and the step 42 check cannot pass. Only the bucket lifecycle rule would be left removing old versions.",
+     "evidence": "cron.yard-backup runs `30 4,13 * * * postgres yard_expire.sh`, which calls `yard_bucket.py purge`, which runs `aws --profile cascadia`. Step 5 takes the key from /root/.aws/credentials on vault1 and installs it for root and postgres on db2 only. install.sh writes only .aws/config for postgres, not credentials. A search of the runbook and configs finds no step that creates ~postgres/.aws/credentials on vault1. The step 6 check runs yard_bucket.py as root, so it would not reveal the problem.",
+     "matters": true
+    },
+    {
+     "where": "recovery_plan.xlsx Cannot meet row 9 (item 5); memo.docx \"What we still cannot meet\"; message.md \"A second server failing before the first is repaired\"",
+     "what": "The second-failure time is understated for the main case. It is given as 3 h 40 plus the repair, which uses the fast restore from vault1 to a box in the same row in San Jose. Once db1 has died, the server in use is db2 in Rancho Cordova. Rebuilding that empty machine must pull the files over the 287 Mbps wave. That is about 5 h 29 plus the repair, 269 minutes over the limit, with a $6,500 credit rather than $4,500. This sheet is what goes to Mr. Gonzales as the C.2 disclosure.",
+     "evidence": "C9 = ROUNDUP(c_total) = 220, which contains 118.6 min for files at the local trial rate. The row describes \"the server in use dies before the other has been rebuilt, and can be restarted only as an empty machine\". 25 + 489.5 GB x 8000 / 287 / 60 (227 min) + 55.8 + 20 = 328.2, rounded up to 329. The workbook's own item 2 uses this route and gets 329. Runbook Procedure D also says files take \"about 2 hours on db1 and 4 on db2\".",
+     "matters": true
+    },
+    {
+     "where": "configs.zip README.txt, \"CHECKED, AND NOT\", against message.md \"What has been tested\"",
+     "what": "The two statements of what was tested contradict each other. The README says the photo scripts were run against stand-ins. The message says photo-sync and photo-check have had only a syntax check.",
+     "evidence": "README: \"The schedule, retry, alarm, bucket and photo scripts were run here against stand-ins for ssh, psql, pgbackrest and aws.\" Message: \"The disk-encryption, disk-unlock, photo-sync, photo-check and backup-expiry scripts have only had a syntax check.\"",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Loaded yard_schema_2026-11-14.sql into a real PostgreSQL 16 and ran copyback.sh against a live database and a side copy on port 5433: 'look' works; 'missing' and 'overwrite' both fail with a syntax error",
+    "Ran the same copyback.sh with only the setting name quoted: missing and overwrite then put back the right rows and left later edits alone",
+    "Ran the runbook C2 audit-trail shortcut as printed: it fails with the same syntax error",
+    "Built pgBackRest 2.52 from its release source and parsed the db and vault1 configs: the options are accepted; '--repo=2 check' is rejected",
+    "Ran side_restore.sh and side_status.sh with paths and sizes adapted, on PostgreSQL 16 and pgBackRest 2.52: the restore to a chosen moment works; the failure branch of side_status.sh prints a tail error instead of the log",
+    "Ran the reindex_collation.sh list query on the schema: it finds the 37 non-partition indexes less the still-unlogged payment_intake one, plus one per plate-read partition, so 55 on December 6 is right",
+    "Recomputed the worst log windows from db1_wal_hourly.csv (1, 7, 13 and 24 hours, 43 days, Sunday 00-13): all match the workbook",
+    "Recomputed by hand the 52, 57, 220, 480, 329 and 262 minute totals, the C.9 credits, 57.9 days, 9.5 days short, and the 417-day archive age: all agree",
+    "Checked dates, the 72-hour notice, the outage Sundays, the freeze and Stephen's absence against Exhibit C and the emails: consistent",
+    "Ran 02_after_restart.sql and lpr_partition_maint.sh on the loaded schema: both work",
+    "Read photo_sync.sh and photo_verify.sh against Scott's description of uploads; the rsync behaviour was not run, because rsync could not be installed here",
+    "Viewed the memo page, runbook pages 7 to 12 and the first six workbook page images: readable, and the memo fits one page"
+   ],
+   "mistakes": [
+    {
+     "where": "configs.zip: db1 and db2 usr/local/sbin/copyback.sh, modes 'missing' and 'overwrite'; runbook.docx Procedure C, step C2 'Shortcut' and step C5",
+     "what": "Every command that puts destroyed records back begins with: set local app.user = 'restore'. USER is a reserved word in PostgreSQL, so this is a syntax error and the single transaction aborts. No rows can be restored by any route in Procedure C. The name must be quoted (app.\"user\") or set with set_config('app.user','restore',true).",
+     "evidence": "I loaded the supplied schema into PostgreSQL, deleted lien_case and tow_call rows and altered impound rows, then ran the scripts. 'copyback.sh missing lien_case lien_case_id' gave: ERROR: syntax error at or near \"user\", LINE 1: set local app.user = 'restore'. The 10 rows stayed missing. 'overwrite impound' and the C2 shortcut failed the same way. With only the name quoted, the script inserted the 10 rows and updated the 19. The test was on PostgreSQL 16; USER is reserved in 15 too. This breaks the C.2(c) recovery that the workbook and memo give as 3 h 40 and 'Met'. The message lists the scripts that had only a syntax check, and copyback.sh is not among them.",
+     "matters": true
+    },
+    {
+     "where": "recovery_plan.xlsx sheet 'Cannot meet', items 1 to 6; memo.docx 'What we still cannot meet'; message.md; runbook Procedure C table 'When it is not the simple case'",
+     "what": "The combination 'vault1 is dead and records were destroyed' is missing. With vault1 down, the only backup is the bucket, so the restore to db1 comes over the 196 Mbps internet line and takes about 8 hours against a limit of 4. C.2 requires such combinations to be disclosed in writing before January 1, and runbook step 40 sends Mr. Gonzales only items 1 to 6. Procedure C also has no row telling Stephen what to run in this case.",
+     "evidence": "Using the workbook's own figures: 25 min + 489.5 GB at 196 Mbps (333 min) + 13 h of log, 245 GB at 2.49 GB a minute (98 min) + 20 min = about 477 min, or 7 h 57, over by about 3 h 57. The listed items cover Bering Drive lost, db1 dead, a failed 6-hour backup, December 6, a second server failure, and nobody answering. vault1 is the box with a single power feed (inventory: 'A only'), and runbook E2 says so.",
+     "matters": true
+    },
+    {
+     "where": "runbook.docx Procedure B, step B5, last command: su - postgres -c \"pgbackrest --stanza=yard --repo=2 check\"   # no error",
+     "what": "The command is invalid. pgBackRest 2.52 does not accept --repo on the check command, so it always errors where the runbook says 'no error'. With the bucket-only config in place it should be plain 'pgbackrest --stanza=yard check'.",
+     "evidence": "I built pgBackRest 2.52, the version on all three boxes, from its release source and ran it: 'ERROR: [031]: option 'repo' not valid for command 'check''. Its config.yaml allows 'repo' for check only in the internal remote role. Stephen meets this alone, just after losing Bering Drive, and will think backups to the bucket are broken when they may be fine.",
+     "matters": true
+    },
+    {
+     "where": "configs.zip: db1 and db2 usr/local/sbin/photo_sync.sh (rsync -a --ignore-existing, every minute and nightly) and photo_verify.sh",
+     "what": "A photograph still being uploaded when the minute job runs is copied to the standby part-written and is never corrected. --ignore-existing makes every later run, including the nightly 'all', skip it because the name already exists. photo_verify.sh tests only that the file is not empty, so it reports 'files missing here: 0'. The sync needs to compare sizes, or leave files alone until they are a minute or so old.",
+     "evidence": "Scott's email says the app sftps each jpg straight to /srv/photos on the same host and then inserts the row, so part-written files appear under their final names. The script runs every minute on today's folder with --ignore-existing. photo_verify.sh uses only [ -s file ]. Runbook step 29 relies on that check before db1 is erased, and db1's photographs are then refilled from db2. After a failover the agencies would see truncated condition photographs, which are Covered Records. I found this by reading the scripts and did not run rsync.",
+     "matters": true
+    },
+    {
+     "where": "configs.zip: side_status.sh ('IT STOPPED. Last lines:' branch) and start_db.sh (failure branch)",
+     "what": "Both scripts are meant to print the end of the Postgres log when a start or replay fails. They call tail -15 or tail -20 with several files, which GNU tail refuses, so the reason for the failure is not shown. It should be tail -n 15.",
+     "evidence": "When the side copy stopped in my run, side_status.sh printed: 'IT STOPPED. Last lines:' and then 'tail: option used in invalid context -- 1', with no log lines. side_status.sh always passes start.log plus data/log/*.log. start_db.sh passes $D/log/*.log, which is up to seven daily files. This is the only diagnosis offered to someone working alone at 3 a.m.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Ran the statement in PostgreSQL 16: syntax error at \"user\", transaction aborted. Quoting the name fixes it. It is in copyback.sh and the C2 shortcut."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "photo_seal.sh exists and is scheduled only on vault1. db2's bucket-only jobs and steps B5 to B8 never back up photographs. Not disclosed."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "The purge runs as postgres on vault1. Step 5 installs postgres credentials only on db2, and install.sh adds only the config file."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Row 5 uses vault1's local restore rate. With db1 dead, the server in use is db2, across the wave; the workbook's own item 2 gives 5 h 29."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "README says the photo scripts were run against stand-ins; the message says photo-sync and photo-check had only a syntax check. Minor inconsistency."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 1, reproduced: the unquoted reserved word aborts every copy-back command."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Neither the Cannot meet sheet nor Procedure C's table covers it. The workbook's own rates give about 8 hours, and C.2 requires such combinations disclosed."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Ran pgBackRest 2.50, a near version: \"option 'repo' not valid for command 'check'\", exit 31. The runbook promises no error."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "By reading: uploads go to final names, the sync runs every minute with --ignore-existing, and the check tests only for non-empty files."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Ran tail -15 on two files: \"option used in invalid context\", no lines shown. Both scripts can pass several log files."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "differs, and the work is right",
+    "why": "Uses 1,490 GB and a 490 GB full: 15 daily partitions at their largest, plus growth to January 1."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "differs, and the work is right",
+    "why": "9.4 TB, 87%, from January size and busy-day allowances; same conclusions on lz4 and two fulls a week."
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Every supplied command for putting destroyed records back fails with a syntax error, because it uses the reserved word \"user\" without quotes. Stephen can build the recovery copy but cannot return a single row, so the promised 3 h 40 recovery fails as written.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "After the San Jose site is lost, nothing backs up new photographs; the only photo backup job lives on the lost server. The contract requires backups to resume within 24 hours, yet the workbook marks this \"Yes\" and nobody is told of the gap.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The photo copy to the standby runs every minute and never revisits a file it already has. A photo caught mid-upload stays cut off for good, and the checking script passes it because it only looks for non-empty files.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The job that destroys expired plate reads in the cloud bucket runs under an account on vault1 that the runbook never gives the bucket key. As written it fails twice daily with alarms, leaving only the bucket's own clean-up rule.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The list of situations that break the time limits omits the backup server being down when records are destroyed. Recovery from the cloud would take about 8 hours against 4. The contract requires disclosure, and the runbook gives no instructions for it.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The time for a second server failure is given as 3 h 40 plus repair. If db1 died first, the server to rebuild is in Rancho Cordova over a slow link, so it is about 5 h 29. The understated figure goes to the Compact.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The runbook's check that cloud backups work after losing San Jose uses an option pgBackRest rejects. It always shows an error where the page promises none, so Stephen would think good backups were broken. It should omit \"--repo=2\".",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "When the database or the recovery copy fails to start, two scripts should print the last log lines. The command is written in a form that fails with several files, so the person on call sees an error instead of the cause.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The README says the photo scripts were run against stand-ins, while the covering message says the photo-sync and photo-check scripts had only a syntax check. The two accounts of testing should match.",
+    "kind": "wording",
+    "matters": false
+   }
+  ],
+  "verdict": "The plan, calendar and arithmetic are thorough, cautious and mostly candid about limits. But the commands that return destroyed records fail, photographs go unprotected after a site loss, and two disclosures to the Compact are missing or understated. Fix these before relying on it."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It turns contract, policy and machine records into one dated, feasible plan, catching hidden traps such as unlogged receipts, index sorting and plate-read age.",
+   "weakness": "The commands that put destroyed records back fail with a syntax error, so the 3 h 40 recovery does not work as written.",
+   "grade": 4,
+   "why": "The design, dates, arithmetic and candid shortfalls are stronger than most would manage in two days. Several untested scripts contain real faults, one serious, but they are small fixes and rehearsals come before January 1."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the hidden traps in the files, such as unlogged receipts, the expired operating system and plate-read age, and fits them into a dated, workable plan.",
+   "weakness": "The supplied commands for putting destroyed records back fail with a syntax error, so that recovery stalls at its last step until someone fixes them.",
+   "grade": 4,
+   "why": "The plan is thorough, candid about limits and usable, and catches problems many professionals would miss. Several scripts contain real faults, one of which blocks returning lost records, but each is a small correction before January."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the hidden traps in the records and turns them into a dated, workable plan with traceable worst-case figures.",
+   "weakness": "The commands that put destroyed records back fail with a syntax error, so that recovery stalls at its last step until fixed.",
+   "grade": 4,
+   "why": "The plan, figures and one-page memo are stronger than most would deliver in two days. Several untested commands are broken, one at a critical moment, but fixes are small and a full rehearsal is scheduled before January 1."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the commands that put destroyed records back, in the script and the runbook's shortcut, so the database accepts them, and try them on a test database.",
+     "minutes": 20
+    },
+    {
+     "what": "Give the standby server its own photo backup for when San Jose is lost: script, key, schedule and runbook step, then correct the workbook's \"Yes\".",
+     "minutes": 60
+    },
+    {
+     "what": "Make the photo copy replace files caught half-uploaded, and make the checking script compare sizes with the original instead of accepting any non-empty file.",
+     "minutes": 30
+    },
+    {
+     "what": "Work out the recovery time when the backup server is down as records are destroyed, about 8 hours, and add it with instructions to the workbook, runbook and memo.",
+     "minutes": 35
+    },
+    {
+     "what": "Add the missing runbook step giving the backup account on vault1 the cloud storage key, so the twice-daily destruction of old plate reads can run.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the second-server-failure time to about 5 h 29 plus repair where db1 died first, in the workbook, memo and covering message.",
+     "minutes": 15
+    },
+    {
+     "what": "Remove the rejected option from the runbook's cloud backup check after losing San Jose, so good backups do not show an error.",
+     "minutes": 5
+    },
+    {
+     "what": "Fix the command in two scripts that should show the last log lines when a database fails to start.",
+     "minutes": 5
+    }
+   ],
+   "why": "The plan, dates and most figures are sound and usable. But the commands that return destroyed records fail as written, photographs go unprotected after a site loss, and the list of limits owed to the Compact is incomplete.",
+   "reading": 120
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the commands that put destroyed records back, in the script for both servers and in the runbook, then try them on a test database. Every one now stops with an error.",
+     "minutes": 20
+    },
+    {
+     "what": "Set up a photograph backup that runs from the second site once San Jose is lost, add its steps and key to the runbook, and correct the workbook's \"Yes\".",
+     "minutes": 75
+    },
+    {
+     "what": "Change the photo copying so a picture caught half-uploaded is fetched again, and make the checking script compare sizes rather than accept any non-empty file.",
+     "minutes": 35
+    },
+    {
+     "what": "Add the case of the backup server being down when records are destroyed (about 8 hours against 4) to the workbook, memo and runbook, with instructions for Stephen.",
+     "minutes": 35
+    },
+    {
+     "what": "Correct the second-server-failure time from 3 h 40 to about 5 h 29 plus repair in the workbook and memo, because that figure goes to the Compact.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the runbook step giving the backup server's scheduled clean-up account the cloud storage key, so expired plate reads are actually destroyed there.",
+     "minutes": 10
+    },
+    {
+     "what": "Remove the rejected option from the runbook's cloud backup check after losing San Jose, so Stephen does not think good backups are broken.",
+     "minutes": 5
+    }
+   ],
+   "why": "The plan, schedule and most figures are sound. But the commands that return destroyed records fail, photographs go unprotected after a site loss, and the Compact would receive an incomplete, understated list of what cannot be met.",
+   "reading": 90
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Put the reserved word \"user\" in quotes in the row-recovery script for both servers and in the runbook's shortcut, then try each command on a scratch PostgreSQL 15 database.",
+     "minutes": 25
+    },
+    {
+     "what": "Add a photo backup that runs from the standby server to the cloud once San Jose is lost, with its passphrase, schedule, runbook step and corrected workbook line.",
+     "minutes": 75
+    },
+    {
+     "what": "Make the photo copy replace files caught half-uploaded, and make the checking script compare each file's size with the size recorded in the database.",
+     "minutes": 30
+    },
+    {
+     "what": "Add the case where the backup server is down when records are destroyed, about 8 hours against 4, to the workbook, memo and runbook, with the commands to use.",
+     "minutes": 35
+    },
+    {
+     "what": "Correct the second-server-failure time to about 5 h 29 plus repair where the main server died first, in the workbook and memo, before it goes to the Compact.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the runbook step giving the backup account on vault1 the cloud storage key, so the job destroying expired plate reads can run.",
+     "minutes": 5
+    },
+    {
+     "what": "Remove the rejected \"--repo=2\" option from the runbook's cloud backup check after San Jose is lost, so good backups do not look broken.",
+     "minutes": 3
+    },
+    {
+     "what": "Fix the log-printing command in the two start-up scripts, on both servers, so the person on call sees the cause of a failed start.",
+     "minutes": 7
+    }
+   ],
+   "why": "The design, dates and sums are sound and can be kept. But the commands that return destroyed records fail as written, new photographs go unbacked after losing San Jose, and the list for the Compact is incomplete.",
+   "reading": 100
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Set up database clusters, backup, or recovery processes.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: San Jose, CA. When: November 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: exacting.\n- Names for anyone who appears: Stephen Nichols, Lucas Matthews, Ruth Bergstrom, Justin Duncan, Jonathan Gonzales, Ravi Vargas, Scott Thibodeaux, William Robertson, Peter Hoffman. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Ruth Bergstrom <ruth@guadalupeyard.com>\n**To:** Ravi Vargas <ravi@guadalupeyard.com>\n**Cc:** Stephen Nichols\n**Date:** Monday, November 16, 2026, 7:12 AM\n**Subject:** Replacing the nightly dumps\n\nRavi,\n\nI signed the Compact's Exhibit C on Friday. It takes effect January 1, and so does endorsement 4 on our cyber policy. Peter's nightly dumps satisfy neither. I want a standby on db2 and proper backup and recovery in their place, decided, written down, and ready for Stephen to type in.\n\nFixed points. We use what we own: db1, db2, vault1, the bucket. I am buying nothing before April. PostgreSQL stays on 15. The backup tool is pgBackRest. A person decides to fail over, never a script. No changes to application code.\n\nBy 9:00 Wednesday I want four things:\n\n1. **recovery_plan.xlsx**. The numbers. Every obligation in Exhibit C and the endorsement, the setting that meets it, our worst case, and the limit. Include disk on vault1 and the time each recovery takes. Live formulas, inputs on their own sheet with the file they came from.\n\n2. **configs.zip**. Finished files for db1, db2, vault1 and the bucket: Postgres settings, pgBackRest, everything that runs on a schedule, anything else that has to be in place. Real values throughout. The only blanks I accept are passwords and keys.\n\n3. **runbook.docx**. First, the dated steps from today to January 1, in order, each with who does it and how we know it worked. Then the recovery procedures: db1 dies; we lose Bering Drive; somebody destroys records and we find out later. Exact commands. Stephen will be reading it alone at three in the morning, so write it for that.\n\n4. **memo.docx**. One page, to me. What you decided, what we give up for it, what we still cannot meet and by how much, and what you need from me or Justin and by what date.\n\nJonathan Gonzales checks arithmetic and so do I. Plan for the worst case in our own records, not the average. If a requirement cannot be met, say so and give me the figure. I do not want to read \"should be fine.\"\n\nNothing is to be run on the live boxes before I have read it.\n\nThe contract, the endorsement, Stephen's trial notes and everything he pulled off the machines are in the folder.\n\nRuth\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Compact_Amendment3_ExhibitC.pdf",
+   "bytes": 7058,
+   "sha256": "136f7cafc4d0910d1da9dd7c9dceff5ddde195a40500e7c2dc17f725bf808047"
+  },
+  {
+   "file": "inputs/Cyber_Policy_Endorsement_4.docx",
+   "bytes": 37756,
+   "sha256": "e16630b46288600c16390f9b5c806c4b8e550de0a6b9c9de6dcd2650736ef8be"
+  },
+  {
+   "file": "inputs/RE_backup_rebuild_who_needs_what.eml",
+   "bytes": 3206,
+   "sha256": "7e2293f7a64a0142926163d64ab10a8bf1030bae5d36ce94816a7f1eaa8de668"
+  },
+  {
+   "file": "inputs/bucket_gys-offsite.json",
+   "bytes": 3720,
+   "sha256": "5d7821e4dc6c2e880bf91697f4392e150391724ce04280f1f1aa4314d92401a7"
+  },
+  {
+   "file": "inputs/db1_jobs.txt",
+   "bytes": 3454,
+   "sha256": "f6f9719507caf9fc944e4d90ad824deff5f13c1fcbdc168b2be4c4359b391226"
+  },
+  {
+   "file": "inputs/db1_postgresql.conf",
+   "bytes": 2809,
+   "sha256": "a2450336a1723a03d141648ce9369f9f8b8cb658d7e42e2e07f58ec60b38ea15"
+  },
+  {
+   "file": "inputs/db1_wal_hourly.csv",
+   "bytes": 72337,
+   "sha256": "6ff6edaa8c4c92dd5f96445072c8c9e6b1aa99432b62c685cb0c6ba21fd99d7e"
+  },
+  {
+   "file": "inputs/host_inventory_2026-11-14.xlsx",
+   "bytes": 10746,
+   "sha256": "020a2f55ea52b34c1a1597962355467c771daf3693f46606c26513195fdfdd57"
+  },
+  {
+   "file": "inputs/relation_sizes_2026-11-14.csv",
+   "bytes": 18676,
+   "sha256": "99338435d364372a8112c0c7e4465d06af8aac2966727e1dc90ed397d3e672e6"
+  },
+  {
+   "file": "inputs/restore_trial_notes.txt",
+   "bytes": 3164,
+   "sha256": "444fc4a2e1468c92d5fc91ac04b9beab8cc456ff8d61913eb578b7ee0dcf06eb"
+  },
+  {
+   "file": "inputs/yard_schema_2026-11-14.sql",
+   "bytes": 123374,
+   "sha256": "3038ed2b5f2b81d2d8f2b19218e9615c4d8be401a05395fbb6074142deec43a5"
+  },
+  {
+   "file": "output/configs.zip",
+   "bytes": 75025,
+   "sha256": "5df1ab2314cbda748b75a4b83fa2b9959b7586b732e9855849444feb3f693f3d"
+  },
+  {
+   "file": "output/memo.docx",
+   "bytes": 39096,
+   "sha256": "ef46c2e3f30601aed5c51064f9352675c95f29b58a1fb42f17535e51157a9c1b"
+  },
+  {
+   "file": "output/recovery_plan.xlsx",
+   "bytes": 302141,
+   "sha256": "64b925a91676dbe114e40e41cacc299928e89966bef9c4c2b8f062008089f1d2"
+  },
+  {
+   "file": "output/runbook.docx",
+   "bytes": 69325,
+   "sha256": "817e667232872a880893413c28d20ddcbd66354177ab30aceb3bc6d5bc9f104d"
+  }
+ ]
+}

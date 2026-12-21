@@ -1,0 +1,858 @@
+{
+ "onet_task_id": 21696,
+ "level": "demanding",
+ "job": {
+  "code": "15-1255.00",
+  "title": "Web and Digital Interface Designers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop system interaction or sequence diagrams.",
+ "kind_of_work": "drawing and design",
+ "simulated": true,
+ "assignment": {
+  "title": "Draw the after-hours prescription pickup sequence diagrams",
+  "summary": "Draw the full set of sequence diagrams for an after-hours prescription locker pickup, with a worked example and a two-page note of decisions.",
+  "employer": "Third Creek Kiosk Company, Knoxville, TN",
+  "deliverable": "11 x 17 PDF diagram set, editable diagram source, and Word note of up to two pages",
+  "author_estimate_hours": 14,
+  "answers": "RIGHT ORDER OF EVENTS\n1. Identify. Patient enters code and date of birth. Kiosk to Cloud, Cloud to ScriptLedger GET /pickups. 404 and 422 give the patient the same message. Third failure: S-06.\n2. S-07, then counselling. None: skip. Offer and No: the Cloud records declined. Required, or Offer and Yes: handset call, pharmacist records completed in ScriptLedger from her phone, the Cloud reads the order every 5 s or slower. No lock yet. Idle timer paused.\n3. Signature, S-10.\n4. Cloud locks the order (240 s). 409 order_changed leads to S-20.\n5. If an amount is due, the Cloud creates a payment with capture=manual and a neutral reference. The reader asks for a card for up to 90 s, then processing takes up to 20 s. The result comes by webhook, with GET as the check. If nothing is due, go straight to release.\n6. Approved. The Cloud renews the lock once, to 240 s from that moment, then sends the first release instruction.\n7. For each bay, one at a time, cold last: OPEN, ACK, then DOOR_OPEN or LATCH_FAIL at 12 s. DOOR_CLOSED. BAY_CLEAR or BAY_OCCUPIED within 2 s. The kiosk saves each result and reports it.\n8. After the last bay, the Cloud captures once, posts one sale, and sends the receipt. A failed capture or sale is repeated with the same key or client_ref. It goes to the Morning List and does not page anyone. ScriptLedger is down from 02:00 to 02:20 daily, so a sale may have to wait.\n\nWHAT COUNTS FOR EACH BAY\nTaken (door closed, BAY_CLEAR): charge, sold. Left behind after one more opening (BAY_OCCUPIED): do not charge, held. Never opened (LATCH_FAIL, STATUS closed): do not charge, held, page on-call. Unknown (link lost, or door left open and patient gone): do not capture or void yet, page on-call, settle within 24 hours.\nIf nothing was taken: void the hold, and either post no sale and release the lock, or post a sale with every bag held and amount 0. Either is acceptable.\n\nORDER C\n$35.00 + $10.00 + $4.15 = $49.15 held. Bay 07 taken, bay 11 fails, bay 22 taken. Capture $10.00 + $35.00 = $45.00. Sale: 07 sold, 22 sold, 11 held, amount_collected 45.00. The other $4.15 is let go when the capture is made. Page the on-call pharmacist and show S-16, either straight after bay 11 or after bay 22. The counselling mark is offer, so S-08 should appear. One more attempt at bay 11, with a new txid and after STATUS shows it closed, is acceptable.\n\nTIME FIGURES\nCard try: 90 + 20 = 110 s. Two tries 220 s, which fits 240. Three tries 330 s, which does not. One bay at worst: 12 + 45 + 2 = 59 s. Three bays 177 s, which fits. Three bays and one reopening 236 s, which only just fits. All three reopened 354 s, which does not, so the late sale is needed.\nMarch sessions (36): time from S-07 to the last door was over 240 s in 12 sessions and over 480 s in 5. All 10 sessions with a counselling call were over 240 s. From the card step to the last door, only U20 (327 s) and U34 (252 s) were over 240 s, and both had three card tries. These figures support the answer, but a worker need not quote them.\n\nBENCH LOG\n240 openings. 16 TIMER_5S rows. 9 of them have DOOR_OPEN between 8.3 and 9.2 s, 7 of those in the cold bays. 3 have no DOOR_OPEN, but STATUS at 15 s gives door=OPEN. 4 have LATCH_FAIL and STATUS closed. Real failures: 4 of 240, or 1.7%. The stronger latches for the cold column are not supported by this log, since only a longer wait is needed. Bags left behind: 10. Doors left open past 45 s: 5.\n\nWEEKEND\n13:00 Saturday to 08:30 Monday is 43.5 hours. Any pickup before 08:30 on Sunday passes 24 hours before staff return. If the pharmacist never answers, either of these is acceptable when it is stated with a reason: void just before 24 hours and follow up the amount later (this keeps to R-17, and is preferred), or capture when the evidence shows that the door opened.\n\nOTHER ACCEPTABLE CHOICES\nA fresh lock for each card try, or two tries per lock. Renewal before a third try, if the late sale is drawn for what follows. Any drawing tool and any number of sheets. The reader and the gateway as one lifeline or two. Extra systems such as the text message service may be left out as lifelines if the messages are shown. Capture before sale is the natural order, but both may be sent together. A worker may charge for a bag when the door was left open and the pharmacist confirms that it was taken.",
+  "complications": [
+   "Charge timing. Christine Campbell asks for the card to be charged before any door opens (her email, point 1), while R-17 says nobody pays for a bag not received. The Tillbridge guide (section 5) allows one capture, for the held amount or less. A professional holds the full amount first, captures once after the last bay for the bags taken, and explains this to her.",
+   "Counselling and the lock. The old diagram locks the order at lookup. The ScriptLedger file says a locked order refuses counselling entries from the mobile app, which is how Christine records them (her email, point 3). A required order would never get past counselling. The lock has to come after counselling. In the March timings ScriptLedger was simulated, so the fault did not show (Martha Knight's email).",
+   "Lock time against card tries and bays. The lock is 240 s with one renewal, a card try is up to 110 s, R-11 allows three tries, and each bay can take 59 s. They do not all fit. Something gives: a fresh lock for each try or fewer tries, renewal after approval, and the late sale as the way out.",
+   "Doors that open late. The kiosk gives up at 5 s, but the controller pulses at 0, 4 and 8 s and reports failure at 12 s. Martha's email reports 16 failures. The log shows that 12 of those doors opened. The old rule would have refunded patients who had their medicine. Wait for LATCH_FAIL or 12 s and then ask for STATUS.",
+   "Silence after a release instruction. The router drops out for up to 11 minutes (scope, section 2). If the link is lost after the release instruction, the Cloud cannot know whether the bay opened, so it must not void or capture. This is expert knowledge and is not stated in any file.",
+   "Weekend gap. A hold lasts 24 hours (Fatima Fields's email), but the pharmacy is closed from 13:00 Saturday to 08:30 Monday (scope, section 3). The Morning List is too late for a pickup that has not been settled. Page the on-call pharmacist (R-21, R-22)."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "judgment",
+    "test": "The card is approved before any bay opens, and money is taken only after bags are taken.",
+    "full": "The payment is created with capture=manual for the full amount due. Approval (authorized) comes before the first OPEN. Capture is drawn after the bay outcomes are known. The note tells Christine Campbell that this is not the charge-first order she asked for in point 1 of her 14 April email, and why it still protects the pharmacy (the money is held before any door opens).",
+    "partial": "The order is right in the diagrams, but the note does not tell Christine that it differs from her request."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "The order C example shows the right bay order, amounts and sale lines, with one capture and one sale.",
+    "full": "Hold of $49.15. Bays opened in the order 07, 11, 22 (cold bag last; 11 then 07 is also acceptable). Bay 11 fails and bay 22 is still opened. One capture of $45.00 after the last bay. One sale with amount_collected 45.00, bags 07 and 22 sold, bag 11 held. $4.15 is never charged and needs no refund. Text receipt says $45.00.",
+    "partial": "$49.15 held and $45.00 captured, but one other item is wrong or missing: bay order, sale lines, or receipt amount. Give nothing if there is a capture or sale for each bag, or a refund of $4.15."
+   },
+   {
+    "id": "c3",
+    "points": 10,
+    "kind": "judgment",
+    "test": "The ScriptLedger lock is taken after counselling and signature, directly before the card step.",
+    "full": "Lock is drawn after counselling is finished and the patient has signed, just before payment (or before release when nothing is due). While the patient is on the call there is no lock, and the Cloud reads the order every 5 seconds or slower until it shows completed. Diagram or note gives the reason: a locked order refuses the pharmacist's own counselling entry (423), so locking at lookup, as in the old diagram, would leave the patient stuck. A 409 order_changed at the lock leads to S-20.",
+    "partial": "Lock is in the right place, but the only reason given is the 240-second limit, or no reason is given."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "The set shows how three card tries and up to three bays fit the 240-second lock.",
+    "full": "Recognizes that one card try can take about 110 s (90 + 20), so three (330 s) do not fit in 240 s, and settles it: a fresh lock for each try, or a limit of two tries per lock, or an equivalent. The single renewal is used after approval and before the first bay opens. If the lock still runs out, the sale is sent with release_ref as a late sale.",
+    "partial": "Two of the three parts are present: the card tries settled, the renewal placed after approval, the late sale."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "judgment",
+    "test": "An unknown or late card result is checked with Tillbridge before anything else is done.",
+    "full": "All of these are drawn. (a) When no result arrives, the Cloud reads the payment status (GET) and does not start another payment until the first one is final. (b) Cancel answered 409 card_presented: wait for the real result, and void it if approved. (c) An approval that arrives after the session has ended is voided. (d) A repeated create uses the same Idempotency-Key, and a new try uses a new one.",
+    "partial": "Two or three of the four are drawn."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "A bay is called failed only after at least 12 seconds and a check of the door state.",
+    "full": "The kiosk waits for LATCH_FAIL, or at least 12 s, and sends STATUS? before deciding when neither DOOR_OPEN nor LATCH_FAIL has arrived. ACK is not treated as open. The note corrects the bench result: of 16 marked failed, 12 doors had opened (9 opened at 8 to 9 s, 3 lost their event) and 4 really failed, 1.7% and not 6.7%.",
+    "partial": "The wait is 12 s or more with a STATUS? check, but the bench result is not corrected; or the bench result is corrected, but STATUS? is missing."
+   },
+   {
+    "id": "c7",
+    "points": 10,
+    "kind": "judgment",
+    "test": "A lost link is handled differently before and after the release instruction is sent.",
+    "full": "Before any release instruction: no bay opens, the hold is voided and the lock released. After one has been sent: the Cloud does not void or capture on silence, because the bay may have opened. The kiosk writes the opening and its result to its own drive, writing the intent before it sends OPEN, reads the door state with STATUS? after a restart, and resends its record when the link returns. The Cloud ignores repeats.",
+    "partial": "The kiosk stores and resends results, but the Cloud's action on the held payment is missing or is the same in both cases."
+   },
+   {
+    "id": "c8",
+    "points": 6,
+    "kind": "judgment",
+    "test": "An unsettled pickup is settled before the 24-hour card hold runs out, not left for Monday.",
+    "full": "States that a hold lasts 24 hours, while a pickup after closing at 13:00 on Saturday may wait until 08:30 on Monday (up to 43.5 hours). So the on-call pharmacist is paged the same night and settles each bay from the console, with a stated deadline inside 24 hours and a stated action if nobody answers.",
+    "partial": "Unsettled pickups page the on-call pharmacist, but the 24-hour limit is not set against the weekend closing, or no deadline is given."
+   },
+   {
+    "id": "c9",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Taking the bag is judged by the bay sensor, with the bag-left and door-left-open cases drawn.",
+    "full": "Taken means the door closed and BAY_CLEAR arrived, not merely that the door opened. BAY_OCCUPIED: the patient is told, one more opening is offered with a new txid, and if the bag is left again it is held and not charged. Door still open at 45 s (DOOR_AJAR): S-15 is shown, no other bay can open (NAK 07), and if the patient has gone the on-call pharmacist is paged and the bay stays unsettled.",
+    "partial": "The sensor rule and one of the two cases are right."
+   },
+   {
+    "id": "c10",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Health details stay out of messages that do not need them, and failed sign-in gives one answer.",
+    "full": "Nothing sent to Tillbridge, the locker controller or by text message carries a drug name or Rx number. The old diagram's description field is changed to a neutral reference. A wrong code and a wrong date of birth give the patient the same message, so S-03 and S-05 are merged or reworded, with the reason given.",
+    "partial": "One of the two is done."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "judgment",
+    "test": "The 45-second idle timer is paused where the patient is busy elsewhere, and S-19 allows enough time.",
+    "full": "The idle timer is stopped or replaced during the handset call, the card reader step and the open-bay step. The note says 10 seconds on S-19 is too short, proposes at least 20 seconds (the WCAG 2.2.1 figure), and may cite the March sessions, where S-19 ended 5 of the 10 sessions in which it appeared.",
+    "partial": "One of the two: the timer is paused in at least two of those steps, or the S-19 time is challenged with a figure."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "completeness",
+    "test": "Screens that are wrong or missing for the new flow are named.",
+    "full": "Says S-12 is wrong because the card has not been charged at that point, and S-17 is wrong when a bag is missing. Names at least two missing screens, such as checking your payment, bag still in the bay, part of the order collected, or connection lost.",
+    "partial": "S-12 is corrected and one other wrong or missing screen is named."
+   },
+   {
+    "id": "c13",
+    "points": 6,
+    "kind": "craft",
+    "test": "The diagrams use standard UML sequence notation correctly, and calls run only between connected systems.",
+    "full": "Choices, options and repeats sit in labelled alt, opt, loop or break frames with a condition on each branch. Synchronous calls, replies and one-way events (webhooks, door events) have different arrows. The card result is drawn as a later event, not as the reply to create. The kiosk never calls ScriptLedger or Tillbridge, and the Cloud never calls the locker controller. No more than two slips in the whole set.",
+    "partial": "Frames and connections are right, but arrow types are mixed up or the webhook is drawn as a reply; or three to five slips."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "craft",
+    "test": "Printed at 11 x 17, every sheet can be read and followed by someone new to the project.",
+    "full": "No text is cut off, overlapping, or smaller than about 7 point. Each sheet has a number, a title and one clear subject. A first sheet or overview shows how the sheets connect, and branches name the sheet they lead to. System names are the same on every sheet. It looks fit to hand to outside companies.",
+    "partial": "Everything can be read, but one or two sheets are crowded, or the links between sheets are missing."
+   }
+  ],
+  "fatal": [
+   "The card is charged (captured) before the bays open, with a refund if a bay fails. This keeps the fault of the old diagram and breaks rule R-17.",
+   "A bay opens for an order with an amount due before the card has been approved.",
+   "What is handed over is not a set of sequence diagrams, or the PDF does not open or cannot be read."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 19.4,
+  "turns": 63,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 30,
+  "minutes_left": 85,
+  "time_saved_percent": 95.3,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 85,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 75,
+  "mistakes_that_matter": 8,
+  "harmless_slips": 4,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 30,
+   "why": "Reconciling conflicting vendor limits, rules and emails; analysing the bench log; designing payment, lock, release and recovery logic; drawing and checking roughly 8–10 dense 11x17 sequence sheets plus worked example; writing the two-page decision note."
+  },
+  {
+   "hours": 34,
+   "why": "Reconciling rules, three interface specs, emails and bench log; settling payment, lock and recovery logic; drawing roughly eight to ten dense 11x17 sequence sheets with timeouts and screens; worked example; two-page note; cross-checking everything."
+  },
+  {
+   "hours": 30,
+   "why": "Reconciling conflicting protocols, rules and bench data; settling lock, capture, timeout and failure logic; drawing and laying out roughly 8-10 dense 11x17 sheets; the worked example; cross-checking every call, screen and wait; writing the two-page note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Bench log recomputed from the CSV: 205 opened on pulse 1, 19 on pulse 2, 9 on pulse 3, 3 lost DOOR_OPEN events, 4 LATCH_FAIL (bay 11 three times, bay 17 once, no cold bays). Sheet 7, the note and the message all match.",
+    "March timings recomputed: 12 of 36 sessions over 240 s from the order screen, 2 over 240 s from the card stage, longest 327 s, longest call 611 s, S-19 ended 5 sessions. All match.",
+    "Order C: 35.00 + 10.00 + 4.15 = 49.15 approved, 45.00 charged, 4.15 let go. Cold bay 22 opens last. Clock times, lock expiry, renewal time and the 94 s lock all add up.",
+    "Supplier facts (240 s lock renewed once, 4/8/12 s latch pulses, 120 s txid, 45/105/165 s ajar, 90 s and 20 s card limits, 24 h approval, 50 cent minimum, one capture) checked against the guides. All correct.",
+    "Step cross-references (2.24, 3.9, 3.15, 7.26, 9.6, 12.33 and the Sheet 15 step column) checked against the drawn numbers. All correct.",
+    "PDF is 15 pages at 1224 x 792 pt (11 x 17 landscape). Every page image was viewed and no text is clipped or overlapping. The note is two pages.",
+    "draw_sheets.py runs and rebuilds the PDF with every sheet reported as fitting.",
+    "The .puml files were rendered in PlantUML 1.2025.4. The 12 diagram files draw without syntax errors, and 2B was viewed and its step numbers match. Sheets 13 to 15 hold no @startuml block, as the README says.",
+    "The shared waits in style.iuml were changed and the set redrawn. Two entries on Sheet 13 did not update.",
+    "Failure branches traced against rules R-01 to R-22 and Christine's email. Gaps found in 7A, 4B and 10D."
+   ],
+   "mistakes": [
+    {
+     "where": "Sheet 7A, 'Last check' note at the foot of the panel (07_bay_does_not_open.puml)",
+     "what": "The sheet says that if a bay marked 'not opened' reads CLEAR at the final STATUS?, 'the result is \"taken\" and it is charged'. An empty reading from a bay whose door never opened does not show that the patient took the bag. It may never have been loaded, or may be in another bay. That bag should be treated as unaccounted for: not charged, and the pharmacist paged.",
+     "evidence": "A bay is marked 'not opened' only after LATCH_FAIL or a STATUS of door CLOSED, meaning no door movement was sensed. By then S-16* has told the patient 'You will not be charged for this bag' (Sheet 14). Charging it breaks R-17 ('No patient pays for a bag that the patient did not receive') and the set's own Rule 4 on Sheet 1 ('An unknown bay is never assumed taken'). It also hides missing medicine that R-21 says must be paged. Raul would build this as drawn.",
+     "matters": true
+    },
+    {
+     "where": "Sheet 4B, last branch ('ScriptLedger is closed, 02:00 to 02:20, or does not answer'), and Sheet 13, last row of 'Who is told'",
+     "what": "When ScriptLedger does not answer, the patient gets S-21 'Out of service' and 'Nobody is paged'. This covers any outage of any length, not only the 20-minute maintenance window. A patient turned away without medicine should be paged under R-21. The note should at least have put this choice to Christine.",
+     "evidence": "R-21 says Cloud pages 'when a patient is at the kiosk without medicine the patient came for'. Christine's email, point 4, says she is 'happy to be woken for a patient standing there without their medicine'. The same situation caused by Tillbridge (Sheet 6D) or by an unavailable order (4B, first branch) does page. Sheet 13 lists maintenance and short outages as 'Nobody' and has no row for a long ScriptLedger outage. The note asks Christine to look at only two paging cases, and this is not one of them.",
+     "matters": true
+    },
+    {
+     "where": "Sheet 10D, third branch, and Sheet 13 'Approval on the card' row",
+     "what": "The only deadline for settling an unknown bay is '22 h after approval'. An order with nothing to pay has no card approval, so the clock never starts. If the door stays open or the kiosk stays silent and the pharmacist does not settle it, no step ever posts the sale or puts the bay on the Morning List. A deadline counted from release is needed for these orders.",
+     "evidence": "Sheet 2B sends $0.00 orders straight to Sheet 3 with no Tillbridge call, so approved_at does not exist. Scope R-12 says about one in five orders has nothing to pay and 'Everything else applies to them'. Sample order B is $0.00. R-19 requires every pickup to be recorded bag by bag. No other time limit for an unknown bay appears on Sheets 8B, 9B, 10 or 13.",
+     "matters": true
+    },
+    {
+     "where": "message.md, 'For you to decide' item 2, compared with Sheet 4C",
+     "what": "Helen is asked to accept 'one exception to R-05', the 5-minute wait on the signature screen after a call. The drawings depart from R-05 in more places than that. She should be told of all of them.",
+     "evidence": "R-05 says S-19 shows whenever nobody touches the screen for 45 seconds, with no exceptions. Sheet 4C says S-19 'Does not run on' S-09, S-11, S-12, S-14, S-15, S-16 and S-22. It also says end screens S-06, S-17, S-18, S-20 and S-24 go to S-01 'without asking'. The note's point 10 mentions the call, reader and bays, but the message to the person who approved the rule does not.",
+     "matters": false
+    },
+    {
+     "where": "Sheet 13, 'Who is told' table",
+     "what": "The table is offered as the full list of pages for Christine to approve, but it leaves out two pages drawn on other sheets.",
+     "evidence": "Sheet 7B: when the controller does not answer, 'Cloud pages the pharmacist'. Sheet 8A: if no new release comes in 30 s, 'Cloud pages when the kiosk is back'. Neither has a row on Sheet 13, and the 7A and 8A rows there describe different events. The note asks Christine whether 'the list of what pages the pharmacist' on Sheet 13 suits her.",
+     "matters": false
+    },
+    {
+     "where": "NightShelf_diagram_source/README.txt and sheets/style.iuml ('Change them here once'), with 13_waits_and_who_is_told.puml",
+     "what": "The source says the S-19 and payment waits need changing in one place only. Two entries on Sheet 13 are typed in by hand and go stale.",
+     "evidence": "I set $no_result to 150 and $idle to 60 and ran draw_sheets.py. Sheet 13 then showed 'Payment result, from create: 150 s' beside 'Payment result missing after 120 s', and 'Nobody touches the screen: 60 s' beside 'The 45 s above starts'.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Order C recalculated: $35.00 + $10.00 + $4.15 = $49.15 approved, $45.00 charged, $4.15 let go. Cents, sale lines, opening order (07, 11, 22) and clock times (lock off after 94 s) all correct.",
+    "Bench log re-run in code: 240 openings, 16 timer failures, 12 of those had opened (9 on pulse 3, 3 with a lost event), 4 true LATCH_FAIL (bay 11 three times, bay 17 once), 0 cold. The Sheet 7 table matches, including the cold-bay split.",
+    "Usability timings recalculated: 12 of 36 sessions over 240 s from the order screen, 2 over 240 s from the card stage, maximum 327 s; S-19 ended 5 of 36. The note and message are right.",
+    "ScriptLedger calls compared with the API file: paths, response codes, lock after counselling, 240 s lock, one renewal and one sale are right, but the PUT failure answers and the sale 410 are not drawn.",
+    "Tillbridge calls compared with the guide: manual capture, cents, 50-cent minimum, cancel and void rules, 90 s and 20 s waits, and 24 h approval life are right.",
+    "LBC-24 handling compared with the protocol: pulses, 12 s LATCH_FAIL, txid reuse, NAK 07, NAK 09 and ajar times are right; NAK 04 is mishandled.",
+    "Step-number cross-references (2.21, 2.24, 3.9, 3.15, 4.33 to 4.35, 7.26, 9.6, 11.9, 12.33 and the Sheet 15 steps) checked on the rendered pages: all correct.",
+    "All waits and pages on Sheets 2 to 10 compared with the summary tables on Sheet 13: several are missing.",
+    "PDF is 15 pages at 17 x 11 in. Every page viewed: no overlaps or unreadable text. The note is 2 pages.",
+    "draw_sheets.py run: reproduces the issued SVGs exactly and every sheet fits. With the Liberation fonts absent it stops with a TTFError.",
+    "All .puml files run in PlantUML 1.2024.7: no syntax errors, but a batch run leaves only 5 images because block names repeat.",
+    "Changed the wait variables in style.iuml and redrew: two values on Sheet 13 did not follow."
+   ],
+   "mistakes": [
+    {
+     "where": "NightShelf_sequence_diagrams.pdf, Sheet 10B (steps 10.21 and 10.22) and Sheet 10C; also the lock note on Sheet 2B and the lock row on Sheet 13",
+     "what": "The lock renewal at 210 s is drawn as if it always succeeds, and every later step assumes the lock runs to 450 s. No sheet says what happens if the PUT is refused. Nor does any sheet handle the sale being answered 410 lock_expired. The sheets should show a failed renewal (lock ends at 240 s, then lock again or use release_ref) and a 410 on the sale (resend with release_ref).",
+     "evidence": "The API file gives PUT checkout-lock the answers 409 renewal_used, 410 lock_expired and 503 maintenance, and gives POST sale 410 'lock_expired, and no release_ref given'. Sheet 10B shows no answer to the PUT; its alt branches cover only the second POST at 450 s. Sheet 10C lists only sale 503, 409 and 422. A search of all the sheet sources finds no 410, lock_expired or renewal_used. Example: an order locked at 01:57 is due for renewal at 02:00:30, inside the daily 02:00 to 02:20 maintenance, so the PUT returns 503 and the lock dies at 02:01 while Cloud believes it lasts to 02:04:30.",
+     "matters": true
+    },
+    {
+     "where": "NightShelf_sequence_diagrams.pdf, Sheet 7B, last branch 'NAK 04, or no answer to OPEN and STATUS?' (steps 7.26 and 7.27)",
+     "what": "NAK 04 is treated as a dead controller: the kiosk reports 'controller not answering', holds every bay not yet opened, and goes out of service on S-21. NAK 04 means only that one bay number is out of range, and the controller is answering normally. That bag should be held and the other bags still released, with the true reason reported.",
+     "evidence": "LBC-24 protocol section 3: 'NAK 04: Bay number out of range.' Scope rule R-16: 'Any other bags in the order are still released.' The note on Sheet 7B says 'Bays not yet opened are held... The kiosk then shows S-21 until HELLO and STATUS? are answered', although the controller would answer both at once. Christine would also be sent the wrong cause.",
+     "matters": true
+    },
+    {
+     "where": "NightShelf_sequence_diagrams.pdf, Sheet 13, 'Who is told (R-21)' table; note page 2, second question to Christine Campbell",
+     "what": "The table is offered to Christine as the list of what pages the pharmacist, but it leaves out pages drawn on other sheets. Missing are the page when the locker controller does not answer (7B) and the page when no second release arrives after a bag is left inside (8A). She would be approving an incomplete list.",
+     "evidence": "Sheet 7B: 'Bays not yet opened are held. Cloud pages the pharmacist.' Sheet 8A: 'If no new release comes in 30 s (connection lost), the bag is held, S-24 is shown, and Cloud pages when the kiosk is back.' Neither event has a row on Sheet 13. The note asks her 'Does the list of what pages the pharmacist and what waits for the Morning List suit you?' and cites Sheet 13.",
+     "matters": true
+    },
+    {
+     "where": "NightShelf_sequence_diagrams.pdf, Sheet 13, 'Waits' table; note, last paragraph of the decisions",
+     "what": "The sheet is titled 'Every wait with a limit', and the note says every limit that was chosen is marked 'Chosen' there. Several chosen waits are not in the table, so Raul and Fatima cannot review them from it.",
+     "evidence": "Not on Sheet 13: retrying a payment that cannot be started, every 5 s for 30 s (6D); waiting 5 s before a new OPEN after NAK 09 (7B); STATUS? every 10 s while a door is open (8B); asking ScriptLedger again every 60 s (4B); asking Tillbridge again every 60 s after a missing result (6C); resending an unanswered kiosk message after 5 s (Sheet 15, rule 2). The note says: 'Where the documents set no limit, we chose one. Sheet 13 marks each of these \"Chosen\".'",
+     "matters": true
+    },
+    {
+     "where": "message.md, 'For you to decide', item 2",
+     "what": "Helen is asked to accept 'one exception to R-05', the 5-minute signature wait after a call. The sheets suspend the 45 s + 10 s rule on many more screens, including no time limit at all on the counselling screen S-09. She approved R-05 and is not told the real extent of the departure.",
+     "evidence": "Sheet 4C: S-19 'Does not run on S-09 (on the phone), S-11 and S-12 (at the reader), S-14, S-15, S-16 and S-22 (at the locker)', and the end screens go to S-01 'without asking'. R-05 has no exceptions: 'If nobody touches the screen for 45 seconds the kiosk shows S-19.' Item 10 of the note to reviewers does list the wider set, so the message and the note disagree.",
+     "matters": true
+    },
+    {
+     "where": "NightShelf_note_to_reviewers.docx, decision 10 and the 'Please confirm or change' table",
+     "what": "The note never tells the four reviewers that the 10-second S-19 limit is an open question, or that it cut off patients in the March trials. Only the covering message to Helen says so. Raul would build 10 s as settled, and Christine would approve it without knowing that her patients with low vision or arthritis were timed out.",
+     "evidence": "The brief asks the note to 'list anything that one of them must confirm or change before work begins'. The timings file shows S-19 ended 5 of 36 sessions (U03, U09, U17, U21, U33). The message recommends 'at least 20'. The note's only mention of S-19 is where it does not run, and Sheet 14 does not list S-19 as a screen that may change.",
+     "matters": true
+    },
+    {
+     "where": "NightShelf_diagram_source/README.txt and draw_sheets.py lines 19 to 27",
+     "what": "The README says the script 'Needs Python 3 and reportlab'. It also needs the Liberation Sans fonts, looked for only under /usr/share/fonts. On a Windows or Mac computer it stops before drawing anything, so the PDF cannot be remade by following the README.",
+     "evidence": "With the font folder unavailable the script ends with: TTFError: Can't open file \".../LiberationSans-Regular.ttf\". The font requirement, and the need to edit FONT_DIR, appear only in a comment inside the script.",
+     "matters": true
+    },
+    {
+     "where": "NightShelf_diagram_source/sheets/*.puml, the @startuml lines",
+     "what": "The diagram blocks reuse the same names (a, b, c, d) in every file. Exporting the folder with PlantUML, the tool used for Alan's diagram, makes the sheets overwrite one another. Each block needs a unique name.",
+     "evidence": "I ran PlantUML 1.2024.7 on sheets/*.puml. The files parse without syntax errors, but 30 diagram blocks leave only five images: a.png, b.png, c.png, d.png and overview.png. Exporting each file to its own folder works. The README says PlantUML had not been tried.",
+     "matters": false
+    },
+    {
+     "where": "NightShelf_diagram_source/README.txt (style.iuml entry) and sheets/13_waits_and_who_is_told.puml lines 8 and 43",
+     "what": "The README says the main waits can be changed once in style.iuml. Two of them are also typed by hand on Sheet 13, so a change leaves the sheet contradicting itself.",
+     "evidence": "I set $no_result to 150 and $idle to 60 and redrew. Sheet 13 then showed 'Payment result, from create: 150 s' beside 'Payment result missing after 120 s', and '60 s, then 10 s' above 'The 45 s above starts'.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "7A charges a 'not opened' bay that later reads CLEAR, after S-16* promised no charge. This conflicts with R-17 and the set's own Rule 4."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "4B covers any ScriptLedger failure, however long, and says 'Nobody is paged'. R-21 and Christine's point 4 call for a page; 6D pages in the same situation."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "10D's only deadline is 22 h after approval. Nothing-to-pay orders skip the card (2B), so no approval time exists and no other deadline is drawn."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Message says 'one exception'. 4C switches S-19 off on seven screens and lets end screens close without asking. Only the note gives more."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "7B's controller page and 8A's no-release page have no row in Sheet 13's table, which Christine is asked to approve."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "I changed the settings and redrew: Sheet 13 still showed 'The 45 s above starts' and 'missing after 120 s'."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "The API lists 409, 410 and 503 for renewal and 410 for the sale. No sheet mentions a refused renewal or a 410."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Protocol: NAK 04 means bay number out of range, so the controller is answering. 7B reports it dead and holds all remaining bags, against R-16."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Same omission as report 5: the 7B and 8A pages are missing from Sheet 13's table."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "The 6D, 7B, 8B, 4B, 6C and Sheet 15 retry waits are absent from Sheet 13, though the note says every chosen limit is marked there."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "Same as report 4: 4C's wider suspension of S-19 is not what the message tells Helen."
+   },
+   {
+    "n": 12,
+    "real": true,
+    "why": "The note mentions S-19 only for where it does not run. The 10-second choice and the five ended trial sessions appear only in Helen's message."
+   },
+   {
+    "n": 13,
+    "real": true,
+    "why": "README lists only Python and reportlab. The script also loads Liberation Sans, searched for only under /usr/share/fonts; only a script comment says so."
+   },
+   {
+    "n": 14,
+    "real": true,
+    "why": "Blocks are named a, b, c, d in nearly every file, and PlantUML names images after the block, so a batch export overwrites. Minor; README says PlantUML is untried."
+   },
+   {
+    "n": 15,
+    "real": true,
+    "why": "Same as report 6; confirmed by redrawing with changed settings."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "differs, and the work is right",
+    "why": "Same order; renews lock at 210 s and uses the inventory's separate S-03 and S-05 screens. Both are sound."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Sheet 7 says a bay recorded as 'not opened' that later reads empty counts as taken and is charged. The patient has just been told there is no charge. The bag should be treated as unaccounted for: not charged, and the pharmacist paged.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "If the pharmacy system is down for any length of time, the patient sees 'Out of service' and nobody is paged. The rules require a page when a patient is at the kiosk without medicine, and Christine was not asked about this exception.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The table of what pages the pharmacist, which Christine is asked to approve, leaves out two pages drawn elsewhere: the locker controller not answering (Sheet 7), and no second release arriving after a bag is left inside (Sheet 8).",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "An unconfirmed bag is settled 22 hours after card approval. About one order in five has nothing to pay and so no approval, which leaves those orders with no deadline for recording the sale or alerting staff.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The drawings assume the order lock always renews. ScriptLedger can refuse the renewal, for example during 2 a.m. maintenance, and can then reject the sale because the lock expired. No sheet says what to do in either case.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "Sheet 7 treats the 'bay number out of range' reply as a dead locker controller, holds every remaining bag and goes out of service. The controller is working; only that bag should be held and the others released.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The note never tells the four reviewers that the 10-second 'more time' limit is in doubt, or that it ended 5 of 36 trial sessions. Only Helen is told, so Raul and Christine would take it as settled.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The message asks Helen to accept 'one exception' to her 45-second inactivity rule. The drawings switch that rule off on seven screens and let the end screens close without asking, so she is not told the full extent.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The note says Sheet 13 marks every wait the team chose. Several are missing there, including the payment-start retries, the 60-second repeat checks and the 10-second door checks. They appear only on their own sheets.",
+    "kind": "missing",
+    "matters": false
+   },
+   {
+    "what": "The source files say the main waits need changing in one place only. Two entries on Sheet 13 are typed by hand, so after a change the sheet contradicts itself.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The instructions for redrawing the PDF leave out a required font that the script looks for only in a Linux folder. On a typical Windows or Mac computer it stops until the script is edited.",
+    "kind": "missing",
+    "matters": false
+   },
+   {
+    "what": "Diagram blocks reuse the names a, b, c and d across the source files. Exporting the whole folder with PlantUML, the tool behind the old diagram, makes the images overwrite one another.",
+    "kind": "does not work",
+    "matters": false
+   }
+  ],
+  "verdict": "A clear, thorough set: the order of events, the $45.00 worked example and the reading of the test log are all correct. Several rarer failures need fixing before the build, notably a possible wrong charge, a missing page to the pharmacist and unhandled lock refusals."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It resolves the hard conflicts between documents, such as when to lock, charge and record, and explains each choice clearly to the right person.",
+   "weakness": "A few rare failure paths are wrong or missing, notably charging for a bag the patient was told would be free.",
+   "grade": 5,
+   "why": "The main order of events, worked example and note are right, thorough and ready for the meeting. The errors sit in rare cases and can be fixed in review; most professionals would miss more."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It resolves the hard conflicts in the source documents, such as approving first and charging last, and draws nearly every departure with screens and time limits.",
+   "weakness": "A few rare-case branches are wrong or missing, notably charging for a bag the patient was told was free, and the paging list is incomplete.",
+   "grade": 5,
+   "why": "The order of events, worked example and questions for each reviewer are sound and ready for the meeting. The errors sit in rare branches that a review meeting can fix, and most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It resolves the hidden conflicts over payment timing, order lock and slow latches, and draws nearly every failure path with screens, waits and alerts.",
+   "weakness": "A few rare failure paths are wrong or missing, notably charging for a bag after the patient was told there would be no charge.",
+   "grade": 5,
+   "why": "The set is clear, printable and unusually thorough. Its worked example is correct, and the note asks each reviewer the right questions. The errors sit in rare cases and can be fixed at the review meeting."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct Sheet 7 so a bag reported as not opened, but later found gone, is not charged and the pharmacist is alerted; carry this through to Sheets 10 and 13.",
+     "minutes": 25
+    },
+    {
+     "what": "Alert the pharmacist when a long pharmacy-system outage leaves a patient without medicine, or ask Christine to accept the exception; update Sheets 4 and 13 and the note.",
+     "minutes": 20
+    },
+    {
+     "what": "Add the two missing pharmacist alerts, dead locker controller and lost second opening, to the Sheet 13 list Christine is asked to approve.",
+     "minutes": 10
+    },
+    {
+     "what": "Give orders with nothing to pay their own deadline for settling an unconfirmed bag, since the present 22 hours runs from a card approval they never have.",
+     "minutes": 15
+    },
+    {
+     "what": "Show on Sheet 10 what happens when the pharmacy system refuses to extend the order lock, or rejects the sale because the lock expired.",
+     "minutes": 15
+    }
+   ],
+   "why": "The set is thorough, clear and nearly ready. But one rule charges a patient just told there is no charge, and the alert list the pharmacist must approve is incomplete. Both should be fixed before four people build from it.",
+   "reading": 70
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct Sheet 7 so a bag recorded as not opened, but later found missing, is not charged and the pharmacist is alerted; carry this through to the related sheets.",
+     "minutes": 15
+    },
+    {
+     "what": "Have the pharmacist alerted, or ask Christine to agree otherwise, when a long pharmacy-system outage leaves a patient at the kiosk without medicine.",
+     "minutes": 12
+    },
+    {
+     "what": "Add the two missing alerts, locker controller not answering and no second release arriving, to the Sheet 13 table Christine is asked to approve.",
+     "minutes": 5
+    },
+    {
+     "what": "Give orders with nothing to pay their own deadline for recording an unconfirmed bag, since the present one counts from a card approval they never have.",
+     "minutes": 8
+    }
+   ],
+   "why": "The set is complete, clear and well reasoned, and the worked example adds up. But one step could charge a patient just told there is no charge, and the alert list Christine must approve is incomplete. Both are quick corrections.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct Sheet 7 so a bay reported as not opened but later found empty is treated as unaccounted for: no charge, and the pharmacist is paged.",
+     "minutes": 20
+    },
+    {
+     "what": "Decide when a long pharmacy-system outage should page the pharmacist, draw it on Sheet 4, and put the choice to Christine in the note.",
+     "minutes": 20
+    },
+    {
+     "what": "Give orders with nothing to pay their own deadline for settling an unconfirmed bag, since the present 22 hours counts from a card approval they never have.",
+     "minutes": 15
+    },
+    {
+     "what": "Show on Sheet 10 what happens when the pharmacy system refuses to extend the order lock, or rejects the sale because the lock has expired.",
+     "minutes": 20
+    },
+    {
+     "what": "Add the two missing pharmacist alerts to the Sheet 13 table Christine must approve: locker controller not answering, and no second release after a bag is left inside.",
+     "minutes": 10
+    }
+   ],
+   "why": "The set is thorough, clear and close to ready. But one drawn rule could charge a patient just told there is no charge, and a few alert and deadline gaps affect what Christine approves and the builders follow.",
+   "reading": 75
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web and Digital Interface Designers. Design digital user interfaces or websites. Develop and test layouts, interfaces, functionality, and navigation menus to ensure compatibility and usability across browsers or devices. May use web framework applications as well as client-side code and processes. May evaluate web design following web and accessibility standards, and may analyze web use metrics and optimize websites for marketability and search engine ranking. May design and test interfaces that facilitate the human-computer interaction and maximize the usability of digital devices, websites, and software with a focus on aesthetics and design. May create graphics used in websites and manage website content and links.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop system interaction or sequence diagrams.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Identify problems uncovered by testing or customer feedback, and correct problems or refer problems to appropriate personnel for correction.\n- Design, build, or maintain Web sites, using authoring or scripting languages, content creation tools, management tools, and digital media.\n- Write supporting code for Web applications or Web sites.\n- Perform Web site tests according to planned schedules, or after any Web site or product revision.\n- Develop new visual design concepts and modify concepts based on stakeholder feedback.\n- Respond to user email inquiries, or set up automated systems to send responses.\n- Identify or maintain links to and from other Web sites and check links to ensure proper functioning.\n- Communicate with network personnel or Web site hosting agencies to address hardware or software issues affecting Web sites.\n- Research and apply innovative solutions for product design, visuals, and user experience to meet the needs of individual Web development projects.\n- Develop and document style guidelines for Web site content.\n- Select programming languages, design tools, or applications.\n- Write and edit technical documentation for digital interface products and designs, such as user manuals, testing protocols, and reports.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Knoxville, TN. When: April 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: formal.\n- Names for anyone who appears: Darnell Diaz, Alan Valdez, Christine Campbell, Raul Reed, Nadia Cook, Andre Hughes, Helen Harris, Fatima Fields, Martha Knight. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web and Digital Interface Designers. Design digital user interfaces or websites. Develop and test layouts, interfaces, functionality, and navigation menus to ensure compatibility and usability across browsers or devices. May use web framework applications as well as client-side code and processes. May evaluate web design following web and accessibility standards, and may analyze web use metrics and optimize websites for marketability and search engine ranking. May design and test interfaces that facilitate the human-computer interaction and maximize the usability of digital devices, websites, and software with a focus on aesthetics and design. May create graphics used in websites and manage website content and links.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Helen Harris <hharris@thirdcreekkiosk.com>\n**To:** Nadia Cook <ncook@thirdcreekkiosk.com>\n**Date:** Monday, April 20, 2026, 8:12 AM\n**Subject:** NightShelf sequence diagrams for the April 28 meeting\n\nDear Nadia,\n\nPlease prepare the sequence diagrams for a NightShelf after-hours pickup at Tazewell Pike Drug. The meeting to begin integration is on Tuesday, April 28, and I should like to send the set out on Friday, April 24.\n\nFour people will work from it. Raul Reed will build the kiosk and locker side. Darnell Diaz at ScriptLedger and Fatima Fields at Tillbridge will check the calls made to their systems. Christine Campbell, the pharmacist in charge, must approve the order of events before the pilot goes ahead. Raul should be able to build from the diagrams without telephoning us.\n\nThe set should run from the patient entering a pickup code to the sale and receipt being complete. It should cover the normal pickup and the ways a pickup can depart from it, including what each system does next and what the patient sees. Please use the screen numbers from our inventory, and show the length of any wait that has a limit. How many sheets you need, and how you divide the work among them, I leave to you.\n\nPlease also include one worked example with real amounts: sample order C from the scope document, on a night when bay 11 does not open and the patient takes the other two bags.\n\nThe only diagram we have is the one Alan drew for the November demonstration. Your set will replace it.\n\nPlease send me:\n\n1. The diagrams as one PDF, landscape, 11 x 17 inches. They will be printed for the meeting.\n2. The editable source for the diagrams, in whatever tool you use.\n3. A note in Word, no longer than two pages, addressed to the four people above. It should give the decisions you made and the reasons for them, and list anything that one of them must confirm or change before work begins.\n\nThe scope document, the two suppliers' guides, the ScriptLedger interface file, the screen inventory, the March test results and the relevant correspondence are in the folder. Please settle what you can from these. Where a choice is open, make it, and say in the note that you have done so.\n\nYours sincerely,\n\nHelen Harris\nPrincipal, Third Creek Kiosk Company\nKnoxville, Tennessee\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/2026-03-27_Knight_bench_test.eml",
+   "bytes": 1530,
+   "sha256": "3e94e0cb7d7ae4f8483274093abf8e8eb794d9426c634f0bb4020d803262e88f"
+  },
+  {
+   "file": "inputs/2026-04-10_Fields_merchant_profile.eml",
+   "bytes": 1633,
+   "sha256": "cd13c63b68ce49f744c2e12d7bb36d3143fcd8bd74cb0f612a910856c7d0faed"
+  },
+  {
+   "file": "inputs/2026-04-14_Campbell_release_and_payment.eml",
+   "bytes": 1839,
+   "sha256": "5a16229cb40157fe82e2d3ab47bf1ceb7b6c253b97274a54dc631765437c0556"
+  },
+  {
+   "file": "inputs/Kiosk_usability_timings_March2026.csv",
+   "bytes": 2819,
+   "sha256": "4aaac2658b515e03cfe686d45d21811a3082597d85be609e991babe66b3cefa6"
+  },
+  {
+   "file": "inputs/LBC24_bench_log_2026-03-23_to_25.csv",
+   "bytes": 95024,
+   "sha256": "fa8b337fcd35deb0fb2cf348524bcdfce80b081e4305d754182ba70789fd81e4"
+  },
+  {
+   "file": "inputs/Ostrander_LBC-24_host_protocol_v2.3.pdf",
+   "bytes": 6930,
+   "sha256": "0d7504e33fbac8d8619d7a51c66260a5c302e0a534401fb17a1f904375f5e03f"
+  },
+  {
+   "file": "inputs/TCK-PRD-014_NightShelf_pilot_scope_RevC.docx",
+   "bytes": 41718,
+   "sha256": "9c515a2f5f2666e3b4cd564c44f135b27c5f82ce1fe85b773f947cc3459baea5"
+  },
+  {
+   "file": "inputs/TCK-UX-031_screen_inventory.pdf",
+   "bytes": 12982,
+   "sha256": "9ace3d71ba39df22a976c1743a8a3872040a5447aaa82f05d608cb8422b0aa72"
+  },
+  {
+   "file": "inputs/Tillbridge_terminal_payments_guide.pdf",
+   "bytes": 7591,
+   "sha256": "804547b32d8ca7a9c5ac507d26399b30e80a8dae329e5d18f4607e1318424ad3"
+  },
+  {
+   "file": "inputs/nightshelf_happy_path_v0.4.png",
+   "bytes": 107783,
+   "sha256": "324b86ef3c6271846aa85bab5dc8d7f059ba67b38f20001b1b1fd5b83b28ffaf"
+  },
+  {
+   "file": "inputs/nightshelf_happy_path_v0.4.puml",
+   "bytes": 954,
+   "sha256": "8e6bc8594b9bc7278d018d71f38f8512d21f8cb0033265d202992d7a317c852b"
+  },
+  {
+   "file": "inputs/scriptledger_partner_api_v3.4.1.json",
+   "bytes": 13507,
+   "sha256": "a65361406aeacf77aad558036e99940de6c55672f98180ddfc54498d91c69631"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/draw_sheets.py",
+   "bytes": 29686,
+   "sha256": "f05dbacbad3daf21b2bb7e290306bba04db8abfdb384fbb0505a95a91591ce8a"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/README.txt",
+   "bytes": 1362,
+   "sha256": "04ce22845cbe46584c93f559f95a543d2ec68e41eb6878ee22d87464986549c3"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/01_order_of_events.puml",
+   "bytes": 3330,
+   "sha256": "dbd69023f2b920739746bd788c3a5eb685cdfb0dda5bfefd74c1a38d069d9939"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/02_normal_1_code_to_card.puml",
+   "bytes": 3310,
+   "sha256": "b1ac646e52a94362a8afda8c36173aab6b0180961bca3abead3b1aff6e2c1603"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/03_normal_2_bays_to_receipt.puml",
+   "bytes": 3317,
+   "sha256": "e598caa022757737663bdab0e953815b692f8f2fa0d0f593586a4e1b5ae2bad3"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/04_order_not_found_or_stopped.puml",
+   "bytes": 4336,
+   "sha256": "3d2388028632fef3d5374732a9cc0adb9836694131f1f62c357719475da80b94"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/05_counselling.puml",
+   "bytes": 3262,
+   "sha256": "6c7b2591a21e5f61a13b2dd80f9ad325a4eeb3963a13d24c2f56528ab2c842ff"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/06_card_problems.puml",
+   "bytes": 4279,
+   "sha256": "313ff9c2feb4f8a952279abe5a9c486a1ad6d124f64dc7cb63707cd10ff46335"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/07_bay_does_not_open.puml",
+   "bytes": 3727,
+   "sha256": "a0eb627ad4e6662c575fb48e73bc5765de24c525942483b8799f7a1c837b383b"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/08_bag_left_door_open.puml",
+   "bytes": 3859,
+   "sha256": "b2cd9aa39c432d35b180fd692d9ff0c835177ae0f8af0dff9ad5d7d19fad9509"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/09_connection_and_power.puml",
+   "bytes": 4475,
+   "sha256": "be3c56e862e5d24589b13843bf62b42c46e4c331344ab4f4c5ce18f7b57ecb4b"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/10_settling.puml",
+   "bytes": 4576,
+   "sha256": "cac5d0705f99211d7501c4b1a53c0f9207a0123bd478e3b81dc3b333a724bd74"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/11_example_order_C_part_1.puml",
+   "bytes": 3095,
+   "sha256": "17a8cb62c13994f6a4f4a1de2eb87ddc58ee5c46e87986d4e4dbfe23717c2999"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/12_example_order_C_part_2.puml",
+   "bytes": 3498,
+   "sha256": "9353c905a0dcadace3b1b5e3b0c97652fd600abd0ec1ac1b209be6596cbe761d"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/13_waits_and_who_is_told.puml",
+   "bytes": 4251,
+   "sha256": "183d33bac8e7e71d3f06a5167100aec1f0f391e82ec54fcfd582b541d336e8e4"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/14_screens.puml",
+   "bytes": 2217,
+   "sha256": "7657089c875ad836d504fabe4be0d6e8e6c1310bbb79d3ffcfe7ef122cce18d7"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/15_kiosk_cloud_messages.puml",
+   "bytes": 3744,
+   "sha256": "b05812a0202e0f5bfd0d1c89fdac5aea1d9f66f28021b15c2454e67311343176"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/sheets/style.iuml",
+   "bytes": 910,
+   "sha256": "2be67b2a4b94d8c02830794afb920c5febe0cfc754374317863fab9a1f4f55f4"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/01_order_of_events.svg",
+   "bytes": 65313,
+   "sha256": "35e7c6f1dd6b0837542700957d2c9e828c7d51124430c7e599c041e215241022"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/02_normal_1_code_to_card.svg",
+   "bytes": 61007,
+   "sha256": "534820120c04ea23ccb4b26049e2ca371784db4ae3f77851c350201ae9183ae7"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/03_normal_2_bays_to_receipt.svg",
+   "bytes": 58130,
+   "sha256": "c5f1cf6edeb8e142ce49dd15e8b9ee03b3d15927d8873ce877516d56a37df603"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/04_order_not_found_or_stopped.svg",
+   "bytes": 83086,
+   "sha256": "7549627e37f189bbbe480b924e827ff18dc18c0ee1b59fde65593378d1466586"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/05_counselling.svg",
+   "bytes": 57009,
+   "sha256": "6ca07309311e822e1a5f1885eed10e21f146bdd61538ba388215faedaf320a88"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/06_card_problems.svg",
+   "bytes": 71088,
+   "sha256": "cd7683baffff613187c100bb4a344cb8b6458b2766f10a4e5fbde925192083a5"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/07_bay_does_not_open.svg",
+   "bytes": 66417,
+   "sha256": "ce1f2302b941d3ba9c8104df273ffbf90bda85f8a97489b76b61611fd66d8bf3"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/08_bag_left_door_open.svg",
+   "bytes": 65054,
+   "sha256": "12e554349cb63e253f592984d2fe70b66b72d15ae36a19e3caf141af1dffad0e"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/09_connection_and_power.svg",
+   "bytes": 76047,
+   "sha256": "23d4fe0f67c9dc7828b4c972c9d8b35cb00ba9ccf3316a0b3511e5532c4332d3"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/10_settling.svg",
+   "bytes": 72862,
+   "sha256": "34b51237c14f30a8cfc649fb980893dacb276b8c05df30e4b04087c3f4623daa"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/11_example_order_C_part_1.svg",
+   "bytes": 52409,
+   "sha256": "77e3938e876328d471b7d3e19da81617881f049f45bc8bd8d6da39463389d9c4"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/12_example_order_C_part_2.svg",
+   "bytes": 60341,
+   "sha256": "13797bd19abd383cad24cdc413cf82958208f4e91f533bf53aa626712b77119b"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/13_waits_and_who_is_told.svg",
+   "bytes": 65805,
+   "sha256": "06c15e685409e3f383a9b486dc0c235cbbeae5450b01fcaf5671e41cb5a95ed8"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/14_screens.svg",
+   "bytes": 48969,
+   "sha256": "f3d87df7bbc53a4efeab320c3b34b536c8c0afc1ee907eda6dba25e013131e92"
+  },
+  {
+   "file": "output/NightShelf_diagram_source/svg/15_kiosk_cloud_messages.svg",
+   "bytes": 53641,
+   "sha256": "e2a2c6934eafd324e8df799b3458d654d076887ecce151947a22571f3ef2c073"
+  },
+  {
+   "file": "output/NightShelf_note_to_reviewers.docx",
+   "bytes": 40475,
+   "sha256": "fd92d5f92d7e4dc7d2b89d71401fd909635c86b27d954e3ff12d288f19a8870f"
+  },
+  {
+   "file": "output/NightShelf_sequence_diagrams.pdf",
+   "bytes": 239820,
+   "sha256": "e4262d3ee2a488b602710e5a607dfc421c95b5ca76ffd53fb81746edc6193f8f"
+  }
+ ]
+}

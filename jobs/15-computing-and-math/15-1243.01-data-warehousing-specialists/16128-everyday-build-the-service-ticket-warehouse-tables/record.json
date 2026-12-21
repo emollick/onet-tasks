@@ -1,0 +1,437 @@
+{
+ "onet_task_id": 16128,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.01",
+  "title": "Data Warehousing Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Design and implement warehouse database structures.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build the service ticket warehouse tables",
+  "summary": "Design a new service area for an elevator company's PostgreSQL data warehouse and write the SQL scripts that create it and remove it.",
+  "employer": "Kinzie Elevator Company, Chicago, IL",
+  "deliverable": "Two PostgreSQL scripts: deploy and rollback",
+  "author_estimate_hours": 8.0,
+  "answers": [
+   "Facts needed, each with one enforced grain: (a) service ticket, one row per ticket, updated as it moves from received to closed, unique on ticket_no; (b) ticket labor, one row per LiftLog labor line, unique on labor_id; (c) ticket fault, one row per ticket and fault line (bridge or factless fact), with an is_primary flag; (d) unit-month snapshot, one row per unit per month end, for the average units-under-contract denominator in report 1. PM due and done can sit on the snapshot or be counted from the PM tickets by scheduled date. Equivalent table names are fine.",
+   "Labor cannot be unique on ticket, employee, work date and pay code: 7 such groups repeat in the June sample because corrections are entered as negative reversal lines. Hours measures must therefore allow negatives. The sample has 3,092 lines totaling 4,911.25 hours.",
+   "Existing dim_date, dim_branch, dim_customer, dim_building, dim_contract, dim_employee and dim_pay_type are reused. They are not rebuilt or altered, and rpt.work_date is reused for the labor work date. Report 10 works because tickets, labor and fact_invoice_line share the contract, customer and building dimensions.",
+   "New dimensions: unit (type 2), route (type 2 on mechanic, superintendent and branch), fault (type 1, system > component > fault), time of day, ticket profile (type, priority, status, hold reason, shutdown, entrapment, billable, with descriptions) and ticket text (resolution_text is up to 500 and problem_text up to 250 characters, and the conventions bar text over 100 from facts). Each has -1 Unknown and -2 Not applicable rows.",
+   "Unit history: type 2 on unit type, manufacturer, controller, capacity, speed, landings, modernized year, PM frequency, status, and route and contract if held on the unit. Type 1 on city number, serial number, installed year and unit name. The unit table needs valid_from, valid_to, is_current, row_hash and a partial unique index on the current row.",
+   "The shift bands break at 7:30 am, so an hourly clock is too coarse. A one-minute clock has 1,440 rows plus the 2 fixed rows: Overnight 450, Day 510 and Evening 480 minutes. A half-hour clock with 48 rows also works. It is filled in the deploy script.",
+   "Ticket fact holds response minutes, the response target stamped on the ticket (not looked up by priority), out-of-service minutes (callbacks marked shutdown only), a repeat-callback flag, and the event timestamps plus date keys. Ticket columns that are empty in the source (dispatch, arrival, back in service, closed) use key -2 or -1 and null measures. In the sample, 11 tickets have no unit and 11 have no contract. A correct load of the sample gives 546 callbacks received in June 2026, 29 entrapments, average response about 99 minutes and 91.2 percent inside target.",
+   "No partitioning: about 2,600 tickets, 3,000 labor lines, 800 faults and 2,000 unit-months a month is under 200,000 rows per fact in five years, against the 20 million row threshold. Deploy checks etl.schema_version for KEDW-0041 present and KEDW-0042 absent, runs in one transaction and adds its version row. Rollback drops only the new objects and that row, leaving the baseline unchanged."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 9.3,
+  "turns": 13,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 24,
+  "minutes_left": 0,
+  "time_saved_percent": 100.0,
+  "no_human_effort_needed": true,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 45,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 24,
+   "why": "Reading conventions and requirements, profiling the samples, settling grains, history and role keys, then writing roughly 800 lines of DDL, seed rows, comments and views, plus rollback and testing against the baseline and ten reports."
+  },
+  {
+   "hours": 20,
+   "why": "Reading requirements and conventions, profiling sample data, settling grains, history and repeat/fault/unit-count modelling; writing about a dozen commented tables, constraints, indexes and role views; then testing deploy, rollback and the ten reports on a baseline copy."
+  },
+  {
+   "hours": 24,
+   "why": "Reading conventions, requirements and source data; settling grains, history and role keys for about six dimensions and four facts; writing long DDL, comments and many rpt views; rollback; testing against baseline, sample data and ten reports."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Built the baseline on PostgreSQL 16 and ran the deploy script: it completed cleanly. A second deploy stopped with a clear message.",
+    "Read the KEDW-0041 check in the deploy script: the logic is correct. I did not run it on a database without 0041.",
+    "Ran the rollback and compared schema and data dumps from before and after: identical apart from pg_dump's random token.",
+    "Checked the time-of-day table: 1,440 minutes plus 2 fixed rows. Shift bands break at 07:30, 16:00 and midnight, as the requirements define.",
+    "Loaded all four June files into staging. As kedw_etl, loaded the unit, profile, text, ticket and unit-month tables with throwaway SQL: generated columns, sequences and grants all worked.",
+    "Queried the ticket, profile, unit-month and route views as kedw_reader: all readable. Response averages and percent inside target calculated correctly by priority.",
+    "Tried a unit-month row dated the 29th: rejected by the month-end check constraint, as intended.",
+    "Checked the message's counts against the files: 31 profile combinations, 64 units modernized in 2024 or 2025, 11 out-of-contract callbacks, 4 overlapping calls not otherwise repeats, 14 new views. All correct.",
+    "Checked data against the column rules: one primary fault per ticket with faults, unique labor_id, no times before received, blank controllers only on wheelchair lifts, blank capacity only on escalators. The comments match.",
+    "Traced each of the ten reports and its slices to columns, and the definitions (callback, target, repeat, shutdown time, PM due and done, open) to the load rules: all covered.",
+    "Compared names, keys, fixed rows, constraints, audit columns, comments, grants and views with conventions v2.3: no breach found."
+   ],
+   "mistakes": []
+  },
+  {
+   "tests": [
+    "Deploy on a PostgreSQL 16 copy built from the baseline: ran clean",
+    "Deploy a second time, and deploy without KEDW-0041: both stopped with a clear message and no changes",
+    "Rollback: pg_dump before deploy and after rollback were identical; rollback also ran clean with data loaded",
+    "Loaded the June sample as kedw_etl following the script's comments: every constraint held and the grants were enough",
+    "Read the new views as kedw_reader: all had select granted, and every dw table has a comment",
+    "Shift bands checked by minute: Overnight 00:00-07:29, Day 07:30-15:59, Evening 16:00-23:59, as Service defined them",
+    "Report figures from the views: 557 callbacks, 556 with a response time, 505 inside target, 115 repeats, 2,054 PM visits due and 1,931 done, 163 open tickets, 1,997 units under contract; the callback, repeat, PM, open-ticket and unit counts agree with separate counts from the CSV files",
+    "Labor totals match the CSV: 4,911.25 on site, 529.00 travel, 903.25 billable, reversals included",
+    "Fault ranking by main cause and by distinct ticket works, and the warning about counting rows is correct (Doors 246 tickets, 291 rows)",
+    "Message and comment figures checked: 31 profile combinations, 64 units modernized in 2024 or 2025, 11 callbacks on out-of-contract units, 4 overlapping calls, 3 old-board repairs without scheduled dates, 14 views; all correct",
+    "Code lists, null rules and history rules (type 1 and type 2 columns) compared with the data dictionary and the requirements: they agree",
+    "Conventions v2.3 checked for names, fixed rows, audit columns, keys, indexes, role views, grants and version row: no breach that matters"
+   ],
+   "mistakes": []
+  }
+ ],
+ "check": {
+  "rulings": [],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [],
+  "verdict": "Both scripts run cleanly, and rollback restores the warehouse exactly. The tables support all ten reports, keep the history asked for, and reproduce June's callback and response figures. The comments give clear loading rules, and the message is honest about gaps. Nothing wrong was found."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Every table and tricky column carries a precise load rule, so Cynthia can write the loads directly from the script's comments.",
+   "weakness": "Some business rules, such as repeat callbacks and recalculating later tickets, rest only on comments and still need Samuel's answers.",
+   "grade": 5,
+   "why": "The scripts ran cleanly, refused a second deployment, and rolled back to exactly the starting point. The design supports all ten reports, follows the house rules, and warns early about history the source system cannot supply."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The comments settle nearly every loading rule, including history, repeat callbacks and stamped targets, so Cynthia can write her loads straight from the script.",
+   "weakness": "The comments are dense, and some report rules, such as the callback rate calculation, rely on people reading them carefully.",
+   "grade": 5,
+   "why": "Both scripts ran cleanly on a test copy, follow the house rules and support all ten reports. The message also flags missing history and unclear definitions that many professionals would only discover after loading began."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Every business definition and history rule is built into the tables or spelled out in comments the load developer can follow directly.",
+   "weakness": "Comments are dense, and some hard rules, such as recalculating repeat callbacks, rest on the load developer reading them closely.",
+   "grade": 5,
+   "why": "Both scripts ran cleanly in my test, and rollback restored the original structure. All ten reports are supported, house conventions are followed, and the message flags missing history and sensible questions most professionals would miss."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "Both scripts ran cleanly on a test copy, and the undo script restored it exactly. The tables cover all ten reports, follow the house rules and explain the loading rules. Open questions are clearly flagged and don't block Monday.",
+   "reading": 45
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "Both scripts ran cleanly on a test copy, and the rollback restored it exactly. The tables cover all ten reports and follow house rules. The comments tell Cynthia how to load them, and open questions are flagged.",
+   "reading": 40
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "Both scripts ran cleanly on a test copy, and the rollback restored the original exactly. The tables cover all ten reports, and the comments give Cynthia the loading rules. The open questions don't block Monday.",
+   "reading": 45
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design and implement warehouse database structures.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop data warehouse process models, including sourcing, loading, transformation, and extraction.\n- Verify the structure, accuracy, or quality of warehouse data.\n- Map data between source systems, data warehouses, and data marts.\n- Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.\n- Develop or maintain standards, such as organization, structure, or nomenclature, for the design of data warehouse elements, such as data architectures, models, tools, and databases.\n- Write new programs or modify existing programs to meet customer requirements, using current programming languages and technologies.\n- Design, implement, or operate comprehensive data warehouse systems to balance optimization of data access with batch loading and resource utilization factors, according to customer requirements.\n- Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.\n- Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.\n- Create or implement metadata processes and frameworks.\n- Review designs, codes, test plans, or documentation to ensure quality.\n- Create plans, test files, and scripts for data warehouse testing, ranging from unit to integration testing.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Chicago, IL. When: July 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: plain and specific.\n- Names for anyone who appears: Adam Maldonado, Anna Luna, Alan Stevens, Cynthia Begay, Anita Alvarez, Aisha Burton, Sanjay Ivanova, Samuel Kowalski, Gary Marquez. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Anita Alvarez <aalvarez@kinzie-elevator.com>\n**To:** Adam Maldonado <amaldonado@kinzie-elevator.com>\n**Cc:** Cynthia Begay <cbegay@kinzie-elevator.com>\n**Date:** Tuesday, July 14, 2026, 8:52 AM\n**Subject:** KEDW-0042, service tables for LiftLog\n\nAdam,\n\nSamuel and Aisha have signed off on what they want to report from LiftLog. Please design the service area of the warehouse and write the scripts to build it. This is change KEDW-0042; use `service` as the short name.\n\nI need two files by end of day Friday:\n\n- `KEDW-0042_service_deploy.sql`\n- `KEDW-0042_service_rollback.sql`\n\nThe deploy script should create everything the ten reports in Samuel's document need: new dimensions, facts, keys, constraints, indexes, fixed rows, comments, grants and the `rpt` views. Use the dimensions we already have where they fit. The existing tables and views stay as they are.\n\nCynthia runs it on the test server Monday morning and starts writing the loads against your tables that day, so leave the load code to her. The landing tables are already in place from 0041. She will work from the comments in your script, so you don't need to write a separate document.\n\nAttached:\n\n- `kedw_baseline.sql`: the warehouse as it stands, PostgreSQL 16. It builds an empty copy if you want one to test on.\n- `KEDW_conventions_v2.3.docx`: our conventions, same version as last time.\n- `service_reporting_requirements.docx`: Samuel and Aisha's list, with their definitions and what has to keep its history.\n- `liftlog_data_dictionary.xlsx`: LiftLog tables, columns, codes and volumes, plus the route and fault code lists in full.\n- `liftlog_units.csv`, `liftlog_tickets.csv`, `liftlog_ticket_labor.csv`, `liftlog_ticket_faults.csv`: all units, and every ticket touched in June.\n\nThanks,\nAnita\n\nAnita Alvarez\nData & Reporting Manager\nKinzie Elevator Company, Chicago\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 24,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 40,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Deploy on a fresh PostgreSQL 16 copy of the baseline with ON_ERROR_STOP: ran clean. A second run stops with a clear 'already deployed' message.",
+     "Rollback: schema dump before deploy and after rollback is identical. Running rollback when not deployed stops with a clear message.",
+     "Names, keys, -1/-2 rows, audit columns, unique constraints, partial current indexes, table comments, role views and grants checked against conventions v2.3: all conform.",
+     "Clock dimension: 1,440 minutes. Overnight ends 7:29, Day runs 7:30 to 15:59, Evening runs 16:00 to 23:59, and hour names are right.",
+     "Loaded all four LiftLog sample files following the script's comments: 2,851 tickets, 3,092 labor lines, 828 fault lines and 1,997 active units all went in with no constraint failures.",
+     "Response time through the rpt views matches the raw files: 556 callbacks with an arrival, average 98.9 minutes, 505 inside target.",
+     "Labor totals through the rpt views match the raw files: 4,911.25 on site, 529.00 travel, 903.25 billable.",
+     "Derived flags and counts: 557 non-void callbacks, 2,054 PM visits due and 1,931 done, 163 open tickets. All match the definitions and the raw counts.",
+     "Factual claims in the comments hold against the data: 31 profile combinations, blank controller only on wheelchair lifts, blank load only on escalators, undated old-board repairs, at most one primary fault per ticket.",
+     "Month-end check constraint rejects a date that is not a month end.",
+     "kedw_reader can select from the new rpt views I queried (tickets, profile, labor, faults, unit month, route), including rpt.route, which reads dim_employee.",
+     "All ten reports and their slicers traced to columns in the new or existing tables: all covered. History rules (type 1 or type 2) match the requirements."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Built the baseline on PostgreSQL 16 and ran the deploy script with ON_ERROR_STOP=1: clean, return code 0",
+     "Ran deploy a second time, and once with the KEDW-0041 row removed: both stop with a clear message and change nothing",
+     "Ran rollback, then compared schema and data dumps with the baseline: identical. A second rollback stops with a clear message. Rollback also works with loaded tables",
+     "Checked dim_time_of_day: 1,440 minutes plus 2 fixed rows; bands run 00:00-07:29, 07:30-15:59 and 16:00-23:59; hour names are correct",
+     "Loaded all the supplied CSVs, routes and fault codes as kedw_etl, following the script's comments: 2,851 tickets, 3,092 labor lines, 828 faults and 1,997 active units, with no rejected rows",
+     "Queried the rpt views as kedw_reader for response time, time out of service, open tickets, PM due and done, and route names: results are sensible, and dw is refused as it should be",
+     "Checked the factual claims in the comments against the data: 31 profile combinations, controller blank only on wheelchair lifts, void tickets have closed_at, scheduled date blank only on old-board repairs, one primary fault per ticket. All hold",
+     "Traced all ten reports and each stated definition (callback, response, target, repeat, time out of service, PM due and done, open, history rules) to columns, keys and comments: all covered",
+     "Checked conventions v2.3: names, fixed -1 and -2 rows, type 2 columns and current-row index, audit columns, foreign keys, grain constraints, views, comments, grants and version row. No breach that matters",
+     "Tested the month-end check constraint: it rejects a date that is not a month end"
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [],
+   "verdict": "Both scripts run cleanly, and the rollback returns the warehouse to exactly its earlier state. The tables cover all ten reports, follow the house conventions and gave the expected June figures on the sample data. No mistakes found."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Both scripts run cleanly, and the comments turn Service's definitions and history rules into precise instructions the load developer can work from directly.",
+    "weakness": "Comments are dense, and labor start and end times and office correction notes are dropped without saying so.",
+    "grade": 5,
+    "why": "I ran both scripts: they install, refuse a repeat run and undo cleanly. All ten reports are supported, house rules are followed, and subtle traps such as blank units, reopened tickets and repeat calls are handled."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Every business definition and awkward data case is settled in comments right beside the column, so Cynthia can write the loads without asking questions.",
+    "weakness": "Unit and route history before go-live depends on versions added by hand, and this is mentioned only in comments, not raised as a decision.",
+    "grade": 5,
+    "why": "Both scripts ran cleanly on a test copy, and the rollback restored the original structure exactly. All ten reports are supported, house rules are followed, and the load guidance is more careful than most professionals would give."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The comments give Cynthia exact, correct load rules for every tricky case, so she can start writing loads without asking questions.",
+    "weakness": "Comments are dense, and a few harder loads, such as recalculating repeat callbacks and refreshing copied keys, are left as prose for Cynthia to work out.",
+    "grade": 5,
+    "why": "Both scripts ran cleanly in my test, and rollback restored the original structure exactly. All ten reports are supported, history is kept as Service asked, house rules are followed, and the notes head off mistakes most professionals would leave in."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "Both scripts ran cleanly on a test copy, and the undo script restored the original structure. All ten reports are covered, the house rules are followed, and the comments tell Cynthia what she needs to write the loads.",
+    "reading": 35
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "Both scripts ran cleanly on a test copy, the undo script restored it exactly, and the June sample data loaded. All ten reports are covered, and the comments tell Cynthia what she needs to write the loads.",
+    "reading": 40
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "Both scripts ran cleanly on a test copy, and the undo script restored it exactly. The tables cover all ten reports, follow the house rules, and carry clear notes for Cynthia to write the loads from.",
+    "reading": 45
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/KEDW_conventions_v2.3.docx",
+   "bytes": 40339,
+   "sha256": "dce2399d4f78689a44af74a7aa08d07e21b978ad5d9f7380a821bdef66aea63c"
+  },
+  {
+   "file": "inputs/kedw_baseline.sql",
+   "bytes": 26415,
+   "sha256": "2a2c61a52563560d3ec20109b11b21fa4f8a3574a59bbed481d61615da1949c3"
+  },
+  {
+   "file": "inputs/liftlog_data_dictionary.xlsx",
+   "bytes": 17062,
+   "sha256": "f24162a340abd05cb2e88d04abb899e14be44cb789b9179faea57a4842d9a827"
+  },
+  {
+   "file": "inputs/liftlog_ticket_faults.csv",
+   "bytes": 19085,
+   "sha256": "4825f02a9f83cc61e106a24e2974573309c4b829bcba9d219a4ad8235a6bf3f5"
+  },
+  {
+   "file": "inputs/liftlog_ticket_labor.csv",
+   "bytes": 278639,
+   "sha256": "156dd649b396ab91884ee69e9bcf9613da8c16bc40e57170b1bcaf9a751819ca"
+  },
+  {
+   "file": "inputs/liftlog_tickets.csv",
+   "bytes": 577670,
+   "sha256": "9ecb163a349b09d1cde109af6c19cb7dab5798bc2329e9f8c05e52d8661a5d61"
+  },
+  {
+   "file": "inputs/liftlog_units.csv",
+   "bytes": 284677,
+   "sha256": "2280eef4903d182af2ff03bb422137d3b267cad3da82990b28514d738808485a"
+  },
+  {
+   "file": "inputs/service_reporting_requirements.docx",
+   "bytes": 39916,
+   "sha256": "eb276743eb6d81cd555596370ebd69c403cd026c777a840553aff3b95d9efbca"
+  },
+  {
+   "file": "output/KEDW-0042_service_deploy.sql",
+   "bytes": 49227,
+   "sha256": "ebe3b21983549a6a0852f528f2097884f0762d59174ce9b71ea0622a9ba67ed5"
+  },
+  {
+   "file": "output/KEDW-0042_service_rollback.sql",
+   "bytes": 1842,
+   "sha256": "610e0818f8048ffdbe68a9fec23c5389cecf7c6590632e6c0b31349a52832946"
+  }
+ ]
+}

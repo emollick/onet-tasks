@@ -1,0 +1,60 @@
+#============================================================================
+# 1. GSO-DC1   Windows Server 2022. Addresses for thin clients and named PCs
+#============================================================================
+# WHEN: Sunday July 19, or any day before July 25. 15 minutes. No outage.
+# WHERE: PowerShell as administrator on GSO-DC1.
+# Paste ONE block at a time. Lines that start with # are notes.
+
+# ---------------------------------------------------------------------------
+# STEP 1  BACKUP
+# ---------------------------------------------------------------------------
+New-Item -ItemType Directory -Force C:\Before-July26 | Out-Null
+Export-DhcpServer -ComputerName GSO-DC1 -File C:\Before-July26\dhcp.xml -Leases -Force
+Get-DhcpServerv4OptionValue -ScopeId 10.20.80.0 -All | Format-Table OptionId,Name,Value
+
+# EXPECT: option 3 (Router) shows 10.20.80.2, the core switch. Write down what it shows.
+
+# ---------------------------------------------------------------------------
+# STEP 2  THIN CLIENTS ON THE PLANT FLOOR USE THE FIREWALL AS THEIR WAY OUT
+# ---------------------------------------------------------------------------
+# They pick it up when they next restart. Either address works until then.
+Set-DhcpServerv4OptionValue -ScopeId 10.20.80.0 -Router 10.20.80.1
+
+# CHECK: restart one thin client on July 19. It gets an address from .120 to .150, gateway
+# 10.20.80.1, and opens the SCADA1 screen.
+Get-DhcpServerv4OptionValue -ScopeId 10.20.80.0 -OptionId 3
+
+# BACK OUT
+# Set-DhcpServerv4OptionValue -ScopeId 10.20.80.0 -Router 10.20.80.2
+
+# ---------------------------------------------------------------------------
+# STEP 3  KEEP TUAN'S DESK PC ON ITS PRESENT ADDRESS
+# ---------------------------------------------------------------------------
+# The new rules let one office PC reach the EDI server by remote desktop: 10.20.10.77.
+# First look: is it Tuan's?
+Get-DhcpServerv4Lease -ScopeId 10.20.10.0 -IPAddress 10.20.10.77 | Format-List HostName,ClientId,AddressState
+
+# If yes:
+Get-DhcpServerv4Lease -ScopeId 10.20.10.0 -IPAddress 10.20.10.77 | Add-DhcpServerv4Reservation
+
+# If not, reserve Tuan's real address and use that address in rule I16 of file 5, step A5.3.
+# ONLY IF Nancy approves spare block D1 (QA screens) or D2 (planners), reserve those PCs too:
+# 52,57,63,88,104,131 | ForEach-Object { Get-DhcpServerv4Lease -ScopeId 10.20.10.0 -IPAddress "10.20.10.$_" | Add-DhcpServerv4Reservation }
+# 46,71 | ForEach-Object { Get-DhcpServerv4Lease -ScopeId 10.20.11.0 -IPAddress "10.20.11.$_" | Add-DhcpServerv4Reservation }
+
+# BACK OUT
+# Remove-DhcpServerv4Reservation -ScopeId 10.20.10.0 -IPAddress 10.20.10.77
+
+# ---------------------------------------------------------------------------
+# STEP 4  PUT NAMES TO ADDRESSES   (reading only)
+# ---------------------------------------------------------------------------
+# These PCs lose something on July 26. Send each group's names to the person shown.
+# QA office, on the SCADA1 web screens: to Keoni
+52,57,63,88,104,131 | ForEach-Object { Get-DhcpServerv4Lease -ScopeId 10.20.10.0 -IPAddress "10.20.10.$_" -ErrorAction SilentlyContinue } | Format-Table IPAddress,HostName
+
+# Two planners on SCADA1 (.46, .71), and one PC that opened the line 2 PLC web page three times (.83): to Kwame
+46,71,83 | ForEach-Object { Get-DhcpServerv4Lease -ScopeId 10.20.11.0 -IPAddress "10.20.11.$_" -ErrorAction SilentlyContinue } | Format-Table IPAddress,HostName
+
+# 19 office PCs that read an outside mailbox (IMAP, port 993): to Nancy
+50,56,57,64,73,98,102,113,139,163,172,192,195 | ForEach-Object { Get-DhcpServerv4Lease -ScopeId 10.20.10.0 -IPAddress "10.20.10.$_" -ErrorAction SilentlyContinue } | Format-Table IPAddress,HostName
+26,27,148,177,181,193 | ForEach-Object { Get-DhcpServerv4Lease -ScopeId 10.20.11.0 -IPAddress "10.20.11.$_" -ErrorAction SilentlyContinue } | Format-Table IPAddress,HostName

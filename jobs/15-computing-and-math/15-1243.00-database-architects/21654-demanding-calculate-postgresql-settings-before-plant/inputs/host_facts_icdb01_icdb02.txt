@@ -1,0 +1,76 @@
+Host facts for the parameter work
+Collected by Arjun Olson, Wed 5 Aug 2026, about 14:20
+
+==================================================================== icdb01 (primary)
+$ hostnamectl | grep -E "Operating|Kernel|Virtual"
+  Virtualization: vmware
+Operating System: Red Hat Enterprise Linux 9.6 (Plow)
+          Kernel: Linux 5.14.0-570.12.1.el9_6.x86_64
+$ nproc
+16
+$ grep -E "MemTotal|SwapTotal|SwapFree|CommitLimit|HugePages|Hugepagesize|PageTables" /proc/meminfo
+MemTotal:       131476312 kB
+SwapTotal:        8388604 kB
+SwapFree:         8388604 kB
+PageTables:       4912208 kB
+CommitLimit:     74126760 kB
+HugePages_Total:       0
+HugePages_Free:        0
+HugePages_Rsvd:        0
+HugePages_Surp:        0
+Hugepagesize:       2048 kB
+$ sysctl vm.overcommit_memory vm.overcommit_ratio vm.overcommit_kbytes vm.nr_hugepages vm.swappiness
+vm.overcommit_memory = 2
+vm.overcommit_ratio = 50
+vm.overcommit_kbytes = 0
+vm.nr_hugepages = 0
+vm.swappiness = 10
+$ df -h /pgdata /pgwal /pgtemp
+Filesystem                     Size  Used Avail Use% Mounted on
+/dev/mapper/vg_data-pgdata     4.0T  2.6T  1.5T  65% /pgdata
+/dev/mapper/vg_wal-pgwal       100G  4.9G   96G   5% /pgwal
+/dev/mapper/vg_data-pgtemp     400G  3.1G  397G   1% /pgtemp
+$ vgs
+  VG      #PV #LV #SN Attr   VSize    VFree
+  vg_data   1   2   0 wz--n-   4.40t       0
+  vg_root   1   4   0 wz--n- <79.00g   4.00m
+  vg_wal    1   1   0 wz--n- <100.00g      0
+
+Everything on the box that is not PostgreSQL (pgBackRest, monitoring agent, EDR, systemd and
+friends), committed memory added up from /proc/*/status and smaps at the busiest point of
+Mon 3 Aug:  5.6 GiB
+
+PostgreSQL backends, private memory excluding sorts and hashes, measured from smaps:
+  pooled and direct service backends          about 9 MB each
+  billing_batch backends and their workers    about 180 MB each (they have every partition open)
+
+==================================================================== icdb02 (hot standby)
+$ nproc
+12
+$ grep -E "MemTotal|SwapTotal|SwapFree|CommitLimit|HugePages_Total|Hugepagesize" /proc/meminfo
+MemTotal:        98712604 kB
+SwapTotal:        8388604 kB
+SwapFree:         8388604 kB
+CommitLimit:     57744904 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+$ sysctl vm.overcommit_memory vm.overcommit_ratio vm.nr_hugepages
+vm.overcommit_memory = 2
+vm.overcommit_ratio = 50
+vm.nr_hugepages = 0
+$ df -h /pgdata /pgwal
+Filesystem                     Size  Used Avail Use% Mounted on
+/dev/mapper/vg_data-pgdata     4.0T  2.6T  1.5T  65% /pgdata
+/dev/mapper/vg_wal-pgwal       100G  4.7G   96G   5% /pgwal
+
+Not PostgreSQL, same method:  3.4 GiB
+
+==================================================================== storage
+Data LUNs are on the flash tier of the shared SAN. fio from icdb01, 8k random read, qd 32:
+  62,400 IOPS, 0.5 ms average. 8k random write, qd 32: 31,900 IOPS, 1.0 ms average.
+
+==================================================================== change calendar, database hosts, July
+  Wed  8 Jul  06:10-07:00  monitoring server patched, no samples
+  Sun 19 Jul  01:10-02:52  REINDEX CONCURRENTLY of the epc indexes on textile_item and July scan_event partitions
+  Wed 22 Jul  10:43        icdb-stg power-off test (Jack)
+  Fri 31 Jul  18:02-20:53  month-end close

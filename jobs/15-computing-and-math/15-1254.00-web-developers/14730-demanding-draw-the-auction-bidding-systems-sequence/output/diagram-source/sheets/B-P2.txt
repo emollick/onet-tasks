@@ -1,0 +1,72 @@
+sheet: B-P2
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: A bid that cannot be decided at once: pending, then one final answer
+brief: This arises only if the Exchange has given no limit for the bidder in the last 15 minutes although asked repeatedly, or if the engine is stopped. Times are from the Exchange’s first transmission. Example: $1,200 over $1,100.
+sidew: 236
+life: BID | Exchange bidder | | person | 1
+life: EX | Northway Exchange | | ext | 1
+life: EDGE | edge | nginx, the public address | proc | .95
+life: GW | gateway-1 | or gateway-2, in turn | proc | 1
+life: ENG | engine | woken through redis | proc | 1.1
+life: PG | postgres | the permanent record | db | 1.15
+life: REL | relay | | proc | 1
+--- body
+EX -> EDGE: NX-a, $1,200 [[t=0.000 s]]
+timer: e1 | EX | 2,500 ms
+EDGE -> GW: stamped received at 0.040
+timer: d | EDGE | 400 ms
+GW -> PG: enter NX-a: received 0.040, not decided
+GW ->> ENG: wake
+timer: g | GW | 250 ms
+opt: the engine is running
+ENG -> PG: lock and read: $1,200 is the next figure, but there is no limit on file. Release the lot [[w=270]]
+ENG ->> EX: GET limit. The engine goes on with other bids while it waits [[t=0.06; w=270; id=ask]]
+timer: li | ENG | engine 1,500 ms [[dx=9]]
+end
+stop: g | runs out
+GW -> PG: mark NX-a “told pending” [[w=170; id=mark]]
+GW --> EDGE: 202 pending
+stop: d
+EDGE --> EX: 202 pending [[t=0.34; id=p202]]
+stop: e1
+timer: pe | EX | pending: 5,000 ms from first transmission
+EX ->> BID: waiting for the saleroom
+alt: the limit arrives in time
+EX ->> ENG: limit $5,000 [[t=0.4 to 1.5]]
+stop: li
+ENG -> PG: lock the lot, read it afresh, decide, and commit: bid, lot, “accepted”, events [[w=270]]
+commit: PG | NX-a accepted
+else: no limit comes: 503, or 1,500 ms run out
+ENG -> PG: “rejected, limit_unavailable” in the register; event; commit [[t=1.56; w=270; id=nolim]]
+commit: PG | NX-a rejected
+else: the engine is stopped
+GW -> PG: the gateway decides by the same procedure, 1,800 ms after receipt. With no limit on file: limit_unavailable [[t=1.84; w=290; id=take]]
+commit: PG | NX-a accepted or rejected, once
+end
+REL -> EX: bid.disposition for NX-a, as recorded; then lot.price, if accepted [[w=300; id=disp]]
+EX --> REL: 200 received
+stop: pe
+EX ->> BID: accepted, or refused [[t=by 1.9; id=fin]]
+--- side
+# What happens
+The bidder is told at once that the bid has arrived and is waiting. The final answer follows as an event. It comes from the register, so it is the only one there will ever be.
+# Guaranteed
+- The slow enquiry holds up nobody else’s bid. (change 2)
+- A bid is decided against the lot as it stands at that moment, not as it stood when the bid arrived.
+- Whoever decides (engine, gateway, or console at the hammer), the same procedure runs inside postgres, under the same lock, and finds the bid decided if another was first. (3)
+- If the gateway finds the bid already decided when it goes to mark it pending (#mark), it gives the final answer instead.
+# How long each party waits
+Engine 1,500 ms for the limit. The final answer is sent about 1.9 s after the first transmission at the latest.
+If the first transmission was lost and the bid came with the second, everything above happens 2.5 s later: by about 4.4 s, still inside the Exchange’s 5,000 ms.
+No bid is decided in the bidder’s favor more than 2,200 ms after receipt. After that it is refused, because the Exchange may by then have shown “not placed”.
+# If the hammer falls while a bid is pending
+The console settles it within 600 ms of the hammer: D-P1. With still no limit on file it is refused, limit_unavailable.
+# Not in the Gallery’s hands
+A bid that first reaches us with the third transmission, at 5.0 s, is answered, but too late for CR-1.
+# Changes on this sheet
+1 register. 2 limits. 3 one locked step. 4 ledger. 5 nested time limits.
+--- foot
+Limit arrives, bid good | $1,200. Leader NX-a. NX-a accepted. | $1,200. Leader NX-a. NX-a accepted (by event). | It is accepted and leads from the commit, not from the time it was sent.
+Limit arrives, bid over the limit or overtaken | The lot as it then stands. NX-a rejected: over_limit or below_minimum. | The same, NX-a rejected (by event). | It is refused on its merits. The bidder may bid again.
+No limit | $1,100. Leader paddle 117. NX-a rejected: limit_unavailable. | $1,100. Leader saleroom. NX-a rejected (by event). | It is refused because the Exchange could not vouch for it. The lot goes on.

@@ -1,0 +1,509 @@
+{
+ "onet_task_id": 16106,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop or maintain archived procedures, procedural codes, or queries for applications.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Revise the budget plan recalculation function",
+  "summary": "Rewrite a PostgreSQL function that recalculates heating customers' monthly budget payments under new season rules, and supply its output on the client's test data.",
+  "employer": "Norumbega Systems Group, Bangor, ME (for client Sebec Valley Oil & Propane Co.)",
+  "deliverable": "SQL deployment script and CSV of test results",
+  "author_estimate_hours": 6.0,
+  "answers": [
+   "The test run for plan year 2026, all branches, returns 55 rows (BGR 25, DFX 17, MLK 13): active customers with an active 2025 plan. Cancelled, dropped, inactive and non-budget customers are absent. New payments total $13,270.00.",
+   "Statuses: 35 pending ($8,685.00), 18 held ($4,060.00), 2 approved ($525.00). Holds by reason: NOT 1, CRD 1, BAL 2, CHG 11, EST 3, using the first applicable reason in the order of rule 6.1.",
+   "Weather factors (normal / actual degree days, Jun 2025 to May 2026): KBGR 7303/7613 = 0.9593, DFXM 8011/8243 = 0.9719, KMLT 8494/8460 = 1.0040, applied only to the non-base-load share.",
+   "Approved reviews for customers 25197 ($240.00) and 25250 ($285.00) come back exactly as stored with status A. The unapproved row for 25384 is recalculated to $220.00, and the leftover row for cancelled customer 25433 is deleted.",
+   "Customer 23637 (oil and propane tanks, two service plans): 686.6 gal, fuel $2,514.63, service plans $374.45, balance -$212.40, total $2,676.68, payment $245.00, change -12.3%, pending. Joins must not multiply tanks by service plans.",
+   "Customer 23759 (two propane tanks): 653.3 gal combined, so the $3.099 tier applies to all gallons; fuel $2,024.58, payment $200.00. Customer 24876 has a $4.749 cap above the $4.599 budget price and is priced at $4.599: fuel $3,368.77, payment $310.00, CHG.",
+   "Customer 25057: the ticket stamped 31 May 2026 13:52 counts, giving 664.0 gal, fuel $2,057.74, payment $200.00, change 27.3%, CHG. Customer 24596: total -$302.85, payment $0, CRD. Customer 24632: $50.00 minimum payment, CHG.",
+   "The script drops the old three-argument function (the returned columns change, so CREATE OR REPLACE alone fails or leaves an overload), creates one five-argument version with defaults for the last two, sets owner, SECURITY DEFINER and search_path, revokes PUBLIC, grants to fuelops_app and fuelops_batch, keeps columns 1 to 10 in order with the four new ones after, raises SV001 to SV004, reads season values from tables, and can be run twice. Preview mode writes nothing."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 21.1,
+  "turns": 25,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 9,
+  "minutes_left": 2,
+  "time_saved_percent": 99.6,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 2,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 25,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 9,
+   "why": "Reading rules, interface note and standard; building a scratch database; set-based rewrite with preview, approved-row protection, errors and drop/grant handling; testing edge cases, reruns and speed at volume; hand-checking figures; producing the CSV and cover note."
+  },
+  {
+   "hours": 10,
+   "why": "Reading rules, interface note and standard; loading a scratch database; rewriting the function set-based with preview, approvals and errors; then testing edge cases, rerun safety, permissions and production-scale speed, and hand-checking the results list."
+  },
+  {
+   "hours": 9,
+   "why": "Reading the rules, interface note and standard; loading a scratch database; rewriting the function set-based with preview, approvals, errors and grants; hand-checking edge cases, rerun and volume testing; exporting the CSV and a short cover note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Built a scratch PostgreSQL 16 database from inputs 01-03. The script ran cleanly twice and left one function version, owned by fuelops_owner, SECURITY DEFINER, with execute granted only to fuelops_app and fuelops_batch.",
+    "Ran the function for 2026, all branches: the output is identical to the submitted CSV (55 rows), and the preview gives the same list.",
+    "Wrote a separate Python calculation from the rules: all 53 unapproved accounts match on every figure and reason code. The 2 approved rows come back exactly as keyed.",
+    "Section 7 worked example: 779.9 gal, $2,842.84, $2,917.59, $270, +3.1%, pending. Timestamps on the usage-year boundaries were handled correctly.",
+    "Errors SV001 to SV004 are raised with readable messages. SV003 is raised only when the run needs the affected station.",
+    "Single-account calls (saved, preview, approved, cancelled plan, wrong branch, unknown account) behave as the interface note asks, and previews write nothing.",
+    "Changed the season settings (10 payments, usage end April 30): the function followed the tables with no code change.",
+    "Back-out steps work, and the header's warning that three-argument calls become ambiguous is true.",
+    "Loaded about 9,400 accounts and 1.2 million tickets: a full run took about 1.3 s and a single-account preview about 2 ms.",
+    "Approved a review during a saved run: the approval survived. Approved a review during a full preview: the account came back twice.",
+    "Message: branch and reason counts, the $250 recalculation for B2-025197, the unchanged $285 for M3-025250, and the $315 and $435 sign-flip figures are all correct."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/CR-2026-041_budget_plan_recalc.sql, final RETURN QUERY (preview branch of the UNION ALL)",
+     "what": "If a branch approves a review while a preview is running, the preview returns that account twice: once as the approved row and once as a freshly calculated row. It should return one row per customer, with only the approved row as saved. The fresh figures are worked out in an earlier statement, and the final query reads approved rows from the table without removing those customers from the fresh set.",
+     "evidence": "On a database of about 9,400 accounts I started a full preview (p_preview_only = true) and set one review to 'A' from a second session while it ran. Grouping the output by account_no gave a count of 2 for that account in 9 out of 9 tries. The message says 'an approval made during a run' behaved as the note asks, which holds for saved runs but not for previews. The window is about 1 second on a full preview and milliseconds on a single account, and nothing is written.",
+     "matters": false
+    },
+    {
+     "where": "submission/CR-2026-041_budget_plan_recalc.sql, header History, line dated 2026-06-12",
+     "what": "The history line gives the firm, 'Norumbega', instead of a person's name. The change standard requires the date, your name and the request number, so the script must be edited before it complies.",
+     "evidence": "SVO-IT-07 item 7: 'Add a line with the date, your name and the request number.' Every earlier line names a person (B. Phillips, R. Berry). The message admits the gap and asks for it to be completed. It has no effect on how the function runs.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Built scratch PostgreSQL 16 copies from the three input scripts. The deployment script ran cleanly, ran a second time without error, and also ran with the old version put back. One function version was left each time.",
+    "Ran the function for 2026, all branches. The output is identical to the submitted CSV (55 rows, same columns, same order), and a repeat run gives the same list.",
+    "Wrote a separate calculation from the rules in Python. Gallons, fuel cost, balance, payment, percent change, service plan, total and reason code matched on all 53 recalculated accounts. The other two are approved reviews, correctly returned as saved.",
+    "Put the section 7 worked example through the function: 779.9 gal, $2,842.84, $2,917.59, $270, +3.1%, pending. This matches the rules.",
+    "Checked the message's figures: branch and status table, hold-reason counts, $250 for B2-025197, $285 for M3-025250, and the $315 and $435 effect of the two +22.5 gallon correction tickets. All correct.",
+    "Ran the old function on the test copy. It wiped both approved reviews, as the message says.",
+    "Previews ran as fuelops_app in a read-only transaction, wrote nothing and matched the saved run. Single account, branch and account mismatch, cancelled plan and approved account cases all behaved as the interface note asks.",
+    "SV001 to SV004 were each raised with a readable message. SV003 and SV004 were raised only when the run needed the missing station or product.",
+    "Approved a review in another session while a run was under way. The approval was kept and returned in the list.",
+    "Loaded about 9,455 accounts and 4.1 million tickets. A full run took about 0.6 s, Bangor 0.24 s and one account 2 ms.",
+    "Checked the change standard: owner, SECURITY DEFINER, fixed search_path, no PUBLIC execute, same two roles granted, no floating point, seasonal values read from tables, set-based code. All met. The history line carries the firm's name instead of a person's, and the message openly asks for that to be completed.",
+    "Tested the back-out note: with both versions present, a three-argument call does fail as ambiguous, as the script header states."
+   ],
+   "mistakes": []
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced on 9,405 accounts: approving a review mid-preview returned that account twice (A and P). Saved runs stayed correct. The final query never excludes newly approved customers."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "The history line reads \"2026-06-12 Norumbega\"; standard item 7 asks for your name. Earlier lines name people. The message discloses it; no effect on operation."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "If a branch approves a review while a preview is running, the preview lists that account twice, once approved and once recalculated. It should show only the approved row. The window is under about a second and nothing is saved.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The script's change history names the firm, \"Norumbega\", where the client's change standard requires a person's name. The message admits this and asks for it to be completed.",
+    "kind": "missing",
+    "matters": false
+   }
+  ],
+  "verdict": "The script runs cleanly, follows the new rules, protects approved reviews and is fast; all 55 results check out. Only two small flaws remain: a rare duplicate line in previews, and a firm's name where a person's is required."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "The script runs cleanly, can be run twice, protects approved reviews, and reproduces the delivered 55-account list exactly.",
+   "weakness": "The change history names the firm rather than a person, so someone must edit the script to meet the client's standard.",
+   "grade": 5,
+   "why": "Both files work as requested, and I reproduced the results exactly. It also warns that the old nightly job wipes approvals and flags suspicious data for the branches. Only trivial slips remain, where most professionals would miss a rule or two."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The script runs cleanly, can be run twice, applies every rule correctly, and reproduces the delivered 55-account list exactly.",
+   "weakness": "The change history names the firm instead of a person, so the client must complete it to meet its own standard.",
+   "grade": 5,
+   "why": "I installed and ran it: it works, and its list matches the one delivered. Approved reviews stay protected. The message warns that the old nightly job wipes approvals and flags odd data. Only trivial slips remain."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The script installs cleanly, applies every rule correctly, protects approved reviews, and reproduces the delivered 55-account list exactly when run.",
+   "weakness": "The change history names the firm instead of a person, so someone must edit the script before it meets the client's standard.",
+   "grade": 5,
+   "why": "I ran it: figures, error messages, permissions and previews all worked as asked. It also warns that the old job wipes approvals and flags doubtful records. Most professionals would miss at least one of these traps."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Replace the firm's name in the script's change history with the name of the person responsible, as the client's change standard requires.",
+     "minutes": 2
+    }
+   ],
+   "why": "The script installs cleanly, can be run twice, keeps approved reviews and reproduces the 55-account list exactly. Only the missing person's name breaks the client's standard. The brief double listing in previews is rare and saves nothing.",
+   "reading": 25
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Replace the firm's name with the responsible person's name in the script's change history, as the client's change standard requires.",
+     "minutes": 2
+    }
+   ],
+   "why": "The script installs cleanly, runs twice safely, and its list matched my separate calculation from the rules. Only a person's name is missing from the history. The brief duplicate line in previews is rare, harmless and can stay.",
+   "reading": 25
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Replace the firm's name in the script's change history with the name of the person responsible, as the client's change standard requires.",
+     "minutes": 2
+    }
+   ],
+   "why": "The script installed cleanly twice, and its results matched the submitted list exactly. Approved reviews stayed untouched. Only a person's name is missing from the history; the brief duplicate in previews saves nothing and can stay.",
+   "reading": 30
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop or maintain archived procedures, procedural codes, or queries for applications.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Bangor, ME. When: June 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: formal.\n- Names for anyone who appears: Debra Yoshida, Kavita Li, Kimberly Roberts, Jeffrey Morrison, Bruce Phillips, Richard Berry, Patricia Perkins, Omar Carter, Clyde Harrison. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Kavita Li, Director of Customer Accounts, Sebec Valley Oil & Propane Co.\n**To:** Database Services, Norumbega Systems Group, Bangor (database.services@norumbegasystems.com)\n**Cc:** Debra Yoshida, Norumbega Systems Group; Richard Berry, Sebec Valley\n**Date:** Tuesday, June 9, 2026\n**Subject:** CR-2026-041: budget plan recalculation function for the 2026-27 season\n\nGood morning,\n\nUnder our support agreement, I am writing to request a revision to the database function that recalculates our customers' budget plan payments each June, fuelops.budget_plan_recalc.\n\nOur rules have changed considerably for the coming season, and the approved rules are attached. The function has had only its prices updated for several years. It also clears reviews our branches have already approved, which caused some embarrassment with customers last June, and it has become too slow for the Budget Review screen. Mr. Berry's note sets out what the screen and the nightly job expect, including two new options for looking at a single account.\n\nPlease provide the following:\n\n1. The deployment script for the revised function, CR-2026-041_budget_plan_recalc.sql, ready for Mr. Berry to run in test and then in production. It should meet our change standard.\n2. The list the function returns for plan year 2026, all branches, when run against the attached test copy, as CR-2026-041_test_results.csv with a header row. The branch managers will check it against their own figures before we approve the change.\n\nAttached are the table definitions, the current function, the test data, the 2026-27 rules, Mr. Berry's interface note and our change standard. The database is PostgreSQL 16.\n\nWe would be grateful to have both files by the end of the day on Friday, June 12. Customer letters are to be printed on June 22, and the first payment falls due on July 15.\n\nThank you for your assistance.\n\nYours sincerely,\n\nKavita Li\nDirector of Customer Accounts\nSebec Valley Oil & Propane Co.\nDover-Foxcroft, Maine\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 9,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 25,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Built scratch PostgreSQL 16 copies from inputs 01-03 and ran the deployment script twice in a row: no errors. It also runs as a non-superuser member of fuelops_owner.",
+     "After deployment only one version of the function exists. It is owned by fuelops_owner, has no PUBLIC execute right, and grants execute to fuelops_app and fuelops_batch.",
+     "Wrote a separate Python calculation of all 55 renewing accounts from the rules PDF. All 53 recalculated rows match the CSV in every calculated column.",
+     "The two approved reviews (25197, 25250) come back exactly as saved.",
+     "Ran the function for 2026, all branches: the output is identical to the submitted CSV, with the same header, column order and sort order. The preview output is identical too.",
+     "Worked example in rule 7 (812.4 gal): returned 779.9 gal, $2,842.84, $2,917.59, $270, +3.1%, pending, as the rules state.",
+     "Usage-year limits: tickets at 31 May 23:59 and 1 June 2025 00:00 are counted; a ticket at 1 June 2026 00:00 and a voided ticket are not.",
+     "SV001 to SV004 are each raised with a readable message, and SV003 and SV004 only when the run needs that station or product.",
+     "Single account, branch plus account, branch mismatch, unknown account and preview all behave as the interface note says. Preview runs in a read-only transaction.",
+     "The stale unapproved review for cancelled plan 25433 is removed only when it is in scope. Repeat runs leave 55 rows.",
+     "Rolled forward to a made-up 2027 season with different payments, rounding, limits and prices: the function followed the tables with no code change.",
+     "Speed test with 9,412 budget accounts and about 4.1 million tickets: full run about 1.8 seconds, single account about 11 ms.",
+     "Back-out note checked: with both versions present a three-argument call does fail as ambiguous, and dropping the new version first then works."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/CR-2026-041_budget_plan_recalc.sql, header block, History, line dated 2026-06-12",
+      "what": "The history line gives \"Norumbega\", the firm, where the change standard asks for the name of the person who made the change. It should name the individual, as the earlier lines do.",
+      "evidence": "SVO-IT-07 item 7: \"Add a line with the date, your name and the request number.\" The earlier entries read \"B. Phillips\" and \"R. Berry\"; the new one reads \"2026-06-12  Norumbega     CR-2026-041: ...\". This is a comment only and does not affect how the function runs or its figures.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Rebuilt the 2026 list independently in Python (Decimal) from the raw test tables: all 53 recalculated rows match the CSV on every figure, status and reason code; the 2 approved rows match as saved; excluded accounts (cancelled, dropped, inactive) are correctly absent",
+     "Loaded the inputs in PostgreSQL 16, ran the script twice: no errors, one function version left, owner, SECURITY DEFINER, search_path and grants correct; also runs as a non-superuser member of fuelops_owner",
+     "Ran the function on the test copy: output is identical to the submitted CSV, including header, order and decimals",
+     "Rule 7 worked example, with deliveries at 23:59:30 on 31 May and 00:00 on 1 June: returns 779.9 / 2,842.84 / 2,917.59 / 270 / 3.1 / P as the rules show",
+     "Preview against saved run: same 55 rows, preview wrote nothing, a repeat run gives the same list, approved rows untouched, stale unapproved review for cancelled customer 25433 removed",
+     "SV001 to SV004 all raised with readable messages, and only for stations and products the run needs; branch and account mismatch, or an account not renewing, returns no rows",
+     "Positional calls from the interface note work, as fuelops_app for the branch and single-account calls",
+     "2027 season rows with different rounding, minimum, number of payments and limits are followed without a code change",
+     "Back-out note is right: with both versions present, three-argument calls fail as ambiguous",
+     "Scale test with 9,455 accounts and 4.09 million tickets: full run under 1 second, single account about 3 ms"
+    ],
+    "mistakes": [
+     {
+      "where": "submission/CR-2026-041_budget_plan_recalc.sql, header History block, 2026-06-12 line",
+      "what": "The new history line gives the author as \"Norumbega\", the firm, not a person. The change standard asks for the date, the author's name and the request number. It should name the person who made the change.",
+      "evidence": "SVO-IT-07 item 7: \"Add a line with the date, your name and the request number.\" Every earlier line names a person (B. Phillips, R. Berry). The new line reads \"2026-06-12  Norumbega     CR-2026-041: ...\".",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "SVO-IT-07 item 7 asks for \"your name\"; the 2026-06-12 line gives only \"Norumbega\", while every earlier line names a person. Comment only."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Same slip as report 1: the new history line names the firm, not the author. It has no effect on running or figures."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The new line in the script's change history gives the author as \"Norumbega\", the firm. The client's change standard asks for the name of the person who made the change, as the earlier lines show.",
+     "kind": "missing",
+     "matters": false
+    }
+   ],
+   "verdict": "The script installs cleanly, can be run twice, follows the new budget rules, protects approved reviews and runs fast at near-production customer numbers. The results list matches a fresh run exactly. The only slip is a history note naming the firm instead of a person."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The script runs cleanly, applies every new rule correctly, keeps approved reviews untouched, and finishes a production-sized run in under a second.",
+    "weakness": "The change history names the firm instead of the person who made the change, which the client's standard requires.",
+    "grade": 5,
+    "why": "I ran the script on the test data and got exactly the list supplied. Error messages, preview and repeat runs all work, and it is fast. Most professionals would miss at least one rule; this has only a trivial slip."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The script applies every rule correctly, protects approved reviews, and reproduces the delivered results list exactly when run on the test copy.",
+    "weakness": "The change history names the firm instead of the person, and no short note points branch managers to held or unusual accounts.",
+    "grade": 5,
+    "why": "I ran it: it installs cleanly twice, matches the results file exactly, gives clear error messages and leaves approved reviews untouched. Most professionals would miss at least one rule or edge case; the only slip is trivial."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "Every payment matches an independent recalculation of the rules, approved reviews stay untouched, and a production-sized run finishes in under a second.",
+    "weakness": "The change history names the firm rather than the person who made the change, which the client's standard asks for.",
+    "grade": 5,
+    "why": "The script installed cleanly twice, reproduced the results file exactly, and handled previews, errors and approved reviews as specified. Most professionals would miss at least one of the many traps in these rules; this has only a trivial naming slip."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The script installs cleanly, even twice, and its list matches the one handed in and my separate calculation from the rules. Approved reviews stay untouched. Naming the firm instead of a person in the history changes nothing in use.",
+    "reading": 25
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The script installs cleanly, runs fast and follows the new rules. An independent recalculation matched every customer, and approved reviews stayed untouched. The history line names the firm, not a person, which changes nothing in use.",
+    "reading": 25
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The script installs cleanly, and its figures match an independent recalculation under the new rules. Approved reviews stay untouched and a company-sized run takes seconds. The firm's name in the history line, instead of a person's, changes nothing in use.",
+    "reading": 25
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/01_fuelops_schema.sql",
+   "bytes": 7594,
+   "sha256": "89df407eb2eebe770819450376739150a45004307e974a350a21d8fd772deb0c"
+  },
+  {
+   "file": "inputs/02_budget_plan_recalc_current.sql",
+   "bytes": 4596,
+   "sha256": "58faf0f3ca3dd85032af1cf0347a1a72f4513bcf8430655018d37d0b311321b1"
+  },
+  {
+   "file": "inputs/03_fuelops_test_data.sql",
+   "bytes": 43836,
+   "sha256": "9100eacbe4a9847141b09bebd7d2d39ca2996c8ef32f2b7069d81c7cf49aafcf"
+  },
+  {
+   "file": "inputs/04_Budget_Plan_Rules_2026-27.pdf",
+   "bytes": 6703,
+   "sha256": "ec75051fb8a26f38cd0808ba94e26470a34dcfe99b063d9c375702a50a44565f"
+  },
+  {
+   "file": "inputs/05_Budget_Review_interface_note.docx",
+   "bytes": 39003,
+   "sha256": "d9b5356137c972d82518e07fa0d49b7271e07aa2b0887ee2d148ff6afd4ef4a4"
+  },
+  {
+   "file": "inputs/06_SVO-IT-07_Database_Change_Standard.pdf",
+   "bytes": 3521,
+   "sha256": "98b4a2939bd06d2c2ee2f35d188ccbf7b8cd4ea49e8f9264cdcd3bb681e25a6c"
+  },
+  {
+   "file": "output/CR-2026-041_budget_plan_recalc.sql",
+   "bytes": 21400,
+   "sha256": "47488a59328099ffa7c23f4757171f3ff9ccf55fec65db58c96aacb5e700b447"
+  },
+  {
+   "file": "output/CR-2026-041_test_results.csv",
+   "bytes": 5076,
+   "sha256": "37fd071118c5303ce4b56980b4c72796144fd6b683d7e1d4196e5dc374ebed93"
+  }
+ ]
+}

@@ -1,0 +1,88 @@
+Name      BC40T ;
+PartNo    U10 ;
+Date      09/15/2026 ;
+Revision  01 ;
+Designer  (enter at release) ;
+Company   Rampart Legacy Controls ;
+Assembly  CPU-2R processor card for BC-40 ;
+Location  U10 ;
+Device    g22v10 ;
+
+/* ------------------------------------------------------------------ */
+/* Part: ATF22V10C-15PU, 24-pin DIP, 0.3 in.  Compile with WinCUPL.   */
+/*                                                                    */
+/* 1. Divides 14.7456 MHz by 16. One 921.6 kHz cycle = 16 counts of   */
+/*    67.8 ns, numbered 0 to 15.                                      */
+/* 2. Bus phase 2 is high for counts 6-13, processor clock for 8-15.  */
+/*    Every device on the bus therefore finishes its transfer two     */
+/*    counts (136 ns) before the processor lets go of the bus.        */
+/* 3. Gate registers C020/C021 on the GD-2 card load only on two      */
+/*    write cycles in succession. The W65C02S writes once. When a     */
+/*    read-modify-write instruction (/ML low) writes to C020-C02F,    */
+/*    the processor clock is held high for one extra bus cycle, so    */
+/*    the GD-2 sees the write twice. A plain store is NOT doubled,    */
+/*    which keeps the protection against a runaway program.           */
+/* 4. Settings memory select: only in 2000-3FFF, only in phase 2,     */
+/*    never in reset, and for writes only when the program has set    */
+/*    NVWEN (U2 PB4).                                                 */
+/* ------------------------------------------------------------------ */
+
+/* inputs */
+PIN  1 = CLK   ;   /* 14.7456 MHz from Y1                */
+PIN  2 = A15   ;
+PIN  3 = A14   ;
+PIN  4 = A13   ;
+PIN  5 = A7    ;
+PIN  6 = A6    ;
+PIN  7 = A5    ;
+PIN  8 = A4    ;
+PIN  9 = RW    ;   /* U1-34, high = read                 */
+PIN 10 = !ML   ;   /* U1-5, low in read-modify-write     */
+PIN 11 = NVWEN ;   /* U2-14, high = allow writes to U12  */
+PIN 13 = !RES  ;   /* low in reset                       */
+
+/* outputs */
+PIN 14 = !RD   ;   /* low = processor reads              */
+PIN 15 = !MWR  ;   /* memory write strobe                */
+PIN 16 = !NVCE ;   /* U12 select                         */
+PIN 17 = !CPHI ;   /* processor clock, inverted by U11   */
+PIN 18 = !BPH  ;   /* bus phase 2, inverted by U11       */
+PIN 19 = HOLD  ;   /* second half of a doubled write     */
+PIN 20 = Q3    ;   /* 921.6 kHz                          */
+PIN 21 = Q2    ;   /* 1.8432 MHz to U3 through U11       */
+PIN 22 = Q1    ;
+PIN 23 = Q0    ;
+
+/* divider */
+Q0.d = !Q0 ;
+Q1.d = Q1 & !Q0  #  !Q1 & Q0 ;
+Q2.d = Q2 & !Q1  #  Q2 & !Q0  #  !Q2 & Q1 & Q0 ;
+Q3.d = Q3 & !Q2  #  Q3 & !Q1  #  Q3 & !Q0  #  !Q3 & Q2 & Q1 & Q0 ;
+
+/* bus phase 2: set at the end of count 5, cleared at the end of 13 */
+BPH.d = !Q3 & Q2 & Q0          /* 5, 7    */
+      #  !Q3 & Q2 & Q1         /* 6, 7    */
+      #  Q3 & !Q2              /* 8 to 11 */
+      #  Q3 & Q2 & !Q1 & !Q0 ; /* 12      */
+
+/* doubled write: HOLD changes only at the end of count 13, while Q3 is high */
+GATEWR = A15 & A14 & !A13 & !A7 & !A6 & A5 & !A4 & !RW & ML ;
+HOLD.d = HOLD & !Q3  #  HOLD & !Q2  #  HOLD & Q1  #  HOLD & !Q0
+      #  !HOLD & GATEWR & Q3 & Q2 & !Q1 & Q0 ;
+
+/* processor clock */
+CPHI = Q3 # HOLD ;
+
+/* strobes */
+RD   = RW ;
+MWR  = !RW & BPH ;
+NVCE = !A15 & !A14 & A13 & Q3 & !RES & RW
+     # !A15 & !A14 & A13 & Q3 & !RES & NVWEN ;
+
+/* registers: no reset or preset, output drivers always on */
+Q0.ar = 'b'0 ;    Q0.sp = 'b'0 ;    Q0.oe = 'b'1 ;
+Q1.ar = 'b'0 ;    Q1.sp = 'b'0 ;    Q1.oe = 'b'1 ;
+Q2.ar = 'b'0 ;    Q2.sp = 'b'0 ;    Q2.oe = 'b'1 ;
+Q3.ar = 'b'0 ;    Q3.sp = 'b'0 ;    Q3.oe = 'b'1 ;
+BPH.ar = 'b'0 ;   BPH.sp = 'b'0 ;   BPH.oe = 'b'1 ;
+HOLD.ar = 'b'0 ;  HOLD.sp = 'b'0 ;  HOLD.oe = 'b'1 ;

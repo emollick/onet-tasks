@@ -1,0 +1,75 @@
+sheet: B-D2
+status: DEPLOYED
+release: Rostrum 4.6.1
+title: The remaining timers: the Exchange sends again, and the engine does not answer
+brief: Worked out from the code and the configured values; neither case arose on June 11. Times are from the Exchange’s first transmission, with 40 ms allowed for the line. Example: a bid of $1,200 over $1,100, from a bidder with no limit on file.
+sidew: 258
+life: BID | Exchange bidder | | person | 1
+life: EX | Northway Exchange | | ext | 1
+life: EDGE | edge | nginx, the public address | proc | 1.0
+life: GW1 | gateway-1 | | proc | .85
+life: GW2 | gateway-2 | | proc | .85
+life: ENG | engine | queue in redis not drawn | proc | 1.2
+life: PG | postgres | the permanent record | db | 1.1
+life: REL | relay | | proc | .9
+--- body
+alt: the limit enquiry is slow
+EX -> EDGE: NX-a, $1,200, first transmission [[t=0.000 s]]
+timer: e1 | EX | 2,500 ms
+EDGE -> GW1: copy 1
+timer: d1 | EDGE | 2,000 ms
+GW1 -> ENG: queue copy 1; wait up to 3,000 ms [[t=0.045]]
+ENG -> EX: GET limit [[t=0.048]]
+timer: l1 | ENG | 2,500 ms [[dx=9]]
+stop: d1 | runs out
+EDGE -> GW2: copy 2 [[t=2.041]]
+GW2 ->> ENG: queue copy 2
+stop: e1 | runs out [[say=l]]
+EX -> EDGE: same bid_ref, second transmission [[t=2.500; cr=CR-1]]
+EDGE -> GW1: copy 3. No answer is on file yet, so it too is queued [[t=2.540; w=230]]
+stop: l1 | runs out
+ENG ->> GW1: copy 1: rejected, limit_unavailable. The request it answers has been closed, so no one hears it [[t=2.548; w=300; cr=CR-9]]
+ENG -> EX: copy 2: GET limit, afresh
+EX --> ENG: limit $5,000 [[t=2.860]]
+ENG -> PG: copy 2: write NX-a; it leads at $1,200; commit
+commit: PG | NX-a accepted [[w=110]]
+ENG ->> GW1: copy 3: rejected, below_minimum, against itself [[t=2.880; cr=CR-2; w=240]]
+GW1 --> EX: 200 rejected, below_minimum [[t=2.925; cr=CR-1,CR-2; w=220]]
+EX ->> BID: refused
+REL -> EX: lot.price $1,200, leader NX-a
+else: the engine is stopped for 8 seconds
+loop: 3 transmissions, 2,500 ms apart
+EX -> EDGE: NX-a [[t=0, 2.5, 5.0]]
+EDGE -> GW1: one copy, then after 2,000 ms another to gateway-2. Each is queued [[w=270]]
+end
+EX ->> BID: “not placed”, and listed for manual enquiry [[t=7.500; cr=CR-1; w=130]]
+GW1 -->x EDGE: 504 after 3,000 ms. The edge has long gone [[w=130]]
+ENG -> PG: on restart: first copy accepted; the five others are refused against it [[t=8.0; cr=CR-2; w=240; gap=1.5]]
+commit: PG | NX-a accepted, after the bidder was told “not placed”
+REL -> EX: lot.price $1,200, leader NX-a
+end
+--- side
+# Every timer on the path
+widths: 34,15,51
+| Who waits, for what | Value | When it runs out
+| Exchange, for our answer | 2,500 ms | Closes, sends again; 3 times in all
+| Edge, to connect to a gateway | 1,000 ms | Tries the other gateway
+| Edge, for a gateway’s answer | 2,000 ms | Sends a second copy to the other gateway (B-D1)
+| Gateway, for the engine | 3,000 ms | Answers 504. Never heard: the edge leaves first
+| Gateway, for a free connection on which to wait | none | Waits without limit; 60 bids may wait at once in each gateway
+| Engine, for the limit | 2,500 ms | Rejects: limit_unavailable
+| Exchange, for its own limit figure | 2,500 ms | 503. Arrives after the engine’s own timer has run out
+| Decision left for a gateway | 30 s | Discarded
+| Answer kept for repeats | 600 s | A later repeat would be decided afresh
+| Website bidder’s request, at the edge | 10 s | Error shown
+# The fault
+The limits are the wrong way round: the inner parties wait longer than the outer. Each outer timer therefore makes a new copy while the old one is alive, and each copy is decided on its own.
+# Only happens to be so
+Which copy is accepted, and which answer is heard. If the second enquiry failed too, the Exchange would hear “limit_unavailable” and a later copy could still be accepted.
+# Departures from the rules
+- CR-1 First answer 2.9 s after the first transmission, or none. (compose 36, 58; nginx.conf 51)
+- CR-2 Several dispositions for one bid_ref. After a restart the engine also decides again any bid it had not signed off. (engine.js 122–131)
+- CR-9 A bid refused because a timer ran out has not been decided on its merits. (engine.js 57)
+--- foot
+Slow limit | $1,200. Leader NX-a. NX-a accepted (copies 1 and 3 refused, in the log only). | $1,200. Leader NX-a by the event; NX-a **rejected** by the answer. | It leads, and the bidder has been told that it was refused.
+Engine stopped | $1,200. Leader NX-a. NX-a accepted, about 8 s late. | Leader NX-a by the event; NX-a “not placed”, with the enquiry desk. | It leads, and the bidder has been told that it was never placed. If no one bids higher, the bidder has bought the lot.

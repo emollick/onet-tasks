@@ -1,0 +1,193 @@
+=====================================================================
+ROUTER CAPTURES  -  Fogelsville outage, Tue 14 Apr 2026  -  J. Harper
+Both routers run on UTC. Eastern is UTC minus 4.
+  A. FOG-RTR01 before I changed anything (reached over LTE tunnel)
+  B. ALN-RTR01 before I changed anything
+  C. Logs from both, pulled after the circuit was back
+  D. Same config lines from the 11 Jan backups, for comparison
+=====================================================================
+
+
+############### A. FOG-RTR01  (Fogelsville DC) ###############
+
+FOG-RTR01#show clock
+09:39:52.118 UTC Tue Apr 14 2026
+
+FOG-RTR01#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   10.250.10.2     YES NVRAM  up                    up
+GigabitEthernet0/0/1   unassigned      YES NVRAM  up                    up
+Gi0/0/1.10             10.20.0.1       YES NVRAM  up                    up
+Gi0/0/1.20             10.20.20.1      YES NVRAM  up                    up
+Gi0/0/1.30             10.20.30.1      YES NVRAM  up                    up
+Gi0/0/1.40             10.20.40.1      YES NVRAM  up                    up
+GigabitEthernet0/0/2   unassigned      YES NVRAM  administratively down down
+Cellular0/2/0          100.71.18.204   YES IPCP   up                    up
+Cellular0/2/1          unassigned      YES NVRAM  administratively down down
+Tunnel10               10.250.99.2     YES NVRAM  up                    up
+
+FOG-RTR01#show interfaces GigabitEthernet0/0/0
+GigabitEthernet0/0/0 is up, line protocol is up
+  Description: KFN EPL 100M to ALN-RTR01 - ckt KFN.EPL.0041773
+  Internet address is 10.250.10.2/30
+  MTU 1500 bytes, BW 100000 Kbit/sec, DLY 100 usec,
+     reliability 255/255, txload 1/255, rxload 1/255
+  Full Duplex, 1000Mbps, link type is auto, media type is RJ45
+  Last input 01:23:31, output 00:00:01, output hang never
+  Last clearing of "show interface" counters never
+  Input queue: 0/375/0/0 (size/max/drops/flushes); Total output drops: 0
+  5 minute input rate 0 bits/sec, 0 packets/sec
+  5 minute output rate 41000 bits/sec, 52 packets/sec
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+     0 output errors, 0 collisions, 3 interface resets
+
+FOG-RTR01#ping 10.250.10.1
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 10.250.10.1, timeout is 2 seconds:
+.....
+Success rate is 0 percent (0/5)
+
+FOG-RTR01#ping 10.250.99.1
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 10.250.99.1, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 58/66/81 ms
+
+FOG-RTR01#show track 10
+Track 10
+  IP SLA 10 reachability
+  Reachability is Down
+    4 changes, last change 01:24:14
+  Delay up 30 secs, down 10 secs
+  Latest operation return code: Timeout
+
+FOG-RTR01#show ip route static | begin Gateway
+Gateway of last resort is 10.250.10.1 to network 0.0.0.0
+
+S*    0.0.0.0/0 [1/0] via 10.250.10.1
+      203.0.113.0/32 is subnetted, 1 subnets
+S        203.0.113.10 is directly connected, Cellular0/2/0
+
+FOG-RTR01#show running-config | include configuration change
+! Last configuration change at 03:41:07 UTC Mon Feb 23 2026 by jharper
+
+FOG-RTR01#show running-config | section track|ip sla|ip route
+track 10 ip sla 10 reachability
+ delay down 10 up 30
+ip route 0.0.0.0 0.0.0.0 10.250.10.1 name KFN-EPL-PRIMARY
+ip route 0.0.0.0 0.0.0.0 Tunnel10 250 name LTE-BACKUP
+ip route 203.0.113.10 255.255.255.255 Cellular0/2/0 name LTE-VPN-PEER
+ip sla 10
+ icmp-echo 10.250.10.1 source-interface GigabitEthernet0/0/0
+ timeout 2000
+ frequency 5
+ip sla schedule 10 life forever start-time now
+
+
+############### B. ALN-RTR01  (Allentown plant) ###############
+
+ALN-RTR01#show clock
+09:58:40.502 UTC Tue Apr 14 2026
+
+ALN-RTR01#show ip interface brief | exclude unassigned
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   10.10.0.2       YES NVRAM  up                    up
+GigabitEthernet0/0/2   10.250.10.1     YES NVRAM  up                    up
+Tunnel10               10.250.99.1     YES NVRAM  up                    up
+
+ALN-RTR01#show track 10
+Track 10
+  IP SLA 10 reachability
+  Reachability is Down
+    4 changes, last change 01:41:12
+  Delay up 30 secs, down 10 secs
+  Latest operation return code: Timeout
+
+ALN-RTR01#show ip route 10.20.0.0
+Routing entry for 10.20.0.0/16
+  Known via "static", distance 1, metric 0
+  Routing Descriptor Blocks:
+  * 10.250.10.2
+      Route metric is 0, traffic share count is 1
+
+ALN-RTR01#show running-config | include configuration change
+! Last configuration change at 03:33:52 UTC Mon Feb 23 2026 by jharper
+
+ALN-RTR01#show running-config | section track|ip sla|ip route
+track 10 ip sla 10 reachability
+ delay down 10 up 30
+ip route 0.0.0.0 0.0.0.0 10.10.0.1 name INSIDE-FW
+ip route 10.20.0.0 255.255.0.0 10.250.10.2 name FOG-VIA-KFN-EPL
+ip route 10.20.0.0 255.255.0.0 Tunnel10 250 name FOG-VIA-LTE
+ip sla 10
+ icmp-echo 10.250.10.2 source-interface GigabitEthernet0/0/2
+ timeout 2000
+ frequency 5
+ip sla schedule 10 life forever start-time now
+
+
+############### C. LOGS AFTER RESTORE ###############
+
+FOG-RTR01#show logging | begin Log Buffer
+Log Buffer (64000 bytes):
+
+004102: Apr 12 06:02:11.340 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: svc-cfgbackup] [Source: 10.10.5.25] [localport: 22] at 06:02:11 UTC Sun Apr 12 2026
+004103: Apr 13 06:02:13.027 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: svc-cfgbackup] [Source: 10.10.5.25] [localport: 22] at 06:02:13 UTC Mon Apr 13 2026
+004104: Apr 14 06:02:12.655 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: svc-cfgbackup] [Source: 10.10.5.25] [localport: 22] at 06:02:12 UTC Tue Apr 14 2026
+004105: Apr 14 08:17:56.871 UTC: %TRACK-6-STATE: 10 ip sla 10 reachability Up -> Down
+004106: Apr 14 09:08:21.204 UTC: %LINK-3-UPDOWN: Interface GigabitEthernet0/0/0, changed state to down
+004107: Apr 14 09:08:22.206 UTC: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/0/0, changed state to down
+004108: Apr 14 09:10:04.518 UTC: %LINK-3-UPDOWN: Interface GigabitEthernet0/0/0, changed state to up
+004109: Apr 14 09:10:05.519 UTC: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/0/0, changed state to up
+004110: Apr 14 09:34:41.093 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: jharper] [Source: 10.250.99.1] [localport: 22] at 09:34:41 UTC Tue Apr 14 2026
+004111: Apr 14 09:52:10.446 UTC: %LINK-5-CHANGED: Interface GigabitEthernet0/0/0, changed state to administratively down
+004112: Apr 14 09:52:11.447 UTC: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/0/0, changed state to down
+004113: Apr 14 09:52:16.902 UTC: %SYS-5-CONFIG_I: Configured from console by jharper on vty0 (10.250.99.1)
+004114: Apr 14 14:46:33.710 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: jharper] [Source: 10.250.99.1] [localport: 22] at 14:46:33 UTC Tue Apr 14 2026
+004115: Apr 14 14:47:29.315 UTC: %LINK-3-UPDOWN: Interface GigabitEthernet0/0/0, changed state to up
+004116: Apr 14 14:47:30.317 UTC: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/0/0, changed state to up
+004117: Apr 14 14:47:34.880 UTC: %SYS-5-CONFIG_I: Configured from console by jharper on vty0 (10.250.99.1)
+004118: Apr 14 14:48:47.602 UTC: %TRACK-6-STATE: 10 ip sla 10 reachability Down -> Up
+
+ALN-RTR01#show logging | begin Log Buffer
+Log Buffer (64000 bytes):
+
+011930: Apr 13 06:01:40.118 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: svc-cfgbackup] [Source: 10.10.5.25] [localport: 22] at 06:01:40 UTC Mon Apr 13 2026
+011931: Apr 14 06:01:41.765 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: svc-cfgbackup] [Source: 10.10.5.25] [localport: 22] at 06:01:41 UTC Tue Apr 14 2026
+011932: Apr 14 08:17:58.240 UTC: %TRACK-6-STATE: 10 ip sla 10 reachability Up -> Down
+011933: Apr 14 08:53:29.551 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: jharper] [Source: 10.10.250.17] [localport: 22] at 08:53:29 UTC Tue Apr 14 2026
+011934: Apr 14 10:03:12.087 UTC: %LINK-5-CHANGED: Interface GigabitEthernet0/0/2, changed state to administratively down
+011935: Apr 14 10:03:13.088 UTC: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/0/2, changed state to down
+011936: Apr 14 10:03:19.733 UTC: %SYS-5-CONFIG_I: Configured from console by jharper on vty0 (10.10.250.17)
+011937: Apr 14 14:45:51.206 UTC: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: jharper] [Source: 10.10.250.17] [localport: 22] at 14:45:51 UTC Tue Apr 14 2026
+011938: Apr 14 14:48:12.390 UTC: %LINK-3-UPDOWN: Interface GigabitEthernet0/0/2, changed state to up
+011939: Apr 14 14:48:13.391 UTC: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/0/2, changed state to up
+011940: Apr 14 14:48:18.004 UTC: %SYS-5-CONFIG_I: Configured from console by jharper on vty0 (10.10.250.17)
+011941: Apr 14 14:48:48.951 UTC: %TRACK-6-STATE: 10 ip sla 10 reachability Down -> Up
+
+
+############### D. FROM THE 11 JAN 2026 CONFIG BACKUPS ###############
+
+--- FOG-RTR01_2026-01-11.cfg ---
+track 10 ip sla 10 reachability
+ delay down 10 up 30
+ip route 0.0.0.0 0.0.0.0 10.250.8.1 name KFN-EPL-PRIMARY track 10
+ip route 0.0.0.0 0.0.0.0 Tunnel10 250 name LTE-BACKUP
+ip route 203.0.113.10 255.255.255.255 Cellular0/2/0 name LTE-VPN-PEER
+ip sla 10
+ icmp-echo 10.250.8.1 source-interface GigabitEthernet0/0/0
+ timeout 2000
+ frequency 5
+ip sla schedule 10 life forever start-time now
+
+--- ALN-RTR01_2026-01-11.cfg ---
+track 10 ip sla 10 reachability
+ delay down 10 up 30
+ip route 0.0.0.0 0.0.0.0 10.10.0.1 name INSIDE-FW
+ip route 10.20.0.0 255.255.0.0 10.250.8.2 name FOG-VIA-KFN-EPL track 10
+ip route 10.20.0.0 255.255.0.0 Tunnel10 250 name FOG-VIA-LTE
+ip sla 10
+ icmp-echo 10.250.8.2 source-interface GigabitEthernet0/0/2
+ timeout 2000
+ frequency 5
+ip sla schedule 10 life forever start-time now

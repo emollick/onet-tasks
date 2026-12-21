@@ -1,0 +1,76 @@
+' sheet-title: A bay is slow to open, or does not open
+' sheet-purpose: The kiosk waits for the controller's own answer, which can take 12 seconds. The November build gave up at 5 seconds. It marked 16 of 240 bench openings as failed, and 12 of those bays had opened.
+' sheet-layout: 1.35 a | 1 b bench
+
+@startuml a
+!include style.iuml
+title 7A  Three ways an opening can end
+' lanes: 1.15 1.25 1 .85
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+actor "On-call\npharmacist" as H
+autonumber 7.1
+K -> P : **S-22** Opening bay 11
+K -> L : OPEN bay=11, txid
+L --> K : ACK
+note over K,L : The controller pulses the latch at 0 s, <back:#FFDF94>4 s</back> and <back:#FFDF94>8 s</back>, and stops when the door moves. The kiosk does not send a second OPEN.
+alt DOOR_OPEN arrives
+L -> K : DOOR_OPEN <back:#FFDF94>max 12 s</back>
+K -> P : **S-14** Bay 11 is open. Carry on at step 3.9
+else LATCH_FAIL arrives
+L -> K : LATCH_FAIL <back:#FFDF94>at 12 s</back>
+K -> L : EVT_ACK, then STATUS? bay=11
+L --> K : door=CLOSED, bay=OCCUPIED
+K -> P : <b>S-16*</b> Bay 11 did not open <back:#FFDF94>10 s</back>
+K -> C : event: not opened (bay, door, bay state, time)
+C -[#A03325]> H : **Page** patient at kiosk, bay 11 did not open. Bag, door state, time
+note over P,H : The bag is **held** and will not be charged. The kiosk goes on to the next bay, if there is one (R-16). After the last bay it shows **S-24**: how many bags were taken, the amount, and the handset line.
+else neither has arrived by <back:#FFDF94>$latch_host s</back>
+K -> L : STATUS? bay=11
+L --> K : STATUS
+note over P,H
+**door=OPEN**  The event was lost. Treat as DOOR_OPEN and show S-14. This happened 3 times in 240.
+**door=CLOSED, bay=CLEAR**  The patient has already taken the bag and shut the door. Treat as taken.
+**door=CLOSED, bay=OCCUPIED**  Treat as LATCH_FAIL.
+**No answer**  As 7.26 and 7.27.
+end note
+end
+note over P,H : **Last check.** STATUS? bay=0 at step 3.15 reads every bay once more before the charge. If a bay marked "not opened" now reads CLEAR, the result is "taken" and it is charged.
+@enduml
+
+@startuml b
+!include style.iuml
+title 7B  The controller refuses, or does not answer
+' lanes: .8 1.3 1
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+autonumber 7.21
+alt no ACK or NAK in <back:#FFDF94>250 ms</back>
+K -> L : OPEN again with the **same** txid, up to 3 sends in all
+note over K,L : The same txid within <back:#FFDF94>120 s</back> is answered ACK and not carried out twice.
+else NAK 07, a door is open or an OPEN is running
+K -> L : STATUS? bay=0
+K -> P : **S-15** for the bay that is open. Limits as Sheet 8B
+K -> L : When it is closed: OPEN with a **new** txid
+else NAK 09, supply voltage low
+K -> L : After <back:#FFDF94>5 s</back>: OPEN with a new txid, once. Then as LATCH_FAIL
+else NAK 04, or no answer to OPEN and STATUS?
+K -> C : event: controller not answering
+K -> P : <b>S-16*</b> once, then **S-24**
+note over K,C : Bays not yet opened are held. Cloud pages the pharmacist. The kiosk then shows **S-21** until HELLO and STATUS? are answered.
+end
+@enduml
+
+@table bench | What the March bench log shows (240 openings, firmware 2.3) | 4 1.1 1.1 2.6
+Outcome | All | Cold bays 21 to 24 | Seen by the 5-second build as
+Opened on pulse 1, by 1.1 s | 205 | 32 | Opened
+Opened on pulse 2, 4.3 to 4.9 s | 19 | 11 | Opened
+Opened on pulse 3, 8.3 to 9.1 s | 9 | 7 | **Failed**
+Opened, but the DOOR_OPEN event was lost | 3 | 1 | **Failed**
+Did not open (LATCH_FAIL, 12.0 to 12.1 s) | 4 | 0 | Failed
+**True failures** | **1.7%** | **0%** | Bay 11: 3 of its 11. Bay 17: 1 of its 6
+@endtable

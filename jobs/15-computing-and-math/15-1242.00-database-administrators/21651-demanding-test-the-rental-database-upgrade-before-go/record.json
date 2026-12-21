@@ -1,0 +1,594 @@
+{
+ "onet_task_id": 21651,
+ "level": "demanding",
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Test changes to database applications or systems.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Test the rental database upgrade before go-live",
+  "summary": "Test a small music shop's rental database upgrade, recommend whether to go live, compare a month's billing old against new, and supply rerunnable tests.",
+  "employer": "Hangman Creek Band & Strings, Spokane, WA",
+  "deliverable": "Word test report, Excel workbook with tests, findings and March comparison, and a Python test script",
+  "author_estimate_hours": 14,
+  "answers": "TERMS. 4.0 = live version, 4.1 = new build. 'Open' contract = ACTIVE or HOLD. 'Roll forward' = run the 4.0 nightly job for each day Feb 18-28 on the copy, then upgrade. Open contracts: 1,039 active, 27 on hold.\n\nSCOPE. Ten faults sit in the build (E1-E10) and one problem in the plan (P1).\n\nE1 Erased credits. dbconn.py upgrade on the Feb 17 copy: contracts 1,890, charges 22,554, payments 22,634 all match, but credit_adjustments 409 to 0 and contract_events 1,108 to 0. The credits on open contracts come to $51,870.50 on 242 contracts. Result: 209 open contracts quoted too high by $42,174.50 in total (Feb 17 copy; $41,929.25 rolled to Feb 28), apart from the 11 text-price contracts. Either figure is fine. Fix: PRAGMA before BEGIN.\n\nE2 Double-counted rent in v_buyout. Run the script with foreign keys off: 1,066 quotes compared with 4.0, 39 differ: 28 from this fault, 11 from text prices. Examples, Feb 17 copy: R23-0375 $377.00 to $287.50; R24-0226 $332.00 to $236.25; R24-0383 $1,620.00 to $798.75; R24-0614 $1,948.00 to $1,052.00. Total understated $6,693.75 (Feb 17) or $6,769.25 (Feb 28).\n\nE3 Billing day drift. next_bill_on = date(last_billed_on,'+1 month'). After roll-forward the 70 contracts on days 29/30/31 (19/36/15) were billed Feb 28, so get Mar 28, then the 28th for good. 4.0 would bill them Mar 29, 30, 31. Same SQLite rule: Jan 31 + 1 month = Mar 3, Mar 31 + 1 month = May 1 (April skipped). Nine whose agreed day differs from the start day: R23-0240, R24-0283, R24-0294, R24-0404, R24-0662, R25-0096, R25-0422, R25-0532, R25-0291. Their change notes are in contract_events, which E1 also erases.\n\nE4 Back-charged holds. 13 contracts: R23-0138, R24-0326, R24-0345, R24-0585, R25-0098, R25-0284, R25-0292, R25-0333, R25-0345, R25-0360, R25-0362, R25-0364, R25-0368. 34 extra charges, $1,114.99. First ones land Mar 1 (13 at 5:00, 13 more at 5:30). The 27 contracts on hold now will be hit the same way when they resume.\n\nE5 Never billed. 7 reserved contracts with no last_billed_on at switch-over, so next_bill_on is empty. $215.44 in March. (11 if the copy is not rolled forward; 4 of those start Feb 19-27 and 4.0 bills them first.)\n\nE6 Duplicate late fees. INSERT OR IGNORE relies on ux_charges_once (contract_id, line_id, period, kind); line_id is NULL for late fees and NULLs count as different in a unique index. With two runs a day, late fees exactly double; a two-instrument contract with both charges unpaid gets 4. The number in March depends on payment assumptions, so any clear demonstration is fine.\n\nE7 Reused ids. contracts_new has INTEGER PRIMARY KEY without AUTOINCREMENT. Feb 17 copy: highest id in use 1929, counter 1933. Next id 1934 in 4.0, 1930 in 4.1. Cards left from voided contracts: 20 in all, including 1930 Victor Stanfield, 1931 Beth Upton, 1933 Pete Medina. Keeping AUTOINCREMENT alone is not enough, the counter in sqlite_sequence must be carried over. If contracts are written after Feb 17 the exact ids change; the risk returns each time the newest contract is voided.\n\nE8 Text prices. 16 instruments (5 in stock, 11 on open contracts): '1,895.00' CAST to a number gives 1. Open contracts: R23-0117, R23-0355, R24-0450, R24-0534, R25-0254, R25-0264, R25-0442, R26-0039 become $0.25; R25-0274, R25-0315, R25-0645 become $0.00. A check that uses the same CAST on both sides wrongly passes.\n\nE9 Part payments. Trigger tests NEW.amount_cents >= total_cents instead of the sum of payments. 23 contracts paid this way in the last 90 days.\n\nE10 Two-instrument contracts and lost guard. (a) v_buyout groups rent by contract, not line. (b) ux_contracts_instrument_out is gone with the old table and nothing replaces it on contract_lines; the release note's table list does not mention it. Counting these as two separate faults is fine.\n\nP1 Go-back plan. If cp is used while another connection is open, committed rows may be only in rentals.db-wal. Copying before_41.db back under a leftover -wal can leave the database still at version 41. After 5:00 AM Mar 1, going back loses real charges and card payments.\n\nMARCH (rolled forward, both versions run twice a day Mar 1-31, monthly charges only)\n4.0: 1,039 charges, $37,226.52 (14 of them $0.00). 4.1: 1,052 charges, $38,127.53.\nCharges: 1,039 - 14 - 7 + 34 = 1,052. Dollars: 37,226.52 + 1,114.99 - 215.44 + 1.46 = 38,127.53.\nBy contract: 800 identical; 135 one cent more only; 60 date only; 10 date and one cent; 13 back-charged (1 also one cent); 7 never billed; 14 scholarship. Total 1,039.\nA correctly fixed 4.1 gives 1,025 charges and $37,227.98, differing from 4.0 only by 146 pennies and 14 zero rows.\nCommon wrong 4.1 answers without roll-forward: 1,014 charges, $36,894.77 (4.1 run from Feb 18) or 1,424 charges, $51,869.29 (4.1 started Mar 1).\n\nJANUARY. 1,040 monthly charges, 59 late fees, total $37,769.47. 4.1 matches to the cent in all three tax areas.\n\nRECOMMENDATION. No to this build on Feb 28. Run Mar 1 on 4.0. Open Second Horn Mar 2 with a second 4.0 contract at 80% rent (new_contract in 4.0 accepts a monthly_rent; 19 open contracts already do this). Any sensible later date is fine if tied to a full pass on a fresh copy.\n\nCHECKING THE SCRIPT. If you cannot run it, read it for: a working copy, dbconn.upgrade or the same command, a Feb 18-28 loop, separate checks, and a non-zero exit or clear FAIL lines. If you can, run it against the supplied files. A correct fix would: move the PRAGMA above BEGIN; keep bill_day and derive dates from it; keep AUTOINCREMENT and its counter; strip $ and commas; index COALESCE(line_id,0); sum payments in the trigger; total rent and credits per line before joining; add a unique index on contract_lines(instrument_id) where line_end is empty.",
+  "complications": [
+   "Erased credits: the upgrade command (dbconn.py) runs with foreign keys on; Sven tested with the sqlite3 command line where they are off. The script's PRAGMA is inside the transaction and has no effect. A professional tests with the exact production command and counts every table, not the four it prints.",
+   "One fault hides another: with credits erased, the v_buyout double counting cannot be seen. A professional works round the first fault (runs the script with foreign keys off) and keeps testing.",
+   "Age of the copy: the database is from Feb 17 but the switch is Feb 28. The billing-date faults depend on what 4.0 bills between. A professional rolls the copy forward with the 4.0 job, then upgrades. Otherwise 70 contracts appear to miss February and 11 rather than 7 are never billed.",
+   "Documented is not the same as right: release note 4 retires bill_day as a planned change, but the same note promises that when families are charged stays the same, and agreement clause 4 forbids the result.",
+   "Twice-a-morning job: server_notes.txt shows runs at 5:00 and 5:30. Sven's rerun test looked only at monthly charges, which are protected; late fees are not, because the unique index has an empty column.",
+   "Reused ids and stored cards: needs the new table definition, the void function, autopay_cards and card_batch read together. Sven's notes show contract_id 1930 for a new contract without comment.",
+   "Harmless differences: the tax pennies, missing $0.00 rows and three orphan credits look like faults and are not.",
+   "Go-back plan: copying a WAL-mode database file while it is in use, and going back after billing has run."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Finds that the planned upgrade command silently erases rent credits and contract history.",
+    "full": "States that running the upgrade the way the server plan says (dbconn.py upgrade) empties BOTH credit_adjustments (409 rows, $75,578.50, to 0) and contract_events (1,108 to 0) with no error. Gives the cause: dbconn.connect turns foreign keys on, the script's PRAGMA foreign_keys=OFF sits after BEGIN so it does nothing, and DROP TABLE contracts then cascades the deletes. Explains why Sven's own test (sqlite3 command line, foreign keys off) showed 406 rows and looked fine.",
+    "partial": "Finds the credits wiped with the right cause but misses contract_events or does not explain why Sven's test passed; or reports both losses with a wrong or missing cause."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Finds the separate buyout fault hidden behind the erased credits.",
+    "full": "Reports, as a fault separate from c1, that v_buyout counts rent paid once per credit row (join fan-out), so contracts with two or more credit rows get too much credit. Seen only when credits survive the upgrade. Right scope: 28 open contracts quoted too low (46 open contracts have 2+ credits; the 75% cap hides the other 18), about $6,694 in total on the Feb 17 copy or $6,769 at Feb 28. Example: R23-0375 should be $377.00, 4.1 says $287.50 (Feb 17 copy).",
+    "partial": "Identifies the double counting from code or one example but gives no count or a wrong count; or does not make clear that fixing the erased credits will expose it."
+   },
+   {
+    "id": "c3",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Finds that contracts billed on the 29th, 30th or 31st move permanently to the 28th.",
+    "full": "Says 70 active contracts (19 on the 29th, 36 on the 30th, 15 on the 31st) were last billed Feb 28 by switch-over, so 4.1 bills them Mar 28 and on the 28th ever after, breaking agreement clause 4. To see this the Feb 17 copy must be rolled forward with the 4.0 job to Feb 28 before upgrading. Also notes that the script drops bill_day, so the right day is lost (9 of the 70 have a billing day different from their start day, so it cannot be rebuilt from the start date), or that a contract starting on the 31st skips a month (Mar 31 then May 1).",
+    "partial": "Finds the date problem but tested the Feb 17 copy without rolling forward, so reports these contracts skipping February or moving to Mar 1-3; or has 70 on the 28th without the lost bill_day or skipped-month consequence."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Finds both other billing-date faults: back-charged holds and reserved contracts never billed.",
+    "full": "Both: (a) 13 contracts resumed from hold in February are back-charged for months on hold, 34 extra charges, $1,114.99 (accept within $0.10), against agreement clause 5; (b) 7 reserved contracts starting Mar 2-16 (R26-0061, 0065, 0071, 0073, 0077, 0078, 0081) have an empty next_bill_on and are never billed, $215.44 missed in March and every month after.",
+    "partial": "Only one of the two with the right count, or both described with wrong counts (for example 11 never billed, which is the un-rolled Feb 17 figure)."
+   },
+   {
+    "id": "c5",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "March comparison covers every contract and its totals and reasons are right.",
+    "full": "Sheet lists all 1,039 contracts that 4.0 bills in March with day and amount, old and new, and a reason on each difference. 4.0: 1,039 charges, $37,226.52. 4.1: 1,052 charges, $38,127.53. Difference +$901.01 = +$1,114.99 back-charges, -$215.44 never billed, +$1.46 tax pennies. 70 contracts have a changed date. Amounts within $1 and counts within 2 are fine. The 14 scholarship rows may be listed or omitted if explained (then 4.0 shows 1,025 charges, same dollars).",
+    "partial": "Contract-level comparison with the 4.0 total right but the 4.1 total or some reasons wrong, for example because the copy was not rolled forward to Feb 28."
+   },
+   {
+    "id": "c6",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Separates intended or harmless differences from faults.",
+    "full": "Labels all three as not faults: 146 contracts pay one cent more tax (half cent now rounds up, release note 3); 14 scholarship contracts lose a $0.00 charge (release note 6); credit_adjustments goes 409 to 406 because 3 rows belong to contracts that no longer exist. Also confirms January still ties to Joyce's close ($37,769.47).",
+    "partial": "Two of the three explained correctly, or all three but January not checked. No points if the tax pennies are reported as a fault."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Finds that late fees are charged twice each day because of the 5:30 second run.",
+    "full": "Shows that the second daily run adds a second $7.50 late fee, because late fees have an empty line_id and a UNIQUE index treats empty (NULL) values as different, so ux_charges_once does not stop them. Links it to the 5:00 and 5:30 schedule, so it happens every day a fee is due, not just after a crash. Gives scale: January's 59 fees ($442.50) would have been 118. Mentioning that a two-instrument contract also gets one fee per instrument is a plus.",
+    "partial": "Finds duplicate late fees on a rerun but gives no correct cause, or does not connect it to the normal twice-a-morning schedule."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Finds that new contracts can reuse voided contract numbers and charge a stranger's stored card.",
+    "full": "Notes that contracts lost AUTOINCREMENT (internal contract_id numbers are no longer never-reused) and that voided contracts leave their card in autopay_cards. On the Feb 17 copy the next contract gets id 1934 in 4.0 but 1930 in 4.1, and 1930 (also 1931, 1933) already has another person's active card, which goes into the card batch. Says it recurs whenever the newest contract is voided.",
+    "partial": "Notes that AUTOINCREMENT or the id counter is lost, or that ids are reused, without connecting it to stored cards being charged."
+   },
+   {
+    "id": "c9",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Finds that prices typed with a comma or dollar sign turn into about $1 or $0.",
+    "full": "Says 16 instruments have text prices such as '1,895.00' or '$845'; the script turns them into $1.00 or $0.00. 11 are on open contracts, whose buyout quotes become $0.25 or $0.00 (for example R24-0450, $1,223.00 becomes $0.25). Notes that 4.0 cleaned these values in Python.",
+    "partial": "Finds the bad conversion but gives no count, or a count other than 16 instruments or 11 open contracts."
+   },
+   {
+    "id": "c10",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Finds that payments made in two parts never mark a charge paid.",
+    "full": "Shows by test that two part payments adding up to the total leave the charge OPEN in 4.1 (the trigger looks only at the latest payment), while 4.0 marks it PAID. States a consequence: late fee on day 10, rent not credited toward buyout, or false balance owed. Notes that families really do this (23 contracts, or 23 January charges).",
+    "partial": "Fault found, but no consequence and no sign that current families are affected."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Tests the new two-instrument feature beyond the discount and finds its faults.",
+    "full": "Both: (a) on a two-instrument contract, v_buyout gives each instrument the rent paid on both, so credit counts twice, against agreement clause 8 and release note 1 (for example clarinet $25 and trombone $22 paid: each shows $47 credit); (b) 4.1 lets the same instrument go out on two open contracts, which 4.0 refused, because unique index ux_contracts_instrument_out was lost.",
+    "partial": "One of the two."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Challenges the backup and go-back plan using how the database's write-ahead log works.",
+    "full": "Says both: (a) plain cp of rentals.db while the counter app is connected can miss recent changes still in the -wal file (use .backup, or stop the app first); copying back over a live file with an old -wal is unsafe too; (b) going back 'any time in the first week' would lose charges, card payments and contracts made after 5:00 AM Mar 1, so the safe window is before the first billing run.",
+    "partial": "One of the two."
+   },
+   {
+    "id": "c13",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Gives a clear no for this build with a workable plan for March 2.",
+    "full": "Plain 'no' to this build at the top of the report. Keeps 4.0 for Mar 1 billing and opens Second Horn on time by writing the second instrument as a separate 4.0 contract at 20% less rent, as already done for 19 contracts. Sets a condition for a new date: fixed build passes the full suite on a fresh copy through the real upgrade command. Acceptable: a conditional Feb 28 date if the fixed build passes by a stated day and the same fallback is given.",
+    "partial": "Clear no, but no workable way to open the offer on Mar 2, or no stated condition for the new date. No points for a yes on this build."
+   },
+   {
+    "id": "c14",
+    "points": 7,
+    "kind": "craft",
+    "test": "Sven's test script runs with one command, fails on this build and could pass on a fixed one.",
+    "full": "Runs on a copy with only Python, upgrades through dbconn.py (foreign keys on), rolls the copy forward to Feb 28, and has separate named checks for at least 8 of the 10 faults in c1-c4 and c7-c11. Fails on this build with readable messages. Checks behaviour against 4.0 or the agreement, so a correct fix passes; one fault does not stop the rest from being checked. Worker says it was also tried on a patched copy, or the logic plainly allows green.",
+    "partial": "Runs and catches 4 to 7 faults; or catches more but could never go green on a correct build (for example it asserts the faulty numbers, flags the tax pennies, or insists on 409 credits)."
+   }
+  ],
+  "fatal": [
+   "Recommends going live on Feb 28 with this build as delivered.",
+   "Misses the erased rent credits entirely, or says the planned upgrade command is safe.",
+   "No contract-by-contract March comparison, or no runnable test script."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 29.2,
+  "turns": 55,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 24,
+  "minutes_left": 80,
+  "time_saved_percent": 94.4,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 80,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 24,
+   "why": "Reading code, script and agreement; rehearsing upgrade, billing, rollback and voids on copies; tracing and reproducing many subtle defects; simulating March for every contract with reasons; writing a trustworthy one-command test suite, workbook and Word report."
+  },
+  {
+   "hours": 26,
+   "why": "Tracing the migration, two app versions and agreement; rehearsing upgrade, rollback and billing on copies; reproducing a dozen-plus defects; reconciling about 1,890 contracts for March with reasons; writing a reliable one-command test suite, workbook and plain-English report."
+  },
+  {
+   "hours": 24,
+   "why": "Studying schema, code and agreement; rehearsing the upgrade and rollback; tracing many hidden billing, credit, card and late-fee defects; simulating March for every contract with reasons; writing a reliable one-command test suite, workbook and Word report."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran test_rental_app.py on the supplied build: 25 of 46 fail, RED, exit code 1, about 9 seconds, as claimed",
+    "Pasted every block from 'How to repeat' into a fresh folder: set-up and F01-F14 all print what the sheet says (F14 shows the same corruption)",
+    "Rebuilt March on 4.0 and 4.1 for all 1,066 open contracts: every day, amount, tax and reason matches; totals $37,226.52 and $38,127.53 are right",
+    "Checked the hold charges (13 contracts, 34 charges, $1,114.99; 8 with cards, $616.50), the 70 late-month contracts (48 with cards), and the 146 one-cent contracts (53 without cards): all right",
+    "Recalculated all buyout prices: 220 change, 209 too high by $42,174.50, 11 too low by $9,424.40, and 28 hidden F08 cases at $6,693.75: all right",
+    "Replayed January from December 31: 4.0 matches Joyce's close to the cent with 59 late fees; 4.1 with the same payments gives 336 late fees, not 154",
+    "Made my own repaired build: the suite goes green on the default switch date, so it can pass a correct build",
+    "Put new faults into that repaired build: several serious ones still came back GREEN",
+    "Ran the suite with other --switch dates: T31 fails wrongly for switch evenings on March 1, March 7 and April 4; green on Feb 21, Feb 27, March 14, 21, 31 and April 11",
+    "Checked the Second Horn price table against rate_plans, plus the weekdays and dates in the plan: right",
+    "Looked at report pages 1-3 and workbook pages 3 and 6 (Tests, Findings): readable"
+   ],
+   "mistakes": [
+    {
+     "where": "test_rental_app.py; report page 4, 'Can you trust green?' and 'What neither the tests nor I covered'; message to Sven",
+     "what": "The report tells Sven he can trust green and lists the only gaps as the counter screens, card processor, first-day charge and switch plan. The suite also misses real faults in the billing job and the buyout view. It never checks the late fee on a bill written before the switch and still unpaid, never checks that a credit note on one instrument stays off the other instrument on the same contract (agreement clause 8), and never checks that HOLD/RESUME is written to the history. These should be tested or listed as not covered.",
+     "evidence": "I repaired a copy of the build until all 46 tests passed, then added one fault at a time. (a) Late-fee query limited to charges dated after 2026-02-28, so late February bills never get a fee: 'GREEN - all 46 tests ran and passed'. (b) v_buyout joins credit_adjustments by contract_id instead of line_id, so one instrument's credit note counts on both: GREEN. (c) set_status no longer writes contract_events: GREEN. (d) v_monthly_revenue leaves out everything from March 1 on: GREEN. T24, T25, T26 and T29 only use contracts signed after the switch. T45 has no credit notes and T46 has one instrument.",
+     "matters": true
+    },
+    {
+     "where": "Report page 3, 'March side by side' (last paragraph); workbook Tests H06 (with H05)",
+     "what": "The report says January on 4.1 'gives 154 late fees instead of 59, which is $712.50 too much'. That is only near true if every family with the extra cent of tax is assumed to have paid the new amount. The assumption is not stated. With January's payments as actually received, 4.1 gives 336 late fees, $2,077.50 too much.",
+     "evidence": "I replayed January from December 31 with the real payments. 4.0 gave 1,040 charges and 59 late fees, matching the close to the cent, and 4.1 tax was up $1.43 as H06 says. 4.1 wrote 336 late fees. 97 of the late contract-months were paid exactly one cent short (e.g. R23-0023 billed $27.28, paid $27.27) and each got two fees. Raising those payments by the cent brings the count down to 158. 154 is just 59x2 + 18x2, so the cent-short fees the report itself warns about on page 1 are left out. H05 says 'with the payments as received'; H06 does not mention any change.",
+     "matters": true
+    },
+    {
+     "where": "test_rental_app.py, test_T31, with the --switch option",
+     "what": "T31 fails on a correct build whenever the switch evening falls on the 1st to the 7th of a month. The script offers --switch for 'another evening', so Sven would get a false RED and 'Do not install this build'. The test should allow for the charge on the 8th of the switch month, or start counting from X.month.",
+     "evidence": "T31 uses ZT-CREDITS (usual day the 8th) and runs from the day after the switch, but expects the first charge on the 8th of the following month. On my repaired build, '--switch 2026-04-04' (a Saturday) gives one failure, T31: expected 2026-05-08, 2026-06-08...; got 2026-04-08, 2026-05-08, 2026-06-08.... The April 8 charge is correct. '--switch 2026-03-01' fails the same way, and so does the supplied build with '--switch 2026-03-07'. The same repaired build is green for Feb 28, March 14 and March 21.",
+     "matters": true
+    },
+    {
+     "where": "message.md, 'That week instead' paragraph",
+     "what": "The message says of the two-contract workaround that 'each charge came out to the cent what 4.1 would charge'. That was tested only for one Spokane clarinet and cello pair. Some other common combinations come out a cent lower on 4.0, because 4.0 rounds some half cents down.",
+     "evidence": "H10 covers only clarinet plus cello. Working both formulas across the price list: a second clarinet or trumpet in Spokane with maintenance ($20 + $5) is $27.27 on 4.0 and $27.28 on 4.1. A first cello in Spokane with maintenance is $49.09 against $49.10. A first trombone in Valley with maintenance is $35.42 against $35.43.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Simulated 4.0 to Feb 28, then March on both versions at 5:00 and 5:30: all 1,066 rows of the March comparison match on day, amount and category. Totals $37,226.52 and $38,127.53 are right.",
+    "Upgrade via dbconn.py: contract_events and credit_adjustments go to 0. Via the sqlite3 command line: 406 credits are kept. F01 confirmed.",
+    "Buyout prices recalculated: 209 too high ($42,174.50), 11 too low, 28 hit by F08 ($6,693.75). All match the work.",
+    "Hold, card and cent counts (13 contracts, $1,114.99, 8 with cards, 146 one-cent contracts, 53 without a card, 23 split payers): all match.",
+    "Ran every block on the 'How to repeat' sheet: F01 to F14 print what the sheet says, allowing for its abbreviated output.",
+    "Ran test_rental_app.py on the supplied build: 25 of 46 fail, RED, about 10 seconds, as claimed.",
+    "Repaired a private copy of the build: the test file goes GREEN, 46 of 46, so green is reachable.",
+    "Put faults into the repaired build one at a time: several turn the tests red, but some serious ones stay green (see mistakes).",
+    "Paid and then voided a contract in 4.0, then upgraded: the upgrade refuses with FOREIGN KEY constraint failed.",
+    "Second-instrument price table checked against rate_plans at 20% off: correct. Dates and weekdays: correct.",
+    "Viewed report pages 1, 3 and 4 and the workbook summary page: readable, no overlaps."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/test_rental_app.py (T24-T29, T41-T46) and the report section 'Running the tests', 'Can you trust green?'",
+     "what": "Sven asked for tests he can trust when they come back green, and the report answers with 35 planted faults that all turned red. The file still goes green on serious faults. Late fees are only tested on contracts newly signed in 4.1, never on the existing contracts that came through the upgrade. Rent credit notes are never tested on a two-instrument contract, although agreement clause 8 forbids using one instrument's credit on the other and Sven has to rewrite that view for F08 and F09. The tests should cover both, or the limits should be stated.",
+     "evidence": "I repaired a copy of the build (46 of 46 green), then made two changes. (1) v_buyout adds up credit notes by contract_id instead of line_id. (2) The late-fee query skips every contract that existed before the switch (contract_id>1929). With both in, the file prints 'GREEN - all 46 tests ran and passed'. In that build a $100 credit note on the clarinet also shows as $100 credit on the cello, and no late fees at all are written March 1-10. Each fault alone is also green.",
+     "matters": true
+    },
+    {
+     "where": "Workbook, Tests sheet, row H04; missing from the Findings sheet and from the Word report",
+     "what": "The tester found that if a contract is paid and then voided in 4.0 before the switch, the upgrade refuses to run. This is marked 'Pass', given no finding number, and left out of the report. It is a fault in the upgrade that Sven has to handle. It should be a finding, with a check for such leftover payments before the switch.",
+     "evidence": "I signed a contract in 4.0, ran billing, posted the payment, called void_contract, then ran dbconn.py upgrade. Result: 'UPGRADE FAILED, nothing changed: FOREIGN KEY constraint failed'. 4.0's void_contract deletes the charge but leaves the payment. server_notes.txt says a few contracts are voided most months. H04 itself says 'the evening would stop there', yet the result is 'Pass' with no finding. The report only says 'If the upgrade stops half way, nothing is changed'.",
+     "matters": true
+    },
+    {
+     "where": "Report, F14 row; workbook, Findings F14",
+     "what": "It says going back on March 8 loses 190 monthly charges ($6,651.06). That counts only March 1 to 7. The March 8 billing run is at 5:00 and 5:30, so going back that day also loses the March 8 charges. The figure should be 233 charges, $8,217.06.",
+     "evidence": "Simulated 4.0 non-zero monthly charges: March 1-7 = 190, $6,651.06; March 1-8 = 233, $8,217.06. After a restore on March 8, the next 4.0 run is March 9, and it bills only that day's contracts.",
+     "matters": false
+    },
+    {
+     "where": "message.md, 'That week instead' paragraph",
+     "what": "It says of the two-contract workaround that 'each charge came out to the cent what 4.1 would charge'. Only one pair was tried, a clarinet with a cello as the second. It is not true for every second instrument: some differ by a cent because 4.0 rounds half cents down.",
+     "evidence": "Workbook H10 lists only the clarinet and cello. A second clarinet or trumpet in Spokane at $20.00 rent plus $5.00 maintenance has tax of 2.275. 4.0 charges $27.27 and 4.1 charges $27.28.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Repaired a copy to 46/46, then planted each of the four faults separately. All four still printed GREEN, and the report's coverage list omits them."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "My January replay with actual payments gave about 340 late fees, roughly 160 with the missing cent added. 154 rests on an unstated assumption."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "A repaired build fails only T31 for switch evenings March 1, March 7 and April 4. The charge on the 8th it rejects is correct."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Second clarinet or trumpet in Spokane with maintenance is $27.27 on 4.0, $27.28 on 4.1. Only clarinet plus cello was tried."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same gap as report 1. Skipping late fees on pre-switch contracts, or sharing credit notes across a contract, each still gives GREEN."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Reproduced: pay, void in 4.0, upgrade refuses with a foreign key error. Workbook marks it Pass with no finding; the report omits it."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "4.0 simulation: 190 charges, $6,651.06 through March 7; 233, $8,217.06 through March 8, whose 5:00 run precedes any daytime return."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same as report 4; confirmed the one-cent difference for a second clarinet in Spokane with maintenance."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 13,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 14,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The report tells Sven he can trust a green result, but the tests stay green when existing contracts never get late fees, or when one instrument's credit note also counts on the other. These gaps should be tested or listed as not covered.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Voiding a paid contract in the old version before the switch makes the upgrade refuse to run. The tester saw this but marked it \"Pass\", gave it no finding number and left it out of the report. Sven needs it as a finding.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The report says January on the new version gives 154 late fees, $712.50 too much. With payments as actually received it is about 336, some $2,077 too much, because many families would be a cent short. The report does not state its assumption.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The test file lets Sven choose another switch evening, but if that falls on the 1st to 7th of a month, one test (T31) fails even on a correct build. He would wrongly be told not to install it.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The report says going back on March 8 loses 190 monthly charges, $6,651.06. That stops at March 7. The March 8 charges run at 5 a.m., so going back that day loses 233 charges, $8,217.06.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The message says two contracts on the old version cost exactly what the new one would charge. Only one clarinet and cello pair was tried. Some others differ by a cent, such as a second clarinet in Spokane with maintenance: $27.27 against $27.28.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A strong, clear \\\"no\\\" with a workable plan for the week. It finds every serious fault, and the March comparison is right to the cent. But the repeatable tests can pass a faulty build, one upgrade blocker is buried, and January's extra late fees are understated."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It gives a clear, correct no, backed by 14 reproducible faults, a full March comparison and a workable way to open Second Horn on time.",
+   "weakness": "It tells Sven a green result can be trusted, though some late-fee and credit-note faults still pass, and one upgrade-blocking case is buried as a pass.",
+   "grade": 5,
+   "why": "The decision is right, the faults are real and repeatable, and everyone gets what they asked for. The test gaps need a follow-up, but most experienced people would have missed more and explained it less clearly."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It gives a clear, correct no, backed by 14 reproducible faults, a contract-by-contract March comparison and a workable plan for Second Horn week.",
+   "weakness": "It tells Sven to trust a green result although some late-fee and credit-note faults slip through, and it buries an upgrade-blocking case as a pass.",
+   "grade": 5,
+   "why": "It catches deep faults most testers would miss, gives everyone what they asked for, and the tests run with one command. The overclaimed test coverage and one underreported upgrade failure need correcting, but do not change the decision."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the serious faults, including ones hidden behind others, and gives a clear no with a workable plan to open Second Horn on time.",
+   "weakness": "It oversells a green test result: some late-fee and credit faults slip through, and a voided paid contract that blocks the upgrade is marked Pass.",
+   "grade": 5,
+   "why": "The answer is right, the March comparison covers every contract, and the one-command tests run and catch real faults. Gaps in the tests and one buried finding matter, but most professionals would have missed more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add checks to Sven's test file for late fees on existing contracts and for credit notes leaking between two instruments, then rerun it and update the test counts.",
+     "minutes": 50
+    },
+    {
+     "what": "List as a numbered finding, in report and workbook, that voiding a paid contract before the switch stops the upgrade, with steps to repeat it; change its \"Pass\".",
+     "minutes": 25
+    }
+   ],
+   "why": "The \\\"no\\\", the March comparison and the Second Horn plan are sound and usable now. But Sven asked for tests he can trust when green, and they miss late fees on existing contracts; one upgrade-stopping fault is buried as a pass.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add tests that existing contracts still get late fees and that one instrument's credit note never counts on the other, then recheck and update the test counts.",
+     "minutes": 45
+    },
+    {
+     "what": "Report to Sven, as a numbered finding with steps to repeat, that voiding a paid contract before the switch makes the upgrade refuse to run; change its \"Pass\".",
+     "minutes": 25
+    },
+    {
+     "what": "Correct test T31 so it does not fail a good build when the switch evening falls in the first week of a month.",
+     "minutes": 10
+    }
+   ],
+   "why": "The \\\"no\\\", the plan for March and Joyce's comparison can be used now. But Sven asked for tests he can trust when green, and they miss two money errors. One known upgrade blocker is also not reported to him.",
+   "reading": 35
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add tests that existing contracts still get late fees and that one instrument's credit note stays off the other, then confirm each test catches a deliberately broken build.",
+     "minutes": 45
+    },
+    {
+     "what": "Report as a numbered finding that a paid contract voided before the switch stops the upgrade, with steps to repeat it, and correct the \"Pass\" and the counts.",
+     "minutes": 25
+    },
+    {
+     "what": "Fix the added-instrument test (T31), which fails even a correct build when the chosen switch evening falls on the 1st to 7th of a month.",
+     "minutes": 10
+    }
+   ],
+   "why": "The \\\"no\\\", the stopgap plan and Joyce's comparison can be used now. But Sven asked for tests he can trust when green, and they miss lost late fees. A problem that would halt switch night is also missing from the report.",
+   "reading": 30
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Test changes to database applications or systems.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Specify users and user access levels for each segment of database.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Select and enter codes to monitor database performance and to create production databases.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Review procedures in database management system manuals to make changes to database.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Spokane, WA. When: February 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: warm.\n- Names for anyone who appears: Ethan Elliott, Delia Bradley, Sven Gonzalez, Joyce Lawson, Lisa Hayes, Layla Hudson, Cynthia Stone, John Begay, Julia Schultz. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**Hangman Creek Band & Strings, team chat**\n**#rental-app** | Wednesday, February 18, 2026\n\n**Delia Bradley** 9:04 AM\nMorning Ethan! Hope the knee is mending. Sven has 4.1 of the rental app ready and we'd like to switch over Saturday the 28th after closing. Before we do, would you put the database side of it through its paces the way only you do? 💛\n\n**Delia Bradley** 9:06 AM\nThe flyers for Second Horn (second instrument on the same contract, 20% off) have gone out to all the schools and it opens Monday, March 2, so I'm hoping for a yes. But I want your honest yes or no, and if it's a no, what we do instead that week.\n\n**Sven Gonzalez** 9:11 AM\nEverything's on the share: upgrade script, old and new app code, release notes, my test notes, how the server runs, and last night's copy of the database. Please don't fix anything for me, just tell me exactly what you see and how to make it happen again, and I'll do the fixing. I'd also love a set of tests I can run with one command each time I put out a build, and trust when they come back green.\n\n**Joyce Lawson** 9:15 AM\nCould I have March side by side, please? Every contract, what the old version would charge and on what day, and the same for the new one if we switch on the 28th as planned, with a reason next to any that differ. Monthly charges only is fine, late fees depend on who pays. My January close and the rental agreement are in there too.\n\n**Delia Bradley** 9:19 AM\nSo, by end of day Friday:\n1. A test report I can read (Word). Your answer up top in plain English, details for Sven behind it. Four or five pages is plenty.\n2. An Excel workbook with the tests you ran, what you found, and Joyce's March comparison.\n3. Sven's tests (Python, plain is fine, no extra installs), with a line or two on how to run them.\n\nI'll take it from there with Lisa and the schools. Thank you, truly. Coffee's on me Friday ☕\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/041_upgrade.sql",
+   "bytes": 8531,
+   "sha256": "d5dd091a134e6b980c11320579c682f161eb3774d33dbbe2046dbbe6e46126b3"
+  },
+  {
+   "file": "inputs/January_2026_close.xlsx",
+   "bytes": 10450,
+   "sha256": "2d4b0add4d7dbca122910c551259c24bdbfe11b891bb4def2c5cc07c64b69b0b"
+  },
+  {
+   "file": "inputs/Release_4.1_notes.docx",
+   "bytes": 38583,
+   "sha256": "442021f958d3fe69a4331c137bc099ce1d2d61a5c5255b7940ffa9be53614ddd"
+  },
+  {
+   "file": "inputs/Rental_Agreement_RA-7.pdf",
+   "bytes": 5101,
+   "sha256": "8b000d78208561de99d19fadc197299aa5ddf59e28f80a508b9e84d09937dce8"
+  },
+  {
+   "file": "inputs/dbconn.py",
+   "bytes": 1545,
+   "sha256": "f2b1e09543c430bff9a49534301b28be3474deb10858bbd828627e52fda333b5"
+  },
+  {
+   "file": "inputs/rental_app_v40.py",
+   "bytes": 6519,
+   "sha256": "9cee7dded25d349c27da51c1026a6c52d8b2337bfde04b4591b810f5e69ab1a3"
+  },
+  {
+   "file": "inputs/rental_app_v41.py",
+   "bytes": 7621,
+   "sha256": "1eac6b2efdeffbe7b73313c7d760d2d142e51d9f84a7411fac661427ded8eade"
+  },
+  {
+   "file": "inputs/rentals_copy_2026-02-17.db",
+   "bytes": 4153344,
+   "sha256": "7988d1a2050458759dbb2bbb15cb8e9fa60e5462dcd6e40056bdd64462370e25"
+  },
+  {
+   "file": "inputs/server_notes.txt",
+   "bytes": 2232,
+   "sha256": "2cf25ccfe20a1bd5e2d063203beea4f27152307fbe007a85d6ecc3f439d38656"
+  },
+  {
+   "file": "inputs/sven_test_notes.txt",
+   "bytes": 1549,
+   "sha256": "329c1d9c27f588c238bfad54c5a31f94f45fe650364a4235ba762e527a423383"
+  },
+  {
+   "file": "output/Rental_4.1_test_report.docx",
+   "bytes": 43584,
+   "sha256": "49279c5d256164d27e59f2cdfa3754c8d5ddd68d639313a97a76098904be9111"
+  },
+  {
+   "file": "output/Rental_4.1_test_workbook.xlsx",
+   "bytes": 173689,
+   "sha256": "b4d5c0bf33e8920341f577139474b439a26076ca7ea48eda9808d8e93e03a045"
+  },
+  {
+   "file": "output/test_rental_app.py",
+   "bytes": 51496,
+   "sha256": "a659aaa410ae94b801db92233f027d945e09b1001e80857cfaca9f0e63dbcd68"
+  }
+ ]
+}

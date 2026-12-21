@@ -1,0 +1,39 @@
+# Run R-104, combined mix. Owner: P. Montgomery. Repo tag perf-2026.07.3
+run_id: R-104
+environment: oip-perf
+window_utc: {start: "2026-07-21T14:00:00Z", end: "2026-07-21T14:40:00Z"}
+logging: {gateway: full, worker: full, lookups: per_injector, stop_at: window_end}
+
+target:
+  app_nodes: 4            # 8 vCPU each, c7, same build as prod 2026.07
+  db_primary_vcpu: 24     # m7, PostgreSQL 15.6, OIP schema only
+  topics:
+    customer-reports: {partitions: 24}
+    ami-last-gasp: {partitions: 16}
+  consumers:
+    report-ticketer: {threads_per_partition: 1, max_poll_records: 5, offset_commit: on_poll}
+  scheduled_jobs: as_prod
+
+scenarios:
+  customer_reports:
+    executor: arrival_rate
+    distribution: poisson
+    rate_per_s: 10.8
+    feeder_pool: feeders_2026.csv     # 657 feeders, picked evenly
+    message_key: "${__UUID()}"
+    channels: {APP: 0.46, IVR: 0.33, WEB: 0.21}
+  status_lookups:
+    executor: looping_threads
+    injectors: 5
+    threads_per_injector: 45
+    pacing_s: 3.0                     # start to start
+    on_overrun: start_next_immediately # schedule moves with it
+    client_timeout_s: 60
+    target_rate_per_s: 75
+  last_gasp:
+    executor: arrival_rate
+    rate_per_s: 450
+    batch: 50
+
+events:
+  - {at: "00:22:07", action: kill_node, node: PERF-APP-03, restore: never}

@@ -1,0 +1,719 @@
+{
+ "onet_task_id": 1314,
+ "level": "everyday",
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Review the nightly fuel card job flowchart",
+  "summary": "Review a programmer analyst's flowchart for a nightly fuel card job and complete the database review form, with table access, comments, DDL, job conflicts and a decision.",
+  "employer": "Oquirrh Freight Systems, Salt Lake City, UT",
+  "deliverable": "Completed Excel review form",
+  "author_estimate_hours": 6.0,
+  "answers": [
+   "Disposition is Returned: DBS-014 section 7 requires it when any comment is must-fix, and there are several (single transaction, missing index, IFTA update with no insert, NULL truck and no error path, step 170 filter).",
+   "Volumes from the 85 files in the import log: average 5,946 lines; biggest 11,825 on Tuesday 05/26/2026 (three days of purchases, no file on Memorial Day), which is a SETTLE_CALC night. Average / biggest by step: exceptions (92) 53 / 110; posted lines (100, 130) 5,886 / 11,698; truck odometer (112) roughly one per stop at most, 3,266 / 6,502, plus the same again in eqp.TractorAudit by trigger; loads (142) 5,471 / 10,867; deductions and balances (152, 154) 1,832 / 3,660 each; IFTA (162) 3,154 / 6,216. Upper estimate of rows changed in the posting loop is about 30,647 / 60,913, before the landing-table load and steps 170 and 180.",
+   "Steps 60-190 are one transaction. It breaks the 2,000-row commit limit and the 5-second lock limit on ops.LoadHeader and eqp.Tractor, with READ_COMMITTED_SNAPSHOT off, so TELEMATICS_ODO_LOAD, LOAD_STATUS_SYNC and DRV_BAL_RECON would be blocked. A posted line changes at most 8 rows counting the audit row, so 250 lines per commit always stays within 2,000. Each line's FuelTxn, deduction, balance, load and IFTA changes must share a commit. Once split, restart needs dbo.BatchControl and a guard so exceptions (not covered by the step 80 check) are not written twice.",
+   "Step 80 has no index on fuel.FuelTxn.VendorRef: a scan of 390,257 pages (19,512,846 rows) per line, about 2.3 billion page reads on an average night, so the 25-minute DEV estimate does not hold. Fix is a unique index on VendorRef filtered WHERE VendorRef IS NOT NULL, since 9,588,214 older rows are NULL and the other 9,924,632 are distinct; ONLINE, PAGE compression, filegroup INDEXES.",
+   "Step 162 only updates fuel.IFTAStateGallons. The rows are created today by the import being retired (about 40,000 new rows a month), so a truck's diesel gallons in a state would be lost without error in any month with no row yet. It needs an insert-if-missing path.",
+   "Driver/cash cards have NULL TractorID (126 active) but FuelTxn.TractorID is NOT NULL, so step 130 fails; 70 of 85 files had such lines. Sites missing from ref.TruckStop fail the foreign key; 8 of 85 files. No error path is drawn, so one line rolls back the whole file. Both should go to fuel.FuelException (codes UNT and SIT already exist).",
+   "Step 170 updates every row with a SettlementID, 6,012,377 rows every night, and changes ModifiedDt so DW_EXTRACT_FLEET would pull them all again. It needs AND SettleStatus = 'O', which leaves roughly 11,000 rows once a week. First run of step 180 deletes 72,955 rows, so it must be done in chunks or cleared beforehand. Step 120: IX_LoadHeader_Tractor is on TractorID only and is best widened to (TractorID, DispatchDt) including DeliverDt, replacing the existing index.",
+   "Schedule: on Tuesday SETTLE_CALC starts at 02:00 and needs the fuel deductions, but FCP_POST can wait for a file until 02:00, so the two must be chained, not timed; SETTLE_PRINT at 04:15 also runs on the clock. At the DEV rate the biggest file takes about 48 minutes (01:00 to 01:48). There is no file on Sunday and IDX_MAINT_WEEKLY starts Sunday 01:00, so run FCP_POST Monday to Saturday. DRV_BAL_RECON at 01:30 overlaps and should follow FCP_POST."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 12.0,
+  "turns": 40,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 9,
+  "minutes_left": 47,
+  "time_saved_percent": 91.3,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 47,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 40,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 2,
+  "grade": 4
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 9,
+   "why": "Tracing about 20 steps against schema, indexes and stats; working out average and peak volumes from the log; finding locking, restart and settlement-timing faults; writing redraw-ready comments, DDL, job conflicts and run-time estimates."
+  },
+  {
+   "hours": 10,
+   "why": "Tracing about 25 flowchart steps against schema, stats and standard; working out average and peak row counts from the log; finding logic, locking and restart faults; writing redraw-ready comments, DDL with sizing, job conflicts and run-time estimates."
+  },
+  {
+   "hours": 9,
+   "why": "Tracing about 25 steps against schema, indexes and stats; working out average and peak row counts from the log; finding restart, locking and posting faults; writing redraw-ready comments, DDL with sizes, job conflicts and summary."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed the import log: 85 files, average 5,946 lines, biggest 11,825 on 05/26, 70 files with no-truck lines (403 lines), 8 files with new sites. All match the form.",
+    "Rebuilt the rows-changed totals (30,646 and 60,913 for posting; 6,049,015 and 6,085,161 as drawn). They match.",
+    "Rescaled the DEV run (0.245 s a line x 78): 31.6 h average and 62.8 h biggest. Matches 32 and 63.",
+    "Checked tab 2 steps, indexes and row counts against the DDL and stats. They agree apart from trivial rounding.",
+    "Checked the comments against DBS-014 sections 2 to 7: severities, the 2,000-row commit size, the Returned disposition and the count of 16 must-fix comments are all right.",
+    "Read the DDL for objects 1 to 5: names, filegroups, ONLINE, compression, index-count limit, build slot and size estimates are sound. Not run, no SQL Server here.",
+    "Checked dates and weekdays: 08/23 is a Sunday, 09/09 a Wednesday, 09/15 a Tuesday, with five runs before the first settlement. All right.",
+    "Traced the proposed v4 control flow (comments 12, 14, 15, 21 and tab 5) through a late Tuesday, a restart and a rejected file. Two paths fail.",
+    "Checked the named DEV test files against the log. The description of CFC_20260601 is wrong.",
+    "Looked at the summary, comments and objects page images. No clipped or unreadable text."
+   ],
+   "mistakes": [
+    {
+     "where": "Tab 3, comments 14 and 21 (steps 210 and 900); tab 5, SETTLE_CALC and DRV_BAL_RECON rows",
+     "what": "The proposed job chain can run SETTLE_CALC twice on the same Tuesday. Every run of FCP_POST, including a failed or restarted one, ends by starting DRV_BAL_RECON, and on Tuesday that always starts SETTLE_CALC. Comment 14 also tells the operator to restart FCP_POST on Tuesday after SETTLE_CALC ends. That restart would go down the chain and start the settlement again. The chain needs a check that SETTLE_CALC has not already run for the period, or a restart must skip step 210. The form has neither.",
+     "evidence": "Comment 14: 'New last step: start DRV_BAL_RECON. It starts SETTLE_CALC on Tuesday' and 'Restart this job only after SETTLE_CALC ends; the rest of the file goes to the next week.' Comment 21: '210 Start DRV_BAL_RECON' and '900 Error path, then 210'. Tab 5: 'On Tuesday its last step starts SETTLE_CALC.' The only guard is one way: the 02:30 safety start is skipped if the chain has already started it. The schema script says 'One period is open at a time. SETTLE_CALC closes it and opens the next.' A second run would therefore close the new week's period on its first day, just after the leftover fuel lines were posted to it. The 02:25 cut-off has a related gap: DRV_BAL_RECON takes 6 to 9 minutes, so it would still be running when the 02:30 safety start fires.",
+     "matters": true
+    },
+    {
+     "where": "Tab 3, comments 12, 15 and 21 (steps 20, 50/52)",
+     "what": "A rejected file would be picked up again without end. Step 52 closes a file with a bad trailer as F and goes back to look for the next file. Step 20 takes every file that is 'not done', oldest first, and only a C row with RowsIn above 0 counts as done. The same rejected file is therefore chosen again at once, rejected again and emailed again, ahead of any newer file. Rejected files need to be skipped until they are replaced or released, for example with their own status or by moving the file out of the folder.",
+     "evidence": "Comment 12: 'Row is F, or R left from a crash: update that row back to R. Row is C with RowsIn above 0: the file is done, skip it' and 'rejected file = F'. Comment 15: 'take every CFC_yyyymmdd.txt in the folder that is not done in dbo.BatchControl, oldest first, and come back here after each.' Comment 21: '50, 52 Trailer check. No: close row as F, email, next file'. No comment moves or excludes the rejected file. Kevin is meant to redraw straight from these comments, so the loop would go into v4. Even if it were limited to one try a night, the bad file would be retried and emailed every night.",
+     "matters": true
+    },
+    {
+     "where": "Tab 3, comment 17 (DEV test list)",
+     "what": "The form says CFC_20260601 holds 'May and June purchases in one file'. It does not. It is the Monday file for Saturday 05/30 and Sunday 05/31, so its purchases are May ones. The test meant to prove that one file can be split across two IFTA tax months would not test that. A made-up file or edited lines are needed.",
+     "evidence": "Import log row for 2026-06-01: received 00:45, remark 'Sat+Sun', 8,243 lines. 06/01/2026 is a Monday, so Sat+Sun is 05/30 and 05/31. The file can check that TaxMonth comes from TxnDt and not the run date, but not two months in one file. Comment 9 depends on grouping by TaxMonth, so a fault there could pass the DEV test unseen.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recomputed volumes from the 85-row import log: 5,946 average lines, 11,825 on Tue 05/26, 5,886 and 11,698 posted. All match the form.",
+    "Rebuilt rows changed from the per-step counts: 30,646 average, 60,913 biggest, 6,049,015 and 6,085,161 totals. All add up.",
+    "Rechecked the run-time scaling (0.245 s x 78 x lines): about 32 h and 63 h, or 8 h and 16 h at a quarter. Matches.",
+    "Checked the driver/cash-card count (70 of 85 files, 403 lines), new sites (8 files, 12 lines) and no-load lines (about 416, $88,000). All correct.",
+    "Compared step-by-step table access with the chart, step notes, schema and indexes, including the trigger and foreign-key reads. Complete, apart from the small count slip at step 142.",
+    "Checked the DDL against DBS-014 section 5 (names, filegroups, ONLINE, compression, index limit) and the column profile. Sound.",
+    "Checked the job list against tab 5: every job is covered, and the Tuesday latest-case times (03:30, 04:00, 04:11) add up.",
+    "Checked dates and weekdays: 09/09 is a Wednesday, Labor Day is 09/07, and there are five runs before 09/15. Correct.",
+    "Walked the v4 step order in comment 21 against comments 12 and 15 for normal, multi-file and rejected-file nights. It breaks on second files and on rejected files.",
+    "Checked the proposed test files against the import log. The 06/01 file does not cover two months.",
+    "Checked the page images and row heights for cut-off text. None of consequence."
+   ],
+   "mistakes": [
+    {
+     "where": "Tab 3 Comments, comment 15 (step 20) with comments 12 and 21 (steps 50, 52, 195-200)",
+     "what": "The file loop Kevin is told to draw never gets past a rejected file. Step 20 takes every file 'not done' in BatchControl, oldest first, and returns there after each file. A file that fails the trailer check is closed as F, and F counts as not done and is reopened. The same file is picked up again at once. The rule needs to try each file only once per run, or skip files rejected in this run.",
+     "evidence": "Comment 15: 'take every CFC_yyyymmdd.txt in the folder that is not done in dbo.BatchControl, oldest first, and come back here after each. Stop looking once tonight's file is done.' Comment 12: 'rejected file = F' and 'Row is F ... update that row back to R'; only C with RowsIn above 0 is 'done'. Comment 21: '50, 52 Trailer check. No: close row as F, email, next file'. If tonight's file is rejected, the loop reselects it, rejects it and emails the Fuel Desk again without end. It never reaches 170 or 210, so DRV_BAL_RECON is never started. An older rejected file blocks tonight's file in the same way.",
+     "matters": true
+    },
+    {
+     "where": "Tab 3 Comments, comment 21 step order (steps 15, 20-26, 195-200) and comment 12",
+     "what": "The BatchControl row is opened once, at step 15, before the job looks for files. Its key is the file name, and the loop for further files returns to step 20, not 15. A second or older file therefore never gets a BatchControl row. The row must be opened after step 20 picks a file, once for each file.",
+     "evidence": "Comment 12: 'New step 15, before the first look for the file. BusinessKey = file name.' Comment 21: '15 Open or reopen the BatchControl row / 20-26 Look for files, oldest first ... 195, 200 Close row as C, email, back to 20.' Comment 15 has step 20 pick up several files in a run. For any file other than the one assumed at step 15, steps 190 and 195 have no row to update. The file is never recorded as done, so step 20 selects it again. This breaks DBS-014 3.1, and Kevin was meant to redraw straight from this list.",
+     "matters": true
+    },
+    {
+     "where": "Tab 3 Comments, comment 17 (test list)",
+     "what": "The form says CFC_20260601 holds 'May and June purchases in one file' and uses it as the month-boundary test. That file covers Saturday 05/30 and Sunday 05/31, so it is all May. It can show that TaxMonth comes from TxnDt and not the run date, but not that one file is split across two tax months. A made-up file with lines from both months is needed.",
+     "evidence": "Import log row 3406: CFC_20260601.txt, received Mon 06/01 at 00:45, remark 'Sat+Sun'. The previous file arrived Sat 05/30 at 00:28. The step notes say a file covers everything since the last one. The IFTA two-month case from comment 9 would be signed off as tested when it was not.",
+     "matters": true
+    },
+    {
+     "where": "Tab 3 Comments, comments 3, 6 and 12 (restart)",
+     "what": "The form says a restart is safe because lines already in fuel.FuelException are skipped by VendorRef. Comment 6 also sends lines with a blank VendorRef to exceptions as FMT. Those can never match on VendorRef, so a restart writes them a second time. They need another key, such as file name plus raw line or line number.",
+     "evidence": "Comment 3 skips a line when 'its VendorRef ... is in fuel.FuelException and still open or from this same file'. Comment 6: 'a blank VendorRef, goes to 92 as FMT'. Comment 21 commits exceptions on their own before posting, so they survive a later failure. Comment 12 then reloads the whole file. NULL or blank refs do not match, so duplicate exceptions are inserted, against DBS-014 3.2.",
+     "matters": false
+    },
+    {
+     "where": "Tab 2 Table access, step 142 row (G22, H22), carried into Summary B17 and B18",
+     "what": "The as-drawn count for the LoadHeader update is given as only the lines that truly matched a load (5,471 and 10,867). The form's own comment 7 says that, as drawn, a line with no load keeps the previous line's LoadID and also updates LoadHeader. The as-drawn count is therefore close to all posted lines, up to about 5,886 and 11,698.",
+     "evidence": "The tab is headed 'As drawn in version 3'. Comment 7: 'A truck with no load gets the load from the line before, and step 142 adds the fuel to that load. About 416 lines a night'. 5,471 + 416 is about 5,886. The posting total of 30,646 is low by about 416, which does not change any conclusion.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Comments 14 and 21 send every run, including restarts, through step 210. On Tuesday that starts SETTLE_CALC again; only the 02:30 safety start is guarded."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Comment 12 reopens F rows, comment 15 takes every file not done, and comment 21 loops back after rejection. Nothing excludes the rejected file."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Import log marks CFC_20260601 as 'Sat+Sun', meaning 05/30 and 05/31. Nothing supports the claim that it holds June purchases."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 2: a file closed as F counts as not done and is picked again, so the job never reaches steps 170 or 210."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Comments 12 and 21 open the row at step 15, before the file search, but the loop returns to step 20. Later files get no row."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same as report 3: the log shows a weekend file for 05/30 and 05/31, so it cannot test one file split across two months."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Comment 6 sends blank-VendorRef lines to exceptions; comment 3 skips repeats only by matching VendorRef. A restart would write those lines again."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Tab is headed 'As drawn', yet step 142 shows matched lines only. Comment 7 says unmatched lines also update a load, about 416 more."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Every run, including a restart, ends by starting a chain that launches the weekly driver settlement on Tuesdays. Restarting after settlement, as the form allows, would run it twice and close the new pay week early. A check for an already completed settlement is needed.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "A rejected file is marked failed, but the new file search picks up every file not marked done, oldest first. The same bad file would be chosen, rejected and emailed endlessly, blocking newer files. Rejected files must be skipped for that run.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The new step order opens the tracking record once, before looking for files, then loops back past that step for further files. A second file gets no record and is never marked done. The record should be opened after each file is picked.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The test list says the June 1 file holds May and June purchases. The import log shows it covers Saturday May 30 and Sunday May 31. It cannot prove that fuel tax gallons split correctly across two months; a made-up file is needed.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Lines with a blank vendor reference go to the exceptions list, but repeats are caught only by that reference. Restarting the job would list those lines twice. They need another key, such as file name and line number.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "The 'as drawn' count of load updates (5,471 average, 10,867 biggest) includes only lines that matched a load. The form itself says unmatched lines also update the previous load, so the count should be near 5,886 and 11,698.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, accurate review that rightly returns the chart and finds the serious faults, with sound volumes and index scripts. But its replacement step order has flaws: a rejected file loops forever, extra files go untracked, and a Tuesday restart could run settlement twice."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds nearly every serious fault in the chart, including silent wrong-load charges and lost fuel tax gallons, and gives specific, usable fixes.",
+   "weakness": "Its own redesigned step order could run the weekly settlement twice after a restart and loop endlessly on a rejected file.",
+   "grade": 4,
+   "why": "All five tabs are filled in and the return decision is right and well evidenced. The new step order has real restart and looping faults, but version 4 must be reviewed and tested before coding or use."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "Finds nearly every serious flaw in the chart, sizes each from the supplied data, and gives the developer ready-to-use SQL and index scripts.",
+   "weakness": "Its new step order has control-flow faults: a Tuesday restart could rerun settlement, and a rejected file would be picked up endlessly.",
+   "grade": 5,
+   "why": "It rightly returns the chart, moves the date and catches hidden failures most reviewers would miss. The faults in its restart and file-loop advice are real, but a second review and testing come before anything runs."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It catches nearly every serious fault in the chart and gives exact fixes, with row counts, SQL and index scripts ready to use.",
+   "weakness": "Its own redesign adds faults: a Tuesday restart could run settlement twice, and a rejected file would be picked again endlessly.",
+   "grade": 4,
+   "why": "The decision to return the chart is right and well supported, and all five tabs are usable. Some restart and file-loop instructions are wrong, but the required second review before coding should catch them."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a check so that restarting the fuel job after Tuesday's driver settlement cannot launch the settlement a second time, in the comments, step order and other-jobs tab.",
+     "minutes": 15
+    },
+    {
+     "what": "Change the file search instructions so a rejected file is skipped for the rest of that night, instead of being picked up and rejected endlessly.",
+     "minutes": 10
+    },
+    {
+     "what": "Move the step that opens the tracking record to after each file is picked, so second and later files are also recorded as done.",
+     "minutes": 10
+    }
+   ],
+   "why": "The review is thorough and rightly returns the chart. But the developer will redraw straight from it, and three instructions would build in new faults: settlement run twice, an endless loop on bad files, and untracked files.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a check that this week's driver settlement has not already run before the job chain starts it, so a Tuesday restart cannot run settlement twice.",
+     "minutes": 20
+    },
+    {
+     "what": "Change the file search instructions so a rejected file is skipped for the rest of that night, instead of being picked and emailed again endlessly.",
+     "minutes": 10
+    },
+    {
+     "what": "Move the tracking record step to after each file is picked, in both the comment and the new step order, so every file gets its own record.",
+     "minutes": 12
+    },
+    {
+     "what": "Correct the test list: the June 1 file covers only May 30 and 31, so ask for a made-up file spanning two months.",
+     "minutes": 5
+    }
+   ],
+   "why": "The decision to return the chart, the reasons and the database scripts are sound. But the developer will redraw straight from these comments, and three instructions would build in a double settlement, an endless loop and untracked files.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a check so a restarted job cannot launch the weekly driver settlement a second time, and reflect it in the comments, step order and other-jobs tab.",
+     "minutes": 20
+    },
+    {
+     "what": "Change the file search so a rejected file is skipped for the rest of that night, instead of being picked up and rejected again without end.",
+     "minutes": 10
+    },
+    {
+     "what": "Move the step that opens the tracking record to after each file is picked, so a second file in one night gets its own record.",
+     "minutes": 10
+    },
+    {
+     "what": "Give lines with a blank vendor reference another identifier, such as file name and line number, so a restart does not list them twice.",
+     "minutes": 8
+    },
+    {
+     "what": "Correct the test list: the June 1 file holds only May purchases, so ask for a made-up file that spans two months.",
+     "minutes": 5
+    }
+   ],
+   "why": "The decision to return the chart is sound and well supported. But the developer will redraw straight from these comments, and a few would build in new faults: a repeated driver settlement, an endless loop and untracked files.",
+   "reading": 40
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Specify users and user access levels for each segment of database.\n- Test changes to database applications or systems.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Select and enter codes to monitor database performance and to create production databases.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Review procedures in database management system manuals to make changes to database.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Salt Lake City, UT. When: August 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a ticket or work order in the organization's system. Tone: harried, written between meetings.\n- Names for anyone who appears: Opal Mason, Yuki Gilbert, Joshua Howell, Kimberly Edwards, Soo-ah Garcia, George Hoffman, Tamika Hernandez, Frances Rice, Kevin Pena. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**CHG0048213 – DBA review: Fuel Card Posting (FCP_POST), new nightly job**\n\nRequested by: Tamika Hernandez, Settlements & Fuel Applications (tamika.hernandez@oquirrhfreight.com)\nAssigned to: Soo-ah Garcia, Database Services\nOpened: Tue 08/11/2026 10:52\nNeeded by: Wed 08/12/2026, end of day\n\nSoo-ah, quick one between meetings, sorry. Kevin's flowchart for the nightly fuel card job is done (v3) and I need your DBA review before he starts coding. The job replaces the import the Fuel Desk runs by hand every morning.\n\nPlease go through the chart step by step and fill in your DBS-014F review form, all five tabs:\n\n- every table each step reads or changes, how it finds the rows, and how many rows on an average night and on the biggest night\n- your comments for Kevin\n- any tables or indexes we need, with the DDL written out\n- the other jobs it will run into, and what to do about each\n- approved or returned, on the front page\n\nKevin starts on v4 Thursday morning and I'd rather not set up a meeting, so write the comments so he can redraw straight from them.\n\nAttached:\n\n- the flowchart (PDF) and Kevin's step notes\n- scripts for the FleetOps tables it touches\n- last night's table and index stats\n- the Agent job list\n- the Fuel Desk's import log, May 1 to yesterday, for volumes\n- your batch standard (DBS-014) and the blank form\n\nFirst run is planned for Monday 08/24 at 01:00. If that has to move, say so on the front page.\n\nSend back just the filled-in form (.xlsx) on this ticket. It goes to Kevin and George Hoffman, and I'm taking it to the change board Thursday at 2. Nothing else needed.\n\nThanks, Tamika\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 9,
+   "minutes_left": 30,
+   "time_saved_percent": 94.4,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 30,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 40,
+   "mistakes_that_matter": 3,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Recomputed the import log (85 files): average 5,946 lines and 5,886 posted, biggest 11,825 on 05/26. 70 files had no-truck lines (403 lines) and 8 had new sites (12 lines). All match the form.",
+     "Rebuilt the rows-changed totals: 30,646 / 60,913 for posting, 6,049,015 / 6,085,161 as drawn. All match.",
+     "Recomputed the as-drawn run time: 0.245 s x 78 gives 31.6 h average and 62.8 h biggest. Matches.",
+     "Checked tab 2 step by step against the chart, schema, trigger, foreign keys and stats. Tables, indexes and row counts are right.",
+     "Checked the DDL against DBS-014 section 5: names, filegroups, ONLINE, PAGE compression, six-index limit, NULL filter on VendorRef. Sizes re-estimated. All sound.",
+     "Checked dates and weekdays (08/23, 08/24, 09/08, 09/09, 09/15, 10/15) and the Tuesday chain timings (03:30 / 04:00 / 04:11). All correct.",
+     "Walked the v4 step order in comments 12, 13, 14, 15 and 21 for a normal file, an older file, a rejected file and a failure. The older-file, rejected-file and failure paths do not work as written.",
+     "Checked the suggested test files against the log. CFC_20260601 does not cover what the form says it does.",
+     "Checked the weekly owner-operator line counts behind step 170. 10,900 is right; the 12,900 peak is not.",
+     "Viewed the page images. No cut-off or unreadable text found on the pages opened."
+    ],
+    "mistakes": [
+     {
+      "where": "Tab 3 Comments, comments 12, 15 and 21 (steps 15, 20, 52, 195-200)",
+      "what": "The redesigned file loop does not close. Step 20 takes every file 'not done' in dbo.BatchControl, oldest first, and returns to step 20 after each one. A rejected file is closed as F, which is not done, so step 20 picks the same file again. Step 15 opens the BatchControl row once, before the first look, and the loop returns to 20, not 15. An older file therefore never gets its own row to be closed as C. The row should be opened per file after step 20 picks it, and a file rejected in this run must be excluded from the next pick.",
+      "evidence": "Comment 12: 'New step 15, before the first look for the file. BusinessKey = file name' and 'rejected file = F'; it reopens F rows to R. Comment 15: 'take every CFC_yyyymmdd.txt in the folder that is not done in dbo.BatchControl, oldest first, and come back here after each'. Comment 21: '50, 52 Trailer check. No: close row as F, email, next file' and '195, 200 Close row as C, email, back to 20'. Walking a file with a bad trailer gives 20, 30-50, 52 (F), 20, same file again, with another rejection email each pass. Newer files are never reached and neither is step 210. Tamika asked for comments Kevin can redraw straight from.",
+      "matters": true
+     },
+     {
+      "where": "Tab 3 Comments, comments 13, 14 and 21 (step 900 then 210)",
+      "what": "The error path ends in THROW, yet the chain step 210 (start DRV_BAL_RECON, then SETTLE_CALC) is drawn after it. THROW ends the procedure, so 210 would not run after a failure. The comment should say to start DRV_BAL_RECON before the THROW, or describe a separate Agent step and how the job still reports failure.",
+      "evidence": "Comment 13: 'roll back, write F and ErrorMsg to dbo.BatchControl, email ..., THROW so Agent shows the job as failed'. Comment 21: '900 Error path, then 210'. Comment 14: 'The chain goes on if this job fails'. The step notes say the job is one T-SQL step calling one procedure. Tab 5 removes DRV_BAL_RECON's own 01:30 start Monday to Saturday, so after a failure it would not run. SETTLE_CALC would depend on the 02:30 safety start.",
+      "matters": true
+     },
+     {
+      "where": "Tab 3 Comments, comment 17, test list",
+      "what": "CFC_20260601 is described as 'May and June purchases in one file'. It is the Sat+Sun file for 05/30 and 05/31, so it is essentially all May. It tests that TaxMonth comes from TxnDt and not the run date, but not a file that spans two months.",
+      "evidence": "Import log row 3406: received 2026-06-01 00:45, remark 'Sat+Sun'. The previous file was received 05/30 00:28. At most about 45 minutes of June could be in it.",
+      "matters": false
+     },
+     {
+      "where": "Tab 1 Summary, B18 (rows changed, biggest night, with changes)",
+      "what": "'Up to about 12,900' rows for step 170 is not the peak for the new schedule. It matches a Tuesday-to-Monday week, which is the old timing. With Tuesday's file settled the same night, weeks run Wednesday to Tuesday and peak at about 10,900.",
+      "evidence": "OwnerOpLines for 05/26 to 06/01 sum to 3,660+1,756+1,628+1,674+1,566+2,568 = 12,852. Grouped Wednesday to Tuesday, the highest week in the log is 10,912 (ending 06/30).",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Recalculated all log volumes (85 files): average 5,946 lines, 5,886 posted, 53 card rejects, 5,471 matched to loads, 1,832 owner-operator, 3,154 diesel. Biggest file is 05/26 with 11,825 lines. All match the form.",
+     "Rebuilt the rows-changed totals (30,646; 60,913; 6,049,015; 6,085,161), the 331-loads and 554-period products, and the 37 purge passes. All agree.",
+     "Scaled the DEV time by table size (78 times): 31.6 h average and 62.8 h biggest. This matches the 32 h and 63 h on the form.",
+     "Checked the no-truck figures (70 files, 403 lines), new-site figures (8 files, 12 lines), no-load figures (416 lines, about $88,000) and late files (01:37 on 06/09, latest 01:41). All correct.",
+     "Compared the access paths, keys and foreign keys in tab 2 with the schema script and index stats. No wrong index or missing table found.",
+     "Read the DDL against DBS-014 section 5 (names, filegroups, ONLINE, PAGE over 10 million rows, six-index limit) and checked the size estimates. Sound. Not run, because no SQL Server was available.",
+     "Checked the known traps: NULL VendorRef filter, stale @LoadID, missing IFTA rows, step 170 rewriting 6 million rows, audit trigger, BatchControl unique key, SETTLE_CALC timing. All are caught.",
+     "Checked weekdays and job times for 08/23, 09/08, 09/09, 09/15 and 10/15, and the Tuesday chain arithmetic. Correct.",
+     "Walked the proposed v4 file-selection and restart rules through a rejected file. The rules pick the same file again.",
+     "Checked the named test files against the import log. The 06/01 file does not cover two months.",
+     "Viewed page images of tabs 1 to 5 (seven of the ten pages). Text is readable and not cut off."
+    ],
+    "mistakes": [
+     {
+      "where": "Tab 3 Comments, no. 15 (change column), with no. 12 and the step order in no. 21",
+      "what": "The new file-selection rule does not handle a rejected file. Step 20 is to take every file 'not done in dbo.BatchControl, oldest first, and come back here after each'. A file that fails the trailer check is closed as F, and comment 12 says an F row is set back to R and run again. So a rejected file is never 'done'. Drawn as written, the job returns to step 20, picks the same oldest file, rejects it and emails again, and does not get to tonight's file. Even if it skips on within the run, the bad file is rejected again every night until someone removes it by hand. The rule needs a separate rejected status, or 'try each file once per run', plus a way to retire a rejected file.",
+      "evidence": "Comment 12: 'Row is F, or R left from a crash: update that row back to R' and 'rejected file = F'. Only 'C with RowsIn above 0' counts as done. Comment 15: 'take every CFC_yyyymmdd.txt in the folder that is not done in dbo.BatchControl, oldest first, and come back here after each'. Comment 21 says only 'No: close row as F, email, next file' and does not say how the rejected file is left out. DBS-014 3.2 requires restart without hand clean-up, and the brief says Kevin will redraw straight from these comments.",
+      "matters": true
+     },
+     {
+      "where": "Tab 3 Comments, no. 17 (change column), test list: 'CFC_20260601: May and June purchases in one file'",
+      "what": "The 06/01 file does not hold two months of purchases. It is a Monday file covering Saturday 05/30 and Sunday 05/31, so it is all May apart from possibly a few minutes after midnight. The test would not exercise a file split across two tax months, which is what it is listed for. It only shows a run date in a different month from the purchases. A made-up file with lines from both months is needed.",
+      "evidence": "The import log shows CFC_20260601.txt received Mon 2026-06-01 at 00:45 with the remark 'Sat+Sun'. The previous file, CFC_20260530, was received Sat 05/30 at 00:28. The step notes say 'A file covers everything since the last one'. The Tue 05/26 file is marked '3 days' (Sat to Mon), which confirms that a file covers the days before its own date.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Comment 12 makes F rows rerun, comment 15 picks any file not done, oldest first. Step 15 sits before the loop and opens only one row."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Comment 13 ends in THROW, yet comment 21 draws 210 after 900. No Agent-step failure routing is described, and DRV_BAL_RECON loses its clock start."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Import log: file received 06/01 at 00:45, remark Sat+Sun, previous file 05/30. Purchases are 05/30 and 05/31, so effectively all May."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "12,852 is the Tuesday-to-Monday total. Under the proposed schedule weeks run Wednesday to Tuesday and peak at 10,912. Overstated, but harmless."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Same fault as report 1. A rejected file never counts as done, so it is picked again, at least every night, with no way to retire it."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Same fault as report 3. The log shows a weekend file for 05/30 and 05/31, not a file split across two tax months."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The redesigned file loop mishandles a rejected file. It is marked failed, which still counts as \"not done\", so the job picks it again and can block newer files. Each file needs its own control record, and a rejected one must be skipped.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The error path ends by raising an error, which stops the procedure, yet the next step drawn is starting the balance check and settlement chain. After a failure that step would not run. It should start before the error or as a separate job step.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The test list says the June 1 file holds both May and June purchases. It covers Saturday May 30 and Sunday May 31, so it is effectively all May and will not test a file split across two tax months.",
+     "kind": "fact or figure",
+     "matters": true
+    },
+    {
+     "what": "The front page says the weekly settled-flag update could reach about 12,900 rows. That total follows the old Tuesday-to-Monday week; on the proposed schedule the highest week in the log is about 10,900.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "A thorough, well-evidenced review that rightly returns the chart, with accurate volumes, usable index scripts and sound schedule advice. Its redrawn flow has two gaps to fix before the developer follows it: rejected files get picked again, and the follow-on jobs do not start after a failure."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "about the same",
+    "strength": "It finds nearly every serious fault in the chart and gives Kevin working SQL, index scripts and a full step order to redraw from.",
+    "weakness": "Its own redesign has two flow errors: a rejected file can be picked again, and the settlement chain is drawn after an error that stops the procedure.",
+    "grade": 5,
+    "why": "All five tabs are filled with sound figures, and hidden faults such as lost tax gallons and fuel charged to wrong loads are caught. The two redesign slips are real, but version 4 is reviewed again before coding."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "about the same",
+    "strength": "It finds the hidden data-loss faults, such as missing trucks, stale loads and lost tax gallons, and gives exact replacement SQL for each.",
+    "weakness": "The redrawn control flow has two faults: a rejected file gets picked up again, and the settlement chain never starts after an error.",
+    "grade": 5,
+    "why": "It rightly returns the chart, moves the first run date and catches more serious faults than most reviewers would, with ready-to-use fixes. The mistakes in its proposed redesign are real, but can be corrected when version 4 is reviewed."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "about the same",
+    "strength": "It finds the hidden data-loss traps, such as missing fuel-tax rows, cards with no truck and stale load numbers, and gives Kevin working fixes.",
+    "weakness": "The redesigned flow has two logic faults: a rejected file can be picked again endlessly, and the settlement chain would not start after an error.",
+    "grade": 5,
+    "why": "All five tabs are filled with sound counts, ready-to-run index scripts and a correct \"returned\" decision. Most reviewers would miss several problems it catches. Its two redesign faults are real, but version 4 is reviewed again before coding."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the redesigned file loop so a rejected file gets its own record and is skipped that night, instead of being picked again and blocking newer files.",
+      "minutes": 15
+     },
+     {
+      "what": "Rewrite the failure path so the balance check and settlement jobs still start when this job fails; as written, the procedure stops before reaching that step.",
+      "minutes": 10
+     }
+    ],
+    "why": "The review is thorough and rightly returns the chart. But the developer will redraw straight from it, and two instructions would build in faults: a rejected file blocking later ones, and follow-on jobs not starting after a failure.",
+    "reading": 35
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the file-loop instructions so each file has its own control record and a rejected file is skipped, not picked up again endlessly ahead of newer files.",
+      "minutes": 20
+     },
+     {
+      "what": "Redraw the error path so the balance check and Tuesday settlement still start after a failure, for example as a separate job step, because raising the error stops everything after it.",
+      "minutes": 10
+     }
+    ],
+    "why": "The decision to return the chart, the findings and the index scripts are sound. But the developer will redraw straight from these comments, and two instructions would build in a stuck file loop and a broken hand-off to settlement.",
+    "reading": 40
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Rewrite the file-handling instructions so a rejected file is skipped, not picked up again endlessly, and each file gets its own control record; correct the matching step list.",
+      "minutes": 20
+     },
+     {
+      "what": "Correct the failure path so the balance check and settlement jobs still start after an error, for example from a separate job step, everywhere the form describes it.",
+      "minutes": 10
+     }
+    ],
+    "why": "The review is thorough and rightly returns the chart. But the developer will redraw straight from its comments, and two instructions would build in faults: an endless loop on a rejected file, and follow-on jobs not starting after a failure.",
+    "reading": 40
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/DBS-014F_review_form_CHG0048213.xlsx",
+   "bytes": 10809,
+   "sha256": "d8870089032146c0563410a368e820b7377de55cad6842ca82c0904941cd3a96"
+  },
+  {
+   "file": "inputs/DBS-014_batch_job_standard.pdf",
+   "bytes": 43416,
+   "sha256": "663d8f56ce2fcba81def3fc3a468012cfd131d940440bd4cb8d61309292b8494"
+  },
+  {
+   "file": "inputs/FCP_flowchart_v3.pdf",
+   "bytes": 66575,
+   "sha256": "9ea72fa24a2974cab323c3766fba2485acbc56c69432312e5d9dc73c12600eb0"
+  },
+  {
+   "file": "inputs/FCP_step_notes_v3.docx",
+   "bytes": 39867,
+   "sha256": "3f9c1a206efbed7764a141dd1aa6af1361fa1cb0800675a779c207461094f9ad"
+  },
+  {
+   "file": "inputs/fleetops_fcp_tables.sql",
+   "bytes": 12671,
+   "sha256": "c8f10264faff10a1bc462e739be962179e871044a71f441849abb19ba16954cf"
+  },
+  {
+   "file": "inputs/fleetops_stats_20260810.xlsx",
+   "bytes": 10536,
+   "sha256": "caad8a62600134389391015ddddd9d1bba2cc50813aa9ff69e661f74e09b7cb1"
+  },
+  {
+   "file": "inputs/fuel_import_log_may-aug2026.csv",
+   "bytes": 8985,
+   "sha256": "7eff913566a1c48b773f9a24a7fae4ae73acec9bbd15b4b227d67d605445ae6f"
+  },
+  {
+   "file": "inputs/sqlagent_jobs_SLCSQLP04.csv",
+   "bytes": 2271,
+   "sha256": "abaa652e4378877669f7ee51ec361a655e576b85ac079e026023c3527533535f"
+  },
+  {
+   "file": "output/DBS-014F_review_form_CHG0048213.xlsx",
+   "bytes": 26403,
+   "sha256": "88da21e6da1b15bec6364cc84fdf317a4ddaa9596a91f7f5e9d903c654ca9248"
+  }
+ ]
+}

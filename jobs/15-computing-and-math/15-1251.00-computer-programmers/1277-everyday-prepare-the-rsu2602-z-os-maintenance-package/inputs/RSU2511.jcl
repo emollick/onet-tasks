@@ -1,0 +1,74 @@
+//RSU2511B JOB (SYSP,0100),'RSU2511 BACKUP',CLASS=S,MSGCLASS=H,
+//         NOTIFY=&SYSUID,REGION=0M
+//*--------------------------------------------------------------------*
+//* RSU2511  JOB 1 OF 3  BACK UP SET 1 BEFORE APPLY       CHG0048102   *
+//* TARGET ZONE TZNRB1, DISTRIBUTION ZONE, SMPSCDS, VOLUME ZBRES1      *
+//* EXPECT RC=0                                                        *
+//*--------------------------------------------------------------------*
+//DUMPCSI  EXEC PGM=ADRDSSU
+//SYSPRINT DD SYSOUT=*
+//OUT      DD DSN=SMPE.BKUP.RSU2511.TZNRB1,DISP=(NEW,CATLG,DELETE),
+//         UNIT=VTS1,LABEL=(1,SL),RETPD=180
+//SYSIN    DD *
+  DUMP DATASET(INCLUDE(SMPE.ZOS25.TZNRB1.CSI -
+                       SMPE.ZOS25.DZNB25.CSI -
+                       SMPE.ZOS25.TZNRB1.SMPSCDS)) -
+       OUTDDNAME(OUT) SPHERE SHARE TOL(ENQF) OPTIMIZE(4)
+/*
+//DUMPRES  EXEC PGM=ADRDSSU,COND=(0,NE)
+//SYSPRINT DD SYSOUT=*
+//DASD     DD UNIT=3390,VOL=SER=ZBRES1,DISP=SHR
+//OUT      DD DSN=SMPE.BKUP.RSU2511.ZBRES1,DISP=(NEW,CATLG,DELETE),
+//         UNIT=VTS1,LABEL=(1,SL),RETPD=180
+//SYSIN    DD *
+  DUMP FULL INDDNAME(DASD) OUTDDNAME(OUT) -
+       ALLDATA(*) ALLEXCP OPTIMIZE(4)
+/*
+//RSU2511C JOB (SYSP,0100),'RSU2511 APPLY CHK',CLASS=S,MSGCLASS=H,
+//         NOTIFY=&SYSUID,REGION=0M
+//*--------------------------------------------------------------------*
+//* RSU2511  JOB 2 OF 3  APPLY CHECK TO TZNRB1            CHG0048102   *
+//* EXPECT RC=4 OR LOWER. DO NOT RUN JOB 3 IF HIGHER.                  *
+//*--------------------------------------------------------------------*
+//APPCHK   EXEC PGM=GIMSMP,PARM='PROCESS=WAIT'
+//SMPCSI   DD DISP=SHR,DSN=SMPE.ZOS25.GLOBAL.CSI
+//SMPCNTL  DD *
+  SET BOUNDARY(TZNRB1).
+  APPLY CHECK
+    PTFS
+    SOURCEID(RSU2509,RSU2510,RSU2511,HIPER)
+    GROUPEXTEND
+    EXCLUDE(
+      UJ96871      /* PE AA67618, FIX UJ96990 NOT RECEIVED           */
+    )
+    BYPASS(HOLDSYSTEM(
+      ACTION,DOC,ENH,IPL,MSGSKEL,RESTART
+    ))
+    RETRY(YES)
+  .
+/*
+//RSU2511A JOB (SYSP,0100),'RSU2511 APPLY',CLASS=S,MSGCLASS=H,
+//         NOTIFY=&SYSUID,REGION=0M,TYPRUN=HOLD
+//*--------------------------------------------------------------------*
+//* RSU2511  JOB 3 OF 3  APPLY TO TZNRB1                  CHG0048102   *
+//* SAME OPERANDS AS JOB 2. RELEASE ONLY AFTER JOB 2 IS REVIEWED.      *
+//* EXPECT RC=4 OR LOWER.                                              *
+//*--------------------------------------------------------------------*
+//APPLY    EXEC PGM=GIMSMP,PARM='PROCESS=WAIT'
+//SMPCSI   DD DISP=SHR,DSN=SMPE.ZOS25.GLOBAL.CSI
+//SMPCNTL  DD *
+  SET BOUNDARY(TZNRB1).
+  APPLY
+    PTFS
+    SOURCEID(RSU2509,RSU2510,RSU2511,HIPER)
+    GROUPEXTEND
+    EXCLUDE(
+      UJ96871      /* PE AA67618, FIX UJ96990 NOT RECEIVED           */
+    )
+    BYPASS(HOLDSYSTEM(
+      ACTION,DOC,ENH,IPL,MSGSKEL,RESTART
+    ))
+    RETRY(YES)
+    COMPRESS(ALL)
+  .
+/*

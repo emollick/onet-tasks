@@ -1,0 +1,60 @@
+' sheet-title: Counselling with the on-call pharmacist
+' sheet-purpose: Used when counselling is required, or when the patient accepts the offer on S-08. The order is not locked during the call, because ScriptLedger refuses the pharmacist's entry while a lock is on.
+' sheet-layout: 1.25 a | 1 b
+
+@startuml a
+!include style.iuml
+title 5A  The call, and how the kiosk moves on by itself
+' lanes: 1 1.1 1.15 1
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+actor "On-call\npharmacist" as H
+autonumber 5.1
+note over P,K : If the mark is "offer": the patient has touched Yes on **S-08**. If "required": S-08 is not shown.
+K -> P : **S-09** Counselling call. Pick up the handset
+K -> C : counselling_wait (session)
+P -> H : Lifts the handset. It rings the on-call mobile over the phone network, outside our systems
+rnote over C,S #DCE8F5 : **LOCK** off. It must stay off until the entry is in. See step 2.21.
+loop every <back:#FFDF94>5 s</back>, until counselling = completed. No limit on the call (R-08)
+C -> S : GET /orders/{id}
+S --> C : 200 counselling = required, or offer
+end
+P <-> H : They talk. Longest of the March sessions: 611 s
+H -> S : Enters counselling completed, in the ScriptLedger phone app
+S --> H : Accepted, because no lock is on
+C -> S : GET /orders/{id} (next turn of the loop)
+S --> C : 200 counselling = completed
+C -> K : counselling_done
+K -> P : **S-10** Signature
+note over P,H : The screen changes about <back:#FFDF94>5 s</back> after the pharmacist saves, with no touch from the patient. **The patient may still be on the phone**, so after a call the <back:#FFDF94>$idle s</back> of **S-19** does not start on **S-10** until the first touch, or after <back:#FFDF94>5 min</back>. Nobody is timed out while listening.
+note over P,H : **S-09** shows no name, amount or medicine. If a patient walks away from it, the next person can press Cancel and start.
+@enduml
+
+@startuml b
+!include style.iuml
+title 5B  No answer, or the patient does not want to wait
+' lanes: 1 1.2 1
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+actor "On-call\npharmacist" as H
+autonumber 5.31
+P -> K : Cancel on **S-09**
+K -> C : cancel (session, S-09)
+alt counselling is still not completed
+C -> C : Stops asking ScriptLedger
+C --> K : canceled
+K -> P : **S-18** Canceled
+C -[#A03325]> H : **Page** patient left without counselling, order number, time
+note over K,H : Paged because the patient may be standing there after a call nobody heard. The order stays in will-call and the same code works again.
+else the pharmacist's entry arrived at the same moment
+C --> K : canceled
+K -> P : **S-18** Canceled
+note over K,H : Cancel wins. Next time the code is entered, the mark is already "completed" and the call is skipped.
+end
+|||
+note over P,H : **ScriptLedger closes for maintenance during the call (02:00 to 02:20).** The call goes on and **S-09** stays up. Cloud keeps asking every <back:#FFDF94>5 s</back> and moves on when the entry can be read.
+note over P,H : **The kiosk loses its connection during the call.** **S-09** stays up with no limit. When the connection returns, Cloud sends the present state and the kiosk moves on from there.
+@enduml

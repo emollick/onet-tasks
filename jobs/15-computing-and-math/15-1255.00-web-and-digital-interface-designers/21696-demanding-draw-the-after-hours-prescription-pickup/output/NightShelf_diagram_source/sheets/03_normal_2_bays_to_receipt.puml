@@ -1,0 +1,71 @@
+' sheet-title: Normal pickup, part 2: from the first bay to the receipt
+' sheet-purpose: The kiosk opens one bay at a time and moves on when that door is closed and that bay is read as empty. The card is charged after the last door, then the sale is recorded, then the receipt goes out.
+' sheet-layout: 1.2 a | 1 b
+
+@startuml a
+!include style.iuml
+title 3A  Hand over the bags
+' lanes: 1.05 1.15 1.25
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+autonumber 3.1
+C -> K : release (session, bay, release number). One for each bay, all sent together, in opening order
+K --> C : release_received. Cloud waits <back:#FFDF94>max 60 s</back>, then Sheet 9A
+loop for each bay, in opening order
+K -> K : Writes "about to open" to the encrypted drive: release number, bay, txid, time
+K -> P : **S-22** Opening bay 07
+K -> L : OPEN bay, txid
+L --> K : ACK <back:#FFDF94>max 250 ms</back>
+note right : ACK means queued. It does not mean open.
+L -> K : DOOR_OPEN <back:#FFDF94>max 12 s</back>
+K -> P : **S-14** Bay 07 is open. Bag 1 of 3
+K -> C : event: door open (bay, time)
+P -> L : Takes the bag and closes the door
+note right : S-15 if still open at <back:#FFDF94>45 s</back>. Sheet 8B.
+L -> K : DOOR_CLOSED
+L -> K : BAY_CLEAR <back:#FFDF94>max 2 s</back>
+note right : Not heard in <back:#FFDF94>4 s</back>: kiosk sends STATUS?
+K -> K : Writes "taken" to the drive
+K -> C : event: bag taken (bay, time)
+end
+note over K,L : Every controller event is answered EVT_ACK with its seq. A repeat of the same seq is answered again and otherwise ignored.
+K -> L : STATUS? bay=0
+L --> K : All doors CLOSED. Opened bays CLEAR
+K -> C : release_done (result for each bay)
+K -> P : **S-17** All done. Finish, or back to **S-01** after <back:#FFDF94>45 s</back>
+@enduml
+
+@startuml b
+!include style.iuml
+title 3B  Charge, record, receipt
+' lanes: .9 1.1 1.15
+actor "Patient" as P
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\ngateway" as T
+autonumber 3.30
+note over P,T : The patient does not wait for any of this. **S-17** is already up. It runs the same way if the patient has left.
+alt an amount is due for the bags taken
+C -> T : POST /v2/terminal-payments/{id}/capture amount = sum of the bags taken, Idempotency-Key {session}-cap
+T --> C : 200 captured
+rnote over C,T #DCEFE3 : **MONEY** taken. Done in seconds as a rule, and always before <back:#FFDF94>22 h</back> from approval. Sheet 10D.
+else $0.00 is due
+note over C,T : No call to Tillbridge.
+end
+C -> S : POST /orders/{id}/sale
+note over C,S
+client_ref = session. A repeat does not post twice
+lock_token, while the lock is in force
+signature_ref
+payment_id (left out when nothing was collected)
+amount_collected = sum of the bags sold
+lines = every bag: sold, or held
+end note
+S --> C : 201 Posted
+rnote over C,S #DCE8F5 : **LOCK** off. Posting the sale releases it.
+C -> P : Text message receipt: bags taken, amount collected. No drug names
+note over P,T : **Why the sale is last.** ScriptLedger takes one sale per order and it must list every bag as sold or held. That is not known until the last door has closed.
+note over P,T : **Receipt.** It follows the capture. If ScriptLedger is slow to take the sale, the receipt does not wait for it.
+@enduml

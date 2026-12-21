@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DriverLine | Clinch Ridge Motor Freight</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#12344d">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/img/touch-180.png">
+  <link rel="preload" href="/assets/fonts/plex-sans-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/driverline.css">
+  <script>
+    // Boot settings. Inlined in 3.9 so the first paint does not wait on /config.json.
+    window.DL_CONFIG = {
+      release: '3.9.0',
+      apiBase: '/api/v2',
+      offline: true,
+      detention: {
+        freeMinutes: 120,
+        blockMinutes: 15,
+        blockRate: 5.5,
+        maxBlocks: 32
+      },
+      payrollPhone: '865-555-0142'
+    };
+  </script>
+  <script src="/assets/offline-queue.js" defer></script>
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar">
+    <img class="bar__logo" src="/assets/img/logo.svg" alt="Clinch Ridge Motor Freight" width="148" height="32">
+    <div class="bar__who" id="who" hidden>
+      <span id="who-name"></span>
+      <span class="bar__num" id="who-num"></span>
+      <button type="button" class="btn btn--quiet" id="sign-out">Sign out</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="DriverLine" hidden>
+    <a href="#trips" data-view="trips"><img src="/assets/img/tab-trips.svg" alt="" width="20" height="20">Trips</a>
+    <a href="#detention" data-view="detention"><img src="/assets/img/tab-clock.svg" alt="" width="20" height="20">Detention</a>
+    <a href="#settlement" data-view="settlement"><img src="/assets/img/tab-pay.svg" alt="" width="20" height="20">Settlement</a>
+  </nav>
+
+  <div class="queue" id="queue-banner" hidden>
+    <p id="queue-text"></p>
+    <button type="button" class="btn btn--small" id="send-now" onclick="DL.sendNow()">Send now</button>
+  </div>
+
+  <main id="main" tabindex="-1">
+
+    <!-- Sign in -->
+    <section class="view" id="view-signin" hidden>
+      <h1>Sign in</h1>
+      <form class="card" id="signin-form" novalidate>
+        <div class="field">
+          <label for="driver-number">Driver number</label>
+          <input id="driver-number" name="number" inputmode="numeric" autocomplete="username" maxlength="6" required>
+        </div>
+        <div class="field">
+          <label for="driver-pin">PIN</label>
+          <input id="driver-pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" required>
+        </div>
+        <p class="error" id="signin-error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="submit" class="btn btn--main">Sign in</button>
+        </div>
+        <p class="hint">Forgot your PIN? Call driver services from any terminal phone, extension 4410.</p>
+      </form>
+    </section>
+
+    <!-- Trips -->
+    <section class="view" id="view-trips" hidden>
+      <h1>My trips</h1>
+      <p class="hint" id="trips-stamp"></p>
+      <ul class="trips" id="trip-list"></ul>
+      <p class="empty" id="trips-empty" hidden>No trips are assigned to you right now. Pull-down refresh is off in the cab; tap Trips to check again.</p>
+    </section>
+
+    <!-- Trip sheet -->
+    <section class="view" id="view-sheet" hidden>
+      <p><a href="#trips">Back to trips</a></p>
+      <h1>Trip sheet <span id="sheet-trip"></span></h1>
+      <form class="card" id="sheet-form">
+        <fieldset>
+          <legend>Odometer</legend>
+          <div class="grid2">
+            <div class="field">
+              <label for="odo-start">Start</label>
+              <input id="odo-start" name="odoStart" type="number" inputmode="numeric" min="0" max="2500000" step="1" required>
+            </div>
+            <div class="field">
+              <label for="odo-end">End</label>
+              <input id="odo-end" name="odoEnd" type="number" inputmode="numeric" min="0" max="2500000" step="1" required>
+            </div>
+          </div>
+          <p class="hint">Miles this trip: <output id="sheet-miles" for="odo-start odo-end">0</output></p>
+        </fieldset>
+        <fieldset>
+          <legend>Fuel and trailer</legend>
+          <div class="grid2">
+            <div class="field">
+              <label for="fuel">Gallons bought</label>
+              <input id="fuel" name="fuel" type="number" inputmode="decimal" min="0" max="400" step="0.1">
+            </div>
+            <div class="field">
+              <label for="trailer">Trailer number</label>
+              <input id="trailer" name="trailer" autocapitalize="characters" maxlength="10" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="seal">Seal number at last stop</label>
+            <input id="seal" name="seal" autocapitalize="characters" maxlength="14">
+          </div>
+          <label class="check"><input type="checkbox" name="dvir" value="1" required> Post-trip inspection is done and signed</label>
+        </fieldset>
+        <div class="field">
+          <label for="sheet-notes">Notes for dispatch</label>
+          <textarea id="sheet-notes" name="notes" rows="3" maxlength="500"></textarea>
+        </div>
+        <p class="error" id="sheet-error" role="alert" hidden></p>
+      </form>
+      <div class="foot">
+        <p class="hint" id="sheet-saved">Saved as you type on this device.</p>
+        <button type="button" class="btn btn--main" id="sheet-submit">Submit trip sheet</button>
+      </div>
+    </section>
+
+    <!-- Detention -->
+    <section class="view" id="view-detention" hidden>
+      <h1>Detention claim</h1>
+      <form class="card" id="detention-form" novalidate>
+        <div class="field">
+          <label for="claim-trip">Trip</label>
+          <select id="claim-trip" name="tripId" required></select>
+        </div>
+        <div class="field">
+          <label for="claim-stop">Stop</label>
+          <select id="claim-stop" name="stopId" required></select>
+        </div>
+        <div class="field">
+          <label for="claim-bol">Bill of lading</label>
+          <input id="claim-bol" name="bol" autocapitalize="characters" placeholder="CRMF-0048213" maxlength="15" required>
+          <p class="hint">On the top right of the paper bill.</p>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="claim-arrived">Arrived</label>
+            <input id="claim-arrived" name="arrived" type="datetime-local" required>
+          </div>
+          <div class="field">
+            <label for="claim-departed">Departed</label>
+            <input id="claim-departed" name="departed" type="datetime-local" required>
+          </div>
+        </div>
+        <p class="hint">Use the local time at the stop.</p>
+
+        <fieldset class="reasons" id="claim-reasons">
+          <legend>What held you up?</legend>
+          <label class="reason"><input type="radio" name="reason" value="no_dock" required><span>No dock open</span></label>
+          <label class="reason"><input type="radio" name="reason" value="lumper"><span>Waiting on lumper</span></label>
+          <label class="reason"><input type="radio" name="reason" value="not_ready"><span>Freight not ready</span></label>
+          <label class="reason"><input type="radio" name="reason" value="paperwork"><span>Paperwork</span></label>
+          <label class="reason"><input type="radio" name="reason" value="other"><span>Something else</span></label>
+        </fieldset>
+
+        <div class="estimate" id="estimate" hidden>
+          <p class="estimate__label">Estimated detention pay</p>
+          <p class="estimate__sum" id="estimate-sum"></p>
+          <p class="hint" id="estimate-how"></p>
+        </div>
+
+        <p class="error" id="claim-error" hidden></p>
+        <div class="actions">
+          <button type="reset" class="btn">Clear</button>
+          <button type="submit" class="btn btn--main" id="claim-submit">Review claim</button>
+        </div>
+      </form>
+
+      <h2>Recent claims</h2>
+      <ul class="claims" id="claim-list"></ul>
+    </section>
+
+    <!-- Settlement -->
+    <section class="view" id="view-settlement" hidden>
+      <h1>Settlement</h1>
+      <p class="hint" id="settlement-period"></p>
+      <table class="pay" id="settlement-table">
+        <caption class="sr">Pay lines for the current settlement period</caption>
+        <thead>
+          <tr><th scope="col">Date</th><th scope="col">Item</th><th scope="col" class="num">Amount</th></tr>
+        </thead>
+        <tbody id="settlement-lines"></tbody>
+        <tfoot>
+          <tr><th scope="row" colspan="2">Total so far</th><td class="num" id="settlement-total"></td></tr>
+        </tfoot>
+      </table>
+      <p class="hint">Questions about pay? Driver payroll, <a id="payroll-phone" href="tel:8655550142">865-555-0142</a>.</p>
+    </section>
+  </main>
+
+  <dialog class="confirm" id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title">Send this claim?</h2>
+      <dl class="confirm__list">
+        <dt>Stop</dt><dd id="confirm-stop"></dd>
+        <dt>At the stop</dt><dd id="confirm-time"></dd>
+        <dt>Reason</dt><dd id="confirm-reason"></dd>
+        <dt>Estimate</dt><dd id="confirm-sum"></dd>
+      </dl>
+      <div class="actions">
+        <button value="no" class="btn">Go back</button>
+        <button value="yes" class="btn btn--main">Send claim</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <p class="card">DriverLine needs JavaScript. If you see this in the cab, restart the tablet.</p>
+  </noscript>
+</body>
+</html>

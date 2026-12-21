@@ -1,0 +1,70 @@
+STAND-IN FILE FORMAT                                  Integration Services, rev 5
+===============================================================================
+One JSON file, standins.json. The test site server calls the stand-in server
+in place of the partner when that partner's switch is set to stand-in.
+
+{
+  "format": 2,
+  "standins": [
+    {
+      "id": "DS-001",
+      "partner": "dockslot",
+      "title": "Three times open",
+      "match": { "call": "GET /slots", "when": { "dock": "TST-DOCK1" } },
+      "nth": 1,
+      "reply": {
+        "http": 200,
+        "after_ms": 400,
+        "headers": {},
+        "body": { "dock": "TST-DOCK1", "date": "2026-04-20",
+                  "slots": ["07:30", "09:00", "13:00"] }
+      },
+      "then": []
+    },
+    {
+      "id": "PT-001",
+      "partner": "papertrail",
+      "title": "One page, filed",
+      "match": { "call": "POST /v2/documents", "when": { "driver": "D90001" } },
+      "reply": {
+        "http": 202,
+        "after_ms": 600,
+        "body": { "docId": "PT-900001", "status": "RECEIVED" }
+      },
+      "then": [
+        { "after_ms": 5000, "send": "POST /hooks/papertrail",
+          "body": { "eventId": "ev_t000000001", "docId": "PT-900001",
+                    "event": "READING", "seq": 1 } },
+        { "after_ms": 30000, "send": "POST /hooks/papertrail",
+          "body": { "eventId": "ev_t000000002", "docId": "PT-900001",
+                    "event": "FILED", "seq": 2, "load": "L900001" } }
+      ]
+    }
+  ]
+}
+
+RULES
+id        Yours to choose. Unique in the file.
+partner   roadpulse, papertrail, quickhaulpay or dockslot
+match     call is method and path as in the interface reference. when is
+          optional; every field in it must equal the field in the request.
+          For messages that do not answer a call of ours (RoadPulse) use
+          "call": "START". It goes off when the tester presses Start on the
+          stand-in page.
+nth       Optional. Answers only the 1st, 2nd, 3rd ... matching call since the
+          last reset. Leave it out to answer all of them.
+reply     null for START. after_ms up to 60000. Our server gives up at 30000.
+          body is an object, or a string for a reply that is not JSON.
+headers   Optional. Text values.
+then      Messages sent afterwards. after_ms counts from the matched call (or
+          from Start), up to 1800000. Sent in order of after_ms.
+
+The stand-in page lists every call BendLink made since the last reset, with the
+full body, so a tester can read what was sent.
+
+TEST DATA
+Drivers D90001 to D90020, tractors T9001 to T9010, docks TST-DOCK1 (Eastern)
+and TST-DOCK2 (Central), loads L900001 to L900060, settlements ST-900001 to
+ST-900040. Any time in a body can be a fixed time or {{now}}, {{now-300}}
+(seconds) and so on, written out as UTC with a Z; {{local}}, {{local-300}}
+writes Chattanooga time with no zone.

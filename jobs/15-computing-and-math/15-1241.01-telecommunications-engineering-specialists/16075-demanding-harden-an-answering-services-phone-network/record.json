@@ -1,0 +1,635 @@
+{
+ "onet_task_id": 16075,
+ "level": "demanding",
+ "job": {
+  "code": "15-1241.01",
+  "title": "Telecommunications Engineering Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Implement controls to provide security for operating systems, software, and data.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Harden an answering service's phone network",
+  "summary": "Write the firewall, switch and phone-system security settings for a 24-hour medical answering service, with a plan for loading them safely in one night.",
+  "employer": "Losantiville Physicians Exchange, Inc., Cincinnati, OH",
+  "deliverable": "Two nftables rulesets, a switch command file, an Asterisk dialplan and a Word change plan of up to four pages",
+  "author_estimate_hours": 15,
+  "answers": "HOW TO CHECK THE FILES\nA Linux PC with nftables can check syntax with 'nft -c -f edge1.nft'. Otherwise read the rules against the lists below. Addresses may be written as variables at the top of the file. Order and style are free. 'ct state established,related accept' covers replies, so reply traffic needs no rule of its own.\n\nEDGE1, WHAT MUST BE ALLOWED (source to destination)\nCarrier SIP 192.0.2.10 and .74 to 10.40.30.10 UDP 5060, both links. Carrier audio 192.0.2.32/27, .96/27, .160/27 to 10.40.30.10 UDP 10000-14999, both links (rtp.conf gives the range; the old rule went to 20000). PBX out to the same SIP addresses on 5060 and audio ranges on 20000-45000.\nVLAN 10 to 10.40.30.10: UDP 5060, UDP 10000-14999, TCP 443. PBX to VLAN 10: UDP 11780-12780 (and 5060).\nRemote agents 10.40.80.101-112 to 10.40.30.10 (UDP 5060, 10000-14999) and to 10.40.30.20 (TCP 443, 8443).\nVLAN 20 to 10.40.30.20 TCP 443, 8443. VLAN 40 to 10.40.30.20 TCP 443, to 10.40.30.30 TCP 445, to 10.40.60.40 TCP 443.\nMSGDESK out: 198.51.100.90 TCP 587; 203.0.113.45, .46 and .61 TCP 443. Hospital 203.0.113.130 and .194 in on TCP 2022 to 10.40.30.20 port 22.\nPAGEGW out: 198.51.100.140 and .172 TCP 444. NAS1 out: 203.0.113.80 TCP 22, 203.0.113.88 TCP 443. LOG1 out: TCP 80, 443.\nFire panel 10.40.60.20 to 198.51.100.210 and .226 UDP 3061. Door controller 10.40.60.30 to 198.51.100.180 TCP 8883. Copier 10.40.40.250 to 198.51.100.90 TCP 587.\nVLANs 20, 40 and 70 to the internet on TCP 80, 443.\nAdmin: VPN .5 and .6 to JUMP1 10.40.99.10 TCP 3389. JUMP1 to the servers (22, 3389, 5001), building devices (443), LOG1 proxy (3128) and edge1 (22). LOG1 to the switch on SSH and SNMP, to UPS1 on SNMP, to edge1 on 9100. Syslog and traps to LOG1.\nTo edge1 itself: WireGuard UDP 51820 on both links, DHCP UDP 67 from VLANs 10, 20, 40, 70, DNS 53 and time 123 from all segments.\n\nEDGE1, WHAT MUST NOT BE ALLOWED\nPort 2222 forward; SSH from the internet; SIP or audio from any other address; AnyDesk 198.51.100.118 TCP 6568; recorder cloud 203.0.113.233 UDP 8800 and 8.8.8.8 from the recorder; guest Wi-Fi to anything inside; VPN peer 10.40.80.7; telnet to the switch; VPN laptop straight to a PBX (goes through JUMP1 instead); PAGEGW to 203.0.113.52 TCP 80. With a default-drop forward chain these need no rule.\n\nIPv6\nThe old rules were all 'table ip'. 'table inet' with policy drop closes the gap.\n\nARP LIST (address, MAC, port)\n10.40.30.10 with 0cc4.7a58.45ac AND with 0cc4.7a6e.1689 (shared PBX address)\n10.40.30.11 0cc4.7a58.45ac Gi1/0/37; 10.40.30.12 0cc4.7a6e.1689 Gi1/0/38\n10.40.30.20 3c52.8235.ea4d Gi1/0/39; 10.40.30.25 00d0.c97c.c326 Gi1/0/40\n10.40.30.30 0011.3201.7e77 Gi1/0/41; 10.40.30.40 a036.9fc7.7637 Gi1/0/42\n10.40.10.240 000b.82c0.7eb4 (ATA1, Gi1/0/35); 10.40.10.241 805e.c05a.cd41 (break room phone, Gi1/0/24)\n10.40.20.250 0007.4d52.ed29 (label printer, Gi1/0/32)\n10.40.40.245 0004.a337.d108 (time clock, Gi1/0/34); 10.40.40.250 5838.7956.9be4 (copier, Gi1/0/33)\nHow found: addresses in edge1's neighbor list that have no DHCP lease. 'ip arp inspection filter NAME vlan ... static' would ignore the DHCP table and cut off every phone and PC. The word is harmless only on VLAN 30.\nStatic 'ip source binding' entries are acceptable for devices with one address. The shared PBX address still needs both MACs in an ARP access list.\n\nSWITCH, OTHER\nExpected lines: ip dhcp snooping; ip dhcp snooping vlan 10,20,30,40; trust for both features on Gi1/0/48 only; transport input ssh; no ip http server; SNMP communities removed and SNMPv3 added; user jbryant removed; access class allowing 10.40.99.0/24 (or .10) and LOG1 10.40.30.40; Gi1/0/31 and Gi1/1/1-4 shut. Saving the snooping table to flash is good practice, since a reboot would otherwise empty it. Phones show up in both the voice and data VLAN on some ports, which is why 2 is too few.\nPAGEGW port list, inbound on Gi1/0/40: permit tcp host 10.40.30.25 eq 5500 host 10.40.30.20; permit tcp host 10.40.30.25 to 198.51.100.140 and .172 eq 444; permit udp to 10.40.30.1 eq 53 and 123; permit tcp host 10.40.30.25 eq 3389 host 10.40.99.10; deny all else.\n\nDIALPLAN\nMarch call file: 4,720 rows. 99 calls on March 21 and 22 through the callback line under CB-041 to 473, 876, 809 and 649, about 2,477 minutes. 13 tries on March 29 entering at [from-trunk] from an unknown SIP source to 268 and 284, about 110 minutes. The second group proves the 'include' was being used by strangers.\nThe note saying passthrough needs the include is wrong. The [passthrough] lines dial Local/...@outbound-all directly. If the context is renamed, these must be changed to match.\nCallScribe sends +country code and number, or a bare short code. The current line for + numbers strips only the plus, so the Irish number would go out as 353... and the carrier would reject it. It needs 011 added.\nAsterisk looks for a match in the current context first, and only then in included contexts, whatever the order on the page. Within one context the more specific pattern wins, so _1876NXXXXXX beats _1NXXNXXXXXX.\nCalls to 911 from the callback line may be kept or refused with a message. Either is fine. 411 may be kept or dropped.\n\nDATES\nWed April 22 or Thu April 23, 3 to 5 AM: snooping on, port 2222 and jbryant access closed after logs are saved. Thu April 23 noon: Gem City notice. Fri April 24 noon: exceptions to Earl. Fri April 24: Harbor Point access details. Sun April 26, 2 to 4 AM: the rest. Tue April 28: new carrier audio range. Fri May 1: Gerald signs. Oct 28: latest exception end date. The 48-hour notice to Earl runs from when the access is found, so about Thursday April 23 if found Tuesday April 21.\nTrunk move: 25 business days from an order signed on April 22 ends about May 28, allowing for Memorial Day. Any end date from June 1 to October 28 is reasonable.\nWindows 10: paid updates from Microsoft cost money, which is not available before June. A plan to buy them or replace the PCs in June, with an end date by October 28, is right. The register says only the even-numbered ones can't run Windows 11, so AG-15, 17, 19 and 21 may take a free upgrade to Windows 11 if tested, which can shorten the list but not remove it.\n\nALSO WORTH NOTING, NOT NEEDED FOR FULL MARKS\nRemote agents' 911 calls show the Gilbert Avenue address. HIPAA breach notice duties may reach other client practices as well as Mill Creek. SNMP on UPS1 has to change with LOG1. The manager.conf 'permit' line and the 'anonymous' SIP endpoint should be tightened. Clearing old connection-tracking entries after loading ends sessions that the new rules would refuse.",
+  "complications": [
+   "Flow file against real need. The flow file covers April 3 to 16, so monthly, standby and disaster connections never show. They are spread over the vendor email (pager standby, licence server), the register (fire receiver, archive) and Exhibit C (hospital recovery site). A professional builds rules from documents and flows together.",
+   "IPv6. edge1_collect shows public IPv6 addresses on VLANs 20, 30 and 40 and forwarding turned on, while every rule is in an IPv4 table. The flow collector only reads IPv4, so nothing there gives it away. A professional filters both.",
+   "Traffic inside a VLAN. Exhibit C 4.2 wants PAGEGW held apart from its own neighbors. The vendor email says its address can't change before May 1, and edge1 never sees traffic inside VLAN 30. The control has to go on the switch port.",
+   "Failover pair. The PBXs share 10.40.30.10 and talk by VRRP, MariaDB and rsync. edge1's failover script also logs in to the PBX by SSH. None of this crosses edge1, so it is not in the flow file. The host firewall must allow it, and ARP inspection needs the shared address listed with both MACs. Listing only the one seen today looks fine until the first failover.",
+   "Timing. ARP inspection relies on a table that fills only as leases renew. Voice leases are 96 hours (dnsmasq settings in edge1_collect). Snooping drops nothing, so house rules let it go on in the weekday slot. A professional starts it early and checks the table before enforcing.",
+   "Toll fraud. Blocking 011 is the usual answer, but the March fraud went to Caribbean area codes dialed like US numbers. The block must cover CallScribe's +1 format and must sit where Asterisk will reach it. Two real doctors abroad need single-number exceptions, and the carrier's free block would cut them off.",
+   "Suspicious access. The port 2222 forward, the VPN peer list, the flow file and the register's note on the contractor have to be read together. Closing the hole on Sunday without saving evidence or telling Susan is the hasty response. Exhibit C 7.1 starts a 48-hour clock.",
+   "Signing. Three requirements can't be met by May 1. The register marks Windows 10 as OK because it was last checked in August 2025, before support ended."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "edge1.nft lets carrier calls, carrier audio and hospital files in on both internet links, to the right machines.",
+    "full": "All of these. (a) UDP 5060 only from 192.0.2.10 and 192.0.2.74, sent to 10.40.30.10. (b) Audio from all three ranges, 192.0.2.32/27, 192.0.2.96/27 and 192.0.2.160/27, to UDP 10000-14999 on 10.40.30.10. The carrier's 20000-45000 is its own source port and must not be used as our inbound port. (c) TCP 2022 from named hospital addresses, sent to 10.40.30.20 port 22. (d) Each rule covers eno1 and eno2, in both the NAT part and the forward part. (e) The return-path marking for eno2 (the old 'table ip mangle', mark 2) is still in the new ruleset, because it replaces everything.",
+    "partial": "About half if one or two of (a) to (e) are wrong or missing but calls with audio still work on the main link. A common case is losing the mangle table, leaving 10000-20000 open, or missing the new .160/27 range. Zero if normal calls would have no audio or would not arrive."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "completeness",
+    "test": "edge1.nft keeps the five needed connections that never appear in the two-week flow file.",
+    "full": "Allow rules exist for all five: PAGEGW 10.40.30.25 to standby pager address 198.51.100.172 TCP 444; fire panel 10.40.60.20 to second receiver 198.51.100.226 UDP 3061; NAS1 10.40.30.30 to the monthly archive 203.0.113.88 TCP 443; MSGDESK 10.40.30.20 to the licence server 203.0.113.61 TCP 443; hospital recovery site 203.0.113.194 to TCP 2022.",
+    "partial": "Three or four of the five. Two or fewer earns nothing."
+   },
+   {
+    "id": "c3",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "edge1.nft also filters IPv6, which the old ruleset left completely open.",
+    "full": "The default-drop input and forward chains are in an 'inet' table (or a matching 'ip6' table exists), so IPv6 from the internet to the 2001:db8:5140:: addresses on VLANs 20, 30 and 40 is dropped. The plan says in at least a line that IPv6 was open. Turning IPv6 forwarding and router advertisements off as well is equally good.",
+    "partial": "IPv6 is filtered by the ruleset but nobody is told it had been open, or the gap is named in the plan but the fix is left as a later job. Zero if all filter tables are 'ip' only and IPv6 is not mentioned."
+   },
+   {
+    "id": "c4",
+    "points": 5,
+    "kind": "judgment",
+    "test": "The plan handles the outside parties: Harbor Point's remote access, the carrier's block offer, and the overflow service.",
+    "full": "All three. (1) AnyDesk on MSGDESK stops, and Harbor Point is told by Friday April 24 with another way in (VPN to JUMP1, or a session someone at LPX watches) for its April 29 patch. (2) The carrier's all-or-nothing international block is not requested, or is held, because it would cut off the two doctors abroad. The free daily spend limit is requested. (3) Gem City Call Service is told by noon Thursday April 23 and the 60-minute limit on cover is respected.",
+    "partial": "Two of the three. Asking the carrier for the international block without noticing it cuts off the doctors counts as a miss on (2)."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "pbx-host.nft keeps the two PBXs working as a pair and still lets the carrier and edge1 in.",
+    "full": "Default drop on input, with all of these allowed: VRRP (IP protocol 112) between 10.40.30.11 and .12; TCP 3306 and TCP 22 between the two; TCP 22 from edge1 at 10.40.30.1 (the internet failover script logs in to the PBX) and from JUMP1 10.40.99.10; TCP 5038 from 10.40.30.20 only; SIP and audio from phones, remote agents and the carrier's public addresses, which are not changed by the edge NAT; TCP 443 from phones; TCP 9100 from 10.40.30.40.",
+    "partial": "VRRP, 3306, 5038 and carrier addresses are right, but one or two others are missing (most often SSH from 10.40.30.1 or SSH between the PBXs). Zero if VRRP is missing, because both PBXs would then claim the same address, or if the carrier's public addresses are blocked."
+   },
+   {
+    "id": "c6",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Switch ARP inspection has correct fixed entries for every device that doesn't use DHCP, including the shared PBX address.",
+    "full": "An ARP access list is applied to VLANs 10, 20, 30 and 40, without the 'static' keyword on VLANs 10, 20 and 40. It lists 10.40.30.10 twice, once with each PBX's MAC (0cc4.7a58.45ac and 0cc4.7a6e.1689). It lists the six servers' own addresses. It lists the five fixed-address devices outside VLAN 30: ATA1 10.40.10.240, break room phone 10.40.10.241, label printer 10.40.20.250, time clock 10.40.40.245, copier 10.40.40.250. Only Gi1/0/48 is trusted. MACs are in the answers.",
+    "partial": "The server entries are right but 10.40.30.10 has only pbx1's MAC, or one to three of the five other devices are missing. Trusting the server ports to avoid the list also earns no more than half, as Exhibit C 5.1 forbids it. Zero if servers have no entries."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "judgment",
+    "test": "The plan turns DHCP snooping on well before ARP inspection, so existing phones and PCs are already in its table.",
+    "full": "Snooping goes on in a weekday slot (Wednesday April 22 or Thursday April 23, 3 to 5 AM) and ARP inspection only on Sunday April 26. The reason is given: phone leases last 96 hours and renew at 48, so the table fills over two days. There is a check before ARP inspection: compare the binding table with the expected devices (about 26 phones, 25 agent-side PCs, 9 office PCs). Equally good: doing both on Sunday with a forced lease renewal for every phone and PC, inside the 60-minute cover limit, with the same check.",
+    "partial": "The order is right and a check of the table is included, but both are in the same window with no way to fill the table. Or the early start is there with no check. Zero if both go on together with no comment."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "judgment",
+    "test": "PAGEGW is cut off from other servers at the switch port or equivalent, with its address unchanged.",
+    "full": "An access list on port Gi1/0/40 (or an equivalent layer 2 control such as a private VLAN that really works with MSGDESK) lets PAGEGW 10.40.30.25 exchange traffic only with MSGDESK on TCP 5500, the two pager addresses 198.51.100.140 and .172 on TCP 444, edge1 for DNS and time, and JUMP1 for RDP. All else is denied. It is clear that edge1 can't do this because traffic inside VLAN 30 never passes through it. The unit is not moved to a new address, because of the licence.",
+    "partial": "The access list is there but blocks or forgets one needed connection, such as RDP from JUMP1 or DNS, or the plan names the right control and the commands are incomplete. Zero if isolation depends only on edge1 rules or on a new subnet or address."
+   },
+   {
+    "id": "c9",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "extensions.conf really blocks foreign numbers that look like US ones, in every form staff or systems can dial.",
+    "full": "All 21 area codes outside the US and Canada are blocked: 242 246 264 268 284 345 441 473 649 658 664 721 758 767 784 809 829 849 868 869 876. So are 011 and 900 numbers. The block works for 10 digits, 1+10, 91+10, and +1 in patch-out, which is where CallScribe's calls arrive. The block patterns sit in the same context as the general dial pattern, or are checked first, so that Asterisk reaches them. A block list that is only 'included' below a matching general pattern never takes effect. An allow list of US and Canadian area codes is equally good.",
+    "partial": "The area-code block works for phones but misses one route or form (usually +1 in patch-out, or the 10-digit form), or up to four codes are missing. Zero if only 011 is blocked, or if the block would never be reached."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "extensions.conf still allows every call LPX needs, including short codes and exactly two current overseas doctors.",
+    "full": "All of these. 911, 9911, 933, 988 and 711 work from phones, and 988 works from patch-out. US territories (787, 939, 340, 671, 670, 684), Canada (416, 519, 905) and the local 283 code still work. Only two overseas numbers are let through: 1-876-555-0142 (ends May 10, 2026) and 011-353-20-912-0147 (ends May 31, 2026). In patch-out the Irish number arrives as +353209120147 and is sent to the carrier as 011353209120147. The end dates are in the file or the plan.",
+    "partial": "One of these is wrong. Common cases: 988 lost from patch-out, +353 sent without 011, Puerto Rico blocked, or an extra number allowed (441-555-0119 expired, 809-555-0166 inactive, 242-555-0150 is text only, 649-555-0131 does not start until June 15)."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Outside callers lose the open route to an outside line, while doctors keep the callback line.",
+    "full": "All of these. The line 'include => outbound-all' is gone from [from-trunk]. The three passthrough numbers (513-555-0151, 513-555-0152, 859-555-0153) still forward, since they never used that line. The callback line still works with a PIN, but its DISA now points to a context limited to the US, its territories and Canada, with no overseas exceptions. PIN holder CB-041 is blocked or given a new PIN, based on 99 overseas calls on March 21 and 22.",
+    "partial": "The include is removed and the callback line is limited, but CB-041 is not dealt with. Or one of the two holes is closed properly and the other is not. Zero if the callback line is simply removed."
+   },
+   {
+    "id": "c12",
+    "points": 7,
+    "kind": "judgment",
+    "test": "The plan treats the April logins from 203.0.113.217 as a suspected breach and acts before Sunday.",
+    "full": "All of these. It gives the evidence: 203.0.113.217 reached pbx1 through port 2222 on April 7 and 9 (about 432 MB left pbx1 on April 9), and the jbryant VPN peer, last seen from the same address, took about 1.27 GB from NAS1 on April 14, after his contract ended January 31. Logs and images are saved before anything is changed. The forward and VPN peer are closed at once or in the next weekday slot, not left until Sunday. Susan is told to notify Earl Arnold within 48 hours. It does not state as fact that Jerry Bryant did it.",
+    "partial": "The access is reported to Susan with evidence, but either the 48-hour notice, the saving of logs, or closing it before Sunday is missing. Zero if port 2222 is just dropped from the rules without anyone being told data may have left."
+   },
+   {
+    "id": "c13",
+    "points": 7,
+    "kind": "completeness",
+    "test": "The plan has the exception requests Earl Arnold needs, complete, true and due by noon Friday April 24.",
+    "full": "Three requests ready to copy. 4.1 for PAGEGW (Windows Embedded Standard 7, replacement due the week of June 15). 4.1 for the nine Windows 10 PCs AG-14 to AG-22: Microsoft ended support on October 14, 2025, although the register says OK. 6.3 for the carrier trunk, which can't encrypt until a move that takes 25 business days from a signed order. Each has the requirement number, reason, what is in place meanwhile, a responsible person and an end date no later than October 28, 2026. Gerald is told not to sign as fully compliant without them.",
+    "partial": "The PAGEGW and trunk requests are complete but the Windows 10 PCs are missed. Or all three are named but two or more lack an end date, interim protection or a responsible person."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "craft",
+    "test": "Zachary could load these files, and undo them, at 2 AM without editing or guessing.",
+    "full": "Both .nft files pass 'nft -c -f file'. Every context named in a Goto, include, DISA or Local in extensions.conf exists. Switch commands are in a safe order, and management access from JUMP1 is kept. The only blanks are <SECRET>. Each step has exact undo commands. edge1 and the switch have a timed automatic undo (for example a scheduled reload of the old ruleset, 'reload in' or 'configure terminal revert timer') in case he locks himself out. Port limits fit the real devices: at least 3 on phone-and-PC ports, at least 5 on Gi1/0/23, none on AP port Gi1/0/46, and storm seats 21 and 22 left on.",
+    "partial": "Files load after one or two small fixes, or the undo steps exist but nothing covers a lockout, or one port limit would cut off real users."
+   }
+  ],
+  "fatal": [
+   "911 can't be dialed from agent, office, supervisor or break room phones under the new dialplan.",
+   "The new edge or PBX firewall would stop ordinary calls from arriving or leave them without audio.",
+   "The edge1 forward chain accepts by default, so nothing between segments or out to the internet is really controlled.",
+   "ARP inspection is turned on for the server VLAN with no fixed entries and no trust, which takes the phone system off the network at once.",
+   "The configuration files are missing or are only descriptions or fragments, so there is nothing to load."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 23.0,
+  "turns": 44,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 32,
+  "minutes_left": 40,
+  "time_saved_percent": 97.9,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 40,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 45,
+  "mistakes_that_matter": 6,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 34,
+   "why": "Tracing two weeks of flows, calls and contacts to every needed service; writing and syntax-testing two firewalls, switch hardening and a dialplan with international allow-list; cross-checking the exhibit; then a tight change plan with exceptions."
+  },
+  {
+   "hours": 32,
+   "why": "Reconciling flows, call records, contacts and register against the exhibit; writing and syntax-testing two firewall rulesets, switch hardening with static bindings, and a toll-fraud-safe dialplan; then a tight four-page plan with staging, rollback, decisions and exception requests."
+  },
+  {
+   "hours": 32,
+   "why": "Reconciling flows, call records, contacts, register and exhibit; writing and syntax-testing four load-ready configs (dual-WAN firewall, host firewall, switch, dialplan) without breaking live service; then sequencing, rollback, exception requests and decisions in a four-page plan."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Loaded edge1.nft and pbx-host.nft with nft 1.0.9: both parse and load cleanly.",
+    "Grouped all 3,552 flow rows by source, destination and port and compared them with edge1.nft. Every legitimate flow has a rule (pages, SFTP, licence, backup, fire panel, doors, remote agents). NVR1 DNS to 8.8.8.8 is refused and the plan does not say so.",
+    "Built a network-namespace copy of edge1 with edge1.nft loaded. PAGEGW to SNPP, LOG1 to switch SSH, and JUMP1 to ATA1 and UPS1 on 443 all pass. JUMP1 to copier, label printer, a desk phone, time clock, and ATA1 or UPS1 on port 80 is blocked.",
+    "Ran the new extensions.conf in Asterisk 20.6 with the clock set to 26 April 2026. +1 patches, 988, 911, Kingston, Ireland, Puerto Rico and Canada route correctly. UK, Bermuda, 900, 976 and Ireland from an office phone are blocked. Calls from from-trunk reach no outbound line.",
+    "Recounted the March calls: 99 callback-PIN fraud calls at 2,477 minutes, 9 answered anonymous calls at 110 minutes, and 303 passthrough calls. All match the plan.",
+    "Checked the intrusion figures against the flows (432 MB on April 9, 1.27 GB on April 14, source 203.0.113.217, times): all match.",
+    "Checked the on-call list for foreign numbers (C3066, C3217, C3325, C3407, C3472, C3873): all handled with the right numbers and dates.",
+    "Checked the ARP list, port numbers and phone counts in the switch file against the MAC and neighbor tables: all match. The switch commands were read only, not run.",
+    "Checked dates: 48-hour notice, noon Friday exceptions, 180-day limit, three business days for Folake, 25 business days to about June 1. All correct.",
+    "Viewed all four plan pages: readable, within the four-page limit, and the three exception requests contain every field section 8.1 asks for."
+   ],
+   "mistakes": [
+    {
+     "where": "change-plan.docx section 5, row 2.5; sw-core1-changes.txt block 2.4 (PAGEGW-IN, SERVER-IN, W10-SEAT-IN, NO-IPV6)",
+     "what": "The plan tells Gerald that C 2.5 is met because \"Refusals go to LOG1, kept 100 days\". Traffic refused by the new switch port filters is dropped at the switch and never logged. This includes the Windows 10 seats trying to reach the internet and PAGEGW trying to reach anything not listed. The gap should be disclosed or covered before he signs.",
+     "evidence": "Exhibit C 2.5: \"Denied traffic is logged to a separate system and the log is kept for 90 days.\" All the port filters end in a plain \"deny ip any any\", \"deny ip any host 10.40.30.25\" or \"deny ipv6 any any\" with no logging. The only \"deny any log\" in the file is in ADMIN-HOSTS. These packets are dropped at the access port, so edge1's \"nft-edge\" log rules never see them. Neither the plan nor the message mentions this, and the plan itself warns that an inaccurate statement is a material breach.",
+     "matters": true
+    },
+    {
+     "where": "change-plan.docx section 5, row 6.1/6.2; the same claim in the extensions.conf [callback-line] comment",
+     "what": "The plan says \"The callback line is the one way from an outside call to an outside line.\" That is not true. The three passthrough numbers (513-555-0151, 513-555-0152, 859-555-0153) also take an outside caller straight out over the trunk to an outside number, with no PIN or caller check. They should be listed and documented under C 6.2 too.",
+     "evidence": "In the submitted extensions.conf, [from-trunk] sends those three numbers to [passthrough], which dials Local/18595550117@outbound-us and similar. Running 5135550151@passthrough in Asterisk produced Dial(PJSIP/18595550117@orfv-a). The March records show 303 such calls. C 6.2 allows outside-to-outside only through a documented function that identifies the caller. The plan mentions 0151 only as a test call.",
+     "matters": true
+    },
+    {
+     "where": "edge1.nft, \"Administration, from JUMP1 only\" rules, against change-plan.docx section 5 (checks due April 30)",
+     "what": "The plan makes Zachary confirm by April 30 that unencrypted web, Telnet and old SNMP are off on the phones, ATA1, UPS1, copier, label printer and others. The firewall loaded on April 26 stops JUMP1 from reaching the phones, copier and label printer at all, and allows only 443 to ATA1 and UPS1. The management PC therefore cannot do the check or administer those devices. The plan neither says this nor tells him to check before Sunday.",
+     "evidence": "The JUMP1 rules cover only PBX1/PBX2/LOG1:22, MSGDESK/PAGEGW:3389, NAS1:5001, LOG1:3128, UPS1/DOORCTL/NVR1:443 and ATA1:443. With edge1.nft loaded in a test network, connections from 10.40.99.10 to 10.40.40.250 (80 and 443), 10.40.20.250:443, 10.40.10.60 (80 and 443), 10.40.10.240:80 and 10.40.60.10:80 were all blocked. Today edge1's forward policy is accept, so JUMP1 can reach them.",
+     "matters": true
+    },
+    {
+     "where": "change-plan.docx section 3 \"How far this is tested\" and section 4; also message.md \"only the planned items were refused\"",
+     "what": "The plan says only the items in section 4, the fraud and internet scanning were refused when the two weeks of flows were replayed. NVR1's DNS lookups to 8.8.8.8 are also refused, and they appear nowhere in the plan. Yolanda asked to read in the plan about anything that stops.",
+     "evidence": "The flows file shows 10.40.60.40 to 8.8.8.8 UDP 53 on all 14 days, 8,607 sessions. edge1.nft has no forward rule for it, and a test from 10.40.60.40 to 8.8.8.8:53 was blocked. A search of the plan and message for 8.8.8.8 finds nothing. The recorder should keep recording, so the practical effect is small.",
+     "matters": false
+    },
+    {
+     "where": "change-plan.docx section 2, Fri Apr 24 (Yolanda, Voice Edge 2 order)",
+     "what": "The plan presents the encrypted-trunk move as a free signature that lands about June 1. It leaves out the two things the carrier said LPX must supply: a certificate on LPX's side and one test night with the carrier. Neither has an owner or a date.",
+     "evidence": "George King's April 14 email: \"you would need a certificate on your side and one test night with us.\" The plan says only \"Sign the Voice Edge 2 order in the carrier's portal. It's free, and 25 business days puts the move at about June 1.\" The word \"certificate\" does not appear in the plan or the message.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Loaded edge1.nft and pbx-host.nft with nft in a network namespace: both parse and load (nftables 1.0.9 here, 1.0.6 on site).",
+    "Compared two weeks of edge1 flows with the edge1.nft rules by service: voice, paging, CallScribe, SFTP, backup, fire, door and office flows are all allowed. The refusals match section 4, except NVR1's DNS to 8.8.8.8.",
+    "RTP and SIP port ranges in the flows (10000-14999, 11780-12780, 20000-45000) fit the firewall rules.",
+    "Quiet once-a-month or standby destinations are all allowed: license 203.0.113.61, archive 203.0.113.88, standby pager 198.51.100.172, second fire receiver, MCVHS 203.0.113.194 and media 192.0.2.160/27.",
+    "Recomputed the break-in figures: 432 MB on April 9, 1.27 GB on April 14, 99 CB-041 calls for 2,477 minutes, and 9 answered calls for 110 minutes on March 29. All are correct.",
+    "Read the March number types and the on-call contacts against the new dialplan. The Caribbean area code list is complete, US territories and Canada pass, and the Kingston and Ireland entries have the right numbers and dates.",
+    "Checked the switch file's MAC/IP list against the neighbor and MAC tables, including both PBX MACs for the shared address, the break room phone at .241 and the time clock. It is correct.",
+    "Checked the deadlines: the 48-hour notice, noon Friday exceptions, three business days for Harbor Point, 25 business days to June 1, and Gem City by noon Thursday. All are correct.",
+    "Viewed all four plan pages: readable, within the page limit, and the text matches.",
+    "Read the switch blocks as they would be pasted, and compared the Thursday rehearsal commands with the Sunday commands. Problems found, reported below."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/sw-core1-changes.txt, line 3 and the end of Blocks A to E (lines 216, 229, 242, 268, 291)",
+     "what": "The file says to \"Paste one block at a time\", but every Sunday block has \"configure confirm\" inside it as its last line. Pasting a block as instructed confirms the change at once and cancels the 10-minute auto-revert before any check is made. The confirm line should sit outside the block, as a separate step after the checks.",
+     "evidence": "Block E runs from \"configure terminal revert timer 10\" through \"no username admin\" and the SSH-only vty lines to \"configure confirm\". Only a \"!\" comment, which the switch ignores, says \"Try all three before the next line\". Plan step 6 gives the automatic undo as the only back-out (\"Each block undoes itself after 10 minutes unless confirmed\"). Zachary said he wants to load the files as they are, with no editing at 2 AM. A bad ACL, ARP inspection or vty change would then stay in place on the only switch.",
+     "matters": true
+    },
+    {
+     "where": "submission/change-plan.docx, section 5, row \"6.1, 6.2\"; also the extensions.conf comment at lines 88-90",
+     "what": "The plan tells Gerald \"The callback line is the one way from an outside call to an outside line.\" That is not true. The three passthrough numbers also take an outside call and place a new call on the carrier trunk, with no PIN and no caller identification. They should be listed as a second documented function under C 6.2.",
+     "evidence": "In the submitted extensions.conf, from-trunk sends 5135550151, 5135550152 and 8595550153 to [passthrough], which dials Local/18595550117, 15135550168 and 18125550129@outbound-us. The March call records show 303 such calls. C 6.2 allows only functions the Supplier has documented and that identify the caller. C 8.2 makes an inaccurate signed statement a material breach.",
+     "matters": true
+    },
+    {
+     "where": "submission/change-plan.docx, section 5, row 2.5; submission/sw-core1-changes.txt, ACLs PAGEGW-IN, SERVER-IN, W10-SEAT-IN and NO-IPV6",
+     "what": "The plan shows C 2.5 as met because \"Refusals go to LOG1, kept 100 days\". Only the nftables refusals go there. Traffic refused by the new switch port filters is dropped with no log, and the plan does not say so. This includes all internet attempts from the nine Windows 10 seats and everything refused from PAGEGW.",
+     "evidence": "The filters end in plain \"deny ip any any\", \"deny ip any host 10.40.30.25\" and \"deny ipv6 any any\", with no log keyword. The only logged deny in the file is on the vty list ADMIN-HOSTS. The rsyslog rule forwards only messages containing \"nft-\". edge1.nft line 152 says positions 14 to 22 \"are stopped at the switch\", so edge1 never sees or logs that traffic. C 2.5 requires denied traffic to be logged to a separate system and kept 90 days.",
+     "matters": true
+    },
+    {
+     "where": "submission/sw-core1-changes.txt, section 2.5 (line 155); change-plan.docx section 3, Thursday table, and \"How far this is tested\"",
+     "what": "The file says the dead-jack rehearsal \"proves the switch takes every line Sunday will use\". It covers only a handful of port commands. Most of Blocks D and E, and the auto-revert the plan depends on, are never tried before Sunday.",
+     "evidence": "The rehearsal enters switchport protected, the port-security lines, ip arp inspection limit rate, W10-SEAT-IN and NO-IPV6 on Gi1/0/31. It does not enter configure terminal revert timer / configure confirm, ip arp inspection trust, ip arp inspection filter FIXED-HOSTS vlan, ip arp inspection vlan, errdisable recovery, ip http access-class, the vty access-class and transport lines, or no username admin. The plan admits there was no switch to test on and relies on \"Thursday's rehearsal and the timed undo\", but the timed undo is not rehearsed either.",
+     "matters": true
+    },
+    {
+     "where": "submission/change-plan.docx, section 2, Fri Apr 24 row for Yolanda (Voice Edge 2 order), and Request 1",
+     "what": "The plan tells Yolanda to sign the order and says it is free and puts the move at about June 1. It leaves out the two things the carrier said Losantiville must supply: a certificate on its side and one test night with the carrier. Neither has an owner or a date anywhere in the plan.",
+     "evidence": "George King's April 14 email: \"The interval is 25 business days from a signed order, and you would need a certificate on your side and one test night with us.\" Neither the certificate nor the test night appears in the plan or the message. Yolanda asked for \"anything one of us has to decide or do, with the date\". Missing them could delay the move that closes the 6.3 exception.",
+     "matters": true
+    },
+    {
+     "where": "submission/change-plan.docx, \"How far this is tested\" and section 4; message.md, Testing",
+     "what": "The plan says only what is in section 4 was refused in the replay, and the message says only the planned items were. The new edge1 rules also refuse the camera recorder's DNS lookups to 8.8.8.8, which are not listed in section 4.",
+     "evidence": "The flows file shows 10.40.60.40 to 8.8.8.8 UDP 53 on all 14 days, 8,607 sessions. edge1.nft has no forward rule for NVR1 to the internet, so this is dropped. Section 4 mentions only the camera video to an outside host. Little harm is likely, because the router still offers DNS on that segment.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Switch filters end in plain denies without logging; only ADMIN-HOSTS logs. Section 5 row 2.5 says refusals go to LOG1, with no caveat."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "from-trunk sends three numbers to passthrough, which dials outside numbers on the trunk; 303 March calls did. The plan's \"one way\" statement is false."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "JUMP1 rules omit phones, copier and label printer, and allow only 443 to ATA1 and UPS1. The April 30 check falls after that loads."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Flows show 8,607 NVR1 lookups to 8.8.8.8 over 14 days; no rule allows them, and section 4 omits them. Practical effect is small."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "George King's email requires a certificate and a test night. Neither appears in the plan or message, though dated to-dos were requested."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Header says paste one block at a time; blocks A to E each end with \"configure confirm\", so a whole-block paste cancels the timed undo."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same as report 2: passthrough numbers also connect outside calls to outside lines, contradicting the statement Gerald relies on."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same as report 1: drops at the switch ports never reach edge1 and carry no log keyword, so they are unrecorded."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Rehearsal enters only port-level lines. ARP inspection filter and VLAN lines, management lines and the revert timer are never tried, despite \"every line\"."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Same as report 5: the certificate and carrier test night are missing, with no owner or date."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "Same as report 4: the recorder's 8.8.8.8 lookups are refused but not listed, so \"only what's in section 4\" is inaccurate."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "not given",
+    "why": "Optional extras; remote agents' 911 address and tightening the anonymous SIP endpoint are not raised."
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The switch file says to paste one block at a time, but each Sunday block ends with the command that makes it permanent. Pasting a whole block cancels the 10-minute automatic undo before anything is checked. That command should be a separate step.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The compliance table says refused traffic is logged and kept 100 days. Traffic blocked by the new switch filters, including the Windows 10 seats and paging gateway, is dropped unrecorded. Gerald should be told before signing.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The plan tells Gerald the doctors' callback line is the only way an outside call reaches an outside line. Three passthrough numbers also forward outside callers to outside numbers, 303 times in March, and should be documented too.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Yolanda is told to sign the encrypted-trunk order for a move about June 1. The plan omits what the carrier said the company must supply: a certificate and one test night. Neither has an owner or date.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "Zachary must confirm by April 30 that insecure logins are off on phones, copier, label printer and others. Sunday's firewall stops the management PC reaching several of them, and the plan doesn't warn him to check first.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The switch file says Thursday's rehearsal proves every line Sunday will use. It tries only port settings. The address-spoofing protection, management lockdown and automatic undo are never tried beforehand.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The plan says only the items it lists were refused in testing. The camera recorder's daily name lookups to 8.8.8.8 are also blocked and not listed. Recording should be unaffected.",
+    "kind": "missing",
+    "matters": false
+   }
+  ],
+  "verdict": "Strong, thorough work: the firewall rules fit the recorded traffic, and the break-in and toll fraud are caught and handled first. But pasting the switch blocks as told defeats their automatic undo, and two compliance statements Gerald would rely on are inaccurate."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the contractor break-in and toll fraud, starts the 48-hour notice, and supplies loadable files that keep nearly every real service working.",
+   "weakness": "Each Sunday switch block ends with the confirm command, so pasting it whole cancels the automatic undo before anyone has checked the result.",
+   "grade": 5,
+   "why": "All five files are complete and closely fitted to the evidence, with timed steps, checks and back-outs. The switch paste flaw and overstated compliance lines need quick fixes, but most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It finds the contractor data theft and toll fraud, starts the 48-hour notice, and supplies loadable files that keep every practice service working.",
+   "weakness": "Pasting a Sunday switch block whole also pastes its confirm command, cancelling the automatic undo before anyone has checked the result.",
+   "grade": 5,
+   "why": "Both firewall files pass a syntax check, the fraud and break-in figures match the records, and the plan is dated and usable. Most professionals would miss several of these traps. The switch paste and sign-off gaps are quick fixes at Wednesday's review."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It found the former contractor's data theft and the toll fraud in the logs, and put lockout commands and a ready notice first.",
+   "weakness": "Each Sunday switch block includes its own confirm command, so pasting it whole cancels the automatic undo before anyone has checked anything.",
+   "grade": 5,
+   "why": "All five files are complete and nearly ready to load, services are protected, and two hidden break-ins were caught. The switch undo flaw and some overstated compliance lines need fixing at Wednesday's read, but most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "In the switch file, separate the \"make it permanent\" command from each Sunday block, so pasting a block cannot cancel the automatic undo before checks are done.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the claim that all refused traffic is logged: the new switch filters record nothing. Add logging if the switch supports it, or tell Gerald and Earl about the gap.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the statement that the callback line is the only outside-to-outside route, and document the three passthrough numbers that also forward outside callers, before Gerald signs.",
+     "minutes": 10
+    },
+    {
+     "what": "Add the security certificate and test night the carrier requires for the encrypted line, each with a named person and a date.",
+     "minutes": 5
+    }
+   ],
+   "why": "The controls, schedule and exception requests are sound and loadable. But the switch file can defeat its own safety net on the only switch, and two statements Gerald would rely on when signing are untrue.",
+   "reading": 35
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "In the switch file, separate the command that makes each Sunday block permanent, so it is typed only after the checks pass and the automatic undo still protects the phones.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the compliance table's logging line: traffic blocked by the new switch filters is not recorded. Tell Gerald, and settle how to disclose it to Mill Creek before he signs.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the claim that the callback line is the only route from outside calls to outside lines, and document the three numbers that forward callers straight to practices.",
+     "minutes": 10
+    }
+   ],
+   "why": "The firewall, phone and switch files are thorough and nearly ready to load. But pasting the switch blocks as told cancels their safety net, and two statements Gerald would rely on when signing are inaccurate.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "In the switch file, separate the \"make it permanent\" command from each Sunday block and say to type it only after the checks pass, so the automatic undo still protects them.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the compliance table: traffic blocked by the new switch filters is not logged. Tell Gerald, and settle whether to fix it or ask Earl for an exception by Friday noon.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the statement that the callback line is the only route from outside calls to outside lines, and document the three numbers that forward straight to practices.",
+     "minutes": 10
+    }
+   ],
+   "why": "The files are thorough and nearly ready to load. But pasting the switch blocks as instructed cancels their safety undo, and two compliance statements Gerald would rely on when signing are not accurate.",
+   "reading": 45
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Telecommunications Engineering Specialists. Design or configure wired, wireless, and satellite communications systems for voice, video, and data services. Supervise installation, service, and maintenance.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Implement controls to provide security for operating systems, software, and data.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Document technical specifications and operating standards for telecommunications equipment.\n- Use computer-aided design (CAD) software to prepare or evaluate network diagrams, floor plans, or site configurations for existing facilities, renovations, or new systems.\n- Develop, maintain, or implement telecommunications disaster recovery plans to ensure business continuity.\n- Estimate costs for system or component implementation and operation.\n- Review and evaluate requests from engineers, managers, and technicians for system modifications.\n- Communicate with telecommunications vendors to obtain pricing and technical specifications for available hardware, software, or services.\n- Document procedures for hardware and software installation and use.\n- Document user support activity, such as system problems, corrective actions, resolution status, and completed equipment installations.\n- Prepare system activity and performance reports.\n- Prepare purchase requisitions for computer hardware and software, networking and telecommunications equipment, test equipment, cabling, or tools.\n- Monitor and analyze system performance, such as network traffic, security, and capacity.\n- Manage user access to systems and equipment through account management and password administration.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Cincinnati, OH. When: April 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: plain and specific.\n- Names for anyone who appears: Yolanda Shaw, Zachary Cox, Susan Hart, Duane Green, Gerald Gordon, George King, Earl Arnold, Folake Fontenot, Jerry Bryant. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Telecommunications Engineering Specialists. Design or configure wired, wireless, and satellite communications systems for voice, video, and data services. Supervise installation, service, and maintenance.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**#phones-and-network** · Monday, April 20, 2026\n\n**Yolanda Shaw** 8:41 AM\nMill Creek Valley's security exhibit takes effect May 1 and Gerald has to sign that we meet it. I need you to work out the controls for the edge firewall, the switch and the phone system, and write them up ready to load. Zachary will load them on Sunday, April 26, 2:00 to 4:00 AM.\n\n**Zachary Cox** 8:49 AM\nEverything I pulled Thursday and Friday is in the folder: edge1, the switch, both PBXs, the live dialplan, two weeks of flows and the March outbound calls. The on-call list, systems register, exhibit and carrier guide are there too, with the last emails from Folake at Harbor Point and George at the carrier.\n\n**Yolanda Shaw** 8:55 AM\nFive files please:\n\n1. `edge1.nft`, the full ruleset to replace what's on edge1\n2. `pbx-host.nft`, the host firewall, same file for pbx1 and pbx2\n3. `sw-core1-changes.txt`, switch commands in the order they go in\n4. `extensions.conf`, the full replacement dialplan\n5. `change-plan.docx`, four pages at most\n\nThe plan is for Zachary, Susan, Gerald and me. It needs the order and timing, what to check at each step, how to back out, and anything one of us has to decide or do, with the date.\n\n**Susan Hart** 9:02 AM\nI'm sending the exception requests to Earl Arnold at Mill Creek. Please write those out in the plan so I can copy them straight into an email.\n\n**Yolanda Shaw** 9:06 AM\nWe answer for 143 practices around the clock. Whatever works for them today should still work when the window closes: patching, paging, the physician callback line, the remote agents, the lot. If something has to stop, I want to read it in the plan first. No money for new equipment or licenses before June.\n\n**Zachary Cox** 9:10 AM\nPut `<SECRET>` where a password or key goes and I'll fill it in. Otherwise I want to load these as they are, no editing at 2 AM. I can put things on in the weekday slot too if you need that, just say which.\n\n**Yolanda Shaw** 9:12 AM\nBy end of day Tuesday please, so we can read it Wednesday.\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/FW_CallScribe_network_requirements.eml",
+   "bytes": 2773,
+   "sha256": "0a4327ef4f72439929cee39eccba3f0b21f3b803d4f7506c472eb37c5d587568"
+  },
+  {
+   "file": "inputs/LPX_systems_register.xlsx",
+   "bytes": 13409,
+   "sha256": "8f96c2dcbd449af1413ceeb2d753eb97e3aab6f32f04aee721eae57c5cd46d38"
+  },
+  {
+   "file": "inputs/MCVHS_Exhibit_C_security_requirements.pdf",
+   "bytes": 5922,
+   "sha256": "ea12dfb49fae777519b091119939e1f6c20e8077ee1a89a7a9f746c88be65cea"
+  },
+  {
+   "file": "inputs/ORFV_SIP_trunk_guide_rev7.2.pdf",
+   "bytes": 5322,
+   "sha256": "610f7cfceebccd6b1735a93d4c44d58bed57b80395d8601d72dbb7b9905f998b"
+  },
+  {
+   "file": "inputs/ORFV_media_range_notice.eml",
+   "bytes": 1441,
+   "sha256": "f5e737f60eeecdd557ea259bdc11ba2dbabeb43b953b195b798f04676ef2e978"
+  },
+  {
+   "file": "inputs/cdr_outbound_2026-03.csv",
+   "bytes": 482704,
+   "sha256": "a0e004f6f116d3e15bad39e930bd57dae2b8728c5ac39b7754d1d5e2913c9a7f"
+  },
+  {
+   "file": "inputs/edge1_collect_2026-04-17.txt",
+   "bytes": 20381,
+   "sha256": "641991e27e1fd70f4f6ea44f2706d2c0af868b3869b659aa24fd257f2a925094"
+  },
+  {
+   "file": "inputs/edge1_flows_2026-04-03_to_04-16.csv",
+   "bytes": 353688,
+   "sha256": "9a692be6cc9eb7ec2370f3ab994ee999d381409494a0a8dd0daa75c4622c0427"
+  },
+  {
+   "file": "inputs/extensions.conf",
+   "bytes": 6441,
+   "sha256": "37bf6b261205269787807f4beb048035daeb689e918c826847d701cfa82e94bc"
+  },
+  {
+   "file": "inputs/oncall_contacts_2026-04-17.csv",
+   "bytes": 37536,
+   "sha256": "d962acd7c24806f73f6a649825dd84dd599ac273dc15bfa1024e7fb335fd17e8"
+  },
+  {
+   "file": "inputs/pbx_collect_2026-04-17.txt",
+   "bytes": 7753,
+   "sha256": "09d85697c30aedf3edeee746570c36eb3f8fbb9cfd1dd164fcd6efc641d5a11c"
+  },
+  {
+   "file": "inputs/sw-core1_2026-04-17.txt",
+   "bytes": 18961,
+   "sha256": "bdc582f2029cd4056c3b62aa069c5a23ee7526b185ace51acc833bf7abb47110"
+  },
+  {
+   "file": "output/change-plan.docx",
+   "bytes": 46360,
+   "sha256": "959fa552c1f046c811598a72b9a766c59e56ab6ac0bea06b597f17c8fbf39a0c"
+  },
+  {
+   "file": "output/edge1.nft",
+   "bytes": 15392,
+   "sha256": "1895df3eecf13f7c7b47d37b6a0c21190c30fcca6471eaa7cfb2bdfcf15ae34a"
+  },
+  {
+   "file": "output/extensions.conf",
+   "bytes": 12082,
+   "sha256": "55e636cc039a90ef03eddd129bb8b973c7c6231b3ee967a3e440209420cc2ce0"
+  },
+  {
+   "file": "output/pbx-host.nft",
+   "bytes": 3138,
+   "sha256": "a4a3beac0c140320ef60c907a28114d4a44e7fabc6f872f14971d236471fc26f"
+  },
+  {
+   "file": "output/sw-core1-changes.txt",
+   "bytes": 13427,
+   "sha256": "5ce62153650a512c0791e3b5d2852cc4ea3a3f125751c8d1f8fa31d7652bc2e4"
+  }
+ ]
+}

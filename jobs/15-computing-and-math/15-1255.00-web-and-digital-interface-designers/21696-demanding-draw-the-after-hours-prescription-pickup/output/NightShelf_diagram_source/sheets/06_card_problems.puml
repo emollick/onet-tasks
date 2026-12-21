@@ -1,0 +1,100 @@
+' sheet-title: The card is declined, not presented, canceled, or its result is missing
+' sheet-purpose: No bay is released on this sheet. Each ends with the patient not charged. The reader shows its own messages (Present card, Processing, Approved, Declined) and these cannot be changed.
+' sheet-layout: 1 a b | 1 c d
+
+@startuml a
+!include style.iuml
+title 6A  Declined, or no card presented
+' lanes: 1 1.1 1.2
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "Tillbridge\nand reader" as T
+autonumber 6.1
+alt declined
+T -> C : payment.declined
+C -> K : card_result (declined)
+K -> P : **S-13** Card declined
+P -> K : Try again
+K -> C : next_payment
+C -> T : A new payment, as 2.25, with a new Idempotency-Key and reference {session}-2 or -3
+note over P,T : **Third decline (R-11):** <b>S-13*</b> has no "Try again". Cancel leads to **S-18**. Cloud releases the lock and **pages** the pharmacist.
+else no card in <back:#FFDF94>90 s</back>
+T -> C : payment.expired
+C -> K : card_result (expired)
+K -> P : **S-19** More time
+note over P,T : "Yes" starts a new payment. It does not use up one of the three tries. No answer in <back:#FFDF94>$idle_answer s</back>: **S-01**, and the lock is released.
+end
+@enduml
+
+@startuml b
+!include style.iuml
+title 6B  Cancel is pressed on S-11
+' lanes: 1 1.1 1.2
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "Tillbridge\nand reader" as T
+autonumber 6.21
+P -> K : Cancel
+K -> C : cancel (session, S-11)
+C -> T : POST /v2/terminal-payments/{id}/cancel
+alt no card had been presented
+T --> C : 200 canceled
+else a card had already been presented
+T --> C : 409 card_presented
+C -> K : please_wait. **S-11** stays, Cancel removed
+T -> C : Result <back:#FFDF94>max 20 s</back>
+C -> T : If authorized: POST .../void. The hold goes within minutes
+end
+C --> K : canceled. Lock released
+K -> P : **S-18** Canceled
+note over P,T : If Cloud has already sent the releases, it refuses the cancel and the pickup goes on at **S-12**.
+@enduml
+
+@startuml c
+!include style.iuml
+title 6C  The result is late, or never comes
+' lanes: .9 1 1.35 .85
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "Tillbridge\ngateway" as T
+actor "On-call\npharmacist" as H
+autonumber 6.41
+loop every <back:#FFDF94>5 s</back> from 2.26, until the status is authorized or final
+C -> T : GET /v2/terminal-payments/{id}
+T --> C : 200 status
+end
+alt the webhook or the GET gives the result
+note over P,H : First one wins. The other is answered 200 and dropped, by event_id and status. An event that would move a payment backward is ignored.
+else no result <back:#FFDF94>$no_result s</back> after the payment was created
+C -> K : card_result (not known)
+K -> P : **S-18** Canceled. You have not been charged
+C -[#A03325]> H : **Page** patient at kiosk without medicine, payment result missing
+rnote over C,T #DCEFE3 : **MONEY** not known. Cloud asks again every <back:#FFDF94>60 s</back>
+C -> T : When it shows authorized: POST .../void. When waiting_for_card: POST .../cancel
+note over P,H : Cloud releases the lock. No bay opens on a late approval, as the patient may have gone.
+end
+note over P,H : **"No connection" on the reader:** the issuer may still have approved. **S-11** stays up and this panel decides. $no_result s is 90 s for the card, 20 s for processing and two more questions.
+@enduml
+
+@startuml d
+!include style.iuml
+title 6D  The payment cannot be started
+' lanes: .9 1 1.35 .85
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "Tillbridge\ngateway" as T
+actor "On-call\npharmacist" as H
+autonumber 6.61
+C -> T : POST /v2/terminal-payments
+T --> C : 409 reader_busy, 5xx, or no answer
+note over K,T : 409: cancel our own leftover payment on this reader, if there is one. 5xx or no answer: same Idempotency-Key, so there is never a second payment. Tried every <back:#FFDF94>5 s for 30 s</back>. On giving up, Cloud finds the payment by its reference and cancels or voids it.
+opt still refused after <back:#FFDF94>30 s</back>
+C -> K : not_available. Lock released
+K -> P : **S-20** Not available
+C -[#A03325]> H : **Page** order number, card service not working
+end
+@enduml

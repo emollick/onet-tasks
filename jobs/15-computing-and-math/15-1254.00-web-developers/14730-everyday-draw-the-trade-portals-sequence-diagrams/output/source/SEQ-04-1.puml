@@ -1,0 +1,55 @@
+@startuml
+!include style.iuml
+title SEQ-04 Weigh-up, balance and ship
+'@ subtitle: The portal finds the weigh-up and charges the balance. BenchTrack calls in bold: JSON over the site VPN, API key in X-Api-Key, 10 s limit on each. A failed email is logged, not resent.
+'@ gap: DB 0.8
+'@ gap: Queue 0.8
+'@ gap: Worker 1.7
+autonumber 1
+participant "Postgres" as DB
+participant "Queue" as Queue
+participant "Worker" as Worker
+participant "BenchTrack" as Bench <<outside>>
+participant "Stripe" as Stripe <<outside>>
+participant "Email" as Email <<outside>>
+
+Queue ->> Worker : sync-jobs, every 10 min
+activate Worker
+note right : BenchTrack can't call the portal, so the portal asks what changed.
+Worker -> DB : where did we get to?
+DB -->> Worker : cursor
+Worker -> Bench : **GET /v7/jobs/changes?cursor=…**
+note right : stage: WAX, INVEST, CAST, WEIGHED, FINISH, SHIPPED\ncast_weight_g: there from WEIGHED on\ntracking_no: there on SHIPPED
+break BenchTrack down (no answer in 10 s, refused, 5xx), or 4xx
+  Worker -->> Queue : run failed, 1 try only
+  note right : Cursor hasn't moved, so the next run in 10 min asks\nfor the same changes. Late, not lost. Nobody is told.
+end
+Bench -->> Worker : **200  { changes: [{ job_no, stage, cast_weight_g,**\n**tracking_no, changed_at }], next_cursor }**
+loop each change
+  Worker -> DB : find order by job_no, then save its stage
+  note right : Not a portal order (walk-in or phone, about two thirds): skip it. SHIPPED is on sheet 3. Other stages: just saved.
+  DB -->> Worker : order or nothing
+  opt stage is WEIGHED, and order is in_production or charging_balance
+    Worker -> DB : charging_balance, weight, total, balance
+    note right : Total is the cast weight at the quote's metal price, plus labor. Balance is that less the deposit.
+    DB -->> Worker : ok
+    Worker -> Stripe : charge the balance to the saved card
+    alt card goes through
+      Stripe -->> Worker : ok
+      note right : Not paid until step 36 arrives.
+    else card declined, expired, or the bank wants the customer there
+      Stripe -->> Worker : card error
+      Worker -> DB : balance_due, save payment id
+      DB -->> Worker : ok
+      Worker -> Email : "card declined" to the customer, with the pay link (sheet 2)
+      Email -->> Worker : accepted
+    else any other Stripe error
+      Stripe -->> Worker : error
+      note right : Run stops, changes further down wait.\nNext run gets the same list again.
+    end
+  end
+end
+Worker -> DB : save next_cursor, once every change went through
+DB -->> Worker : ok
+deactivate Worker
+@enduml

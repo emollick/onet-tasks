@@ -1,0 +1,81 @@
+sheet: B-P1
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: A gateway does not answer, or the answer is lost: one bid, one decision
+brief: The bid of B-D1 (lot 209, $1,200 over $1,100). The bidder’s limit has been fetched ahead, so nothing waits for it. Times are from the Exchange’s first transmission.
+sidew: 252
+life: BID | Exchange bidder | 88-4471 | person | 1
+life: EX | Northway Exchange | | ext | 1
+life: EDGE | edge | nginx, the public address | proc | 1
+life: GW2 | gateway-2 | | proc | .85
+life: GW1 | gateway-1 | | proc | .85
+life: ENG | engine | woken through redis | proc | 1.1
+life: PG | postgres | the permanent record | db | 1.15
+life: REL | relay | | proc | 1
+--- body
+EX -> EDGE: NX-7E4713, $1,200 [[t=0.000 s]]
+timer: e1 | EX | Exchange 2,500 ms
+EDGE -> GW2: copy 1, stamped received at 0.040
+timer: d1 | EDGE | 400 ms
+alt: gateway-2 is stuck before it can enter the bid
+note: GW2 | nothing is done [[w=60]]
+else: gateway-2 enters the bid, then falls silent
+GW2 -> PG: enter NX-7E4713: received 0.040, not decided
+end
+stop: d1 | runs out
+EDGE -> GW1: copy 2, with the same stamp: received at 0.040 [[t=0.440; id=c2; w=190]]
+timer: d2 | EDGE | 400 ms
+GW1 -> PG: enter NX-7E4713. If it is there already, this changes nothing [[w=260; id=reg]]
+GW1 ->> ENG: wake
+timer: g | GW1 | 250 ms [[dx=9]]
+ENG -> PG: lock the lot, decide, and commit: bid, lot at $1,200, “accepted”, event [[w=250]]
+commit: PG | NX-7E4713 accepted, once
+GW1 -> PG: read the decision [[gap=.6]]
+PG --> GW1: accepted [[at=b]]
+stop: g
+GW1 --> EDGE: 200 accepted
+stop: d2
+alt: the answer arrives
+EDGE --> EX: 200 accepted [[t=0.51; id=ok]]
+stop: e1
+EX ->> BID: accepted
+else: the answer is lost on the line, and the Exchange sends again
+EDGE -->x EX: 200 accepted
+EX -> EDGE: NX-7E4713 again: second transmission [[t=2.500; w=180]]
+EDGE -> GW2: (or gateway-1: it makes no difference) [[w=150]]
+GW2 -> PG: enter NX-7E4713: already there, and decided [[w=250; id=again]]
+PG --> GW2: accepted [[at=b]]
+GW2 --> EDGE: 200 accepted
+EDGE --> EX: 200 accepted [[t=2.60; id=ok2]]
+EX ->> BID: accepted
+end
+note: GW2..PG | If the stuck gateway wakes later and enters its old copy, it finds the same entry and the same answer. Nothing is decided twice.
+REL -> EX: lot.price $1,200, leader NX-7E4713: agrees with the answer [[w=260]]
+--- side
+# What happens
+The bid is entered in the register under its bid_ref, and postgres allows one entry for each. Copies and repeats all find that one entry and are given its one answer.
+# The limits now nest
+widths: 46,20,34
+| Who waits, for what | Value | Was
+| Exchange, for our answer | 2,500 ms | same
+| Edge, two gateways in turn | 2 × 400 ms | 2 × 2,000 ms
+| Edge, to connect | 100 ms | 1,000 ms
+| Gateway, for the decision | 250 ms, then 202 | 3,000 ms, then 504
+| Gateway takes over the decision | 1,800 ms after receipt | none
+| Engine, for a limit not on file | 1,500 ms (B-P2) | 2,500 ms
+| Last moment to decide; after it the bid is refused | 2,200 ms after receipt | none
+| Answer kept for repeats | permanently | 600 s
+Each limit ends before the one outside it. If one gateway is stuck, the Exchange still has its answer in under 1 s.
+# Guaranteed
+- One bid_ref has one disposition. (change 1)
+- A repeat can never be measured against itself.
+- The time of receipt is the first arrival at the edge, even if the second gateway does the work.
+# Not in the Gallery’s hands
+If the Exchange’s first transmission never arrives, or our answer is lost, the answer follows the second transmission at about 2.6 s. The bid is still decided once, but CR-1’s 2,500 ms is missed.
+# What this would have meant for lot 209
+NX-7E4713 is accepted at $1,200 in about 0.1 s. The bidder is told that the bid leads, has no reason to bid $1,300, and buys at $1,200.
+# Changes on this sheet
+1 register. 2 limits ahead. 5 nested time limits. 8 one clock.
+--- foot
+Answered at 0.5 s, by the other gateway | $1,200. Leader NX-7E4713. NX-7E4713 accepted. | $1,200. Leader NX-7E4713. NX-7E4713 accepted. | It is accepted and leads, and the bidder is told so.
+First answer lost; answered at 2.6 s | $1,200. Leader NX-7E4713. NX-7E4713 accepted. | $1,200. Leader NX-7E4713. NX-7E4713 accepted. | The same. The bidder waits 2 s longer to hear it.

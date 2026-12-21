@@ -1,0 +1,68 @@
+' sheet-title: The pickup in order, on one page
+' sheet-purpose: Read this first. It shows the order of events in plain words and says which sheet has the detail. Nothing here is left out of the later sheets.
+' sheet-layout: 1.55 overview | 1 rules where key
+
+@startuml overview
+!include style.iuml
+title The order of events
+' lanes: 1 .8 .95 1 .9
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\nand card reader" as T
+autonumber 1.1
+== Find the order. Sheet 2, steps 2.1 to 2.10 ==
+P -> K : Enters pickup code and date of birth
+K -> C : Asks for the order
+C -> S : Looks it up
+S --> C : Bags, amounts, counselling mark
+== Counselling, then signature. Sheet 2, and Sheet 5 for the call ==
+P -> K : Says no to the offer, or talks with the pharmacist by handset
+note over C,S : Nothing is locked yet, so the pharmacist's entry by phone is accepted.
+P -> K : Signs
+C -> S : Locks the order
+rnote over C,S #DCE8F5 : **LOCK** on. 240 s, renewed once, then taken again if needed
+== Card. Sheet 2. Skipped when there is nothing to pay ==
+C -> T : Asks for approval of the full amount
+P -> T : Presents a card at the reader
+T -> C : Approved
+rnote over C,T #DCEFE3 : **MONEY** approved and held in full. Not yet taken. No door has opened.
+== Bags, one bay at a time, cold bag last. Sheet 3 ==
+C -> K : Releases each bay
+K -> L : Opens the bay
+P -> L : Takes the bag, closes the door
+L -> K : Door closed, bay empty
+K -> C : Bag taken. Goes on to the next bay
+== Charge, record, receipt. Sheet 3 ==
+C -> T : Takes the amount for the bags that left
+rnote over C,T #DCEFE3 : **MONEY** taken, once. The rest of the approval is let go
+C -> S : Records the sale, each bag sold or held
+rnote over C,S #DCE8F5 : **LOCK** off
+C -> P : Text message receipt with the amount taken
+@enduml
+
+@table rules | Five rules that hold on every sheet | 0.3 6
+ | Rule
+**1** | No bay opens until counselling is recorded or declined, the patient has signed, and the card is approved for the full amount (or nothing is due).
+**2** | The card is charged once, after the last door has closed, and only for bags that left their bays.
+**3** | Once a bay is released, no lost connection, expired lock or late answer stops the patient. The records catch up afterwards.
+**4** | An unknown bay is never assumed taken. The controller is asked. If it cannot say, the patient is not charged for that bag.
+**5** | Drug names and prescription numbers stop at NightShelf Cloud. The kiosk, Tillbridge and the text messages never receive them.
+@endtable
+
+@table where | Where to look when a pickup goes differently | 4 1
+What happens | Sheet
+Code or date of birth wrong, order not available, patient stops or cancels | 4
+Pharmacist call, and no answer to it | 5
+Card declined, no card, cancel at the reader, payment result late or missing | 6
+Bay slow to open, does not open, or controller refuses | 7
+Bag left inside, door left open, door forced | 8
+Connection lost, power cut | 9
+Part charge, lock run out, ScriptLedger closed, bay still unknown | 10
+Order C with bay 11 not opening, with amounts and clock times | 11, 12
+All waits, and who is told | 13
+Screens to change or add | 14
+Kiosk and Cloud messages, and the record kept | 15
+@endtable

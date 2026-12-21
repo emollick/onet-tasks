@@ -1,0 +1,83 @@
+' sheet-title: The bag is left inside, the door is left open, or a door is forced
+' sheet-purpose: The bay sensor is off while a door is open, so a bag can be counted as taken only after its door has closed. The next bay cannot open until then either (NAK 07).
+' sheet-layout: 1.12 a | 1 b c
+
+@startuml a
+!include style.iuml
+title 8A  The door is closed with the bag still inside (R-15)
+' lanes: 1 1.15 1.2 .85
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+actor "On-call\npharmacist" as H
+autonumber 8.1
+L -> K : DOOR_CLOSED
+L -> K : BAY_OCCUPIED <back:#FFDF94>max 2 s</back>
+K -> C : event: bag left inside (bay, time)
+K -> P : **S-23** Your bag is still in bay 07
+alt patient touches "Open it again"
+K -> C : reopen (session, bay)
+C --> K : release (same session and bay, new release number) <back:#FFDF94>max 30 s</back>
+K -> L : OPEN with a **new** txid
+note over K,L : With the old txid the controller would answer ACK and do nothing, for <back:#FFDF94>120 s</back>.
+L -> K : DOOR_OPEN, DOOR_CLOSED, then
+alt BAY_CLEAR
+K -> C : event: bag taken
+else BAY_OCCUPIED a second time
+K -> C : event: bag left inside, 2nd time
+C -[#A03325]> H : **Page** bag may be stuck
+note over K,H : The bag is **held** and not charged. No third opening. The page gives bay, bag, door closed, sensor occupied, time.
+end
+else patient touches "Leave it here"
+K -> C : event: bag refused
+note over C #E9E2F2 : **MORNING LIST** bag held at patient's choice, not charged
+else no touch
+note over K,C : **S-19** as Sheet 4C. If unanswered, this bag is held, no further bay opens, and Cloud settles for the bags already taken. **MORNING LIST.**
+end
+note over P,H : If any bag was not taken, the last screen is **S-24**, not **S-17**. If no new release comes in <back:#FFDF94>30 s</back> (connection lost), the bag is held, **S-24** is shown, and Cloud pages when the kiosk is back.
+@enduml
+
+@startuml b
+!include style.iuml
+title 8B  The door is left open
+' lanes: .95 1.15 1.2 .95
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+actor "On-call\npharmacist" as H
+autonumber 8.31
+L -> K : DOOR_AJAR <back:#FFDF94>45 s</back> after opening
+K -> P : **S-15** Close the door. Also spoken
+L -> K : DOOR_AJAR again <back:#FFDF94>105 s</back>
+K -> C : event: door still open
+C -[#A03325]> H : **Page** door open
+L -> K : DOOR_AJAR again <back:#FFDF94>165 s</back>
+K -> C : event: stopped. Bays not yet opened are held
+note over P,H : **S-15** stays up until the door closes, however long that takes. The kiosk keeps its own clock from DOOR_OPEN and asks STATUS? every <back:#FFDF94>10 s</back>, so a lost event changes nothing. The page gives bay, bag, time opened, and whether the column is cold (a cold column warms about 1 degree C a minute).
+alt door closes before <back:#FFDF94>165 s</back>
+note over P,H : BAY_CLEAR or BAY_OCCUPIED follows. Carry on as Sheet 3 or 8A, with the next bay.
+else door closes later
+note over P,H : The bay is read, then **S-17** or **S-24**. Cloud settles. No further bay opens, as the patient may have gone.
+else door does not close
+note over P,H : The bay is unknown. Nothing is charged yet. Sheet 10D.
+end
+@enduml
+
+@startuml c
+!include style.iuml
+title 8C  A door opens that nobody released
+' lanes: .95 1.15 1.2 .95
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+actor "On-call\npharmacist" as H
+autonumber 8.51
+L -> K : DOOR_OPEN with no OPEN outstanding
+K -> C : event: door forced (bay, time)
+C -[#A03325]> H : **Page** at once. Bay, bag, time
+K -> P : **S-15** Please close the door
+note over K,C : No payment is touched. After the door closes, the bay reading goes to the pharmacist and the Morning List.
+@enduml

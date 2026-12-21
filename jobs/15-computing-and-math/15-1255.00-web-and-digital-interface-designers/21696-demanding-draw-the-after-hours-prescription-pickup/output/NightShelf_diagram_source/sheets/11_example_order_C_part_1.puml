@@ -1,0 +1,60 @@
+' sheet-title: Worked example, part 1: order C, from the code to an approved $49.15
+' sheet-purpose: Sample order C (NS-20422) from the scope document. Three bags, counselling mark "offer", which this patient declines. Clock times, session, payment and lock numbers are made up for the example.
+' sheet-layout: 1.45 a | 1 order events
+
+@startuml a
+!include style.iuml
+title 11A  19:40:00 to 19:42:00
+' lanes: 1.15 1.1 1.15 .9
+actor "Patient\nMaria" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\nand reader" as T
+autonumber 11.1
+P -> K : 19:40:00  Start. Code on **S-02**, date of birth on **S-04**
+K -> C : 19:40:39  find_order
+C -> S : GET /pickups?code=&dob=
+S --> C : 200 NS-20422, offer, amount_due 49.15
+C --> K : order (ns-sess-4b7e12, 3 bags: 10.00, 4.15, 35.00)
+K -> P : 19:40:41  **S-07** 3 bags ready. Amount due $49.15
+P -> K : 19:41:01  Continue
+K -> P : **S-08** Counselling offer
+P -> K : 19:41:10  No, thank you
+K -> C : counselling_declined
+C -> S : POST .../counselling result=declined
+S --> C : 201
+K -> P : **S-10** Signature
+P -> K : 19:41:29  Signs, Done
+K -> C : signature
+C -> S : 19:41:30  POST .../checkout-lock
+S --> C : 201 lk_9Rt4, expires 19:45:30
+rnote over C,S #DCE8F5 : **LOCK** on. Renewal would be due at 19:45:00. It is not needed.
+C -> S : GET /orders/NS-20422
+S --> C : 200 Amounts unchanged
+C -> T : 19:41:31  POST /v2/terminal-payments amount=4915, capture=manual, reference=ns-sess-4b7e12-1
+T --> C : 202 tp_83c1f0, waiting_for_card
+K -> P : **S-11** Amount due $49.15
+P -> T : 19:41:54  Presents a card at the reader
+T -> C : 19:41:59  payment.authorized 4915
+rnote over C,T #DCEFE3 : **MONEY** $49.15 approved and held. $0.00 taken. The approval lapses at 19:41:59 tomorrow.
+K -> P : 19:42:00  <b>S-12*</b> Card approved
+@enduml
+
+@table order | Order C as ScriptLedger returns it, and as the kiosk opens it | 1.5 1.1 1.2 1.7 1.2 | 9.6
+Bag | Bay | Amount due | Opened | On screen
+NS-20422-1 | 22 (cold) | $35.00 | Third, cold is last | Bag 3 of 3
+NS-20422-2 | 07 | $10.00 | First | Bag 1 of 3
+NS-20422-3 | 11 | $4.15 | Second | Bag 2 of 3
+**Total** | | **$49.15** | |
+@endtable
+
+@table events | What to notice | .25 5 | 9.8
+ | 
+1 | ScriptLedger lists the cold bag first. The kiosk opens it last (R-14), so "Bag 1 of 3" on the screen is not bag 1 in ScriptLedger. Records always use the bag number NS-20422-n and the bay.
+2 | Counselling declined is posted at 19:41:10, before the lock at 19:41:30. The other way round ScriptLedger would answer 423.
+3 | The payment carries our session number as its reference and no description. Tillbridge prints the description on receipts and puts it in the files sent to the bank.
+4 | Amounts are in cents for Tillbridge (4915) and in dollars for ScriptLedger (49.15).
+5 | The bag numbers -1, -2 and -3 follow the pattern in ScriptLedger's own example (NS-20411-1).
+6 | If this patient had said yes to counselling, Sheet 5 would come between 11.9 and 11.13, and everything from there would be later by the length of the call.
+@endtable

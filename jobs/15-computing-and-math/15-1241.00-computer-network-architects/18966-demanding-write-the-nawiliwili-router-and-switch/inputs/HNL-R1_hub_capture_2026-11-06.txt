@@ -1,0 +1,157 @@
+==============================================================================
+HNL-R1   hub router, Honolulu shop   captured Fri 06 Nov 2026 14:33 HST, V. Friedman
+==============================================================================
+HNL-R1#terminal length 0
+HNL-R1#show version | include Version|uptime
+Cisco IOS XE Software, Version 17.09.05a
+HNL-R1 uptime is 31 weeks, 2 days, 5 hours, 12 minutes
+
+HNL-R1#show running-config | section crypto|interface|router|pim|ip route|username
+crypto ikev2 proposal MRD-PROP
+ encryption aes-gcm-256
+ prf sha384
+ group 19
+!
+crypto ikev2 policy MRD-POL
+ proposal MRD-PROP
+!
+crypto ikev2 keyring MRD-KR
+ peer ANY
+  address 0.0.0.0 0.0.0.0
+  pre-shared-key <removed>
+ !
+!
+crypto ikev2 profile MRD-IKE
+ match identity remote address 0.0.0.0
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local MRD-KR
+ dpd 30 5 on-demand
+!
+crypto ipsec transform-set MRD-TS esp-gcm 256
+ mode transport
+!
+crypto ipsec profile MRD-IPSEC
+ set transform-set MRD-TS
+ set ikev2-profile MRD-IKE
+interface Loopback0
+ description Router ID / multicast RP
+ ip address 10.255.255.1 255.255.255.255
+ ip pim sparse-mode
+ ip ospf 1 area 0
+interface Tunnel0
+ description DMVPN hub, all outer sites
+ bandwidth 300000
+ ip address 10.250.0.1 255.255.255.0
+ no ip redirects
+ ip mtu 1400
+ ip pim nbma-mode
+ ip pim sparse-mode
+ ip nhrp authentication <removed>
+ ip nhrp map multicast dynamic
+ ip nhrp network-id 250
+ ip nhrp holdtime 7200
+ ip tcp adjust-mss 1360
+ ip ospf network point-to-multipoint
+ ip ospf 1 area 0
+ tunnel source GigabitEthernet0/0/0
+ tunnel mode gre multipoint
+ tunnel key 250
+ tunnel protection ipsec profile MRD-IPSEC
+interface GigabitEthernet0/0/0
+ description KIF hub port KIF-ED-40002, 500M
+ ip address 172.20.0.2 255.255.255.252
+ negotiation auto
+interface GigabitEthernet0/0/1
+ description Shop LAN trunk, HNL-SW1
+ no ip address
+ negotiation auto
+interface GigabitEthernet0/0/1.10
+ description SERVERS-MGMT
+ encapsulation dot1Q 10
+ ip address 10.10.10.1 255.255.255.0
+ ip ospf 1 area 0
+interface GigabitEthernet0/0/1.20
+ description VOICE, PBX 10.10.20.10
+ encapsulation dot1Q 20
+ ip address 10.10.20.1 255.255.255.0
+ ip ospf 1 area 0
+interface GigabitEthernet0/0/1.30
+ description DISPATCH radio consoles
+ encapsulation dot1Q 30
+ ip address 10.10.30.1 255.255.255.0
+ ip pim sparse-mode
+ ip ospf 1 area 0
+router ospf 1
+ router-id 10.255.255.1
+ passive-interface default
+ no passive-interface Tunnel0
+ip pim rp-address 10.255.255.1
+ip route 172.20.0.0 255.255.0.0 172.20.0.1
+
+HNL-R1#show ip ospf neighbor
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+10.255.255.12    0   FULL/  -        00:01:41    10.250.0.12     Tunnel0
+10.255.255.13    0   FULL/  -        00:01:38    10.250.0.13     Tunnel0
+10.255.255.14    0   FULL/  -        00:01:39    10.250.0.14     Tunnel0
+10.255.255.15    0   FULL/  -        00:01:04    10.250.0.15     Tunnel0
+10.255.255.16    0   FULL/  -        00:01:51    10.250.0.16     Tunnel0
+10.255.255.17    0   FULL/  -        00:01:15    10.250.0.17     Tunnel0
+
+HNL-R1#show ip nhrp
+10.250.0.12/32 via 10.250.0.12
+   Tunnel0 created 31w2d, expire 01:44:19
+   Type: dynamic, Flags: unique registered used nhop
+   NBMA address: 172.20.12.2
+10.250.0.13/32 via 10.250.0.13
+   Tunnel0 created 5w1d, expire 01:22:51
+   Type: dynamic, Flags: unique registered used nhop
+   NBMA address: 172.20.13.2
+10.250.0.14/32 via 10.250.0.14
+   Tunnel0 created 9w1d, expire 01:54:12
+   Type: dynamic, Flags: unique registered used nhop
+   NBMA address: 172.20.14.2
+10.250.0.15/32 via 10.250.0.15
+   Tunnel0 created 20w6d, expire 01:59:02
+   Type: dynamic, Flags: unique registered used nhop
+   NBMA address: 172.20.15.2
+10.250.0.16/32 via 10.250.0.16
+   Tunnel0 created 31w2d, expire 01:30:37
+   Type: dynamic, Flags: unique registered used nhop
+   NBMA address: 172.20.16.2
+10.250.0.17/32 via 10.250.0.17
+   Tunnel0 created 3w0d, expire 01:51:40
+   Type: dynamic, Flags: unique registered used nhop
+   NBMA address: 172.20.17.2
+
+HNL-R1#show dmvpn | begin Interface
+Interface: Tunnel0, IPv4 NHRP Details
+Type:Hub, NHRP Peers:6,
+
+ # Ent  Peer NBMA Addr Peer Tunnel Add State  UpDn Tm Attrb
+ ----- --------------- --------------- ----- -------- -----
+     1 172.20.12.2         10.250.0.12    UP    31w2d     D
+     1 172.20.13.2         10.250.0.13    UP     5w1d     D
+     1 172.20.14.2         10.250.0.14    UP     9w1d     D
+     1 172.20.15.2         10.250.0.15    UP    20w6d     D
+     1 172.20.16.2         10.250.0.16    UP    31w2d     D
+     1 172.20.17.2         10.250.0.17    UP     3w0d     D
+
+HNL-R1#show ip route ospf | include 10.14|10.255.255.14
+O        10.14.10.0/24 [110/334] via 10.250.0.14, 9w1d, Tunnel0
+O        10.14.20.0/24 [110/334] via 10.250.0.14, 9w1d, Tunnel0
+O        10.14.30.0/24 [110/334] via 10.250.0.14, 9w1d, Tunnel0
+O        10.14.40.0/24 [110/334] via 10.250.0.14, 9w1d, Tunnel0
+O        10.14.50.0/24 [110/334] via 10.250.0.14, 9w1d, Tunnel0
+O        10.255.255.14/32 [110/334] via 10.250.0.14, 9w1d, Tunnel0
+
+HNL-R1#show ip mroute 239.192.14.1 | begin \(
+(*, 239.192.14.1), 31w2d/00:03:24, RP 10.255.255.1, flags: S
+  Incoming interface: Null, RPF nbr 0.0.0.0
+  Outgoing interface list:
+    GigabitEthernet0/0/1.30, Forward/Sparse, 31w2d/00:02:40, flags:
+    Tunnel0, 10.250.0.14, Forward/Sparse, 9w1d/00:03:24, flags:
+HNL-R1#exit
+
+[end of log]

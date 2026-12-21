@@ -1,0 +1,170 @@
+DB01 NOTES FOR THE BRANCHLINE PLATFORM REVIEW
+Henry Garza, Database Administration
+August 12, 2026
+
+Carolyn asked me to pull together what I have on DB01. Output below is pasted
+straight from the server. My own reading, for what it is worth:
+
+ - Disk reads are our biggest wait by a long way. SQL Server cannot hold the
+   tables the morning rush needs, so it keeps going back to disk. I have been
+   asking for more memory since 2023.
+ - Locking shows up on the bad mornings. I put that down to the slow disks
+   holding transactions open longer, so it should go when the disks do.
+ - No missing indexes worth the name. Plans are stable. Blocking outside the
+   order path is nil.
+
+======================================================================
+1. VERSION AND SETTINGS
+======================================================================
+Microsoft SQL Server 2016 (SP3) (KB5003279) - 13.0.6300.2 (X64)
+        Standard Edition (64-bit) on Windows Server 2016 Standard 10.0 <X64>
+
+name                                 value_in_use
+-----------------------------------  ------------
+max server memory (MB)                     225000
+cost threshold for parallelism                 50
+max degree of parallelism                       6
+optimize for ad hoc workloads                   1
+remote proc trans                               0
+
+Buffer pool in use 2026-02-03 07:00 ............. 127.6 GB
+Page life expectancy 2026-02-03 07:00 ........... 214 s
+Compatibility level (all three databases) ....... 130
+
+======================================================================
+2. WAIT STATISTICS (sys.dm_os_wait_stats, idle waits removed)
+   Counters have run since the restart of 2025-11-09 03:12.
+======================================================================
+-- 2026-03-31 23:55, whole winter
+wait_type                    waiting_tasks       wait_time_s
+--------------------------------------------------------------
+PAGEIOLATCH_SH                 207,082,052         1,450,100
+CXPACKET                       135,726,604         1,120,012
+OLEDB                              466,525           473,858
+LCK_M_U                            176,948           408,836
+WRITELOG                        54,278,580           138,892
+SOS_SCHEDULER_YIELD            852,570,020           125,819
+ASYNC_NETWORK_IO                97,841,754           113,264
+PAGELATCH_EX                    12,727,090             8,525
+
+Four snapshots kept by the collector job:
+
+-- 2026-01-27 06:00
+wait_type                    waiting_tasks       wait_time_s
+--------------------------------------------------------------
+PAGEIOLATCH_SH                 148,220,400         1,038,660
+CXPACKET                        97,110,800           801,920
+OLEDB                              331,800           337,020
+LCK_M_U                            121,470           180,340
+WRITELOG                        38,911,000            99,450
+SOS_SCHEDULER_YIELD            611,204,000            90,120
+ASYNC_NETWORK_IO                70,118,300            81,240
+PAGELATCH_EX                     9,120,500             6,110
+
+-- 2026-01-27 08:00
+wait_type                    waiting_tasks       wait_time_s
+--------------------------------------------------------------
+PAGEIOLATCH_SH                 149,628,600         1,048,517
+CXPACKET                        98,013,200           809,238
+OLEDB                              337,071           342,370
+LCK_M_U                            128,087           340,183
+WRITELOG                        39,229,900           100,471
+SOS_SCHEDULER_YIELD            616,324,400            90,962
+ASYNC_NETWORK_IO                70,729,600            81,895
+PAGELATCH_EX                     9,208,600             6,171
+
+-- 2026-02-03 06:00
+wait_type                    waiting_tasks       wait_time_s
+--------------------------------------------------------------
+PAGEIOLATCH_SH                 160,004,028         1,121,223
+CXPACKET                       104,810,956           865,372
+OLEDB                              360,297           365,961
+LCK_M_U                            137,217           349,203
+WRITELOG                        41,953,670           107,432
+SOS_SCHEDULER_YIELD            659,108,680            97,270
+ASYNC_NETWORK_IO                75,637,881            87,582
+PAGELATCH_EX                     9,847,035             6,599
+
+-- 2026-02-03 08:00
+wait_type                    waiting_tasks       wait_time_s
+--------------------------------------------------------------
+PAGEIOLATCH_SH                 161,133,728         1,128,115
+CXPACKET                       105,622,256           871,416
+OLEDB                              363,667           369,382
+LCK_M_U                            139,293           352,931
+WRITELOG                        42,216,170           108,062
+SOS_SCHEDULER_YIELD            663,096,780            97,881
+ASYNC_NETWORK_IO                76,105,081            88,080
+PAGELATCH_EX                     9,899,735             6,631
+
+======================================================================
+3. WHAT THE MORNING RUSH TOUCHES
+   Distinct pages read between 06:00 and 09:00, 2026-02-03
+======================================================================
+object                                          touched_GB    untouched_GB
+----------------------------------------------------------------------------
+BL_Pricing.dbo.ContractPrice                          71.4            12.1
+BL_Pricing.dbo.ContractPrice (IX_Cust_Item)           24.8             3.9
+BL_Pricing.dbo.BranchStock                            19.3             0.4
+BL_Commerce.dbo.OrderLine                             14.6            96.2
+BL_Commerce.dbo.CartLine                               9.7             1.2
+BL_Content.dbo.ItemText                                8.9            18.8
+BL_Content.dbo.SearchTerm                              6.1             2.2
+BL_Commerce.dbo.OrderHeader                            4.2            23.5
+BL_Commerce.dbo.Account + AccountUser                  2.7             0.3
+All other objects                                      1.6           141.0
+----------------------------------------------------------------------------
+Total touched 163.3 GB. The touched set has been growing about 6 percent a
+year. The Ohio branches will add contract prices and stock rows on top of
+that; my guess is no more than 12 percent.
+
+======================================================================
+4. ORDER SUBMISSION PROCEDURE (BL_Commerce)
+======================================================================
+CREATE PROCEDURE dbo.usp_SubmitOrder
+    @CartId bigint, @AccountNo char(8), @BranchNo smallint,
+    @OrderNo bigint OUTPUT
+AS
+SET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 30000;
+DECLARE @Total money, @Credit char(1);
+SELECT @Total = SUM(Qty * NetPrice) FROM dbo.CartLine WHERE CartId = @CartId;
+
+BEGIN TRAN;
+
+    -- HG 2017-02: take the number first so every order has one from the start
+    UPDATE dbo.OrderNumberControl
+       SET LastOrderNo = LastOrderNo + 1,
+           @OrderNo    = LastOrderNo + 1
+     WHERE Company = 'BSC';
+
+    -- live credit check, CRDCHK on the ERP
+    EXEC ('CALL CRLIB.CRDCHK(?,?,?)', @AccountNo, @Total, @Credit OUTPUT) AT ERPI;
+
+    IF @Credit <> 'A'
+    BEGIN
+        INSERT dbo.OrderDeclined (OrderNo, AccountNo, CartId, DeclinedAt)
+        VALUES (@OrderNo, @AccountNo, @CartId, SYSDATETIME());
+        COMMIT; RETURN 1;
+    END;
+
+    INSERT dbo.OrderHeader (OrderNo, AccountNo, BranchNo, OrderTotal, PlacedAt)
+    VALUES (@OrderNo, @AccountNo, @BranchNo, @Total, SYSDATETIME());
+
+    INSERT dbo.OrderLine (OrderNo, LineNum, ItemNo, Qty, NetPrice)
+    SELECT @OrderNo, ROW_NUMBER() OVER (ORDER BY CartLineId), ItemNo, Qty, NetPrice
+      FROM dbo.CartLine WHERE CartId = @CartId;
+
+    INSERT dbo.OrderOutbox (OrderNo, QueuedAt) VALUES (@OrderNo, SYSDATETIME());
+    DELETE dbo.CartLine WHERE CartId = @CartId;
+
+COMMIT;
+RETURN 0;
+GO
+-- dbo.OrderNumberControl: 1 row (Company = 'BSC'). BranchLine order numbers are
+-- for reference only. The ERP assigns the invoice number.
+
+======================================================================
+5. STANDBY
+======================================================================
+DB02 receives log backups from DB01 every 15 minutes. Failover is by hand; the
+last rehearsal (2025-10-18) took 47 minutes. DB02 is not used for anything else.

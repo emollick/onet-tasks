@@ -1,0 +1,115 @@
+{
+  "export": {
+    "system": "oip-prod",
+    "exported_at": "2026-09-09T08:14:22-04:00",
+    "exported_by": "tprice",
+    "change_ref": "CHG-118204"
+  },
+  "gateway": {
+    "replicas": 4,
+    "routes": {
+      "POST /v2/reports": {
+        "rate_limit_per_s": 12,
+        "burst": 60,
+        "on_limit": "429",
+        "mode": "async_202"
+      },
+      "GET /v2/status": {
+        "rate_limit_per_s": 400,
+        "burst": 800,
+        "on_limit": "429",
+        "mode": "sync"
+      }
+    },
+    "client_resend_on_429": 2
+  },
+  "app_tier": {
+    "nodes": 10,
+    "vcpu_per_node": 8,
+    "memory_gb_per_node": 32,
+    "autoscaling": false,
+    "instance_family": "c7"
+  },
+  "messaging": {
+    "topics": {
+      "customer-reports": {
+        "partitions": 24,
+        "replication": 3,
+        "message_key": "district_code",
+        "partitioner": "murmur2 (default)",
+        "retention_h": 72
+      },
+      "ami-last-gasp": {
+        "partitions": 16,
+        "replication": 3,
+        "message_key": "meter_collector_id",
+        "partitioner": "murmur2 (default)",
+        "retention_h": 24
+      }
+    },
+    "consumers": {
+      "report-ticketer": {
+        "topic": "customer-reports",
+        "threads_per_partition": 1,
+        "max_poll_records": 5,
+        "offset_commit": "on_poll",
+        "session_timeout_ms": 45000
+      },
+      "last-gasp-correlator": {
+        "topic": "ami-last-gasp",
+        "threads_per_partition": 1,
+        "max_poll_records": 2000,
+        "offset_commit": "after_process",
+        "session_timeout_ms": 45000
+      }
+    }
+  },
+  "database": {
+    "engine": "PostgreSQL 15.6",
+    "primary": {
+      "host": "oip-prod-db-01",
+      "vcpu": 32,
+      "memory_gb": 256,
+      "instance_family": "m7"
+    },
+    "standbys": [],
+    "schemas": [
+      {
+        "name": "oip",
+        "owner": "outage intake"
+      },
+      {
+        "name": "crew_dispatch",
+        "owner": "field operations",
+        "cpu_vcpu_avg_bluesky": 1.1,
+        "cpu_vcpu_avg_storm": 4.8,
+        "source": "DBA capacity note 2026-06, storm-mode drill"
+      }
+    ],
+    "settings": {
+      "max_connections": 600,
+      "checkpoint_timeout": "15min",
+      "shared_buffers": "64GB"
+    },
+    "scheduled_jobs": [
+      {
+        "name": "refresh_outage_status",
+        "every_s": 300,
+        "sql": "REFRESH MATERIALIZED VIEW oip.outage_status_mv",
+        "read_by": [
+          "GET /v2/status"
+        ]
+      },
+      {
+        "name": "purge_old_lookups",
+        "cron": "15 3 * * *",
+        "sql": "CALL oip.purge_lookup_log(90)"
+      },
+      {
+        "name": "vacuum_tickets",
+        "cron": "40 2 * * *",
+        "sql": "VACUUM (ANALYZE) oip.ticket"
+      }
+    ]
+  }
+}

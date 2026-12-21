@@ -1,0 +1,473 @@
+# edge1 collect, Fri Apr 17 2026 14:05 EDT, Z. Cox. Private keys and passwords taken out.
+
+zcox@edge1:~$ cat /etc/debian_version; uname -r; nft --version
+12.10
+6.1.0-33-amd64
+nftables v1.0.6 (Lester Gooch #5)
+
+zcox@edge1:~$ ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+eno1             UP             203.0.113.10/29 2001:db8:5140::2/64 fe80::a236:9fff:fe1c:7a40/64
+eno2             UP             198.51.100.34/30 fe80::a236:9fff:fe1c:7a41/64
+eno3             UP             fe80::a236:9fff:fe1c:7a42/64
+vl10@eno3        UP             10.40.10.1/24 fe80::a236:9fff:fe1c:7a42/64
+vl20@eno3        UP             10.40.20.1/24 2001:db8:5140:120::1/64 fe80::a236:9fff:fe1c:7a42/64
+vl30@eno3        UP             10.40.30.1/24 2001:db8:5140:130::1/64 fe80::a236:9fff:fe1c:7a42/64
+vl40@eno3        UP             10.40.40.1/24 2001:db8:5140:140::1/64 fe80::a236:9fff:fe1c:7a42/64
+vl60@eno3        UP             10.40.60.1/24 fe80::a236:9fff:fe1c:7a42/64
+vl70@eno3        UP             10.40.70.1/24 fe80::a236:9fff:fe1c:7a42/64
+vl99@eno3        UP             10.40.99.1/24 fe80::a236:9fff:fe1c:7a42/64
+wg0              UNKNOWN        10.40.80.1/24
+
+zcox@edge1:~$ ip route; ip rule
+default via 203.0.113.9 dev eno1
+198.51.100.32/30 dev eno2 proto kernel scope link src 198.51.100.34
+203.0.113.8/29 dev eno1 proto kernel scope link src 203.0.113.10
+10.40.10.0/24 dev vl10 proto kernel scope link src 10.40.10.1
+10.40.20.0/24 dev vl20 proto kernel scope link src 10.40.20.1
+10.40.30.0/24 dev vl30 proto kernel scope link src 10.40.30.1
+10.40.40.0/24 dev vl40 proto kernel scope link src 10.40.40.1
+10.40.60.0/24 dev vl60 proto kernel scope link src 10.40.60.1
+10.40.70.0/24 dev vl70 proto kernel scope link src 10.40.70.1
+10.40.99.0/24 dev vl99 proto kernel scope link src 10.40.99.1
+10.40.80.0/24 dev wg0 proto kernel scope link src 10.40.80.1
+0:      from all lookup local
+100:    from 203.0.113.10 lookup wan1
+101:    from 198.51.100.34 lookup wan2
+200:    from all fwmark 0x2 lookup wan2
+32766:  from all lookup main
+32767:  from all lookup default
+
+zcox@edge1:~$ grep -v "^#" /etc/sysctl.d/90-edge.conf
+net.ipv4.ip_forward=1
+net.ipv6.conf.all.forwarding=1
+net.ipv4.conf.all.rp_filter=2
+net.netfilter.nf_conntrack_max=262144
+
+zcox@edge1:~$ nft list ruleset
+table ip filter {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iifname "vl70" ip daddr 10.40.0.0/16 tcp dport 22 drop
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy accept;
+		iifname "vl70" oifname "vl20" drop
+		iifname "vl70" oifname "vl40" drop
+		iifname "vl60" oifname "vl20" drop
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+	}
+}
+table ip mangle {
+	chain prerouting {
+		type filter hook prerouting priority mangle; policy accept;
+		iifname "eno2" ct state new ct mark set 0x00000002
+		iifname "vl*" ct mark 0x00000002 meta mark set 0x00000002
+	}
+
+	chain output {
+		type route hook output priority mangle; policy accept;
+		ct mark 0x00000002 meta mark set 0x00000002
+	}
+}
+table ip nat {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		iifname { "eno1", "eno2" } udp dport 5060 dnat to 10.40.30.10
+		iifname { "eno1", "eno2" } udp dport 10000-20000 dnat to 10.40.30.10
+		iifname { "eno1", "eno2" } tcp dport 2022 dnat to 10.40.30.20:22
+		iifname "eno1" tcp dport 2222 dnat to 10.40.30.11:22
+	}
+
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+		oifname { "eno1", "eno2" } masquerade
+	}
+}
+
+zcox@edge1:~$ cat /etc/dnsmasq.d/lan.conf
+interface=vl10,vl20,vl30,vl40,vl60,vl70,vl99,wg0
+bind-dynamic
+no-resolv
+server=9.9.9.9
+server=149.112.112.112
+dhcp-authoritative
+dhcp-range=set:voice,10.40.10.50,10.40.10.199,255.255.255.0,96h
+dhcp-range=set:agents,10.40.20.100,10.40.20.199,255.255.255.0,24h
+dhcp-range=set:office,10.40.40.100,10.40.40.199,255.255.255.0,24h
+dhcp-range=set:guest,10.40.70.20,10.40.70.200,255.255.255.0,2h
+dhcp-option=tag:voice,option:ntp-server,10.40.10.1
+dhcp-option=tag:voice,66,https://10.40.30.10/prov
+log-dhcp
+
+zcox@edge1:~$ cat /etc/radvd.conf
+interface vl20 { AdvSendAdvert on; prefix 2001:db8:5140:120::/64 { AdvOnLink on; AdvAutonomous on; }; };
+interface vl30 { AdvSendAdvert on; prefix 2001:db8:5140:130::/64 { AdvOnLink on; AdvAutonomous on; }; };
+interface vl40 { AdvSendAdvert on; prefix 2001:db8:5140:140::/64 { AdvOnLink on; AdvAutonomous on; }; };
+
+zcox@edge1:~$ cat /var/lib/misc/dnsmasq.leases
+1776768241 80:5e:c0:5e:9b:ce 10.40.10.80 SIP-T54W 01:80:5e:c0:5e:9b:ce
+1776504884 8c:ec:4b:7c:fe:a5 10.40.40.124 OF-LT1 01:8c:ec:4b:7c:fe:a5
+1776783985 80:5e:c0:31:8f:40 10.40.10.60 SIP-T54W 01:80:5e:c0:31:8f:40
+1776630011 80:5e:c0:c8:ee:20 10.40.10.98 SIP-T54W 01:80:5e:c0:c8:ee:20
+1776640144 80:5e:c0:03:07:0b 10.40.10.71 SIP-T54W 01:80:5e:c0:03:07:0b
+1776679884 80:5e:c0:22:cb:38 10.40.10.97 SIP-T54W 01:80:5e:c0:22:cb:38
+1776658986 80:5e:c0:d6:ef:cf 10.40.10.109 SIP-T54W 01:80:5e:c0:d6:ef:cf
+1776636096 80:5e:c0:5e:34:5c 10.40.10.100 SIP-T54W 01:80:5e:c0:5e:34:5c
+1776521650 8c:ec:4b:c4:b2:7c 10.40.20.161 AG-01 01:8c:ec:4b:c4:b2:7c
+1776498336 8c:ec:4b:24:e3:f7 10.40.40.116 OF-02 01:8c:ec:4b:24:e3:f7
+1776500806 8c:ec:4b:0a:c2:f7 10.40.20.153 AG-19 01:8c:ec:4b:0a:c2:f7
+1776515001 8c:ec:4b:3e:e1:86 10.40.20.140 AG-03 01:8c:ec:4b:3e:e1:86
+1776754186 80:5e:c0:20:9d:4f 10.40.10.69 SIP-T54W 01:80:5e:c0:20:9d:4f
+1776668210 80:5e:c0:5a:24:11 10.40.10.65 SIP-T54W 01:80:5e:c0:5a:24:11
+1776528367 8c:ec:4b:40:87:bb 10.40.20.152 AG-04 01:8c:ec:4b:40:87:bb
+1776497719 8c:ec:4b:73:a9:cb 10.40.40.115 OF-LT3 01:8c:ec:4b:73:a9:cb
+1776510782 8c:ec:4b:27:65:df 10.40.20.143 AG-10 01:8c:ec:4b:27:65:df
+1776749892 80:5e:c0:f4:40:ea 10.40.10.108 SIP-T54W 01:80:5e:c0:f4:40:ea
+1776505930 8c:ec:4b:cd:dd:ce 10.40.40.129 OF-04 01:8c:ec:4b:cd:dd:ce
+1776499985 8c:ec:4b:b3:cd:70 10.40.40.126 OF-05 01:8c:ec:4b:b3:cd:70
+1776761898 80:5e:c0:f9:a6:dc 10.40.10.62 SIP-T54W 01:80:5e:c0:f9:a6:dc
+1776747516 80:5e:c0:28:4e:99 10.40.10.73 SIP-T54W 01:80:5e:c0:28:4e:99
+1776496484 8c:ec:4b:aa:be:00 10.40.20.121 AG-13 01:8c:ec:4b:aa:be:00
+1776518672 8c:ec:4b:6d:4d:56 10.40.20.165 AG-08 01:8c:ec:4b:6d:4d:56
+1776524510 8c:ec:4b:e3:08:41 10.40.40.108 OF-03 01:8c:ec:4b:e3:08:41
+1776513784 8c:ec:4b:08:25:7a 10.40.20.164 AG-02 01:8c:ec:4b:08:25:7a
+1776454158 f0:18:98:b5:81:1a 10.40.70.76 iPhone 01:f0:18:98:b5:81:1a
+1776503927 8c:ec:4b:5b:b8:26 10.40.20.111 AG-12 01:8c:ec:4b:5b:b8:26
+1776694072 80:5e:c0:3c:e2:71 10.40.10.107 SIP-T54W 01:80:5e:c0:3c:e2:71
+1776503244 8c:ec:4b:82:95:bf 10.40.40.127 OF-06 01:8c:ec:4b:82:95:bf
+1776522527 8c:ec:4b:bf:05:83 10.40.20.138 AG-18 01:8c:ec:4b:bf:05:83
+1776454619 f0:18:98:0d:4e:b9 10.40.70.150 iPad 01:f0:18:98:0d:4e:b9
+1776533952 8c:ec:4b:89:2d:2c 10.40.20.142 AG-15 01:8c:ec:4b:89:2d:2c
+1776526718 8c:ec:4b:0f:99:ad 10.40.40.109 OF-01 01:8c:ec:4b:0f:99:ad
+1776671087 80:5e:c0:74:b7:b3 10.40.10.68 SIP-T54W 01:80:5e:c0:74:b7:b3
+1776746219 80:5e:c0:e1:5e:16 10.40.10.52 SIP-T54W 01:80:5e:c0:e1:5e:16
+1776512366 8c:ec:4b:c0:95:a7 10.40.20.134 TR-3 01:8c:ec:4b:c0:95:a7
+1776454371 f0:18:98:fa:af:32 10.40.70.41 * 01:f0:18:98:fa:af:32
+1776709439 80:5e:c0:19:97:20 10.40.10.85 SIP-T54W 01:80:5e:c0:19:97:20
+1776775640 80:5e:c0:8c:76:b2 10.40.10.82 SIP-T54W 01:80:5e:c0:8c:76:b2
+1776530006 8c:ec:4b:ce:9b:1b 10.40.20.135 AG-09 01:8c:ec:4b:ce:9b:1b
+1776531427 8c:ec:4b:d8:27:e1 10.40.20.118 AG-16 01:8c:ec:4b:d8:27:e1
+1776638023 80:5e:c0:e9:41:d2 10.40.10.105 SIP-T54W 01:80:5e:c0:e9:41:d2
+1776735061 80:5e:c0:c3:38:c3 10.40.10.83 SIP-T54W 01:80:5e:c0:c3:38:c3
+1776455340 8c:79:f5:16:f6:fe 10.40.70.22 Galaxy-S23 01:8c:79:f5:16:f6:fe
+1776455252 f0:18:98:7b:cf:e6 10.40.70.46 iPhone 01:f0:18:98:7b:cf:e6
+1776526719 8c:ec:4b:56:c5:18 10.40.20.136 AG-17 01:8c:ec:4b:56:c5:18
+1776505092 8c:ec:4b:77:5f:3b 10.40.40.131 OF-LT2 01:8c:ec:4b:77:5f:3b
+1776790054 80:5e:c0:d6:7f:02 10.40.10.54 SIP-T54W 01:80:5e:c0:d6:7f:02
+1776511984 8c:ec:4b:21:44:2b 10.40.20.156 TR-1 01:8c:ec:4b:21:44:2b
+1776673445 80:5e:c0:88:b6:66 10.40.10.96 SIP-T54W 01:80:5e:c0:88:b6:66
+1776529420 8c:ec:4b:24:f6:c0 10.40.20.151 AG-07 01:8c:ec:4b:24:f6:c0
+1776515362 8c:ec:4b:98:c5:85 10.40.20.146 TR-4 01:8c:ec:4b:98:c5:85
+1776735123 80:5e:c0:cd:a4:1a 10.40.10.63 SIP-T54W 01:80:5e:c0:cd:a4:1a
+1776514548 8c:ec:4b:7a:42:0f 10.40.20.162 AG-11 01:8c:ec:4b:7a:42:0f
+1776494554 8c:ec:4b:95:63:68 10.40.20.115 AG-14 01:8c:ec:4b:95:63:68
+1776525297 8c:ec:4b:e9:9a:8d 10.40.20.133 AG-05 01:8c:ec:4b:e9:9a:8d
+1776510229 8c:ec:4b:db:32:06 10.40.20.128 TR-5 01:8c:ec:4b:db:32:06
+1776635528 80:5e:c0:99:62:34 10.40.10.66 SIP-T54W 01:80:5e:c0:99:62:34
+1776527572 8c:ec:4b:48:ef:dd 10.40.20.145 TR-2 01:8c:ec:4b:48:ef:dd
+1776527697 8c:ec:4b:eb:36:42 10.40.20.169 AG-06 01:8c:ec:4b:eb:36:42
+1776498408 8c:ec:4b:e1:cc:e1 10.40.20.141 AG-20 01:8c:ec:4b:e1:cc:e1
+1776720293 80:5e:c0:3e:90:f1 10.40.10.51 SIP-T54W 01:80:5e:c0:3e:90:f1
+1776686959 80:5e:c0:a8:56:e2 10.40.10.58 SIP-T54W 01:80:5e:c0:a8:56:e2
+1776788728 80:5e:c0:d3:c4:b6 10.40.10.101 SIP-T54W 01:80:5e:c0:d3:c4:b6
+
+zcox@edge1:~$ ip -4 neigh show
+203.0.113.9 dev eno1 lladdr 00:17:10:9a:02:1f REACHABLE
+198.51.100.33 dev eno2 lladdr 00:01:5c:6b:c4:46 REACHABLE
+10.40.30.10 dev vl30 lladdr 0c:c4:7a:58:45:ac REACHABLE
+10.40.10.101 dev vl10 lladdr 80:5e:c0:d3:c4:b6 REACHABLE
+10.40.20.152 dev vl20 lladdr 8c:ec:4b:40:87:bb REACHABLE
+10.40.99.20 dev vl99 lladdr 78:45:58:7f:a3:27 REACHABLE
+10.40.10.52 dev vl10 lladdr 80:5e:c0:e1:5e:16 REACHABLE
+10.40.10.100 dev vl10 lladdr 80:5e:c0:5e:34:5c STALE
+10.40.60.30 dev vl60 lladdr 00:06:8e:c5:c5:4d STALE
+10.40.10.241 dev vl10 lladdr 80:5e:c0:5a:cd:41 REACHABLE
+10.40.40.245 dev vl40 lladdr 00:04:a3:37:d1:08 REACHABLE
+10.40.40.131 dev vl40 lladdr 8c:ec:4b:77:5f:3b STALE
+10.40.20.121 dev vl20 lladdr 8c:ec:4b:aa:be:00 STALE
+10.40.20.134 dev vl20 lladdr 8c:ec:4b:c0:95:a7 STALE
+10.40.10.63 dev vl10 lladdr 80:5e:c0:cd:a4:1a REACHABLE
+10.40.70.46 dev vl70 lladdr f0:18:98:7b:cf:e6 REACHABLE
+10.40.10.82 dev vl10 lladdr 80:5e:c0:8c:76:b2 STALE
+10.40.20.142 dev vl20 lladdr 8c:ec:4b:89:2d:2c REACHABLE
+10.40.20.151 dev vl20 lladdr 8c:ec:4b:24:f6:c0 STALE
+10.40.30.20 dev vl30 lladdr 3c:52:82:35:ea:4d REACHABLE
+10.40.70.41 dev vl70 lladdr f0:18:98:fa:af:32 REACHABLE
+10.40.10.96 dev vl10 lladdr 80:5e:c0:88:b6:66 STALE
+10.40.10.54 dev vl10 lladdr 80:5e:c0:d6:7f:02 STALE
+10.40.40.124 dev vl40 lladdr 8c:ec:4b:7c:fe:a5 REACHABLE
+10.40.10.51 dev vl10 lladdr 80:5e:c0:3e:90:f1 REACHABLE
+10.40.20.250 dev vl20 lladdr 00:07:4d:52:ed:29 REACHABLE
+10.40.30.11 dev vl30 lladdr 0c:c4:7a:58:45:ac REACHABLE
+10.40.20.145 dev vl20 lladdr 8c:ec:4b:48:ef:dd STALE
+10.40.30.30 dev vl30 lladdr 00:11:32:01:7e:77 REACHABLE
+10.40.10.85 dev vl10 lladdr 80:5e:c0:19:97:20 STALE
+10.40.40.250 dev vl40 lladdr 58:38:79:56:9b:e4 REACHABLE
+10.40.20.111 dev vl20 lladdr 8c:ec:4b:5b:b8:26 REACHABLE
+10.40.10.58 dev vl10 lladdr 80:5e:c0:a8:56:e2 REACHABLE
+10.40.10.80 dev vl10 lladdr 80:5e:c0:5e:9b:ce REACHABLE
+10.40.20.143 dev vl20 lladdr 8c:ec:4b:27:65:df STALE
+10.40.30.40 dev vl30 lladdr a0:36:9f:c7:76:37 STALE
+10.40.20.118 dev vl20 lladdr 8c:ec:4b:d8:27:e1 STALE
+10.40.40.127 dev vl40 lladdr 8c:ec:4b:82:95:bf STALE
+10.40.60.20 dev vl60 lladdr 00:40:84:75:c4:36 REACHABLE
+10.40.30.25 dev vl30 lladdr 00:d0:c9:7c:c3:26 STALE
+10.40.20.136 dev vl20 lladdr 8c:ec:4b:56:c5:18 REACHABLE
+10.40.40.108 dev vl40 lladdr 8c:ec:4b:e3:08:41 REACHABLE
+10.40.10.69 dev vl10 lladdr 80:5e:c0:20:9d:4f STALE
+10.40.40.109 dev vl40 lladdr 8c:ec:4b:0f:99:ad REACHABLE
+10.40.20.146 dev vl20 lladdr 8c:ec:4b:98:c5:85 STALE
+10.40.10.60 dev vl10 lladdr 80:5e:c0:31:8f:40 STALE
+10.40.70.150 dev vl70 lladdr f0:18:98:0d:4e:b9 STALE
+10.40.40.116 dev vl40 lladdr 8c:ec:4b:24:e3:f7 REACHABLE
+10.40.10.62 dev vl10 lladdr 80:5e:c0:f9:a6:dc STALE
+10.40.10.71 dev vl10 lladdr 80:5e:c0:03:07:0b STALE
+10.40.20.161 dev vl20 lladdr 8c:ec:4b:c4:b2:7c REACHABLE
+10.40.60.40 dev vl60 lladdr c0:56:e3:f5:6b:04 REACHABLE
+10.40.60.10 dev vl60 lladdr 00:c0:b7:52:c0:f1 REACHABLE
+10.40.70.22 dev vl70 lladdr 8c:79:f5:16:f6:fe REACHABLE
+10.40.40.126 dev vl40 lladdr 8c:ec:4b:b3:cd:70 REACHABLE
+10.40.10.83 dev vl10 lladdr 80:5e:c0:c3:38:c3 REACHABLE
+10.40.10.98 dev vl10 lladdr 80:5e:c0:c8:ee:20 STALE
+10.40.10.105 dev vl10 lladdr 80:5e:c0:e9:41:d2 REACHABLE
+10.40.10.108 dev vl10 lladdr 80:5e:c0:f4:40:ea STALE
+10.40.10.107 dev vl10 lladdr 80:5e:c0:3c:e2:71 STALE
+10.40.10.109 dev vl10 lladdr 80:5e:c0:d6:ef:cf STALE
+10.40.30.12 dev vl30 lladdr 0c:c4:7a:6e:16:89 STALE
+10.40.10.65 dev vl10 lladdr 80:5e:c0:5a:24:11 STALE
+10.40.99.10 dev vl99 lladdr 8c:ec:4b:d0:7d:70 REACHABLE
+10.40.20.115 dev vl20 lladdr 8c:ec:4b:95:63:68 STALE
+10.40.20.135 dev vl20 lladdr 8c:ec:4b:ce:9b:1b REACHABLE
+10.40.20.169 dev vl20 lladdr 8c:ec:4b:eb:36:42 REACHABLE
+10.40.20.165 dev vl20 lladdr 8c:ec:4b:6d:4d:56 STALE
+10.40.20.140 dev vl20 lladdr 8c:ec:4b:3e:e1:86 REACHABLE
+10.40.10.66 dev vl10 lladdr 80:5e:c0:99:62:34 REACHABLE
+10.40.99.2 dev vl99 lladdr 68:9e:0b:4a:17:63 STALE
+10.40.20.164 dev vl20 lladdr 8c:ec:4b:08:25:7a REACHABLE
+10.40.10.240 dev vl10 lladdr 00:0b:82:c0:7e:b4 REACHABLE
+10.40.20.141 dev vl20 lladdr 8c:ec:4b:e1:cc:e1 REACHABLE
+10.40.70.76 dev vl70 lladdr f0:18:98:b5:81:1a STALE
+10.40.20.156 dev vl20 lladdr 8c:ec:4b:21:44:2b REACHABLE
+10.40.20.138 dev vl20 lladdr 8c:ec:4b:bf:05:83 REACHABLE
+10.40.20.162 dev vl20 lladdr 8c:ec:4b:7a:42:0f REACHABLE
+10.40.10.68 dev vl10 lladdr 80:5e:c0:74:b7:b3 STALE
+10.40.40.129 dev vl40 lladdr 8c:ec:4b:cd:dd:ce STALE
+10.40.20.153 dev vl20 lladdr 8c:ec:4b:0a:c2:f7 STALE
+10.40.10.97 dev vl10 lladdr 80:5e:c0:22:cb:38 STALE
+10.40.20.128 dev vl20 lladdr 8c:ec:4b:db:32:06 STALE
+10.40.20.133 dev vl20 lladdr 8c:ec:4b:e9:9a:8d STALE
+10.40.40.115 dev vl40 lladdr 8c:ec:4b:73:a9:cb REACHABLE
+10.40.10.73 dev vl10 lladdr 80:5e:c0:28:4e:99 REACHABLE
+
+zcox@edge1:~$ sudo ss -tulpn
+Netid State  Local Address:Port    Process
+udp   UNCONN 0.0.0.0:51820         (kernel wg0)
+udp   UNCONN 0.0.0.0:67            users:(("dnsmasq",pid=811))
+udp   UNCONN 10.40.0.0/16%vl*:53   users:(("dnsmasq",pid=811))
+udp   UNCONN 0.0.0.0:123           users:(("chronyd",pid=702))
+tcp   LISTEN 10.40.0.0/16%vl*:53   users:(("dnsmasq",pid=811))
+tcp   LISTEN 0.0.0.0:22            users:(("sshd",pid=740))
+tcp   LISTEN [::]:22               users:(("sshd",pid=740))
+tcp   LISTEN 0.0.0.0:9100          users:(("node_exporter",pid=699))
+
+zcox@edge1:~$ sudo cat /etc/wireguard/wg0.conf
+[Interface]
+Address = 10.40.80.1/24
+ListenPort = 51820
+PrivateKey = (removed)
+
+[Peer]
+# zcox-laptop
+PublicKey = wfqW/mdAzTRBJavsxHRILlNFSaysJbuBageXKei1LqM=
+AllowedIPs = 10.40.80.5/32
+
+[Peer]
+# telecom-laptop
+PublicKey = suKW3a9kitmaJVM08OOBgpd9hYKNUWSEnIRCdkmUueY=
+AllowedIPs = 10.40.80.6/32
+
+[Peer]
+# jbryant-laptop
+PublicKey = xOlNeRlN6R6InVStAm2mg2fQR+IuZgFdqc0//ugPFn0=
+AllowedIPs = 10.40.80.7/32
+
+[Peer]
+# ra-01
+PublicKey = tMyQ20VKuIDcYdNCb+AbwMZJFVVJzDTRJ0MlUyR8ghc=
+AllowedIPs = 10.40.80.101/32
+
+[Peer]
+# ra-02
+PublicKey = BNU4yr08dhXi5yA+dn20+L9tgP+bbVQOHDYNCH6HiCI=
+AllowedIPs = 10.40.80.102/32
+
+[Peer]
+# ra-03
+PublicKey = xEA+WH618ZgUJlUrZYXzFJ9XlnNIdeIPlTe87E4oVCA=
+AllowedIPs = 10.40.80.103/32
+
+[Peer]
+# ra-04
+PublicKey = py4uCV/tVM+4tTAritDGdr0qfJhnTSZ6cmbAGDzC/i0=
+AllowedIPs = 10.40.80.104/32
+
+[Peer]
+# ra-05
+PublicKey = ByYDRFk8FBBFBEBoNg/rYZ9DOgjSf9Q0xm4jzZXwIYA=
+AllowedIPs = 10.40.80.105/32
+
+[Peer]
+# ra-06
+PublicKey = SYTuIezdi4P8t6wvGDqxn28b9E2iOB0yZVdkrGbFSUY=
+AllowedIPs = 10.40.80.106/32
+
+[Peer]
+# ra-07
+PublicKey = g5eY33YLyArEAw9ujCeG/dK0zO8bce8oPtykQAT3yOQ=
+AllowedIPs = 10.40.80.107/32
+
+[Peer]
+# ra-08
+PublicKey = lIVJqiTqtEwcgfShy+ZBVBGUqflI7b39kerIV9Cl9os=
+AllowedIPs = 10.40.80.108/32
+
+[Peer]
+# ra-09
+PublicKey = RuzAB6Xs2ywUziwHjbcG+RMxWGkD0MBB1pjJ9eJ9VAo=
+AllowedIPs = 10.40.80.109/32
+
+[Peer]
+# ra-10
+PublicKey = 3HSpes4ChcvnbuuDX1jjOZA4USjYRof58svZlnPeEpU=
+AllowedIPs = 10.40.80.110/32
+
+[Peer]
+# ra-11
+PublicKey = maVqZVftH86mo2D/YHLsS1dTo9QCC1Te5dm7D+7TThk=
+AllowedIPs = 10.40.80.111/32
+
+[Peer]
+# ra-12
+PublicKey = r6YXtmXqQnvFNysV3+jbAx+92cDV2ZSQ/YiQmJeq850=
+AllowedIPs = 10.40.80.112/32
+
+zcox@edge1:~$ sudo wg show
+interface: wg0
+  public key: mHhryhTmt1ge+zB2Zj+tsdEdcpCvElVaEyf7HyypIxA=
+  private key: (hidden)
+  listening port: 51820
+
+peer: wfqW/mdAzTRBJavsxHRILlNFSaysJbuBageXKei1LqM=
+  endpoint: 198.51.100.61:41822
+  allowed ips: 10.40.80.5/32
+  latest handshake: 1 day, 4 hours, 12 minutes, 9 seconds ago
+  transfer: 1.33 GiB received, 3.67 GiB sent
+
+peer: suKW3a9kitmaJVM08OOBgpd9hYKNUWSEnIRCdkmUueY=
+  endpoint: 198.51.100.77:51820
+  allowed ips: 10.40.80.6/32
+  latest handshake: 6 hours, 40 minutes, 51 seconds ago
+  transfer: 1.53 GiB received, 6.76 GiB sent
+
+peer: xOlNeRlN6R6InVStAm2mg2fQR+IuZgFdqc0//ugPFn0=
+  endpoint: 203.0.113.217:58113
+  allowed ips: 10.40.80.7/32
+  latest handshake: 3 days, 12 hours, 19 minutes, 40 seconds ago
+  transfer: 21.40 MiB received, 1.19 GiB sent
+
+peer: tMyQ20VKuIDcYdNCb+AbwMZJFVVJzDTRJ0MlUyR8ghc=
+  endpoint: 203.0.113.153:57027
+  allowed ips: 10.40.80.101/32
+  latest handshake: 1 minute, 33 seconds ago
+  transfer: 2.91 GiB received, 2.43 GiB sent
+
+peer: BNU4yr08dhXi5yA+dn20+L9tgP+bbVQOHDYNCH6HiCI=
+  endpoint: 198.51.100.238:47504
+  allowed ips: 10.40.80.102/32
+  latest handshake: 1 minute, 42 seconds ago
+  transfer: 1.56 GiB received, 5.21 GiB sent
+
+peer: xEA+WH618ZgUJlUrZYXzFJ9XlnNIdeIPlTe87E4oVCA=
+  endpoint: 203.0.113.155:45061
+  allowed ips: 10.40.80.103/32
+  latest handshake: 9 hours, 8 minutes, 3 seconds ago
+  transfer: 1.53 GiB received, 9.00 GiB sent
+
+peer: py4uCV/tVM+4tTAritDGdr0qfJhnTSZ6cmbAGDzC/i0=
+  endpoint: 198.51.100.240:57528
+  allowed ips: 10.40.80.104/32
+  latest handshake: 7 seconds ago
+  transfer: 2.81 GiB received, 8.19 GiB sent
+
+peer: ByYDRFk8FBBFBEBoNg/rYZ9DOgjSf9Q0xm4jzZXwIYA=
+  endpoint: 203.0.113.157:33158
+  allowed ips: 10.40.80.105/32
+  latest handshake: 9 hours, 9 minutes, 3 seconds ago
+  transfer: 0.81 GiB received, 3.99 GiB sent
+
+peer: SYTuIezdi4P8t6wvGDqxn28b9E2iOB0yZVdkrGbFSUY=
+  endpoint: 198.51.100.242:58760
+  allowed ips: 10.40.80.106/32
+  latest handshake: 41 seconds ago
+  transfer: 2.92 GiB received, 4.69 GiB sent
+
+peer: g5eY33YLyArEAw9ujCeG/dK0zO8bce8oPtykQAT3yOQ=
+  endpoint: 203.0.113.159:35532
+  allowed ips: 10.40.80.107/32
+  latest handshake: 54 seconds ago
+  transfer: 2.57 GiB received, 4.49 GiB sent
+
+peer: lIVJqiTqtEwcgfShy+ZBVBGUqflI7b39kerIV9Cl9os=
+  endpoint: 198.51.100.244:32857
+  allowed ips: 10.40.80.108/32
+  latest handshake: 9 hours, 21 minutes, 3 seconds ago
+  transfer: 0.53 GiB received, 1.42 GiB sent
+
+peer: RuzAB6Xs2ywUziwHjbcG+RMxWGkD0MBB1pjJ9eJ9VAo=
+  endpoint: 203.0.113.161:58778
+  allowed ips: 10.40.80.109/32
+  latest handshake: 49 seconds ago
+  transfer: 0.52 GiB received, 2.39 GiB sent
+
+peer: 3HSpes4ChcvnbuuDX1jjOZA4USjYRof58svZlnPeEpU=
+  endpoint: 198.51.100.246:27428
+  allowed ips: 10.40.80.110/32
+  latest handshake: 28 seconds ago
+  transfer: 1.06 GiB received, 5.90 GiB sent
+
+peer: maVqZVftH86mo2D/YHLsS1dTo9QCC1Te5dm7D+7TThk=
+  endpoint: 203.0.113.163:31863
+  allowed ips: 10.40.80.111/32
+  latest handshake: 1 minute, 44 seconds ago
+  transfer: 1.98 GiB received, 1.06 GiB sent
+
+peer: r6YXtmXqQnvFNysV3+jbAx+92cDV2ZSQ/YiQmJeq850=
+  endpoint: 198.51.100.248:37890
+  allowed ips: 10.40.80.112/32
+  latest handshake: 1 minute, 35 seconds ago
+  transfer: 1.24 GiB received, 1.98 GiB sent
+
+zcox@edge1:~$ cat /usr/local/sbin/wan-failover
+#!/bin/bash
+# run by wan-failover.timer every 15 s.  Last proved Sun 8 Feb 2026, both directions good (ZC)
+W1GW=203.0.113.9; W2GW=198.51.100.33; W1IP=203.0.113.10; W2IP=198.51.100.34
+STATE=/run/wan-active; [ -f $STATE ] || echo 1 > $STATE
+up() { ping -q -c3 -W2 -I "$1" "$2" >/dev/null 2>&1; }
+if up eno1 $W1GW && up eno1 9.9.9.9; then want=1; else want=2; fi
+[ "$want" = "$(cat $STATE)" ] && exit 0
+if [ $want = 2 ]; then ip route replace default via $W2GW dev eno2; EXT=$W2IP
+else ip route replace default via $W1GW dev eno1; EXT=$W1IP; fi
+# active PBX has to put the live WAN address in its SIP and SDP
+ssh -i /root/.ssh/lpxfail lpxfail@10.40.30.10 "sudo /usr/local/sbin/set-extaddr $EXT"
+conntrack -D -p udp --orig-port-dst 5060 2>/dev/null
+echo $want > $STATE
+logger -t wan-failover "now on WAN$want"
+
+zcox@edge1:~$ cat /etc/cron.d/flowlog /etc/systemd/system/nftables.service.d/*.conf 2>/dev/null
+# flow summary for ZC, one line per conversation per day
+@reboot root /usr/local/sbin/flowlog --source "conntrack -E -f ipv4 -o timestamp" --rollup-hosts 40 --rollup-udp-above 9999 --out /var/log/flows

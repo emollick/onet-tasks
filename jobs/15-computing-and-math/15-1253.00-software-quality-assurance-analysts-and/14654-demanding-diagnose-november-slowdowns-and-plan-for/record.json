@@ -1,0 +1,599 @@
+{
+ "onet_task_id": 14654,
+ "level": "demanding",
+ "job": {
+  "code": "15-1253.00",
+  "title": "Software Quality Assurance Analysts and Testers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Monitor program performance to ensure efficient and problem-free operations.",
+ "kind_of_work": "calculation and analysis",
+ "simulated": true,
+ "assignment": {
+  "title": "Diagnose November slowdowns and plan for peak",
+  "summary": "Review a month of production monitoring for a small dock-scheduling service, explain its slowdowns, settle customer credits, and plan for its busiest week.",
+  "employer": "Sylvan Dock Systems LLC, Atlanta, GA",
+  "deliverable": "Word memo of up to four pages and Excel workbook",
+  "author_estimate_hours": 14,
+  "answers": "TERMS. Steal is CPU time the server wanted but its host withheld. Credits are the saved CPU allowance of a burstable (t3) server. p95 is the time that 95% of requests beat. 499 is the web server's code for a user who gave up before getting a reply.\n\n1. CONTRACT FIGURES (route_class user only; Nov 1 00:00 to Nov 30 24:00 Eastern; each customer's own Service Hours; failed = 499 + 5xx; on time = le_2s of the requests that did not fail, divided by all user requests).\nTradeport: 1,195,756 eligible, 64,208 failed; on time 82.79%; 8,652 intervals (November 1 has 25 hours), 570 over 10% failed plus 8 unreachable; availability 93.32%. Credit 10% + 10% = 20% of $5,400 = $1,080.00.\nHalcyon: 643,463 eligible, 40,306 failed; on time 80.73%; 6,120 intervals, 554 + 8; 90.82%. Credit 10% + 15% = 25% of $3,850 = $962.50.\nDogwood: 433,991 eligible, 28,568 failed; on time 79.75%; 6,120 intervals, 537 + 8; 91.09%. Credit 15% + 15% = 30%, capped at 25% of $2,700 = $675.00.\nCamp Creek: 176,464 eligible, 5,673 failed; on time 87.20%; 6,480 intervals, 395 + 8; 93.78%. Credit 5% + 10% = 15% of $2,150 = $322.50.\nTotal $3,040.00. Using 8,640 intervals for Tradeport, or leaving out the 8 gap intervals, does not change any credit.\nSigns of a wrong method: total $2,550 = board refreshes were included. Total $1,437.50 = 499s were not counted as failures (availability then looks like 99.9%). About $705 = both mistakes and the gap missed.\nThe figures are due to customers by Dec 14 (ten business days), so Thursday Dec 10 is in time.\nUseful extra, not required: December is already lost on availability. Slow spells on Dec 2 to 5 mean the best December can reach is about 96.1% Tradeport, 94.7% Halcyon, 95.1% Dogwood, 96.1% Camp Creek, so at least a 10% credit each, $1,410.\n\n2. WHY IT IS SLOW. A t3.large has 2 vCPUs, a 30% baseline, earns 36 credits an hour and can save at most 864. One credit is one vCPU at 100% for a minute, so each five minutes earns 3 and spends CPU% / 10. In standard mode it is held at 30% when the balance is zero. Starting full and stepping through host_metrics gives midnight balances of about 864 (Nov 4), 682 (5), 528 (6), 385 (7), 716 after the weekend (9), 623 (10), 448 (11), 276 (12), 96 (13), and zero at about 10:30 on Nov 13, exactly when CPU goes flat and Amber reports spinners. It also hits zero on Nov 18 at about 09:40, Nov 19 and 20 at about 03:00, Nov 25 at about 09:55, Dec 2 at about 14:55 and Dec 3 and 4 at about 03:00. Short night spells follow on Nov 14, 21, 26 and Dec 5. November throttled time is about 65 hours. A worker need not rebuild the balance to earn c4, but should show the flat 30% and the steal.\nCPU model from the data: CPU% = 2 + 10 x user requests per second + 5 x board requests per second. That is about 200 ms of CPU per user request and 100 ms per board refresh, identical before and after 4.18. Boards: 52 / 60 s = 0.87 a second = 4.3 points; 52 / 15 s = 3.47 a second = 17.3 points. The nightly rollup (02:00, about 88 minutes) adds about 64 points and empties what credits remain, which is why slow days start at 3 am. In pg_stat_statements, differences between weeks (not the running totals) put the board query first by total time after Nov 3. The rollup has the longest single run but is a small share.\nFalse trails: the Postgres restart on Nov 13 at 18:00 seemed to work only because evening load was falling below 30%. Busy web workers are waiting on the database, so they are a symptom. Nov 25 was slow with no release. Andre's holds query takes 3 ms.\n\n3. THE CRASH. Memory on web-1 was flat at about 3.0 GB until 4.18 went live on Nov 10, then rose 5.1 to 5.3 MB per 1,000 user requests. Restarts on Nov 10, Nov 17, Nov 30 and Dec 3 return it to 2.9 GB. From Nov 17 to Nov 30 there was no restart, and it reached 7.66 of 7.94 GB at 10:35 on Nov 30. The site was gone until about 11:20. The memory alert did fire at about 08:45 that day, two hours earlier, but pages had been muted since Nov 18. Projection at forecast volumes: last restart Dec 10 gives about Fri Dec 18; no restart after Dec 3 gives about Mon Dec 14. On Dec 21 alone the leak is about 1.2 GB, so recycling workers once a day is plenty.\n\n4. DECEMBER 21 WEEK. A normal November weekday is about 2,920 appointments, at 41 user requests each for Tradeport, 38 Halcyon, 36 Dogwood and 29 Camp Creek, with a busiest hour of about 2.9 user requests a second. Dec 21 is 6,120 appointments, 2.1 times, so about 6.1 a second = 61 points. Boards: 52 + 24 = 76, at 15 s = 25 points. Idle 2. Total about 88% averaged over the busiest hour, with five-minute bursts higher. Scaling from a busy Monday instead gives a few points more and is fine. The load test curve puts p95 at about 3 s there (81% CPU gives 1.94 s, 92% gives 3.69 s). Unchanged, credits run out again about 2 pm on Tuesday Dec 8, then Dec 9 to 11 are slow most of the day, the week of Dec 14 is throttled from Monday afternoon on, and Dec 21 to 23 are throttled nearly all day.\nTests of each option (busiest hour on Dec 21; lowest credit balance Dec 21 to 23 if left in standard mode):\n- Index alone: 72%; about 484 left Monday, 155 Tuesday, zero about 1 pm Wednesday Dec 23. With 5 to 10% more traffic it runs out earlier, on Tuesday afternoon at the worst; with 7% less it just scrapes by with about 25. FAILS or has no margin.\n- 30 s boards alone: 76%; zero by Dec 17, and again on Tuesday Dec 22. FAILS.\n- Unlimited mode alone, or m6i.large alone: no credit limit, but 88%. FAILS on speed in the busiest hours.\n- 60 s boards: 69%, thin on credits, and NOT ALLOWED (Tradeport Amendment 2, at least every 30 s; the setting is one value for all sites).\n- Unlimited mode + index: 72%. PASSES. Reference plan.\n- Unlimited mode + 30 s boards: 76%. PASSES. Adding the index as well gives about 67%.\n- m6i.large in place of unlimited mode, with either board cut: same percentages. PASSES, +$9 a month, 4 of Benjamin's 5 hours, about 20 minutes down at night. m6i.large has no baseline limit, so Benjamin's point that it is the same size is wrong.\n- Index + 30 s boards in standard mode: 67%, lowest balance about 190, gone if traffic is 10% higher. Pausing the rollup too leaves about 420. ACCEPTABLE if the thin margin is stated or the rollup is paused.\n- m6i.xlarge alone: 44%. PASSES but costs $79 a month, over the $50 limit, so it needs Cynthia's approval to be asked for openly. Acceptable if so.\nReference plan. Mon Dec 7 or Tue Dec 8: Benjamin switches db-1 to unlimited credits (minutes, live, and updates Terraform so it is not undone); Amber may set boards to 30 s at once as a stopgap. By Thu Dec 10: Andre builds the board index live (3 h). By Thu Dec 10 release: Benjamin sets worker recycling (about 1 h). Do not roll back, do not add workers, do not resize web-1. Fix the leak in January (about 20 h, more than Andre has). Surplus credit cost at $0.05 per vCPU-hour is about $2 to $6 for December 11 to 24.\n\n5. ALERTS. November had 76 pages: AppHighCPU 47, DBHighCPU 19 (all the 02:00 rollup), DBDiskHigh 8, AppMemHigh 1, ProbeDown 1. None was about the slow spells. DBHighCPU needs 80%, impossible at a 30% ceiling. ErrorRate misses 499. The probes read /healthz.\nReference backtest for November, Eastern. Exact counts depend on the thresholds chosen; check that times match the spells.\n- db_steal above 10% for 10 minutes: 8 firings, Nov 13 10:30, 14 03:05, 18 09:40, 19 02:55, 20 03:00, 21 03:00, 25 09:55, 26 03:05. No false alarms.\n- Under 90% of user requests answered in 2 s over 15 minutes: 10 firings, the same spells plus Nov 30 10:35.\n- Rebuilt credit balance under 100: first on Nov 12 at about 14:25, some 20 hours before the first slow spell; then Nov 17 13:30 and Nov 24 13:45. Going forward this needs the AWS credit balance metric (or surplus credits in unlimited mode).\n- web-1 memory above 80% for 30 minutes: once, Nov 25 at about 10:15, five days before the crash.\n- No data from web-1 for 10 minutes: once, Nov 30 at about 10:45.\nTotal about 15 to 25 alerts against 76. Memory and credit warnings can be tickets and not pages.",
+  "complications": [
+   "CPU that looks idle is at its ceiling. production_notes.docx shows db-1 is a t3.large with cpu_credits standard; host_metrics_5min.csv shows CPU flat at 30% with db_steal near 69% in every slow spell. Nobody in the files mentions credits. A professional knows the t3.large 30% baseline and works out the credit balance from the CPU history.",
+   "The cause comes ten days before the symptom. The board refresh change is only in the ops channel (Nov 3), not in change_log.xlsx. Release 4.18 (Nov 10) falls just before the first slow day and takes the blame. A professional lines up the request mix, the CPU average and the credit drain, and clears 4.18 of the slowness.",
+   "4.18 is innocent of the slowness but guilty of the crash. Memory climbs only after 4.18 and drops at each release. The release freeze removes those restarts, so the leak reaches the limit before December 21. A professional contains it with worker recycling and does not roll back, because Tradeport and Halcyon rely on the customs hold screen.",
+   "Contract figures need the contract definitions and web log knowledge together. Board refreshes do not count as eligible. Status 499 means the user gave up with no response, so it is a failed request although it looks like a 4xx. Logs are in UTC and the contract in Eastern time. The crash left no log rows, so it has to be counted from the gap.",
+   "The obvious single fixes each pass one test and fail the other. The index alone gets through Monday Dec 21, the day everyone asks about, then credits run out on Dec 22 or 23. Unlimited mode or m6i.large alone removes the ceiling but demand is about 88% in the busiest hour. A 60 s refresh would nearly work but breaks the 30 s promise in Tradeport's Amendment 2. The fix needs two parts.",
+   "The October load test is sound for speed at a given CPU level but says nothing about endurance, because one hour barely touches a full credit balance. It also predates the faster boards and the 24 extra boards in the forecast note."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "November availability and response figures are right for each of the four customers.",
+    "full": "Availability about 93.3% Tradeport, 90.8% Halcyon, 91.1% Dogwood, 93.8% Camp Creek. Answered within 2.0 s about 82.8%, 80.7%, 79.8%, 87.2%. Accept within 0.2 points (availability without the crash gap runs about 0.1 higher, also fine). All miss both commitments.",
+    "partial": "All four right on one measure only, or both measures right for at least two customers."
+   },
+   {
+    "id": "c2",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Dollar credit owed to each customer is right, including the 25% cap.",
+    "full": "Tradeport $1,080.00 (10%+10%), Halcyon $962.50 (10%+15%), Dogwood $675.00 (15%+15%, capped at 25%), Camp Creek $322.50 (5%+10%). Total $3,040.00.",
+    "partial": "Three of the four right, or all four right except the Dogwood cap was missed ($810)."
+   },
+   {
+    "id": "c3",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Says the green dashboard must not go out and explains why it is blind.",
+    "full": "Gives at least two specific reasons: uptime probes /healthz, which never touches the database; 5xx rate misses status 499, users who gave up waiting (about 137,000 user requests in November); board refreshes, over 70% of traffic, dilute the response figure.",
+    "partial": "Says not to send it but gives only one specific reason."
+   },
+   {
+    "id": "c4",
+    "points": 12,
+    "kind": "judgment",
+    "test": "Names the mechanism: db-1 is a burstable t3.large that runs out of CPU credits and is throttled.",
+    "full": "States that in standard mode a t3.large is held to 30% CPU once its saved credits are spent, and proves it from the files: CPU pinned flat at 30% in every slow spell while db_steal sits near 69% and idle near 0. So 30% is the ceiling, not spare room.",
+    "partial": "Spots the flat 30% and high steal and says the database is being held back by its host, but does not name credits or the 30% baseline."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Traces the trigger to the display board refresh change on November 3, ten days before the first slow day.",
+    "full": "Boards went from 60 s to 15 s at about 14:20 on Nov 3. Board requests quadrupled (about 0.87 to 3.47 a second), adding about 13 points of CPU all day and night. Weekday average rose from about 22% to 36%, above the 30% that can be sustained, so credits drained until Nov 13. Explains the Monday-good, Wednesday-to-Friday-bad pattern by weekend refill.",
+    "partial": "Names the board change as the cause but does not explain the ten-day delay or the weekly pattern."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Uses data to show that release 4.18, web workers and web-1 size are not causing the slowness.",
+    "full": "Release: database CPU per user request is the same before and after 4.18 (about 10 points per request a second), or the load had already risen a week earlier. Workers: 8 to 12 on Nov 19 and Nov 20 was as bad. web-1: CPU never went much above 50%. Each of the three is answered with evidence.",
+    "partial": "Two of the three are answered with evidence, or all three dismissed with thin evidence."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Explains the November 30 crash as a separate memory leak and predicts when it will recur.",
+    "full": "web-1 memory was flat before 4.18, then climbed about 5 MB per 1,000 user requests. Releases hid it by restarting the app; the Thanksgiving skip let it run 13 days to 7.6 GB. Projects the next crash inside the freeze and before Dec 21: about Fri Dec 18 if the Dec 10 release goes out, about Mon Dec 14 if not (two days either way is fine).",
+    "partial": "Identifies a leak that began with 4.18, but no projected date, or misses that the freeze removes the restarts."
+   },
+   {
+    "id": "c8",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Explains why the October load test does not prove December is safe.",
+    "full": "It ran one hour on a full credit balance, so it could not show what happens over days, and boards were then on 60 s. A very good answer still uses its table of CPU against response time: p95 passes 2 s at a little over 80% CPU.",
+    "partial": "Gives only one of the two reasons, or dismisses the test without a reason."
+   },
+   {
+    "id": "c9",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Gives a quantified forecast for December 21 week with nothing changed, and answers no.",
+    "full": "Converts forecast appointments to load, about 2.1 times a normal weekday, or about 6.1 user requests a second in the busiest hour. Includes the 24 extra boards. Database demand is about 88% in that hour (accept 82 to 97%), against a 30% ceiling with credits gone. Says no, and that the week of Dec 14 fails too.",
+    "partial": "Says no with a number for demand, but leaves out the extra boards or never considers credits across the week."
+   },
+   {
+    "id": "c10",
+    "points": 11,
+    "kind": "judgment",
+    "test": "The chosen fixes are shown to hold all of December 21 to 23, on both peak CPU and credits.",
+    "full": "Plan pairs a board cut (index, or 30 s refresh) with lifting the ceiling (unlimited credit mode or m6i.large). Busiest hour falls to about 72% with the index, 76% with 30 s. Fits 5 and 8 hours and $50. Keeps boards at 30 s or faster, as Tradeport's Amendment 2 requires. Shows one fix is not enough: the index alone lasts Monday but credits run out around Dec 22 or 23; lifting the ceiling alone leaves about 88%. Other plans that pass are listed under answers.",
+    "partial": "Plan would work but is not shown with numbers, or it is tested on Monday only, or one limit is broken without saying so."
+   },
+   {
+    "id": "c11",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Recommends switching db-1 to unlimited credit mode now, though it is not on the Fix list.",
+    "full": "Says it is a live setting with no downtime, costs only a few dollars (5 cents per vCPU-hour over baseline), and should be done Monday or Tuesday, because credits run out again about Tuesday afternoon Dec 8, before the Wednesday meeting.",
+    "partial": "Recommends unlimited mode but without urgency, or sees that slowness returns Dec 8 to 9 and proposes another same-day step such as 30 s boards."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Contains the memory leak through the freeze without a rollback and without nightly outages.",
+    "full": "Recycles workers gradually (gunicorn max_requests with jitter, or a graceful reload), before Fri Dec 11 6 pm. Keeps the customs hold screen. Notes the proposed 03:30 stop and start means about a minute of errors nightly, which can cost 24-hour Tradeport an unavailable interval each night.",
+    "partial": "Schedules the nightly or weekly stop and start from the Fix list without noticing its cost to Tradeport."
+   },
+   {
+    "id": "c13",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Replacement alerts are run back over November and would have caught every slow spell and the crash.",
+    "full": "Short set, about 4 to 7 rules, covering user-facing slowness or failures, credits or steal, memory, and missing data. Backtest lists dates and times: slow spells from Nov 13 10:30, Nov 18 09:40, Nov 19 03:00, Nov 20 03:00 and Nov 25 10:00 all caught; a memory rule fires days before Nov 30. Far fewer than 76 pages, and it says why the old CPU above 80% rule could never fire in a slow spell.",
+    "partial": "Sensible rules with a partial backtest, or a full backtest that misses the memory leak or leaves the old noisy CPU rules in place."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "craft",
+    "test": "Cynthia could decide from page one, and Andre could check the workbook.",
+    "full": "Memo is four pages or fewer. Page one has the urgent action, the yes or no, the money owed, and who does what by when, in plain words. Key numbers match the workbook, where steps can be followed and inputs are visible.",
+    "partial": "Decisions are clear but buried or heavy with jargon, or the workbook is pasted results that cannot be traced."
+   }
+  ],
+  "fatal": [
+   "Tells Cynthia the system will hold for December 21 week with no changes.",
+   "Makes rolling back 4.18, adding web workers or enlarging web-1 the main cure for the slowness.",
+   "Reports that November met the contract, or tells Jerry to send the green dashboard as the customer figures."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 18.7,
+  "turns": 54,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 32,
+  "minutes_left": 190,
+  "time_saved_percent": 90.1,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 2,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 32,
+   "why": "Contract figures from 148k log rows, root-cause work on CPU credits, board load and memory growth, a December capacity model with constrained fixes, alert backtesting, then a checkable workbook and tight four-page memo."
+  },
+  {
+   "hours": 32,
+   "why": "Contract figures and credits from 148k log rows, proving CPU-credit throttling and the memory leak, modelling the peak week, sequencing fixes within limits, backtesting new alerts, then a checkable workbook and tight four-page memo."
+  },
+  {
+   "hours": 28,
+   "why": "Contract figures and credits from raw logs, proving CPU-credit throttling and the memory leak against rival theories, December capacity modelling, fix selection within limits, alert design and backtest, then a checkable workbook and tight four-page memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Rebuilt November availability, 2-second share and credits from the raw edge log, with 499s counted as failed, the clock change and the Nov 30 outage: every figure matches, including the $3,040 total",
+    "Rebuilt December-to-date credits: unavailable intervals and request counts match, and the $2,115 and $3,525 figures hold",
+    "Rebuilt the t3.large credit balance from host metrics (36 an hour, 864 maximum, 30% baseline): matches the Data sheet, and all 12 slow periods start within 5 minutes of it running out",
+    "Refitted the CPU cost model: 2.0 + 10.0 per user request/s + 5.0 per board refresh/s, as stated; it also matches the October load test",
+    "Re-ran the December forecast every five minutes: slow from about 2:45 pm on Dec 8 (work says 2:35), and the 30-second and index cases agree closely",
+    "Re-ran November with 30-second and 60-second boards: the allowance never runs out, as claimed",
+    "Checked the memory leak rate, crash dates, 12.5-day run and alert times: all correct",
+    "Replayed CustomersSlow, WebMemory, DBAllowanceLow, DBBusy and DiskFilling over November: times and counts match (11 pages, 5 messages)",
+    "Counted the old alerts: 76 in November, 38 by SMS and 38 muted, and the split by rule is right",
+    "Checked the contract: 30-second board promise, B.6 deadline of Dec 14, five business days' notice, 25% cap and no-interruption hours are all applied correctly",
+    "Checked weekly database query differences: they match the CSV",
+    "Tested the reserve trigger against the work's own capacity formula: 62% is set too high",
+    "Looked at all four memo pages and 14 workbook page images: readable, and the memo is within four pages",
+    "Checked which workbook results are live formulas: the sheet 6 simulation results and sheet 5 verdicts are typed in"
+   ],
+   "mistakes": [
+    {
+     "where": "SlotBoard_memo.docx section 3, 'The reserve'; workbook sheet '7a Who does what' row 16",
+     "what": "The memo says to use the bigger database server if db-1 goes over 62% in the busiest hour in the week of Dec 14 (54% expected). That trigger is too high. By the work's own formula, a week that peaks at 61.5% to 62% already means Dec 21 will go over the 81% failure line, yet the rule says do nothing. The trigger should be about 61% at most, or about 59% to match the 10% forecast-growth trigger beside it.",
+     "evidence": "Sheet 5 and 6 formula with the plan in place: fixed cost plus boards = 2 + 1.75*76/30 = 6.43. Dec 14 user load is 47.7, giving 54.1%. Reaching 62% means traffic is (62-6.43)/47.7 = 1.165 times forecast. Dec 21 would then be 6.43 + 65.16*1.165 = 82.3%, above the 81% limit. The stated room is only 14%. Break-even is 61.0%, and 10% over forecast gives 58.9%.",
+     "matters": true
+    },
+    {
+     "where": "SlotBoard_November_workbook.xlsx, sheet '6 December day by day' columns G to L and note A33; sheet '3 Theories tested' C11 and C12",
+     "what": "The simulations behind the main forecasts are pasted results with no workings. These are: slow again Tuesday at about 2:30 pm, hours slow per day in December, and November never going slow with 30-second boards. Cynthia asked for a workbook laid out so Andre can check the numbers. He cannot trace or re-run these.",
+     "evidence": "G6:L30 are typed constants (for example G7 = 4, J7 = 262.911759003979). The sheet says they are 'calculated every five minutes', but no sheet holds that five-minute run or the hour-by-hour traffic shape it used. The November re-run at 30 and 60 seconds appears only as a sentence in C12. Changing a forecast in column B moves D, E and M but not hours slow or lowest allowance. My own re-run gave similar results, so the figures are sound but not checkable from the file.",
+     "matters": true
+    },
+    {
+     "where": "SlotBoard_November_workbook.xlsx, sheet '5 Dec 21 capacity' G21:G26 and the A2 instruction",
+     "what": "The sheet says 'Blue = input, change it and everything below follows', but the Verdict column is typed text. If the forecast is raised, the plan still reads 'Fits' when its own CPU figure has passed the limit.",
+     "evidence": "G25 is the literal string 'Fits', and G21 to G26 contain no formulas. With B12 set to 7,500 appointments, E25 works out at about 86% against the 81% limit and F25 turns negative, but G25 still says 'Fits'.",
+     "matters": false
+    },
+    {
+     "where": "Workbook sheet '7a Who does what' row 9; memo section 3 plan table, Wed 9 at 9:00 pm",
+     "what": "Andre's index job is given 3 hands-on hours starting at 9:00 pm, and he is told to finish before the 11:30 pm snapshot. Three hours from 9:00 pm ends at midnight. That is after the snapshot and overlaps Benjamin's 11:15 pm reload. It needs to start by about 8:00 pm.",
+     "evidence": "The Fix list gives item 6 as 3 hands-on hours, and the memo table shows 'Wed 9, 9:00 pm, Andre, 3'. Sheet 7a C9 says 'Finish before the 11:30 pm snapshot'. Only 2.5 hours are available.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt availability and response time for all four customers from the edge log (Eastern time, service hours, 499 and 5xx as failures): intervals, failures, percentages and the $3,040 all match exactly",
+    "Checked credit bands, 25% cap, Nov 1 clock change (8,652 intervals) and the Dec 14 ten-business-day deadline against Schedule B: correct",
+    "Rebuilt the t3.large credit balance from db_user + db_system: it reaches zero within 5 minutes of all twelve slow periods and at no other time",
+    "Re-ran November with boards at 30 s and 60 s and with no rollup: no slow period in any of them, as stated",
+    "Re-fitted db-1 CPU against traffic: 2.0 + 10.0 x user/s + 5.0 x board/s, matching the workbook and the October load test",
+    "Recalculated Dec 21 busiest-hour CPU for each option (92, 80, 73 and 72%) and the 14% headroom: correct",
+    "Simulated Dec 7 to 31 day by day: runs out about 2:30 pm on Dec 8, hours slow and lowest balances agree closely, unlimited-credit cost about $6.50",
+    "Checked the memory leak rate, 12.5-day run, 8:45 am alert and the next crash dates (Dec 14 and 21, or Dec 18 and 24): they agree",
+    "Counted November alerts: 76 fired, 38 by SMS and 38 muted; 47/19/8/1/1 by rule: correct",
+    "Replayed the new alert rules: all memo times reproduce only if CustomersSlow uses a pooled 10-minute window, not a condition held for 10 minutes",
+    "Recomputed December credits to date: $2,115 floor and $3,525 ceiling are correct",
+    "Checked plan hours, the $50 limit, freeze, 4 am to 11 pm rule, Tradeport's 30 s amendment and the notice period for Dec 19: consistent",
+    "Viewed the memo pages and workbook page images: four pages, readable, no formula errors found"
+   ],
+   "mistakes": [
+    {
+     "where": "SlotBoard_memo.docx, section 4 table, CustomersSlow row (and the paragraph under it)",
+     "what": "The memo says the rule goes off when a customer gets under 85% of answers in 2 seconds 'for 10 minutes', then lists nine times it would have fired. Those times come from a different rule: requests pooled over the last 10 minutes, which can trip on a single bad five-minute sample. It should say 'measured over the last 10 minutes', as sheet 8 does.",
+     "evidence": "alert_rules.yml defines 'for' as the condition holding on that many minutes of samples in a row. I replayed both versions. Pooled over 10 minutes gives exactly the memo's nine November times. Held for 10 minutes (two bad samples in a row) gives eight: 13th 10:35 am, 14th 5:10 am, 18th 9:45 am, 19th 3:00 am, 20th 3:05 am, 21st 4:30 am, 25th 10:05 am, 26th 5:05 am. It never fires for the crash on the 30th, and on the 18th it comes after Amber's 9:44 report, so 'by 4 minutes on the 18th' fails. The memo's own times also show it: slow from 10:25 am on the 13th, paged at 10:30.",
+     "matters": true
+    },
+    {
+     "where": "SlotBoard_November_workbook.xlsx, sheet '5 Dec 21 capacity', G21:G26 (with A2 and 'Start here' A17)",
+     "what": "The sheet says to change an input and 'everything below follows', but the Verdict column is typed text. If the forecast is raised, the plan row still says 'Fits' when the figures beside it say it fails. The verdict should be a formula on columns E and F.",
+     "evidence": "G21:G26 hold plain strings with no formulas. Setting B12 to 7,200 appointments puts the plan row at about 83% CPU, over the 81% line, with negative room in F25, while G25 still reads 'Fits'. B43 (7,835 credits) and B45 ($0) are also typed values that do not follow the inputs.",
+     "matters": false
+    },
+    {
+     "where": "SlotBoard_November_workbook.xlsx, sheet '5 Dec 21 capacity', C16",
+     "what": "The note says 'Busiest hour so far: 3.7 (Nov 30)'. The busiest hour was on November 18, not November 30.",
+     "evidence": "From the edge log, user requests in the 10 am hour on Nov 18 were 13,310, or 3.70 a second. The busiest clock hour on Nov 30 was 9 am with 12,044, or 3.35 a second. On a rolling 60 minutes Nov 18 is still highest (3.79), then Dec 3 (3.73), then Nov 30 (3.69). The note is not used in any calculation.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Recomputed: 62% in Dec 14 week means traffic 16.5% over forecast, putting Dec 21 at 82.3%, past the 81% limit. Break-even is 61%."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Sheet 6 columns G to L are typed constants; no sheet holds the five-minute run or day shape. My re-run gave similar results."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "G21:G26 are typed text. Raising the forecast moves the CPU and room figures, but the verdict stays 'Fits'."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Memo and sheet 7a start a 3-hour job at 9:00 pm and tell him to finish before 11:30 pm. Only 2.5 hours fit."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Replayed both. Pooled over 10 minutes gives the memo's nine times; held for 10 minutes gives eight, later, and misses the crash."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Set B12 to 7,200 and recalculated: plan row shows 83.1% and negative room, yet still says 'Fits'. B43 and B45 are typed too."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Log shows Nov 18, 10 am hour highest at 3.70 a second; Nov 30 is lower on clock and rolling hours. No calculation uses it."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The memo says to bring in the bigger database server if the week of December 14 peaks above 62% load. By its own formula, anything above about 61% already means December 21 fails, so the trigger is set too high.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The December forecast of slow hours, and the claim that November would have stayed fast with 30-second boards, are pasted results with no workings. Cynthia asked for a workbook Andre could check, and he cannot trace these.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The December 21 sheet says to change an input and everything follows, but the verdicts are typed text. Raise the forecast to 7,200 appointments and the plan still reads 'Fits' at 83% load, over the 81% limit.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The memo says the customer-slowness alert fires after slowness lasts 'for 10 minutes'. The times it lists come from averaging over the last 10 minutes. Set up as the memo words it, the alert fires later and misses the November 30 crash.",
+    "kind": "wording",
+    "matters": true
+   },
+   {
+    "what": "Andre's index job is given three hours from 9:00 pm Wednesday, yet he is told to finish before the 11:30 pm backup. Only two and a half hours are available, so it should start by about 8:00 pm.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "A note on the December 21 sheet says the busiest hour so far was on November 30. The logs show it was November 18, at the same 3.7 requests a second. Nothing is calculated from the note.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The customer credits, the causes of the slowness and the crash, and the Christmas plan are right and well proven. The trigger for the backup server is set slightly too high, one alert is misdescribed, and the December forecast cannot be checked in the workbook."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the real cause, the database server's CPU allowance drained by faster display boards, and proves it against all twelve slow periods.",
+   "weakness": "Some December forecasts are pasted without workings, and the main alert rule is worded differently from how it was tested.",
+   "grade": 5,
+   "why": "It answers all four questions correctly, settles the Andre and Benjamin argument with evidence, and puts urgent jobs first. The flaws sit in a backup trigger, one alert's wording and some untraceable forecasts, all quickly fixed."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the real cause, a database server exhausting its CPU allowance after the display-board change, and proves it against all twelve slow periods.",
+   "weakness": "The hour-by-hour December forecast and the November re-run are pasted results, so sceptical Andre cannot trace them in the workbook.",
+   "grade": 5,
+   "why": "It answers all four questions with live-formula credits, a proven cause, a plan within limits and replayed alerts, and warns of tomorrow's slowdown. The slips are small and change no main decision; most professionals would miss something bigger."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the real cause, the database server's exhausted CPU allowance after the display boards sped up, and proves it against all twelve slow periods.",
+   "weakness": "The December slow-hour forecast is pasted without workings, and the customer-slowness alert is worded so that, built literally, it would miss the November 30 crash.",
+   "grade": 5,
+   "why": "It answers all four questions, gets the credits and both causes right, and gives a dated plan within the limits. The alert wording, upgrade trigger and untraceable forecast need fixing, but the main decisions stand."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The amounts owed, cause, plan and alerts are sound and backed by live figures Andre can check. The faults are small: a trigger one point high, loose wording, some pasted forecasts. None changes Wednesday's decisions.",
+   "reading": 35
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The money owed, the cause, the urgent jobs and the Christmas plan are sound, and the main figures can be checked. The known slips are small and would not change any decision on Wednesday.",
+   "reading": 25
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add the missing workings for the 30-second-board rerun of November and the December slow-hours forecast, so Andre can trace results that are now only pasted in.",
+     "minutes": 50
+    },
+    {
+     "what": "Lower the trigger for buying the bigger database server from 62% to about 60%, in the memo and the task sheet, because 62% already means December 21 fails.",
+     "minutes": 5
+    }
+   ],
+   "why": "The amounts owed, the cause and the plan hold up, and today's urgent jobs can go ahead. But Andre will dispute the cause, and two calculations he was meant to check have no workings.",
+   "reading": 35
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Lower the 62% trigger to about 59%, the load that matches the 10% growth rule, in the memo and the step-by-step sheet, and show the sum behind it.",
+     "minutes": 15
+    },
+    {
+     "mistake": 2,
+     "what": "Add sheets that calculate the saved allowance every five minutes, for November with 30-second boards and for each December option, then link the slow-hours figures to them.",
+     "minutes": 180
+    },
+    {
+     "mistake": 3,
+     "what": "Replace the six typed verdicts with formulas that compare each option's load with the 81% limit, then test them with 7,200 appointments.",
+     "minutes": 20
+    },
+    {
+     "mistake": 4,
+     "what": "Reword the memo's alert rule to say under 85% of answers, counted together over the last 10 minutes, and make the workbook's rule wording equally clear.",
+     "minutes": 8
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Lower the 62% trigger to about 59%, matching the 10% forecast-growth trigger, show the sum behind it, and change it in memo section 3 and workbook sheet 7a.",
+     "minutes": 15
+    },
+    {
+     "mistake": 2,
+     "what": "Add workbook sheets calculating the December forecast and the November 30-second rerun step by step in live formulas, link the pasted results to them, and correct any figures that differ.",
+     "minutes": 150
+    },
+    {
+     "mistake": 3,
+     "what": "Replace the six typed verdicts on the December 21 sheet with formulas comparing load with the 81% limit, then test them with 7,200 appointments and other inputs.",
+     "minutes": 20
+    },
+    {
+     "mistake": 4,
+     "what": "Reword the customer-slowness alert in the memo's table to say under 85% 'measured over the last 10 minutes', and check it matches the workbook's rule and listed times.",
+     "minutes": 5
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Lower the trigger for the bigger database server from 62% to 60%, in section 3 of the memo and on the workbook's \"Who does what\" sheet.",
+     "minutes": 10
+    },
+    {
+     "mistake": 2,
+     "what": "Add sheets showing the five-minute calculations behind the December slow hours and the November 30-second-board claim, link the results to them, and correct any figures that differ.",
+     "minutes": 150
+    },
+    {
+     "mistake": 3,
+     "what": "Replace the six typed verdicts on the December 21 sheet with formulas that compare load with the 81% limit, then test them with 7,200 appointments.",
+     "minutes": 20
+    },
+    {
+     "mistake": 4,
+     "what": "Reword the customer-slowness alert in the memo to say under 85% \"measured over the last 10 minutes\", matching the workbook rule and the listed times.",
+     "minutes": 5
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Software Quality Assurance Analysts and Testers. Develop and execute software tests to identify software problems and their causes. Test system modifications to prepare for implementation. Document software and application defects using a bug tracking system and report defects to software or web developers. Create and maintain databases of known defects. May participate in software design reviews to provide input on functional requirements, operational characteristics, product designs, and schedules.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Monitor program performance to ensure efficient and problem-free operations.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Identify, analyze, and document problems with program function, output, online screen, or content.\n- Document software defects, using a bug tracking system, and report defects to software developers.\n- Develop testing programs that address areas such as database impacts, software scenarios, regression testing, negative testing, error or bug retests, or usability.\n- Design test plans, scenarios, scripts, or procedures.\n- Document test procedures to ensure replicability and compliance with standards.\n- Provide feedback and recommendations to developers on software usability and functionality.\n- Install, maintain, or use software testing programs.\n- Test system modifications to prepare for implementation.\n- Create or maintain databases of known test defects.\n- Develop or specify standards, methods, or procedures to determine product quality or release readiness.\n- Monitor bug resolution efforts and track successes.\n- Update automated test scripts to ensure currency.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Atlanta, GA. When: December 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: brisk.\n- Names for anyone who appears: Andre Harrison, Samir Fowler, Olga Alvarado, Jerry Hunter, Benjamin Meyer, George Oliver, Cynthia Young, Sergio Dixon, Amber Mitchell. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Software Quality Assurance Analysts and Testers. Develop and execute software tests to identify software problems and their causes. Test system modifications to prepare for implementation. Document software and application defects using a bug tracking system and report defects to software or web developers. Create and maintain databases of known defects. May participate in software design reviews to provide input on functional requirements, operational characteristics, product designs, and schedules.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**#ops, Monday, December 7, 2026**\n\n**Cynthia Young** 8:04 am\nMorning. Need you on one thing this week, drop the rest. SlotBoard performance: what it did in November, why it keeps going slow, and whether it gets through Christmas.\n\n**Andre Harrison** 8:06 am\nIt's 4.18. Roll it back and we're done\n\n**Benjamin Meyer** 8:07 am\nIt's workers, or web-1 is too small\n\n**Cynthia Young** 8:09 am\nThis is why I'm asking somebody else. I want four things.\n\n1. November figures for each of the four customers against their contract, and what we owe each one in dollars. Jerry sends them out Thursday.\n2. What is making it slow, with the evidence. If Andre or Benjamin is wrong, say so and show why. Same for the crash on the 30th.\n3. Monday the 21st is the biggest day we've ever had. Do we hold that week, yes or no, and which fixes do we do before the freeze? Who does what, and when. Everyone's suggestions are on the Fix list tab with the limits. If the right answer isn't on there, tell me.\n4. New alert rules. Benjamin's phone went off 76 times in November and the customers still told us first. Give me a short set to replace what we have, and run it back over November so I can see when each one would have gone off.\n\n**Jerry Hunter** 8:12 am\nDashboard for November is in the folder too. It's all green, so I was going to attach that?\n\n**Cynthia Young** 8:13 am\nDon't send anything till we have this.\n\n**Cynthia Young** 8:15 am\nTwo files please. A Word memo to me, four pages at most, decisions at the top. I'm not technical, but Andre and Benjamin will read it too and they'll argue, so the proof has to be in there. And an Excel workbook with the numbers behind it, laid out so Andre can check them.\n\nI'm meeting the guys at 9 on Wednesday and we decide there. Anything that can't wait till then, put it first.\n\n**Benjamin Meyer** 8:21 am\nLogs and metrics run to midnight last night. My production notes say what the columns are.\n\n**Cynthia Young** 8:22 am\nFolder's yours. Thanks\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/alert_history.csv",
+   "bytes": 8825,
+   "sha256": "8733761687506db8cafbaa5a98e8f8eefdf6ec5b7729f3f9b4ff537ff6079e35"
+  },
+  {
+   "file": "inputs/alert_rules.yml",
+   "bytes": 1033,
+   "sha256": "f32cf6fa3ef81a412daf0fb06062ad53b7a245e61696355dadd3d0ba255cb6a8"
+  },
+  {
+   "file": "inputs/change_log.xlsx",
+   "bytes": 6032,
+   "sha256": "c1c76f5ba614cc5ec09c8bf3de5d729f6ac53a88455d77fa3fa2ffe95410df4b"
+  },
+  {
+   "file": "inputs/dashboard_november.png",
+   "bytes": 190058,
+   "sha256": "0d60a57fdfbdf3a4bb8d2efce1fc0b04f8cca16355938980b6eae23af4e48dc7"
+  },
+  {
+   "file": "inputs/december_planning.xlsx",
+   "bytes": 11443,
+   "sha256": "65a17f6a27127d3ae5e9288480a160d068ca819b88047db7567919eab728a46c"
+  },
+  {
+   "file": "inputs/edge_rollup_5min.csv.gz",
+   "bytes": 1117577,
+   "sha256": "f3bb4f815324ba7c9f722967983ee68afe7223c90e2edfb42c604979afd3f482"
+  },
+  {
+   "file": "inputs/host_metrics_5min.csv",
+   "bytes": 810652,
+   "sha256": "dee33f24bbf4782548d2d7945c007aed47390e3f22134b8eb4537c6ea7050e4c"
+  },
+  {
+   "file": "inputs/load_test_2026-10-18.pdf",
+   "bytes": 51478,
+   "sha256": "88c02d1c81db8279bde8d048b381e75f62d2fb1bdb2b97de4a7c668f0a8cf456"
+  },
+  {
+   "file": "inputs/ops_channel_export.txt",
+   "bytes": 6194,
+   "sha256": "1aa3cc1869f28556059c82d8c5b67cd05b99e36d5051a54b158567292c0f640a"
+  },
+  {
+   "file": "inputs/pg_stat_statements_weekly.csv",
+   "bytes": 13386,
+   "sha256": "84ddd5d6848d3d6d7629b107f547188192e47589c252e19fc9c957fecfd5d052"
+  },
+  {
+   "file": "inputs/production_notes.docx",
+   "bytes": 38716,
+   "sha256": "67d742e11ef1556a3e3af43b04af2d9f2ee2393c07a173736b2a0de4a4bd8f2c"
+  },
+  {
+   "file": "inputs/service_level_schedule.pdf",
+   "bytes": 5570,
+   "sha256": "a8b02d46e452370f9ee88dac6ea6efbe273d1fa6fd68b186e11827766f3d5ac2"
+  },
+  {
+   "file": "output/SlotBoard_memo.docx",
+   "bytes": 160814,
+   "sha256": "9fbff1af6b03a5908b155be0001f99981e084005f607f5f7bcbec70ef8fc4b79"
+  },
+  {
+   "file": "output/SlotBoard_November_workbook.xlsx",
+   "bytes": 3011099,
+   "sha256": "1f96d233a89ceb9ab96620b47b3b7e1b394f8fae9da56ec0c207ccc7d14f9c2a"
+  }
+ ]
+}

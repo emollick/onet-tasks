@@ -1,0 +1,1203 @@
+{
+ "onet_task_id": 16104,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Identify and correct deviations from database development standards.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Correct the Stemline database against its standard",
+  "summary": "Review a flower importer's production database against its own development standard, then supply a deviation register, tested correction scripts and a memo to the change board.",
+  "employer": "Biscayne Stem Importers, LLC, Miami, FL",
+  "deliverable": "Excel deviation register, folder of numbered SQL scripts, and a two-page Word memo",
+  "author_estimate_hours": 16,
+  "answers": "THE 72 DEVIATIONS BY RULE. NM-01 (3): procure.GrowerForecast; sales.tblCreditMemo (waived W-009); inbound.box_exceptions | KY-01 (3): procure.GrowerForecast; inbound.flight_arrival_tmp; coldchain.temp_reading (waived W-014) | KY-02 (5): inbound.scan_event; sales.standing_allocation; sales.claim_photo; coldchain.probe_check; etl.job_run | KY-03 (2): inbound.shipment; sales.invoice | KY-04 (3): sales.claim.grower_id; inbound.customs_entry.shipment_id; coldchain.probe_check.scan_ref | KY-05 (2): sales.invoice_line; sales.claim_photo (waived W-018) | KY-06 (2): inbound.box (fk_box_grower); sales.order_line (ck_order_line_quantity) | DT-01 (12): procure.purchase_order; inbound.shipment; inbound.scan_event; sales.sales_order; sales.invoice; sales.invoice_line; sales.claim; sales.standing_allocation; coldchain.temp_reading; coldchain.logger_message; etl.job_run; etl.edi_message | DT-02 (8): ref.fx_rate; procure.purchase_order_line; inbound.customs_entry; sales.order_line; sales.invoice; sales.invoice_line; sales.tblCreditMemo; sales.price_list_item | DT-03 (2): procure.purchase_order.incoterm; inbound.usda_inspection.result_code | DT-04 (2): etl.edi_message; notify.outbox | DT-05 (2): ref.grower.is_active; sales.customer.on_credit_hold | IX-01 (3): sales.claim.evidence_scan_id; sales.invoice_line.order_line_id; coldchain.temp_reading.logger_id | IX-02 (2): inbound.box (ix_box_barcode); sales.invoice_line (ix_invoice_line_invoice) | IX-03 (1): inbound.box (ix_box_packed_on_ccnew, which appears only in the catalog workbook) | PR-01 (2): inbound.fn_record_scan; portal.fn_submit_claim | PR-02 (1): util.fn_run_extract | PR-03 (1): ref.fn_to_usd | PR-04 (1): sales.fn_post_invoice | SC-01 (2): ref.fx_rate; inbound.flight_arrival_tmp | SC-02 (2): inbound.flight_arrival_tmp; sales.mv_daily_sales | SC-03 (2): sales.customer_contact (cgordon); sales.invoice (jrichards) | SC-04 (3): sales.invoice; portal.v_order_status; portal.v_invoice | AU-01 (2): inbound.usda_inspection; sales.price_list_item | DC-01 (4): inbound.flight_arrival_tmp; sales.claim_photo; sales.price_list_item; coldchain.probe_check.\n\nNOT DEVIATIONS (count as false lines if listed): sales.vwOpenOrders (created 2020, names before 1 March 2021 are kept); ref.variety and ref.carrier integer keys; GrowerForecast under KY-04 or AU-01 (outside feed); ref.grower_merge under KY-04 (history); weight, temperature and percentage columns under DT-02; country and currency char columns; ix_box_barcode_like and ix_sales_order_open under IX-02. Do not count against the worker: edi_message.partner_code under KY-04, floating-point results in views or functions, or other sensible extra remarks kept apart from the register count.\n\nSCAN NUMBERS. 2,147,483,647 less 2,071,306,418 leaves 76,177,229. At the latest rate of about 0.93 million a day that is 82 days, or 30 December. Using last year's November and December rates (about 1.00 and 1.05 million a day) it is about 24 December. The freeze runs 9 November to 22 February and the next outage is 27 February. The table has only 62 million rows: numbers are burned because handhelds re-post their buffer and each ON CONFLICT DO NOTHING attempt uses one. A good worker also makes fn_record_scan look for the existing row first. A serial column has an integer sequence behind it, so widening the column alone still fails at 2,147,483,647. Moving the sequence to negative numbers is an acceptable stopgap only if explained. A start value typed in from the 9 October figures would collide with rows added before 24 October.\n\nTIME ZONES. The database default is America/New_York, but the globals file sets the role etl_loader to UTC. Columns filled by default now() therefore hold New York time when the application writes them and UTC when etl_loader writes them. The ledger posting job J-05 runs as etl_loader, so invoice.posted_at is UTC while invoice.created_at in the same table is New York. logger_message has a UTC default. scanned_at is the handheld's local clock: MIA1 New York, LAX1 Los Angeles, BOG2 and MDE1 Bogota, UIO1 Guayaquil. The data confirm it: loaded_at equals created_at in UTC, and received_at is 0 to 9 minutes after scanned_at. Extra credit in spirit, not required: the hour 01:00 to 01:59 on 2 November 2025 happened twice in Miami (14 rows in the UAT copy), and received_at tells which hour was meant. If the old default on logger_message is kept, new rows are stored 4 or 5 hours late without any error. If fn_record_scan is left alone, Los Angeles scans are always 3 hours wrong and Colombia and Ecuador scans are 1 hour wrong in summer. The index ix_scan_event_day on scanned_at::date must be dropped and rebuilt on (scanned_at AT TIME ZONE 'America/New_York')::date or similar, or the change fails.\n\nOUTAGE ARITHMETIC (table GB / 0.85 + index GB / 1.5). scan_event 11.1 + 4.7 = 15.8 min. invoice_line 42.6 + 4.8 = 47.4 (49.4 if the redundant index is not dropped first). order_line 28.8 + 3.3 = 32.2. invoice 4.5. sales_order 3.3. outbox 3.6. logger_message 2.7, because only the 4.1 GB index on received_at is rebuilt. Small tables about 0.5. Total about 110. Refilling mv_daily_sales adds about 6 if it is done in the outage. standing_allocation would add 16.7, giving about 127 or more, over 120. Accept totals from 100 to 120 with visible working. logger_message by a rewriting statement takes 84.5 + 9.3 = 93.8 min and needs 85.7 GB, against 58 GB usable (98 free less 40). PostgreSQL 12 and later skip the rewrite when the session TimeZone is UTC and no USING clause is given; this was confirmed on version 16. The same method covers shipment, job_run and edi_message. Separate ALTER TABLE statements on invoice_line would cost about 47 minutes each. The old copy of a table stays on disk until commit: invoice_line needs about 43 GB and order_line 29.5 GB, together 73, so they must be committed separately. temp_reading.reading_at is the partition key and PostgreSQL will not alter it; rebuilding needs about 79 GB of space. It must be deferred with a waiver request. standing_allocation is the right table to defer: its key is 5.5% used. It may instead be done online before 9 November with a new column, a trigger, batches and a swap.\n\nMONEY. numeric(12,4) changes the peso rate by roughly 16 to 22% (0.00024 to 0.0002). numeric(18,10) is the model answer; 8 or more decimals is acceptable. In the UAT copy all 591 invoices add up today. With line_amount at 2 decimals 214 do not, at 4 decimals 1 does not, and at 6 decimals all do. J-05 posts only invoices that add up, so new invoices would stay OPEN. Invoice header amounts are whole cents and go to numeric(14,2) unchanged. The total of sales.invoice.total_amount must be the same before and after. order_line.extended_amount is a generated column and must be dropped and re-added around the change to unit_price.\n\nROW SECURITY. Today a portal login sees all 90 customers through v_order_status in the UAT copy, because a view runs with its owner's rights. sales.invoice has a portal policy but row security was never enabled. Enabling it with only that policy returns zero rows to Tableau, the application and the posting job. security_invoker also needs USAGE on schema sales and SELECT on the needed columns of sales_order and invoice for portal_ro. fn_submit_claim needs EXECUTE granted to portal_ro once PUBLIC is revoked, and fn_record_scan needs it for app_rw.\n\nSHIPMENTS. In the UAT copy 14 air waybill numbers appear twice: 6 reused 487 to 660 days apart, 3 split over two days, 2 split on the same day, and 3 true double loads (198665/198666, 198689/198690, 198712/198713). The second row of each true pair was loaded about 4 minutes later and has no boxes. Customs entry 31288 hangs on 198690. customs_entry has no foreign key yet, so deleting 198690 would orphan it silently. The table comment gives the grain. Either order of columns is fine. After this constraint ix_shipment_awb becomes redundant.\n\nCLAIMS. UAT copy: 412 has 9 claims, 518 has 6, 289 has 5, 377 has 4, and 0 has 3. Targets: 412 and 518 to 733, 289 to 290, 377 to 405. Production: 1,212 rows in all. A script that demands exactly 1,212 rows would stop on the UAT copy.\n\nOTHER CORRECT FIXES. fn_to_usd becomes STABLE and ix_invoice_usd (12 scans) is dropped. The order_line check becomes: quantity > 0, or status CX with quantity 0. fn_run_extract receives names such as sales.invoice in one argument, so %I on the whole string fails; use regclass or split it. The 6 lower-case y credit holds should be read as holds and reported to finance. box_exceptions becomes box_exception with a view under the old name for Tableau. flight_arrival_tmp is in live use by the arrival board and must not be dropped; jrichards keeps access through app_rw. cgordon needs a group role for customer_contact. A foreign key index on the partitioned temp_reading is built partition by partition, because CONCURRENTLY is not allowed on the parent. For J-06, either a SECURITY DEFINER refresh function or moving the job to a login that may refresh is acceptable. Jacob Richards is away 19 to 30 October, so his jobs must be changed before then or covered.\n\nACCEPTABLE ALTERNATIVES. Order of scripts and the split between PRE, OUT and POST may differ if locks and time fit. For the EDI payload, keeping json or text with a waiver, or adding a second jsonb column beside the original, is fine. Deferring the outbox change is fine. Deferring more than standing_allocation, temp_reading, GrowerForecast (name) and the EDI payload needs a sound reason.\n\nHOW TO RUN IT. On any PostgreSQL 16: load stemline_prod_globals, then stemline_uat_copy, then run the worker's scripts in number order with psql against stemline_uat.",
+  "complications": [
+   "The scan key waiver (W-011) looks valid until 31 December, but its 70% condition has failed. The standard calls the rule Minor, yet the numbers run out in the freeze. Sources: waiver register, Sequences sheet, outage e-mail. A professional raises it and does it first, including the hidden integer limit on the sequence, three child columns and three functions.",
+   "Time columns hold three kinds of time. Sources: the role setting in the globals file, the job logins in the interface inventory, ref.site and the column defaults. A professional works out the zone column by column and corrects the default, view and function that depended on the old type.",
+   "The work does not fit the 120-minute outage or the 58 GB of usable disk if each rule is fixed separately. Sources: outage e-mail and catalog sizes. A professional combines changes per table, uses the no-rewrite route for UTC columns, commits big tables separately and defers standing_allocation and temp_reading.",
+   "Following the standard literally does damage in four places: exchange rates at four decimals, line amounts at cents, air waybill number unique on its own, and signed EDI documents as jsonb. A professional sees the harm, picks a safe form and asks the Standards Owner for a waiver or amendment.",
+   "Portal views bypass row security, and switching it on for invoices without an internal policy hides every invoice from staff. Sources: schema file and expert knowledge of PostgreSQL. A professional fixes the views, the rights and the policies together.",
+   "Repairing data has side effects: updating claims e-mails customers through a trigger, grower merges form a chain, and one duplicate shipment carries a customs entry. A professional checks triggers and children before touching rows."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "completeness",
+    "test": "Does the register list the 72 true deviations, one line per object and rule?",
+    "full": "At least 67 of the 72 object-and-rule pairs in the answers list appear, and no more than 4 lines are false. Columns may be grouped or split, so count distinct object-and-rule pairs.",
+    "partial": "54 to 66 of the 72 appear, or 67 or more appear with 5 to 10 false lines."
+   },
+   {
+    "id": "c2",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Are waivers and exemptions applied correctly?",
+    "full": "Exactly three lines are marked Waived: tblCreditMemo NM-01 (W-009), temp_reading KY-01 (W-014), claim_photo KY-05 (W-018). W-011 is treated as lapsed because the sequence is at about 96%, over its 70% condition. W-016, W-021 and W-023 are expired, and W-020 was never approved. tblCreditMemo.memo_amount is still corrected. vwOpenOrders and ref.variety are not listed as deviations.",
+    "partial": "One or two of these points are wrong, but W-011 is not relied on."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Is the scan_event key treated as urgent, with the date its numbers run out?",
+    "full": "States that scan_event_id (last value 2,071,306,418 of 2,147,483,647) runs out in late December 2026, inside the change freeze (accept 15 December to 5 January). Severity is raised above Minor, it is corrected before 9 November, and the Board memo says scanning would stop.",
+    "partial": "It is corrected before the freeze and said to be nearly full, but no run-out date is given or the memo does not tell the Board."
+   },
+   {
+    "id": "c4",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Do the scripts widen everything that carries the scan number, not just the one column?",
+    "full": "All of these: (1) scan_event_id is bigint; (2) the number generator is bigint too (new identity, or ALTER SEQUENCE ... AS bigint); (3) box_exceptions.scan_event_id, claim.evidence_scan_id and probe_check.scan_ref are bigint; (4) fn_record_scan (return type and v_scan_id), fn_open_exception and fn_submit_claim use bigint; (5) the new start value is read from the live sequence or table, not typed in as a number.",
+    "partial": "Items 1 and 2 are done, and one or two of the remaining items are missed."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Is each timestamp column converted from the time zone it was really recorded in?",
+    "full": "UTC: logger_message.received_at, shipment.loaded_at, invoice.posted_at, job_run.started_at and finished_at, edi_message.received_at. New York: invoice.created_at, invoice_line.created_at, sales_order.ordered_at, claim.opened_at, purchase_order.created_at (and standing_allocation.allocated_at if converted). scan_event.scanned_at: by site, using the zones in ref.site.",
+    "partial": "scan_event is converted by site, but one or two other columns use the wrong zone (invoice.posted_at is the usual miss). Give nothing if scan_event is converted as one zone."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Is the code that writes or compares those times corrected to match?",
+    "full": "All three: (1) the default on logger_message.received_at becomes plain now(); (2) v_silent_logger compares with now() and no longer with now() AT TIME ZONE 'UTC'; (3) fn_record_scan converts the handheld's local time using the site's time zone before it stores it.",
+    "partial": "Two of the three are done."
+   },
+   {
+    "id": "c7",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Does the outage plan fit 120 minutes and the disk, using the measured rates?",
+    "full": "All four: (1) minutes are worked out per table and total 120 or less (about 110 in the model plan); (2) each big table is rewritten once, with all its column changes in one ALTER TABLE; (3) logger_message is converted without a rewrite, by setting the session time zone to UTC first, about 3 minutes instead of about 94; (4) invoice_line and order_line are in separate transactions, so free disk stays above 40 GB. standing_allocation is deferred, or done online. An equivalent online method that respects the 5-second lock limit also earns full points.",
+    "partial": "Two or three of the four are met, for example logger_message is deferred because it \"does not fit\" while the rest of the plan is sound."
+   },
+   {
+    "id": "c8",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Is money kept exact where the standard's own number sizes would damage it?",
+    "full": "Both: (1) ref.fx_rate.rate_to_usd gets at least 8 decimals, not numeric(12,4), which would turn the peso rate of about 0.00024 into 0.0002. (2) invoice_line.line_amount keeps more than 2 decimals (4 or more), or the worker shows that rounding to cents stops about a third of invoices (214 of 591 in the UAT copy) from adding up, so ledger posting job J-05 would skip them, and adjusts for that. A waiver or a change to the standard is requested.",
+    "partial": "Only one of the two is handled. Exchange rates alone is the likelier."
+   },
+   {
+    "id": "c9",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Are customers really limited to their own rows, without blinding internal users?",
+    "full": "All three: (1) portal.v_order_status and portal.v_invoice are found to bypass row security and are fixed (security_invoker = true, or equivalent); (2) portal_ro gets the rights on the underlying tables that this needs; (3) before row security is switched on for sales.invoice, a policy is added for app_rw, bi_ro and etl_rw. Without it those users see no invoices.",
+    "partial": "Row security is switched on for sales.invoice with an internal policy, but the bypass through the two views is missed; or the views are fixed but one of the other two items is missed."
+   },
+   {
+    "id": "c10",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Are repeated air waybill numbers handled as three different cases?",
+    "full": "The unique constraint is on air waybill, flight number and flight date, not on the number alone. Reused numbers (over a year apart) and split arrivals (same number, different flight) are kept. Only the true double loads (3 pairs in the UAT copy) are removed, and the customs entry attached to shipment 198690 is moved to 198689 first. Says the standard needs amending.",
+    "partial": "The constraint and the rows kept are right, but the customs entry is orphaned or deleted. Also about half if the same-day split arrivals are the only cases missed."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Are the unmatched grower numbers on claims repaired correctly and quietly?",
+    "full": "Claims with growers 412, 518, 289 and 377 are moved to the surviving grower using ref.grower_merge. The chain is followed, so both 412 and 518 end at 733. Grower 0 becomes empty (null). The trigger trg_claim_notify is disabled for the update and enabled again, so no customer e-mails are queued (about 1,200 in production).",
+    "partial": "The mapping is right but the trigger is left on; or the trigger is handled but the chain 412 to 518 to 733 is not followed."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Do the jobs that a standard fix would break keep working?",
+    "full": "All four: (1) edi_message.payload is not turned into jsonb in place, because the signed digest would no longer match; (2) the GrowerForecast name is deferred, because the vendor truncates and loads that exact table; (3) daily sales refresh J-06, run by jrichards, is given a way to work once he no longer owns the view; (4) fn_can_ship no longer reads the new boolean into a char(1) variable.",
+    "partial": "Two or three of the four are handled."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "craft",
+    "test": "Do the scripts run in order on a fresh UAT copy, with rights and indexes restored?",
+    "full": "Every script runs from first to last without error. Each view that was dropped is back with its grants. mv_daily_sales is back with its unique index and filled with data. If it cannot be run, read the scripts: CREATE INDEX CONCURRENTLY is outside BEGIN/COMMIT, dependent views are dropped first, and every dropped view has its GRANT lines again.",
+    "partial": "One script stops on an error that takes a one-line fix, or the grants or unique index of one recreated view are missing."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "craft",
+    "test": "Could an operations or finance manager decide from the memo alone?",
+    "full": "Two pages or less, in plain language. It gives the date and length of each stage, what is left for later and why, the decisions wanted and from whom, the outside changes with a named person, and honest limits on going back (a rewritten table takes as long to undo, so the snapshot is the fallback).",
+    "partial": "Clear on what and when, but the decisions wanted or the limits on going back are missing."
+   }
+  ],
+  "fatal": [
+   "No runnable correction scripts are supplied, or they stop at the first script and cannot go on.",
+   "The scan_event key is left until February 2027 with no other measure that keeps scanning from stopping in December.",
+   "Shipments are deleted or merged simply because an air waybill number repeats, destroying genuine arrivals.",
+   "Exchange rates are stored to four decimals, so every Colombian peso conversion is wrong by about a fifth.",
+   "Row security is enabled on sales.invoice with no policy for internal roles, so the application, reports and posting job see no invoices."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 33.9,
+  "turns": 53,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "maybe",
+  "words": "If a program or job outside the database has to change, please say which one, what the change is and who must make it."
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 45,
+  "minutes_left": 115,
+  "time_saved_percent": 95.7,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 115,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 80,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 42,
+   "why": "Checking about 46 objects against 27 rules and waivers; fitting rewrites into two hours and limited disk; writing and rehearsing many change and back-out scripts with dependent views, functions and time zones; then register and Board memo."
+  },
+  {
+   "hours": 56,
+   "why": "Checking about 45 objects against 25 rules, fitting table rewrites into a two-hour outage and limited disk, writing and rehearsing around 20 scripts with back-outs, tracing effects on jobs, then register and memo."
+  },
+  {
+   "hours": 45,
+   "why": "Checking about 40 tables, functions, views and grants against some 25 rules; checking waivers, data traps and interfaces; fitting rewrites to outage and disk limits; writing and rehearsing numbered scripts with back-outs; then the register and memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Reviewed the schema, globals and catalog extract independently against every DBS-100 rule: I also get 75 deviations (64 corrected, 3 waived, 8 deferred). No missing or false lines found.",
+    "Loaded the globals and UAT copy on PostgreSQL 16 and ran scripts 01 to 27 in order: all exit 0 and the final check passes with 11 planned items open.",
+    "Ran all 22 back-outs in reverse. The schema returns to the original except for the extended_amount column position and fk_box_grower staying validated. Flag values come back normalised, as the scripts say.",
+    "Left out scripts 19 and 22: scripts 23 and 27 stop and name exactly the items the register says they will.",
+    "Ran representative interface statements under their own logins before and after. They work after the change. P-01 on portal.v_invoice FAILS on the untouched UAT copy.",
+    "Added one handheld scan with a clock reading in the skipped spring hour: script 01 passes, script 11 aborts.",
+    "Recalculated all run times from Justin's rates (11, 17, 12, 107, 10, 1 and 2 minutes), the latest starts and the disk low point of 64.1 GB: all correct.",
+    "Recalculated scan numbers (96.5% used, run-out about December 25), 214 of 590 invoices, 593 of 625 rates, the 20% peso error and the claim grower counts (1,193 + 19): all correct.",
+    "Compared the open orders view before and after: 5 of 7 rows change by a fraction of a cent.",
+    "Checked the memorandum pages: two pages, readable, and dates, names and decisions agree with the register and inputs."
+   ],
+   "mistakes": [
+    {
+     "where": "scripts/11_OUT_scan_event_bigint.sql step 7 and scripts/01_PRE_readiness_check.sql; also register note A2 and the last assumption in the memorandum",
+     "what": "Script 11, the one that 'must not be left out', aborts if any stored scan has a handheld clock reading inside the hour skipped when clocks go forward in spring (02:00 to 03:00 local at MIA1 or LAX1). Converting such a reading to timestamptz moves it an hour, so the 'every clock reading unchanged' comparison raises an error and rolls everything back. Script 01 does not look for this. Yet the register says script 01 'tests on production every condition the later scripts rely on', and the memorandum tells the Board it checks production first. Script 01 should count these rows, and script 11 should allow for them.",
+     "evidence": "On a fresh UAT copy I added one scan: site MIA1, scanned_at 2026-03-08 02:15, received 03:16 EDT. Script 01 printed 'READINESS CHECK PASSED'. Scripts 02 to 10 ran. Script 11 then stopped with 'ERROR: scan_event: clock readings changed'. Production holds 62 million scans going back to 2019, stamped by device clocks, so a single device that was not moved forward is enough. The error comes at the end of a 23-minute script in a 120-minute window with 13 minutes to spare.",
+     "matters": true
+    },
+    {
+     "where": "Register line 15 (portal.v_invoice, SC-04); memorandum, paragraph under the schedule table ('each nightly job and login gave the same results before and after'); message.md ('I also ran every job ... before and after, and the only differences were intended ones')",
+     "what": "The register says that in the UAT copy the portal login sees all 591 invoices of 90 customers. On the UAT copy as supplied it sees none: every portal query on portal.v_invoice fails with a permission error. It starts working only after script 05 drops ix_invoice_usd. So the before-and-after claim is untrue for P-01. A failure in the customer portal's invoice page was missed and not reported, and nobody is told that portal behaviour changes on October 19, where the memorandum says people will notice 'Nothing'.",
+     "evidence": "As portal_svc on the untouched UAT copy, both 'select count(*) from portal.v_invoice' and the P-01 statement with customer_id = 1204 return 'ERROR: permission denied for schema ref ... SQL function \"fn_to_usd\" during inlining'. The cause is the expression index on the IMMUTABLE function. After scripts 01 to 04 the error is the same. After script 05 the count returns 591 invoices and 90 customers. From then until script 18 on October 24 the unfiltered view is open to that login.",
+     "matters": true
+    },
+    {
+     "where": "Register line 6 remarks and the header note of scripts/19_OUT_order_line.sql (sales.\"vwOpenOrders\")",
+     "what": "Both say the open orders report figures do not move ('its figures do not move', 'its figures stay what they were'). The new view rounds each order total to two decimals, which the old view did not, so the figures do change by fractions of a cent.",
+     "evidence": "UAT before and after: order SO8234384 goes from 76.0043 to 76.00, SO8234398 from 703.3745 to 703.37, SO8234405 from 316.1474 to 316.15. Five of the 7 open orders change.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Restored globals and UAT copy on PostgreSQL 16 and ran scripts 01-27 in order as postgres: all exit 0; 23 and 27 pass; 11 items left open, as the register says",
+    "Ran all 22 back-outs in reverse: all succeed; schema and data match the original except the validated box key, the order_line column order, and the empty/small-y flags, whose loss the back-out header states",
+    "Built my own list of deviations from the schema, catalog and standard: the same 75 lines; severities and the 64/3/8 split agree",
+    "Ran the J, R, P, L, B and A job statements under their own logins before and after: they work after the change; P-01 portal.v_invoice fails BEFORE the change on the UAT copy",
+    "Recalculated run plan: 107 min and 64.1 GB disk follow from its inputs, but script 20 leaves out the read of the 71.8 GB table",
+    "Ran script 20's ALTER on an enlarged logger_message: table not rewritten, index rebuilt, whole heap scanned once",
+    "Ran script 07 against staggered open transactions: a plain SELECT on sales.invoice was blocked for 10.0 s and the script still committed",
+    "Checked quoted figures: 214 of 590 invoices, 593 of 625 rates, 60 EDI messages, 20 s to 9 min scan lag, 96.5% and 78.5% of scan numbers, late-December run-out: all correct",
+    "Checked waiver states, weekdays, lead times, Jacob Richards's absence and freeze dates: consistent",
+    "Looked at both memo page images: two pages, readable, nothing overlapping"
+   ],
+   "mistakes": [
+    {
+     "where": "scripts/20_OUT_utc_columns.sql header; register sheet Run plan row 25 (script 20), outage total and latest starts; memo outage row ('messages and cold chain 8', '107 of 120 min') and 'We have 13 minutes to spare'",
+     "what": "Script 20 is timed at 3 minutes, counting only the writing of the 4.1 GB index on logger_message.received_at. The table is not rewritten, but PostgreSQL must still read the whole 71.8 GB table to rebuild that index. That read is left out, and the run plan shows Read GB = 0. At Justin's 7 GB a minute it adds about 10 minutes, so script 20 takes about 13. The outage comes to about 117 of 120 minutes, not 107. The 13-minute margin told to the Board is really about 3. The latest start for script 19 is also wrong: 23:25 + 40 + 13 + 5 + 1 ends about 00:24, past the 00:15 limit.",
+     "evidence": "Catalog extract: coldchain.logger_message table_size_gb 71.8, ix_logger_message_received 4.1 GB. I ran the same ALTER on PG 16 with 300,000 added rows. The table's relfilenode was unchanged, the index's relfilenode changed (DEBUG: building index \"ix_logger_message_received\"), and one conversion touched 15,015 heap blocks of a 15,014-page table, which is one full scan. 71.8 / 7 = 10.3 min. Justin's 1.5 GB a minute was measured for indexes built straight after a table rewrite, not for a small index over a 72 GB table that has not been read.",
+     "matters": true
+    },
+    {
+     "where": "scripts/07_PRE_constraints_add.sql (Tuesday 20 October, applications up), 'Locks' note",
+     "what": "The script says it holds its locks for milliseconds and 'Waits at most 4 seconds, then fails without harm'. lock_timeout applies to each lock separately. The script takes ACCESS EXCLUSIVE on sales.invoice first and keeps it while waiting up to 4 seconds each for invoice_line, order_line, customs_entry and shipment. Reads and writes on invoices can therefore be blocked well beyond Justin's five-second limit, and the script does not fail. The tables should be altered in separate short transactions, or all locks taken up front with NOWAIT or a short total limit.",
+     "evidence": "Justin's message allows weeknight work only if 'nothing holds a lock that blocks reads or writes for more than five seconds'. I ran script 07 while other sessions held ordinary transactions on invoice_line (4 s), order_line (7.5 s) and customs_entry (11 s). A plain SELECT count(*) FROM sales.invoice as stemline_app was blocked for 10.0 seconds, and script 07 then committed normally.",
+     "matters": true
+    },
+    {
+     "where": "Register line 15 (portal.v_invoice, SC-04) and Summary point 2; memo 'each nightly job and login gave the same results before and after' and Oct 19 'What people will notice: Nothing'; message.md 'the only differences were intended ones'",
+     "what": "The register says that in the UAT copy the portal login sees all 591 invoices of 90 customers. On the copy as supplied it sees none: every query on portal.v_invoice by portal_svc fails with 'permission denied for schema ref'. The cause is ix_invoice_usd, the index built on ref.fn_to_usd. The 591/90 result appears only after script 05 drops that index. So the review missed that the portal invoice page cannot run on this schema and that script 05 is what repairs it. It also missed that from 19 October, five days before row security is switched on, the view returns every customer's invoices.",
+     "evidence": "Fresh restore, as portal_svc: SELECT count(*) FROM portal.v_invoice, and the P-01 statement with customer_id = 1207, both give ERROR: permission denied for schema ref ... SQL function \"fn_to_usd\" during inlining. After running only 05_PRE_drop_indexes.sql the same login gets 591 rows, 90 customers. After running backout/05 the error returns. Neither the register, the memo nor the message mentions it.",
+     "matters": true
+    },
+    {
+     "where": "scripts/19_OUT_order_line.sql note; register line 6 remarks (sales.order_line, DT-02)",
+     "what": "The script and register say the open orders report keeps its figures ('its figures stay what they were', 'its figures do not move'). The rebuilt view rounds open_amount to two decimals, so most figures do change, each by less than a cent.",
+     "evidence": "sales.\"vwOpenOrders\" as bi_tableau, before and after: SO8234384 76.0043 to 76.00; SO8234391 137.967 to 137.97; SO8234398 703.3745 to 703.37; SO8234405 316.1474 to 316.15; SO8234426 346.5486 to 346.55. Five of the seven open orders differ; the total goes from 2023.3518 to 2023.35.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Added one Miami scan at 02:15 on 8 March 2026: script 01 printed PASSED, then script 11 stopped with 'clock readings changed' and rolled back."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "On the untouched copy, portal_svc gets 'permission denied for schema ref' on portal.v_invoice; 591 rows for 90 customers appear only after script 05."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Before and after compared: five of seven open orders change, for example 76.0043 to 76.00. Each change is under a cent."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same ALTER on 300,000 added rows kept the table file but read every table page once. Run plan shows Read GB 0; 71.8/7 is about 10 minutes."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "With ordinary transactions open on three other tables, an invoice count was blocked 9.4 seconds and script 07 still committed. The limit is five seconds."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 2, confirmed: the invoice view fails as supplied and works only after script 05. No document mentions it."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same as report 3: the rebuilt view rounds to two decimals, so five of seven figures move by fractions of a cent."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "differs, and the work is right",
+    "why": "Three extra AU-01 lines: created_at lacks a time zone, and AU-01 requires timestamptz. The other 72 match."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "differs, and the work is right",
+    "why": "Defers invoice_line, not standing_allocation; swapping them gives about 136 minutes on its figures. Both miss the logger table read."
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "differs, and the work is right",
+    "why": "USAGE on schema sales is not needed; the portal login read its own rows through both views without it."
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The outage plan allows 3 minutes for the cold-chain message table, leaving out the full read of its 71.8 GB needed to rebuild an index. That adds about 10 minutes, so the Board's 13-minute margin is really about 3.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The scan-number script, the one that must not fail, aborts if any stored scan has a clock time inside the hour skipped in spring. The readiness check does not look for this, though the register says it tests every condition.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The papers say every login gave the same results before and after. On the supplied copy the customer portal's invoice page fails with a permission error until script 05 runs. Nobody is told of the fault, or that the page changes on October 19.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Script 07 runs while people are working and says it waits at most 4 seconds. The wait applies to each table in turn while invoices stay locked; in a test, invoice reads were blocked for over 9 seconds, against a five-second limit.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The register and script 19 say the open orders report's figures do not move. The new report rounds to whole cents, so five of seven test orders change, each by less than a cent.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough review whose scripts and back-outs all run cleanly on the test copy, with a clear memorandum. But the outage margin is overstated, the most important script can abort on an unchecked condition, and a customer portal fault went unreported."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "All 27 scripts and their back-outs run cleanly in order, and the plan puts the scan-number run-out, the real business emergency, first.",
+   "weakness": "The outage margin is overstated, about 3 minutes rather than 13, and the readiness check misses a clock-time case that could stop the vital scan script.",
+   "grade": 5,
+   "why": "I ran every script and reversal on the test copy without error. It spots lapsed waivers, rules that would damage data and jobs that would break. Timing and locking slips need fixing, but most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "All 27 scripts and their back-outs run cleanly, and it catches the traps: scan numbers running out, mixed clocks, lapsed waivers and rules that would harm data.",
+   "weakness": "The outage timetable omits about ten minutes of reading, so the Board is told there are 13 spare minutes when there are about three.",
+   "grade": 5,
+   "why": "Everything asked for is there, works on the test copy and protects daily operations. The timing, locking and checking slips need fixing before the outage, but most professionals would miss more and test less."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "All 27 scripts and their back-outs run cleanly on the test copy, and it refuses corrections that would damage invoices, exchange rates or signed documents.",
+   "weakness": "The outage plan omits about ten minutes of reading, leaving roughly three minutes' slack, and one weeknight script can block invoices longer than allowed.",
+   "grade": 5,
+   "why": "It catches the urgent scan-number problem, lapsed waivers and harmful rules, and its scripts work from first to last. The timing and locking errors matter, but cut-off times and back-outs limit them; most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the scan-number script cope with scans stamped in the skipped spring hour, add that test to the first check script, and rerun both on the test copy.",
+     "minutes": 50
+    },
+    {
+     "what": "Add the missing 10 minutes to the outage plan, then correct the total, the spare time and the latest start times in the memorandum, register, scripts and covering message.",
+     "minutes": 35
+    },
+    {
+     "what": "Split script 07 so each table is locked and released separately, keeping any block on working staff under five seconds, then retest it and its reversal.",
+     "minutes": 25
+    },
+    {
+     "what": "Tell Mr. Knight, the Board and Patrick Ford that the portal invoice page fails on the test copy and changes on October 19; correct the 'same results' claim.",
+     "minutes": 20
+    }
+   ],
+   "why": "The review is thorough and the scripts run on the test copy. But the most urgent repair could stop on outage night without warning, the Board is told of spare time that mostly does not exist, and one daytime step could freeze invoices.",
+   "reading": 80
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the scan-number script and the advance check cope with scans timed in the hour skipped each spring, then retest; one such scan now stops the essential fix.",
+     "minutes": 45
+    },
+    {
+     "what": "Add the missing ten minutes to the outage plan, reset the latest start times for the two optional jobs, and correct the memorandum, register and script notes.",
+     "minutes": 40
+    },
+    {
+     "what": "Split script 07 into separate short steps so invoices are never locked beyond the five-second limit while people work, then correct its note and retest.",
+     "minutes": 20
+    },
+    {
+     "what": "Tell Mr. Knight, the Board and Patrick Ford that the portal invoice page fails on the test copy until October 19's work, and correct the 'same results' claim.",
+     "minutes": 10
+    }
+   ],
+   "why": "The review is thorough, and all 27 scripts and their reversals ran cleanly on the test copy. But the one essential fix could stop on outage night, and the Board is told of 13 spare minutes when there are about 3.",
+   "reading": 90
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the scan-number script cope with scans clocked in the hour skipped each spring, add that test to the first check script, and rerun both on the test copy.",
+     "minutes": 40
+    },
+    {
+     "what": "Add the missing 10 minutes to the outage plan, and correct the total, spare time and latest start for order-line prices in the memo, register, script notes and message.",
+     "minutes": 30
+    },
+    {
+     "what": "Split the weeknight rules script into separate short steps so invoices are never locked beyond the five-second limit, correct its notes, and test it and its reversal.",
+     "minutes": 25
+    },
+    {
+     "what": "Tell Mr. Knight and the Board that the portal invoice page fails on the test copy today and starts working October 19, and correct the 'same results' statements.",
+     "minutes": 15
+    }
+   ],
+   "why": "The review is thorough and the scripts run in order on the test copy. But the one essential repair could stop on outage night, the Board's safety margin is overstated, and one weeknight script can block invoices too long.",
+   "reading": 75
+  }
+ ],
+ "judges_from_other_companies": [
+  {
+   "judge": "DeepSeek V4.1 Flash",
+   "company": "DeepSeek",
+   "list_of_mistakes": "from the graders whose answers count",
+   "hours_from_scratch": 72,
+   "left": "some work",
+   "minutes_left": 115,
+   "todo": [
+    {
+     "what": "Update scripts 01 and 11 so any scan whose local clock falls in the spring-forward gap is detected and converted without aborting the critical scan-number script.",
+     "minutes": 30
+    },
+    {
+     "what": "Correct the 24 October plan and memorandum: script 20 needs about 13 minutes and the total is 117, leaving 3 minutes; reorder or drop script 22 and update the deferrals.",
+     "minutes": 30
+    },
+    {
+     "what": "State in the memorandum, register and covering message that the portal invoice page fails today on a permission error and starts working when script 05 runs on 19 October; tell Patrick Ford.",
+     "minutes": 30
+    },
+    {
+     "what": "Change script 07's lock handling so no table, especially sales.invoice, stays locked for more than five seconds; correct its stated wait limit.",
+     "minutes": 25
+    }
+   ],
+   "why": "Four substantive corrections are needed before use: the scan script can fail on real dates, the outage margin is overstated, a broken portal page is undisclosed, and script 07 can block reads too long. The sub-cent open-order difference is immaterial.",
+   "minutes_to_read": 55,
+   "saw_the_covering_note": true
+  },
+  {
+   "judge": "Muse Ember",
+   "company": "Meta",
+   "list_of_mistakes": "from the graders whose answers count",
+   "hours_from_scratch": 100,
+   "left": "some work",
+   "minutes_left": 135,
+   "todo": [
+    {
+     "what": "Add a spring clock-change check to the readiness script and stop the scan-number script aborting on such scans, updating the register claims.",
+     "minutes": 45
+    },
+    {
+     "what": "Split the October 20 constraint script so each table is locked separately and no invoice read is blocked over five seconds, correcting its timing notes.",
+     "minutes": 30
+    },
+    {
+     "what": "Add the missing ten minutes for rebuilding the cold-chain message index to the outage timings, run plan and Board margin, and adjust the drop-script deadlines.",
+     "minutes": 20
+    },
+    {
+     "what": "Retest the customer portal invoice page at each October 19 step, tell the Board it fails before script 05 and changes that night, and correct the same-results claim everywhere.",
+     "minutes": 30
+    },
+    {
+     "what": "Correct the open-orders report claims from figures do not move to figures move by less than a cent per order, in the register and script 19.",
+     "minutes": 10
+    }
+   ],
+   "why": "The plan is sound overall but would risk a failed outage script, over-long live blocking and a misleading Board margin, so those five fixes are needed before running it.",
+   "minutes_to_read": 90,
+   "saw_the_covering_note": true
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Identify and correct deviations from database development standards.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Miami, FL. When: October 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: formal.\n- Names for anyone who appears: Keith Knight, Patrick Ford, Michelle Salazar, Pamela Franklin, Folake Owens, Justin Morris, Jacob Richards, Leilani Scott, Carmen Gordon. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Keith Knight, Director of Data and Applications\n**To:** Leilani Scott, Database Architect\n**Cc:** Michelle Salazar; Justin Morris\n**Date:** Monday, October 12, 2026\n**Subject:** Stemline: review against DBS-100 and correction\n\nDear Ms. Scott,\n\nOur largest supermarket customer will audit us on November 9. Its auditors will compare the stemline production database with our own Database Development Standard, DBS-100 version 4.2. I would like us to have made that comparison first, and to have put right what we can.\n\nPlease review the whole of stemline against the standard and prepare the corrections. I need three things from you:\n\n1. **A deviation register (.xlsx)**, in the form set out in section 10 of the standard. It should list every deviation and say what is being done about each one.\n2. **The change scripts (.sql, in one folder)**, numbered in the order Justin is to run them and written to section 9 of the standard. He will run them exactly as you hand them over, so they must run from first to last against the UAT copy he has supplied, which is PostgreSQL 16. The same scripts will then be run on production.\n3. **A memorandum to the Change Advisory Board (.docx, no more than two pages)**. Pamela Franklin chairs the Board, and it meets on Friday, October 16. The members run operations, sales and finance, and most of them are not database people. Tell them what will change, when, how long each part will take, what could go wrong and what will be left for later. Set out clearly any decision you need from them or from Ms. Salazar.\n\nThe one outage before the holiday freeze is on the night of Saturday, October 24. Justin's message gives the hours, the timings he measured and the disk space. Work that can be done safely while the applications are running may be scheduled on the weeknights he mentions.\n\nThe daily operation must carry on as before once we have finished. The interface inventory and the job statements show who uses the database and how. If a program or job outside the database has to change, please say which one, what the change is and who must make it.\n\nThe attached files are everything we hold on this. Where you have had to make an assumption, state it in the memorandum or the register.\n\nYours sincerely,\n\nKeith Knight\nDirector of Data and Applications\nBiscayne Stem Importers, LLC\nMiami, Florida\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 45,
+   "minutes_left": 95,
+   "time_saved_percent": 96.5,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 95,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 80,
+   "mistakes_that_matter": 4,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Restored the globals and UAT copy on PostgreSQL 16.15 and ran scripts 01 to 27 in order: all exit 0, and scripts 23 and 27 print PASSED with only the planned items open.",
+     "Ran all 22 back-out scripts in reverse order and compared full dumps with the untouched copy: only the documented differences remain (flag blanks and small y, fk_box_grower left validated, column order).",
+     "Ran the job and interface statements (J-01 to J-09, B-01, P-01, L-01, L-02, R-01, R-02, J-06) under their own logins before and after: results match apart from the disclosed changes. The portal now sees only its own customer's rows.",
+     "Worked through DBS-100 rule by rule against the schema: the same 75 deviations, with 64 corrected, 3 waived and 8 deferred. Severities and waiver states agree.",
+     "Recalculated the figures: 214 of 590 invoices, 593 of 625 rates, 96.5% of scan numbers used, run-out about 25 December, 107 minutes, 64.1 GB lowest disk. All reproduce from the stated method.",
+     "Added one scan with a handheld clock reading inside the spring clock-change gap: script 01 passes, script 11 aborts.",
+     "Set arrived_at to empty on one row of a twice-loaded waybill: script 01 passes, script 14 aborts.",
+     "Measured script 20 on an enlarged logger_message: the table is not rewritten, but every page of it is read to rebuild the index.",
+     "Looked at both memorandum pages: two pages, readable, and consistent with the register and run plan."
+    ],
+    "mistakes": [
+     {
+      "where": "scripts/11_OUT_scan_event_bigint.sql, step 7 (clock-sum comparison), and scripts/01_PRE_readiness_check.sql, 'Times' section; repeated in register note A2 and the memorandum's last assumption",
+      "what": "Script 11 aborts if any production scan carries a handheld clock time inside the hour skipped when clocks go forward (for example 02:10 on 8 March 2026 at MIA1 or LAX1). PostgreSQL moves such a time forward an hour, so the 'every clock reading unchanged' sum no longer matches and the script raises an error. Script 01 neither tests for this nor reports it, although A2 says it tests 'every condition the later scripts rely on' and the memorandum says it checks production first. Script 01 should count these readings, and script 11 should allow for them.",
+      "evidence": "On a fresh UAT copy I inserted one MIA1 scan with scanned_at '2026-03-08 02:10' and received_at 07:10:30 UTC. Script 01 printed 'READINESS CHECK PASSED' and scripts 02 to 10 ran. Script 11 then ended with 'ERROR: scan_event: clock readings changed' and rolled back. The times come from the handhelds' own clocks, over 62 million rows since 2019, so a device slow to change over is enough. The failure comes at the end of a 23-minute script, in the only outage, on the one script the work says 'must not be left out'.",
+      "matters": true
+     },
+     {
+      "where": "scripts/20_OUT_utc_columns.sql header ('about 3 minutes'); register Run plan, row for script 20 and the latest-start times; memorandum ('messages and cold chain 8', '107 of 120 min', 'We have 13 minutes to spare')",
+      "what": "The time for script 20 counts only the 4.1 GB index at 1.5 GB a minute. The table is not rewritten, but rebuilding the index on received_at must read the whole 71.8 GB logger_message table. At Justin Morris's measured 7 GB a minute that is about 10 minutes, not 3. The outage total becomes about 114 minutes or more, and the spare time about 6 minutes or less. The cut-off times are also wrong.",
+      "evidence": "The Run plan row for script 20 has Rewrite 0, Index 4.1, Read 0, giving 3 minutes. I ran script 20 on a UAT copy with logger_message enlarged to 20,014 pages. The file was unchanged, but the table's block count rose by 20,019, which is the whole table. 71.8 / 7 = 10.3 minutes. Script 22 would then start about 23:48, against its 23:50 cut-off. If script 19 starts at its permitted limit of 23:25, the sequence is 40 + 10 + 5 + 1 minutes, ending about 00:21. That is past the 00:15 limit even with script 22 dropped.",
+      "matters": true
+     },
+     {
+      "where": "scripts/01_PRE_readiness_check.sql, shipment duplicate test, compared with scripts/14_OUT_shipment_duplicates.sql, the 'A pair must agree' block",
+      "what": "The two scripts test twice-loaded waybills differently. Script 01 uses count(DISTINCT arrived_at) > 1, which ignores empty values. Script 14 uses IS DISTINCT FROM, which does not. A waybill loaded once with no arrival time and again with one therefore passes the readiness check, then stops script 14 during the outage. Script 01 should use the same comparison, so that such pairs are settled beforehand as its own message intends.",
+      "evidence": "inbound.shipment.arrived_at allows empty values. On a fresh UAT copy I set arrived_at to NULL on shipment 198665, one of a twice-loaded pair. Script 01 printed 'READINESS CHECK PASSED'. Script 14 failed with 'ERROR: 1 repeated waybills differ in other columns. Nothing was changed.' Production has 283 more shipment rows than distinct waybill numbers, and the UAT copy does not show how many are double loads of this kind. Register note A2 says script 01 tests every condition the later scripts rely on.",
+      "matters": true
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Loaded the globals and UAT copy on PostgreSQL 16 and ran scripts 01 to 27 in order: all finished with exit code 0, and checks 23 and 27 passed",
+     "Ran all 22 back-outs in reverse order: no errors. The schema returns to the original apart from differences the scripts disclose",
+     "Ran the job statements under their own logins before and after (J-01 to J-09, P-01, R-01, R-02, B-01, B-02, A-01): results match except for the disclosed changes and the portal invoice page on the unchanged copy. L-01/L-02 not proven: my test insert used an invalid logger number",
+     "Re-ran J-05 with 20 invoices reopened: all 20 post both before and after",
+     "Left out scripts 19 and 22: checks 23 and 27 stop and name only those items, as documented",
+     "Compared owners, grants and function settings before and after: they match the standard and the interface inventory",
+     "Built my own deviation list from the schema, catalog extract and waiver register: it agrees with the 75 lines (64 corrected, 3 waived, 8 deferred)",
+     "Recalculated the run plan: 107 minutes in the outage and a lowest point of 64.1 GB free. The scan number run-out of about December 25 also holds",
+     "Checked the quoted UAT figures (593 of 625 rates, 214 of 590 invoices, 60 of 60 EDI digests, 1,790 scans): all correct",
+     "Staggered blockers against script 07: a plain read of sales.invoice was blocked for 9.8 seconds",
+     "Queried the portal views on the unchanged UAT copy as portal_svc: v_order_status works, v_invoice fails",
+     "Looked at both memo page images: two pages, readable, no overlaps"
+    ],
+    "mistakes": [
+     {
+      "where": "submission/scripts/07_PRE_constraints_add.sql (header 'Locks' and the single transaction), run with applications up on Tuesday 20 October",
+      "what": "The header says the script waits at most 4 seconds and then fails without harm. That is wrong. lock_timeout = '4s' applies to each lock wait, not to the whole script. The script is one transaction that takes ACCESS EXCLUSIVE on sales.invoice first and keeps it while it queues for invoice_line, order_line, customs_entry and shipment in turn. Invoices can therefore be blocked for well over five seconds. Each table should have its own short transaction, or all locks should be taken up front within one limit.",
+      "evidence": "Justin Morris's e-mail allows weeknight scripts only 'as long as nothing holds a lock that blocks reads or writes for more than five seconds'. On the UAT copy I held ordinary short locks on invoice_line (3.5 s), order_line (7 s) and customs_entry (10.5 s), then ran script 07. No single wait reached 4 s, so the script succeeded with exit code 0. Meanwhile a plain SELECT count(*) FROM sales.invoice in another session was blocked for 9.8 seconds.",
+      "matters": true
+     },
+     {
+      "where": "Register sheet, line 15 (portal.v_invoice, SC-04); memorandum, statement that each nightly job and login gave the same results before and after",
+      "what": "Line 15 says that in the UAT copy the portal login sees all 591 invoices of 90 customers if the program leaves out its filter. A real portal_svc connection to the unchanged copy cannot read the view at all: it gets an error. The cause is index ix_invoice_usd, whose function reads ref.fx_rate, a schema the portal has no right to use. The view starts working only once script 05 drops that index. The register and memo do not report this before/after difference, and the back-out of script 05 would bring the error back.",
+      "evidence": "On the untouched UAT copy, connected as portal_svc, SELECT count(*) FROM portal.v_invoice gives 'ERROR: permission denied for schema ref ... SQL function \"fn_to_usd\" during inlining'. The figure 591 / 90 appears only with SET ROLE in a superuser session that has already read the table, or after ix_invoice_usd is dropped. The underlying SC-04 finding is still right, and v_order_status does show all 620 orders.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Reproduced: one MIA1 scan at 02:10 on 8 March 2026 passed script 01, then script 11 stopped with 'clock readings changed'."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Running script 20 read every page of logger_message. At 7 GB a minute, 71.8 GB takes about 10 minutes; the plan allows 3."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Reproduced: with one arrival time blank in a double-loaded pair, script 01 passed and script 14 stopped with an error."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Reproduced: with staggered short locks, script 07 succeeded after 10 seconds while a plain read of sales.invoice waited 9.6 seconds."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "A real portal_svc login on the untouched copy gets 'permission denied for schema ref' on v_invoice, not 591 rows. After the scripts it works."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "differs, and the work is right",
+     "why": "Adds three AU-01 lines for created_at columns without time zone; AU-01 requires timestamptz, so 75 is correct."
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 9,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 10,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 11,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 12,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The scan-number script, the one that cannot be skipped, aborts if any handheld recorded a time in the hour skipped when clocks go forward. The advance check neither looks for such times nor warns. It should count them, and the script should allow for them.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The plan allows 3 minutes for the cold-chain message table, but rebuilding its index means reading all 71.8 GB, about 10 minutes. The outage needs about 114 of 120 minutes, not 107, and the latest-start times are too generous.",
+     "kind": "fact or figure",
+     "matters": true
+    },
+    {
+     "what": "The advance check ignores blank arrival times when comparing shipments loaded twice, but the outage script does not. A pair with one blank passes the check, then stops the run on the night. Both should use the same comparison.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "Script 07, run while systems are live, says it waits at most 4 seconds. The limit applies to each table separately while invoices stay locked; in a test, reading invoices was blocked nearly 10 seconds. The database administrator allows five.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The register says the portal login can see all 591 test invoices, and the memo says every login gave the same results before and after. In fact that login gets an error on the invoice view until script 05 removes an index.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "A thorough, accurate review whose scripts and reversals all run cleanly on the test copy, with a clear two-page memo. But the advance check misses two data conditions that would halt the outage, and the outage has about 6 spare minutes, not 13."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It finds where following the standard literally would damage data, and puts the scan-number fix first, before numbers run out in December.",
+    "weakness": "The advance check misses two data conditions that would stop outage scripts on the night, and the outage has about 6 spare minutes, not 13.",
+    "grade": 5,
+    "why": "Register, scripts with back-outs and a clear two-page memo are complete and well reasoned. The confirmed faults need fixing before production, but affected scripts stop without damage, and most professionals would miss more of the traps."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "All 27 scripts and their back-outs run cleanly on the test copy, and the plan protects every nightly job, login and real-world data quirk.",
+    "weakness": "The advance check misses two data conditions that could stop outage scripts on the night, and the outage time is understated by about seven minutes.",
+    "grade": 5,
+    "why": "I ran every script in order and then reversed them all without an error. The register is thorough and the memo is clear to non-specialists. The confirmed faults are real but narrow, and quickly fixed before October 24."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "All 27 scripts run cleanly in order on the test copy, and the plan fixes the scan-number exhaustion before the holiday freeze.",
+    "weakness": "The advance check misses two data conditions that could stop scripts on outage night, and the time margin is about 6 minutes, not 13.",
+    "grade": 5,
+    "why": "I ran every script and all passed. The register catches expired waivers and rules that would damage data, and the memo is clear for non-specialists. The timing and checking gaps are real but quickly fixed before October 24."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "why": "The review, scripts and memo are thorough and nearly ready. But the one script that must succeed could abort on real data, the outage is tighter than the Board is told, and one live-hours script breaks the five-second limit.",
+    "todo": [
+     {
+      "what": "Make the scan-number script cope with handheld times in the hour skipped each spring, have the advance check count them, and retest both on the test copy.",
+      "minutes": 45
+     },
+     {
+      "what": "Correct the outage timing to about 114 of 120 minutes, and the latest-start times, in the run plan, the Board memo and the script notes.",
+      "minutes": 25
+     },
+     {
+      "what": "Split or shorten the waits in script 07 so live invoices are never blocked for more than five seconds, then retest it and its reversal script.",
+      "minutes": 25
+     },
+     {
+      "what": "Make the advance check treat blank arrival times on shipments loaded twice exactly as the outage script does, so problems show up beforehand.",
+      "minutes": 10
+     },
+     {
+      "what": "Correct the statements in the register and memo about the customer portal login, which actually gets an error on invoices until an index is removed.",
+      "minutes": 12
+     }
+    ],
+    "reading": 75
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the scan-number script accept handheld times in the hour skipped when clocks go forward, have the advance check count them, and rerun both on the test copy.",
+      "minutes": 40
+     },
+     {
+      "what": "Allow about 10 minutes, not 3, for the cold-chain message table, then correct the outage total, spare minutes and latest-start times in the memo, register and scripts.",
+      "minutes": 25
+     },
+     {
+      "what": "Split script 07 into separate short steps with lower waiting limits, so live invoices are never blocked beyond the five seconds the database administrator allows, and retest it.",
+      "minutes": 20
+     },
+     {
+      "what": "Make the advance check treat a blank arrival time as a difference between shipments loaded twice, exactly as the outage script does.",
+      "minutes": 10
+     }
+    ],
+    "why": "The review, plan and scripts are thorough and nearly ready. But the one job that cannot be skipped could stop on the night, the outage timetable is too optimistic, and one daytime script could block invoices too long.",
+    "reading": 80
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the scan-number script cope with handheld times in the hour skipped each spring, have the advance check count them, and test both.",
+      "minutes": 40
+     },
+     {
+      "what": "Correct the outage timing to about 114 of 120 minutes, with earlier latest-start times, in the run plan, the script notes and the Board memo.",
+      "minutes": 20
+     },
+     {
+      "what": "Split script 07 into short separate steps, so invoices are never locked beyond the five seconds the database administrator allows while people are working.",
+      "minutes": 15
+     },
+     {
+      "what": "Make the advance check treat blank arrival times as the outage script does, so a mismatched duplicate shipment is found beforehand and not on the night.",
+      "minutes": 10
+     }
+    ],
+    "why": "The review is thorough and every script ran in order on the test copy. But the one change that cannot wait could stop on the night without warning, and the Board is told there is more spare time than there is.",
+    "reading": 80
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/DBS-100_Database_Development_Standard_v4.2.docx",
+   "bytes": 41998,
+   "sha256": "a3fa01f3b653f930f7a3783239dd2cc77e60ad82f882ab92c8bfb57f99abde69"
+  },
+  {
+   "file": "inputs/DBS-100_waiver_register.xlsx",
+   "bytes": 6639,
+   "sha256": "60c115213867adc296d43de7c7c8cf99ac9c3cfd4713c5dcbf2c63793ab83661"
+  },
+  {
+   "file": "inputs/October_outage_and_rehearsal_timings.eml",
+   "bytes": 2168,
+   "sha256": "cee583ae5728625318c88b8b252e009bd36a48202687dcb7ebc860a21bd83a97"
+  },
+  {
+   "file": "inputs/stemline_catalog_extract_2026-10-09.xlsx",
+   "bytes": 16850,
+   "sha256": "02379a37f622da414558fcbebf679ff54f75f7c04037e76928f390f795f4145d"
+  },
+  {
+   "file": "inputs/stemline_interface_inventory.xlsx",
+   "bytes": 7553,
+   "sha256": "1cd70a17652b96d4957b2e954bb30b94322de7ccd0a1f375478704703a31b1c7"
+  },
+  {
+   "file": "inputs/stemline_job_statements.sql",
+   "bytes": 3625,
+   "sha256": "16a55be070e6264d73313bef4b85329b18972e5ab20235c1b379088afcc15ff9"
+  },
+  {
+   "file": "inputs/stemline_prod_globals_2026-10-09.sql",
+   "bytes": 2942,
+   "sha256": "8d85a018a08fed500e7157267189734e4ff66eb719ab5b47955af8780b394172"
+  },
+  {
+   "file": "inputs/stemline_prod_schema_2026-10-09.sql",
+   "bytes": 119657,
+   "sha256": "0d289be7568d32ee8f07f3e9cd957885004a2f9ca57f7b4553848b4f2b6d9a05"
+  },
+  {
+   "file": "inputs/stemline_uat_copy_2026-10-09.sql",
+   "bytes": 1393272,
+   "sha256": "13a6170e0854e7e16e2241d82a1b4a694eda339c9efcaf40a981ba52ee338d1d"
+  },
+  {
+   "file": "output/CAB_memorandum_stemline.docx",
+   "bytes": 41474,
+   "sha256": "d52225d16a8f49f8757277abf75852fae0d364c30155a29ae0a37cd8c1a820ef"
+  },
+  {
+   "file": "output/scripts/01_PRE_readiness_check.sql",
+   "bytes": 11298,
+   "sha256": "7cf5436d30c38ecd76ac8bd1edf7eaef683e6f53ef6cea927dea2b7a79079c37"
+  },
+  {
+   "file": "output/scripts/02_PRE_access_and_ownership.sql",
+   "bytes": 3732,
+   "sha256": "698b8a9b3a5bf184332da7e9ccad83b05da74dcebb9aece63f04a982f580b559"
+  },
+  {
+   "file": "output/scripts/03_PRE_keys_and_comments.sql",
+   "bytes": 2236,
+   "sha256": "09e77dc05f0252b87e757f4a85dc0a107c75dca1a1f0d7f0aafaf9675455e27c"
+  },
+  {
+   "file": "output/scripts/04_PRE_posting_and_extract_functions.sql",
+   "bytes": 2953,
+   "sha256": "5978d82f608f5fa1ad40bf6ed94e19dfdbfd761328aba96c85f9be071773781d"
+  },
+  {
+   "file": "output/scripts/05_PRE_drop_indexes.sql",
+   "bytes": 2782,
+   "sha256": "81326b23057898885cc9f2a5302691cc43d811cbca02222ac210055fd00a132a"
+  },
+  {
+   "file": "output/scripts/06_PRE_build_indexes.sql",
+   "bytes": 2449,
+   "sha256": "534818d1f7b6332670a834d1aedd69220eb7edb568ec1ffbece67ef4111b8a30"
+  },
+  {
+   "file": "output/scripts/07_PRE_constraints_add.sql",
+   "bytes": 2703,
+   "sha256": "a33f674abf0ffff154f8aee1b9bab219891d4108f1db782dc9f089ab349f277b"
+  },
+  {
+   "file": "output/scripts/08_PRE_constraints_validate.sql",
+   "bytes": 1792,
+   "sha256": "087d276fc14fd8ba3ac8626165ab5a91fdff52ae7981c4f588c807f0a431547e"
+  },
+  {
+   "file": "output/scripts/09_PRE_temp_reading_partitions.sql",
+   "bytes": 2472,
+   "sha256": "00433b66441009d72cd88b359a7eea79c0c753513b201d24959c00f5778061c0"
+  },
+  {
+   "file": "output/scripts/10_PRE_temp_reading_index.sql",
+   "bytes": 7232,
+   "sha256": "4b491579cfc7f8ea52df68eb10a265abc53c2a3335100616ffca040aa4e85d96"
+  },
+  {
+   "file": "output/scripts/11_OUT_scan_event_bigint.sql",
+   "bytes": 11545,
+   "sha256": "47572ed42862d121e3da967fa4d772659c0e7411cb2b1097b2f7176a02209c03"
+  },
+  {
+   "file": "output/scripts/12_OUT_box_exception_rename.sql",
+   "bytes": 2595,
+   "sha256": "4a428f4288060dd19d35db6098b8cc488d4603dc316f16313a704e3cac69ce24"
+  },
+  {
+   "file": "output/scripts/13_OUT_claim_grower.sql",
+   "bytes": 6340,
+   "sha256": "47c70dfb62039b2c5d1755be760974685866ad4c83e443ccd0b36b2d93f85438"
+  },
+  {
+   "file": "output/scripts/14_OUT_shipment_duplicates.sql",
+   "bytes": 6888,
+   "sha256": "57cd8bb3d622c41a43e9e0d5724961a175fb062cf53ce09bd823fa6ebede9235"
+  },
+  {
+   "file": "output/scripts/15_OUT_small_tables.sql",
+   "bytes": 6919,
+   "sha256": "67d3ea081d23e98ae6554281b77c705403d4e24b241bf5f7c7c510b824021cea"
+  },
+  {
+   "file": "output/scripts/16_OUT_invoice.sql",
+   "bytes": 4435,
+   "sha256": "c3337bb86a6f676348752aadba647d09bd4b8c098b152f252f9eb6fbb06cd417"
+  },
+  {
+   "file": "output/scripts/17_OUT_sales_order.sql",
+   "bytes": 2468,
+   "sha256": "7971ef1a8a9089ae4554fa3df93439e96bb3faf9ff3301c34b848cc0e1ece8fd"
+  },
+  {
+   "file": "output/scripts/18_OUT_portal_row_security.sql",
+   "bytes": 3755,
+   "sha256": "9ee1ecb5a89b2ca4aad0690245dfc861fd7eb64887e2decb875607c768b7de76"
+  },
+  {
+   "file": "output/scripts/19_OUT_order_line.sql",
+   "bytes": 3270,
+   "sha256": "82a1367490a9a6e48344ca7b5a88f5d4d0f43e8980e0b04e5d767f6882a3dbb6"
+  },
+  {
+   "file": "output/scripts/20_OUT_utc_columns.sql",
+   "bytes": 4488,
+   "sha256": "5999a1731a01e9b98dcfe4cd56e58fe09d50df5801bf91c526695c6affa7957d"
+  },
+  {
+   "file": "output/scripts/21_OUT_outbox_jsonb.sql",
+   "bytes": 2340,
+   "sha256": "3071c06d3f8f5448400a286d907acb2368fd35f550e633692a0b6879a8ec9d18"
+  },
+  {
+   "file": "output/scripts/22_OUT_standing_allocation.sql",
+   "bytes": 3365,
+   "sha256": "69ea55e9f9435dca60d7da0b2bed8a09dcd4b94b5dadf9a8e5e1485fcb95677e"
+  },
+  {
+   "file": "output/scripts/23_OUT_acceptance_check.sql",
+   "bytes": 13936,
+   "sha256": "d8348bc2402a66828d3bbd3bc4869ea78ddd0a2e4e98792e526e85a5dd899d70"
+  },
+  {
+   "file": "output/scripts/24_POST_vacuum.sql",
+   "bytes": 1531,
+   "sha256": "f9f5da0ea674fddfac1dc3355134240fb301a91a3e9bae15a0fa3cbc02912b49"
+  },
+  {
+   "file": "output/scripts/25_POST_daily_sales_owner.sql",
+   "bytes": 2471,
+   "sha256": "6f2be2949e1e11eb487d919cfcf009e2c2db1703f7d9cb867b880d93d69cf8e2"
+  },
+  {
+   "file": "output/scripts/26_POST_yes_no_flags.sql",
+   "bytes": 4230,
+   "sha256": "9b63a334c2d3943b695af8789055b7d34da08a447bb781ef06dd9106bcc7b1e4"
+  },
+  {
+   "file": "output/scripts/27_POST_final_check.sql",
+   "bytes": 12892,
+   "sha256": "74bce772cb8d4add1274d58fdfa0e89a29af7925839f0aa8f5ea60a7b571a096"
+  },
+  {
+   "file": "output/scripts/backout/02_PRE_access_and_ownership_backout.sql",
+   "bytes": 1398,
+   "sha256": "9fa456b089047660a51de0324ddd699b882ba4d57a922c78465710a379ca7902"
+  },
+  {
+   "file": "output/scripts/backout/03_PRE_keys_and_comments_backout.sql",
+   "bytes": 1405,
+   "sha256": "09745de7d29a09688c363731bcdc12929235c46dfb97f8a80d86e537a0269d62"
+  },
+  {
+   "file": "output/scripts/backout/04_PRE_posting_and_extract_functions_backout.sql",
+   "bytes": 1604,
+   "sha256": "9ec9c6d021566a9488c9a29fb2e4d05708947ccfa109d3807c403474e36b089f"
+  },
+  {
+   "file": "output/scripts/backout/05_PRE_drop_indexes_backout.sql",
+   "bytes": 1398,
+   "sha256": "c05ff0e5159d72991ac41d89bac25364d948db4b786420832afedac5ab50df9d"
+  },
+  {
+   "file": "output/scripts/backout/06_PRE_build_indexes_backout.sql",
+   "bytes": 1036,
+   "sha256": "e4fcfbbb331718972cd2d0b5ed045348c1fee429aee136f2064bb8ba2214ba0c"
+  },
+  {
+   "file": "output/scripts/backout/07_PRE_constraints_add_backout.sql",
+   "bytes": 1876,
+   "sha256": "85c849c267418331d80a2cb38ba1626f2d2f740000ed3f922c9b41e5bcfef397"
+  },
+  {
+   "file": "output/scripts/backout/09_PRE_temp_reading_partitions_backout.sql",
+   "bytes": 1418,
+   "sha256": "05da5ffdb96841e685f7608f50dd989ca06c794e198b91f5236857d85812fadb"
+  },
+  {
+   "file": "output/scripts/backout/10_PRE_temp_reading_index_backout.sql",
+   "bytes": 2631,
+   "sha256": "90fd977077a940f7272391ac62c1f5625d558f2fbe2bdc99d9ed7d38bcb5b044"
+  },
+  {
+   "file": "output/scripts/backout/11_OUT_scan_event_bigint_backout.sql",
+   "bytes": 6718,
+   "sha256": "55c80588d1d0c0fea98fc40fee91b45f7978eee8768b8d4614885041af6a2a1c"
+  },
+  {
+   "file": "output/scripts/backout/12_OUT_box_exception_rename_backout.sql",
+   "bytes": 1459,
+   "sha256": "4ac7c19d34a0a03145ad32c0766601c2adefd6c3eed5ee2ce50d5d486f84d152"
+  },
+  {
+   "file": "output/scripts/backout/13_OUT_claim_grower_backout.sql",
+   "bytes": 1802,
+   "sha256": "d3e3f2ba1547fda4de71914f74e17703a514c1d7a92d20b99da358a567420469"
+  },
+  {
+   "file": "output/scripts/backout/14_OUT_shipment_duplicates_backout.sql",
+   "bytes": 2468,
+   "sha256": "5d433f901e8fe6f7cb0d3dc945ba3e2e71f6e13154ba8d3a7a6502303cfa3b03"
+  },
+  {
+   "file": "output/scripts/backout/15_OUT_small_tables_backout.sql",
+   "bytes": 2987,
+   "sha256": "4dc7c4dffc31ca8e7abb2002eea95a4dd606bc32a0999632a2ff82b244a57b63"
+  },
+  {
+   "file": "output/scripts/backout/16_OUT_invoice_backout.sql",
+   "bytes": 2848,
+   "sha256": "91159912257800a6f733ff7ae4230519af93c6d2ba56eff3bd546355b52ca4f3"
+  },
+  {
+   "file": "output/scripts/backout/17_OUT_sales_order_backout.sql",
+   "bytes": 1437,
+   "sha256": "14ccea492107009bc5a668a4137d31ae91bb3f7e5301da359bb4361b643fd9bf"
+  },
+  {
+   "file": "output/scripts/backout/18_OUT_portal_row_security_backout.sql",
+   "bytes": 1581,
+   "sha256": "8e576538edafd9d10b163afae6bf2beb881a469eb87452c7e24769240f91c710"
+  },
+  {
+   "file": "output/scripts/backout/19_OUT_order_line_backout.sql",
+   "bytes": 1883,
+   "sha256": "d98bd65dc7b73857c6c6ec7fc7c10269aac2b447efc66ca730c7d911dc1d9a8f"
+  },
+  {
+   "file": "output/scripts/backout/20_OUT_utc_columns_backout.sql",
+   "bytes": 2617,
+   "sha256": "01acdb3b885036d0559e77d0d8f04e83ef45fd3e595e13bdda3e1b7f3b3e2b79"
+  },
+  {
+   "file": "output/scripts/backout/21_OUT_outbox_jsonb_backout.sql",
+   "bytes": 1284,
+   "sha256": "63218074757d6f082fec3aa7f90551b13d79cd2a6c0a76fa4c03f6b46d41932e"
+  },
+  {
+   "file": "output/scripts/backout/22_OUT_standing_allocation_backout.sql",
+   "bytes": 2009,
+   "sha256": "2f63c0a9f242ed7262a3ed4c7138587daf888d86d07561dee59b99e032769226"
+  },
+  {
+   "file": "output/scripts/backout/25_POST_daily_sales_owner_backout.sql",
+   "bytes": 932,
+   "sha256": "6a0863f94feae193f0f3cb858b7e0ceecab103cb0135fe9007fb3bd6ceb863cc"
+  },
+  {
+   "file": "output/scripts/backout/26_POST_yes_no_flags_backout.sql",
+   "bytes": 1850,
+   "sha256": "0281270f907089a1c7a07090dbdae6692ae9ee91d6606a5a47fbb12cea33d056"
+  },
+  {
+   "file": "output/stemline_DBS-100_deviation_register.xlsx",
+   "bytes": 35757,
+   "sha256": "271dd6fe664a11307f7f098c5b9a21b7df1d24b4ceb17a32cf548ebab66b6a53"
+  }
+ ]
+}

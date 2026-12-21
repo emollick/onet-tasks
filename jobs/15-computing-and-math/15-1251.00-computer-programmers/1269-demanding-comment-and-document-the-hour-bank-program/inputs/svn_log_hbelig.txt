@@ -1,0 +1,1091 @@
+------------------------------------------------------------------------
+r297 | asimmons | 2026-03-09 14:22:51 -0400 (Mon, 09 Mar 2026) | 1 line
+
+CR-2026-004 May 2026 rates per Amendment 9
+
+Index: trunk/hbelig/hbrules.tbl
+===================================================================
+--- trunk/hbelig/hbrules.tbl	(revision 296)
++++ trunk/hbelig/hbrules.tbl	(revision 297)
+@@ -10,3 +10,4 @@
+ 201711|125|750|375|7.10|40|7.65
+ 202011|125|750|375|7.65|40|8.25
+ 202311|130|780|390|8.57|50|9.10
++202605|140|840|420|9.35|50|10.05
+
+------------------------------------------------------------------------
+r284 | hbegay | 2025-05-14 10:05:37 -0400 (Wed, 14 May 2025) | 1 line
+
+CR-2025-009 v4.4 check hours trailer count and hours before posting
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 283)
++++ trunk/hbelig/hbelig.pl	(revision 284)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 4.3
++# VERSION 4.4
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -15,6 +15,7 @@
+ #  4.0  02/21 hb  CR-2020-027 class P, class table at the bottom
+ #  4.2  08/23 hb  CR-2023-011 self pay limits to table, rpt headings
+ #  4.3  06/24 hb  CR-2024-006 late hours
++#  4.4  05/25 hb  CR-2025-009 trailer check
+ 
+ use strict;
+ use Getopt::Std;
+@@ -234,12 +235,17 @@
+ }
+ 
+ sub ldhrs {
++    my ($tc, $tq);
+     open H, "<$o{h}" or bail(8, "$o{h}: $!");
+     while (<H>) {
+         s/[\r\n]+$//;
+         my @f = split /\|/, $_, -1;
+-        last if $f[0] eq 'T';
++        if ($f[0] eq 'T') {
++            ($tc, $tq) = @f[1, 2];
++            last;
++        }
+         $n{rd}++;
++        $q{rd} += $f[4] if $f[0] eq 'H';
+         if ($f[0] !~ /^[HRDSA]$/) { exc('E01', \@f); next }
+         if ($f[1] == 4417) { $n{sk}++; next }           # delinquent, hold
+         if ($f[0] eq 'H' && $f[1] >= 9000) { exc('E03', \@f); next }
+@@ -249,6 +255,9 @@
+         push @{ $tx{ $f[2] } }, [@f];
+     }
+     close H;
++    bail(8, "no trailer on hours") unless defined $tc;
++    bail(8, "hours trailer $tc/$tq read $n{rd}/$q{rd}")
++        if $tc != $n{rd} || abs($tq - $q{rd}) > .005;
+ }
+ 
+ # ---------------------------------------------------------------- trans
+
+------------------------------------------------------------------------
+r271 | hbegay | 2024-09-23 08:41:09 -0400 (Mon, 23 Sep 2024) | 1 line
+
+back out r270, mail relay will not take it from this box
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 270)
++++ trunk/hbelig/hbelig.pl	(revision 271)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 4.4
++# VERSION 4.3
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -15,7 +15,6 @@
+ #  4.0  02/21 hb  CR-2020-027 class P, class table at the bottom
+ #  4.2  08/23 hb  CR-2023-011 self pay limits to table, rpt headings
+ #  4.3  06/24 hb  CR-2024-006 late hours
+-#  4.4  09/24 hb  CR-2024-015 exceptions by e-mail
+ 
+ use strict;
+ use Getopt::Std;
+
+Index: trunk/hbelig/hbelig_run.sh
+===================================================================
+--- trunk/hbelig/hbelig_run.sh	(revision 270)
++++ trunk/hbelig/hbelig_run.sh	(revision 271)
+@@ -63,9 +63,6 @@
+ fi
+ [ -n "$NOPROM" ] && exit $rc
+ 
+-# send exceptions to eligibility
+-mail -s "hbelig exceptions $MON" eligibility@whiteriverba.com < $OUT/elig_$MON.exc
+-
+ # new master in, keep the old one
+ mv -f $BANK $BANK.bak
+ mv -f $OUT/bank.new $BANK
+
+------------------------------------------------------------------------
+r270 | hbegay | 2024-09-11 16:17:44 -0400 (Wed, 11 Sep 2024) | 1 line
+
+CR-2024-015 v4.4 e-mail the exceptions
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 269)
++++ trunk/hbelig/hbelig.pl	(revision 270)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 4.3
++# VERSION 4.4
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -15,6 +15,7 @@
+ #  4.0  02/21 hb  CR-2020-027 class P, class table at the bottom
+ #  4.2  08/23 hb  CR-2023-011 self pay limits to table, rpt headings
+ #  4.3  06/24 hb  CR-2024-006 late hours
++#  4.4  09/24 hb  CR-2024-015 exceptions by e-mail
+ 
+ use strict;
+ use Getopt::Std;
+
+Index: trunk/hbelig/hbelig_run.sh
+===================================================================
+--- trunk/hbelig/hbelig_run.sh	(revision 269)
++++ trunk/hbelig/hbelig_run.sh	(revision 270)
+@@ -63,6 +63,9 @@
+ fi
+ [ -n "$NOPROM" ] && exit $rc
+ 
++# send exceptions to eligibility
++mail -s "hbelig exceptions $MON" eligibility@whiteriverba.com < $OUT/elig_$MON.exc
++
+ # new master in, keep the old one
+ mv -f $BANK $BANK.bak
+ mv -f $OUT/bank.new $BANK
+
+------------------------------------------------------------------------
+r263 | hbegay | 2024-06-12 11:30:02 -0400 (Wed, 12 Jun 2024) | 1 line
+
+CR-2024-006 v4.3 late hours, audits go back a year
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 262)
++++ trunk/hbelig/hbelig.pl	(revision 263)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 4.2
++# VERSION 4.3
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -14,6 +14,7 @@
+ #  3.5  04/20 hb  waiver per Arthur
+ #  4.0  02/21 hb  CR-2020-027 class P, class table at the bottom
+ #  4.2  08/23 hb  CR-2023-011 self pay limits to table, rpt headings
++#  4.3  06/24 hb  CR-2024-006 late hours
+ 
+ use strict;
+ use Getopt::Std;
+@@ -46,7 +47,7 @@
+ $wm = $o{m};
+ bail(8, "bad month $wm") unless $wm =~ /^20\d\d(0[1-9]|1[0-2])$/;
+ $cm = am($wm, 2);
+-$lo = am($wm, -6);      # take late hours up to 6 months back
++$lo = am($wm, -12);     # take late hours up to 6 months back
+ $rd = $o{d} || do {
+     my @t = localtime;
+     sprintf '%04d%02d%02d', $t[5] + 1900, $t[4] + 1, $t[3];
+
+------------------------------------------------------------------------
+r255 | hbegay | 2023-11-08 09:12:26 -0500 (Wed, 08 Nov 2023) | 1 line
+
+CR-2023-018 2024 rates
+
+Index: trunk/hbelig/hbrules.tbl
+===================================================================
+--- trunk/hbelig/hbrules.tbl	(revision 254)
++++ trunk/hbelig/hbrules.tbl	(revision 255)
+@@ -9,3 +9,4 @@
+ 201411|120|720|360|6.40|40|6.90
+ 201711|125|750|375|7.10|40|7.65
+ 202011|125|750|375|7.65|40|8.25
++202311|130|780|390|8.57|50|9.10
+
+------------------------------------------------------------------------
+r251 | hbegay | 2023-08-16 17:48:13 -0400 (Wed, 16 Aug 2023) | 1 line
+
+CR-2023-011 v4.2 self pay limit and rate moved to hbrules, new rpt headings. copied up from my dev dir
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 250)
++++ trunk/hbelig/hbelig.pl	(revision 251)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 4.1
++# VERSION 4.2
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -13,7 +13,7 @@
+ #  3.5  04/19 hb  CR-2019-008 hold 4417
+ #  3.5  04/20 hb  waiver per Arthur
+ #  4.0  02/21 hb  CR-2020-027 class P, class table at the bottom
+-#  4.1  12/22 hb  CR-2022-019 max after charge, Amend 7
++#  4.2  08/23 hb  CR-2023-011 self pay limits to table, rpt headings
+ 
+ use strict;
+ use Getopt::Std;
+@@ -111,6 +111,7 @@
+         $m{bk} += $w{cr};
+     }
+     $m{bk} = 0    if $m{bk} < 0;
++    $m{bk} = $cap if $m{bk} > $cap;
+ 
+     my $how = '';
+     if ($m{st} ne 'N') {
+@@ -120,9 +121,9 @@
+             $how = $w{ds} ? 'D' : 'B';
+         }
+         # self pay ok if 40 hrs or less short
+-        elsif ($m{st} eq 'E' && $w{sp} && $sh <= 40
+-               && $w{sp} + .005 >= $sh * 8.25) {
+-            $w{su} = $sh * 8.25;
++        elsif ($m{st} eq 'E' && $w{sp} && $sh <= $r->{spm}
++               && $w{sp} + .005 >= $sh * $r->{spr}) {
++            $w{su} = $sh * $r->{spr};
+             $m{bk} = 0;
+             $how = 'S';
+         }
+@@ -152,9 +153,6 @@
+         }
+     }
+ 
+-    # max on what is left after the charge, Amend 7
+-    $m{bk} = $cap if $m{bk} > $cap;
+-
+     if ($w{sp} - $w{su} > .005) {
+         exc('E11', [ 'S', '', $m{id}, $wm, sprintf('%.2f', $w{sp} - $w{su}) ]);
+     }
+@@ -202,9 +200,9 @@
+         chomp;
+         next if /^#/ || !/\S/;
+         my @f = split /\|/;
+-        bail(8, "rules line $.: $_") unless @f == 5;
++        bail(8, "rules line $.: $_") unless @f == 7;
+         my %h;
+-        @h{qw(eff chg cap ini rat)} = @f;
++        @h{qw(eff chg cap ini rat spm spr)} = @f;
+         push @rul, \%h;
+     }
+     close R;
+@@ -336,8 +334,8 @@
+     my $p = sprintf '%3d', $pg;
+     print P <<"EOT";
+ HBELIG $v       INDIANA MECHANICAL TRADES HEALTH FUND          RUN $rd  PAGE $p
+-                HOUR BANK LISTING
+-WORK $wm   COVER $cm   CHG $c   MAX $x
++                HOUR BANK ELIGIBILITY REGISTER
++WORK MONTH $wm   COVERAGE MONTH $cm   CHARGE $c   MAX $x
+ 
+ MEMBER  LOCL CL  ST   BANK IN   CREDIT   CHARGE  BANK OUT  COV THRU  BY  NOTE
+ ------- ---- --  ---  -------  -------  -------  --------  --------  --  ----
+
+Index: trunk/hbelig/hbrules.tbl
+===================================================================
+--- trunk/hbelig/hbrules.tbl	(revision 250)
++++ trunk/hbelig/hbrules.tbl	(revision 251)
+@@ -2,9 +2,10 @@
+ # EFF    = first month (YYYYMM) the row applies
+ # CHARGE = hours per month of coverage     MAX   = bank maximum
+ # INIT   = hours for initial eligibility   RATE  = contribution rate $/hr
++# SPMAX  = most hours short for self pay   SPRATE= self pay $/hr
+ # newest row can go anywhere, program sorts
+-#EFF|CHARGE|MAX|INIT|RATE
+-200811|120|720|360|5.85
+-201411|120|720|360|6.40
+-201711|125|750|375|7.10
+-202011|125|750|375|7.65
++#EFF|CHARGE|MAX|INIT|RATE|SPMAX|SPRATE
++200811|120|720|360|5.85|40|6.25
++201411|120|720|360|6.40|40|6.90
++201711|125|750|375|7.10|40|7.65
++202011|125|750|375|7.65|40|8.25
+
+------------------------------------------------------------------------
+r243 | hbegay | 2023-02-08 13:55:20 -0500 (Wed, 08 Feb 2023) | 1 line
+
+CR-2023-004 -n switch and HB_DATE so a month can be run for test
+
+Index: trunk/hbelig/hbelig_run.sh
+===================================================================
+--- trunk/hbelig/hbelig_run.sh	(revision 242)
++++ trunk/hbelig/hbelig_run.sh	(revision 243)
+@@ -1,22 +1,24 @@
+ #!/bin/bash
+ # hbelig_run.sh - run hbelig for one work month
+ #
+-#   hbelig_run.sh -m YYYYMM [-f]
++#   hbelig_run.sh -m YYYYMM [-f] [-n]
+ #
+ #     -m  work month to post (coverage is two months later)
+ #     -f  force, skip the already-posted and next-month checks
++#     -n  no promote, leave everything in $HB_HOME/out
+ #
+ #   Scheduled 19:00 on the 22nd, or the next business day.
+ #   Log is $HB_HOME/log/hbelig_YYYYMM.log
+ 
+-usage() { sed -n '4,10p' "$0" | cut -c3-; exit 2; }
++usage() { sed -n '4,11p' "$0" | cut -c3-; exit 2; }
+ 
+ H=${HB_HOME:-/apps/hb}
+-MON= FORCE=
+-while getopts "m:fh" c; do
++MON= FORCE= NOPROM=
++while getopts "m:fnh" c; do
+     case $c in
+         m) MON=$OPTARG ;;
+         f) FORCE=-f ;;
++        n) NOPROM=1 ;;
+         *) usage ;;
+     esac
+ done
+@@ -28,7 +30,7 @@
+ RUL=$H/bin/hbrules.tbl
+ OUT=$H/out
+ LOG=$H/log/hbelig_$MON.log
+-DT=$(date +%Y%m%d)
++DT=${HB_DATE:-$(date +%Y%m%d)}
+ VER=$(grep -m1 '^# VERSION' $PGM | awk '{print $3}')
+ 
+ mkdir -p $OUT $H/log $H/xmit
+@@ -59,6 +61,7 @@
+     echo "HBELIG FAILED rc=$rc - master not changed" | tee -a $LOG
+     exit $rc
+ fi
++[ -n "$NOPROM" ] && exit $rc
+ 
+ # new master in, keep the old one
+ mv -f $BANK $BANK.bak
+
+------------------------------------------------------------------------
+r236 | hbegay | 2022-12-14 15:26:40 -0500 (Wed, 14 Dec 2022) | 1 line
+
+CR-2022-019 v4.1 bank max taken after the charge, Amendment 7
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 235)
++++ trunk/hbelig/hbelig.pl	(revision 236)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 4.0
++# VERSION 4.1
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -13,6 +13,7 @@
+ #  3.5  04/19 hb  CR-2019-008 hold 4417
+ #  3.5  04/20 hb  waiver per Arthur
+ #  4.0  02/21 hb  CR-2020-027 class P, class table at the bottom
++#  4.1  12/22 hb  CR-2022-019 max after charge, Amend 7
+ 
+ use strict;
+ use Getopt::Std;
+@@ -110,7 +111,6 @@
+         $m{bk} += $w{cr};
+     }
+     $m{bk} = 0    if $m{bk} < 0;
+-    $m{bk} = $cap if $m{bk} > $cap;
+ 
+     my $how = '';
+     if ($m{st} ne 'N') {
+@@ -152,6 +152,9 @@
+         }
+     }
+ 
++    # max on what is left after the charge, Amend 7
++    $m{bk} = $cap if $m{bk} > $cap;
++
+     if ($w{sp} - $w{su} > .005) {
+         exc('E11', [ 'S', '', $m{id}, $wm, sprintf('%.2f', $w{sp} - $w{su}) ]);
+     }
+
+------------------------------------------------------------------------
+r229 | hbegay | 2022-04-06 10:44:18 -0400 (Wed, 06 Apr 2022) | 1 line
+
+CR-2022-003 audit, check md5 of programs before run, stamp version on log and rpt
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 228)
++++ trunk/hbelig/hbelig.pl	(revision 229)
+@@ -38,7 +38,7 @@
+ my $tpl = 'A7 A20 A1 A1 A7 A5 A5 A5 A5 A5 A5 A6 A6 A2 A2 A2 A8 A4';
+ my @fn  = qw(id nm cl st bk h1 h2 h3 h4 h5 h6 lw ct dm fl lm ud lc);
+ 
+-getopts('m:b:h:r:o:x:p:e:d:f', \%o);
++getopts('m:b:h:r:o:x:p:e:d:v:f', \%o);
+ for (qw(m b h r o x p e)) {
+     bail(8, "missing -$_") unless defined $o{$_};
+ }
+@@ -184,7 +184,7 @@
+ printf X "T%07d\n", $n{cv};
+ tots();
+ close $_ for (*O, *X, *P, *E);
+-printf "HBELIG work %s cover %s rule %s\n", $wm, $cm, $r->{eff};
++printf "HBELIG %s work %s cover %s rule %s\n", $o{v} || '', $wm, $cm, $r->{eff};
+ printf "  trans read %d  skipped %d  exceptions %d\n",
+     map { $_ || 0 } @n{qw(rd sk ex)};
+ printf "  members %d  covered %d  lapsed %d  not yet %d\n",
+@@ -329,9 +329,10 @@
+     print P "\f" if $pg > 1;
+     my $c = sprintf '%3d', $r->{chg};
+     my $x = sprintf '%3d', $r->{cap};
++    my $v = sprintf '%-5s', $o{v} || '';
+     my $p = sprintf '%3d', $pg;
+     print P <<"EOT";
+-HBELIG             INDIANA MECHANICAL TRADES HEALTH FUND          RUN $rd  PAGE $p
++HBELIG $v       INDIANA MECHANICAL TRADES HEALTH FUND          RUN $rd  PAGE $p
+                 HOUR BANK LISTING
+ WORK $wm   COVER $cm   CHG $c   MAX $x
+ 
+
+Index: trunk/hbelig/hbelig_run.sh
+===================================================================
+--- trunk/hbelig/hbelig_run.sh	(revision 228)
++++ trunk/hbelig/hbelig_run.sh	(revision 229)
+@@ -29,9 +29,17 @@
+ OUT=$H/out
+ LOG=$H/log/hbelig_$MON.log
+ DT=$(date +%Y%m%d)
++VER=$(grep -m1 '^# VERSION' $PGM | awk '{print $3}')
+ 
+ mkdir -p $OUT $H/log $H/xmit
+-echo "== hbelig_run $MON $FORCE $DT" >> $LOG
++echo "== hbelig_run $MON $FORCE ver $VER $DT" >> $LOG
++
++# audit - programs must match what was promoted
++cd $H/bin || exit 12
++if ! md5sum -c --quiet hbelig.manifest >> $LOG 2>&1; then
++    echo "HBELIG manifest check failed, see $LOG"
++    exit 12
++fi
+ 
+ if [ ! -f $HRS ]; then
+     echo "no hours file $HRS" | tee -a $LOG
+@@ -40,7 +48,7 @@
+ 
+ rm -f $OUT/bank.new $OUT/elig_$MON.*
+ 
+-perl $PGM -m $MON $FORCE -d $DT \
++perl $PGM -m $MON $FORCE -v $VER -d $DT \
+      -b $BANK -h $HRS -r $RUL \
+      -o $OUT/bank.new -x $OUT/elig_$MON.ext \
+      -p $OUT/elig_$MON.rpt -e $OUT/elig_$MON.exc 2>&1 | tee -a $LOG
+
+------------------------------------------------------------------------
+r215 | hbegay | 2021-02-10 16:02:55 -0500 (Wed, 10 Feb 2021) | 1 line
+
+CR-2020-027 v4.0 pre-apprentice class P, class limits table in __DATA__
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 214)
++++ trunk/hbelig/hbelig.pl	(revision 215)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 3.5
++# VERSION 4.0
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -12,11 +12,12 @@
+ #  3.4  10/17 hb  CR-2017-031 recip in dollars
+ #  3.5  04/19 hb  CR-2019-008 hold 4417
+ #  3.5  04/20 hb  waiver per Arthur
++#  4.0  02/21 hb  CR-2020-027 class P, class table at the bottom
+ 
+ use strict;
+ use Getopt::Std;
+ 
+-use vars qw(%o %n %q %w %tx %dup %lt @rul $r $wm $cm $lo $rd $ln $pg);
++use vars qw(%o %n %q %w %tx %dup %ov %lt @rul $r $wm $cm $lo $rd $ln $pg);
+ 
+ my %et = (
+     E01 => 'BAD TYPE',
+@@ -52,6 +53,7 @@
+ 
+ open E, ">$o{e}" or bail(8, "$o{e}: $!");
+ ldrul();
++ldcls();
+ $r = rul($wm);          # rates for the coverage month
+ ldhrs();
+ 
+@@ -96,8 +98,7 @@
+         &{"tx_$t->[0]"}(\%m, $t);
+     }
+ 
+-    my ($chg, $cap, $ini) = @{$r}{qw(chg cap ini)};
+-    if ($m{cl} eq 'O') { $chg = 160; $ini = 480 }
++    my ($chg, $cap, $ini) = lim($m{cl});
+     $chg = 0 if $cm ge '202005' && $cm le '202010';     # TEMP - take out after Oct
+ 
+     if ($m{st} eq 'N') {
+@@ -215,6 +216,21 @@
+     bail(8, "no rule for $k");
+ }
+ 
++sub ldcls {
++    while (<DATA>) {
++        chomp;
++        bail(8, "class table: $_") unless /^[A-Z]\|/;
++        my ($c, @v) = split /\|/;
++        $ov{$c} = \@v;
++    }
++}
++
++# class limits. pre-appr (P) have no bank, see table
++sub lim {
++    my $v = $ov{ $_[0] } || [];
++    return ($v->[0] || $r->{chg}, $v->[1] || $r->{cap}, $v->[2] || $r->{ini});
++}
++
+ sub ldhrs {
+     open H, "<$o{h}" or bail(8, "$o{h}: $!");
+     while (<H>) {
+@@ -364,3 +380,7 @@
+     print "HBELIG ABORT RC=$rc $s\n";
+     exit $rc;
+ }
++
++__DATA__
++O|160||480
++P||0|160
+
+------------------------------------------------------------------------
+r207 | hbegay | 2020-11-16 11:20:31 -0500 (Mon, 16 Nov 2020) | 1 line
+
+CR-2020-025 2021 rates
+
+Index: trunk/hbelig/hbrules.tbl
+===================================================================
+--- trunk/hbelig/hbrules.tbl	(revision 206)
++++ trunk/hbelig/hbrules.tbl	(revision 207)
+@@ -7,3 +7,4 @@
+ 200811|120|720|360|5.85
+ 201411|120|720|360|6.40
+ 201711|125|750|375|7.10
++202011|125|750|375|7.65
+
+------------------------------------------------------------------------
+r205 | hbegay | 2020-10-07 14:09:12 -0400 (Wed, 07 Oct 2020) | 1 line
+
+CR-2020-021 show messages on the ops screen as well as the log
+
+Index: trunk/hbelig/hbelig_run.sh
+===================================================================
+--- trunk/hbelig/hbelig_run.sh	(revision 204)
++++ trunk/hbelig/hbelig_run.sh	(revision 205)
+@@ -34,7 +34,7 @@
+ echo "== hbelig_run $MON $FORCE $DT" >> $LOG
+ 
+ if [ ! -f $HRS ]; then
+-    echo "no hours file $HRS" >> $LOG
++    echo "no hours file $HRS" | tee -a $LOG
+     exit 8
+ fi
+ 
+@@ -43,12 +43,12 @@
+ perl $PGM -m $MON $FORCE -d $DT \
+      -b $BANK -h $HRS -r $RUL \
+      -o $OUT/bank.new -x $OUT/elig_$MON.ext \
+-     -p $OUT/elig_$MON.rpt -e $OUT/elig_$MON.exc >> $LOG 2>&1
++     -p $OUT/elig_$MON.rpt -e $OUT/elig_$MON.exc 2>&1 | tee -a $LOG
+ rc=$?
+ 
+ # 0 ok, 4 exceptions, 8 and up stop here, nothing promoted
+ if [ $rc -ge 8 ]; then
+-    echo "HBELIG FAILED rc=$rc - master not changed" >> $LOG
++    echo "HBELIG FAILED rc=$rc - master not changed" | tee -a $LOG
+     exit $rc
+ fi
+ 
+
+------------------------------------------------------------------------
+r197 | hbegay | 2020-04-22 15:37:48 -0400 (Wed, 22 Apr 2020) | 1 line
+
+waiver, per Arthur, for tonight
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 196)
++++ trunk/hbelig/hbelig.pl	(revision 197)
+@@ -11,6 +11,7 @@
+ #  3.3  09/16 hb  CR-2016-017 bigger record
+ #  3.4  10/17 hb  CR-2017-031 recip in dollars
+ #  3.5  04/19 hb  CR-2019-008 hold 4417
++#  3.5  04/20 hb  waiver per Arthur
+ 
+ use strict;
+ use Getopt::Std;
+@@ -97,6 +98,7 @@
+ 
+     my ($chg, $cap, $ini) = @{$r}{qw(chg cap ini)};
+     if ($m{cl} eq 'O') { $chg = 160; $ini = 480 }
++    $chg = 0 if $cm ge '202005' && $cm le '202010';     # TEMP - take out after Oct
+ 
+     if ($m{st} eq 'N') {
+         $m{bk} = 0;
+
+------------------------------------------------------------------------
+r188 | hbegay | 2019-04-17 09:50:05 -0400 (Wed, 17 Apr 2019) | 1 line
+
+CR-2019-008 v3.5 hold 4417
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 187)
++++ trunk/hbelig/hbelig.pl	(revision 188)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 3.4
++# VERSION 3.5
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -10,6 +10,7 @@
+ #  3.2  05/16 hb  CR-2016-009 forfeiture
+ #  3.3  09/16 hb  CR-2016-017 bigger record
+ #  3.4  10/17 hb  CR-2017-031 recip in dollars
++#  3.5  04/19 hb  CR-2019-008 hold 4417
+ 
+ use strict;
+ use Getopt::Std;
+@@ -181,8 +182,8 @@
+ tots();
+ close $_ for (*O, *X, *P, *E);
+ printf "HBELIG work %s cover %s rule %s\n", $wm, $cm, $r->{eff};
+-printf "  trans read %d  exceptions %d\n",
+-    map { $_ || 0 } @n{qw(rd ex)};
++printf "  trans read %d  skipped %d  exceptions %d\n",
++    map { $_ || 0 } @n{qw(rd sk ex)};
+ printf "  members %d  covered %d  lapsed %d  not yet %d\n",
+     map { $_ || 0 } @n{qw(mr cv stL stN)};
+ exit($n{ex} ? 4 : 0);
+@@ -220,6 +221,7 @@
+         last if $f[0] eq 'T';
+         $n{rd}++;
+         if ($f[0] !~ /^[HRDSA]$/) { exc('E01', \@f); next }
++        if ($f[1] == 4417) { $n{sk}++; next }           # delinquent, hold
+         if ($f[0] eq 'H' && $f[1] >= 9000) { exc('E03', \@f); next }
+         if ($f[3] gt $wm) { exc('E05', \@f); next }
+         if ($f[3] lt $lo) { exc('E07', \@f); next }
+@@ -253,6 +255,7 @@
+ }
+ 
+ # 30 hrs/wk, 26 wks max
++# 8/18 mbr 1002218 ssn 987-65-4324 out w/ back surgery, dm was wrong, fixed by hand
+ sub tx_D {
+     my ($m, $t) = @_;
+     if ($m->{st} ne 'E') { exc('E08', $t); return }
+
+------------------------------------------------------------------------
+r165 | hbegay | 2017-11-13 10:31:57 -0500 (Mon, 13 Nov 2017) | 1 line
+
+CR-2017-034 2018 rates
+
+Index: trunk/hbelig/hbrules.tbl
+===================================================================
+--- trunk/hbelig/hbrules.tbl	(revision 164)
++++ trunk/hbelig/hbrules.tbl	(revision 165)
+@@ -6,3 +6,4 @@
+ #EFF|CHARGE|MAX|INIT|RATE
+ 200811|120|720|360|5.85
+ 201411|120|720|360|6.40
++201711|125|750|375|7.10
+
+------------------------------------------------------------------------
+r163 | hbegay | 2017-10-11 15:15:15 -0400 (Wed, 11 Oct 2017) | 1 line
+
+CR-2017-031 v3.4 reciprocity comes in as dollars, flag 8 for members whose hours go home
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 162)
++++ trunk/hbelig/hbelig.pl	(revision 163)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 3.3
++# VERSION 3.4
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -9,6 +9,7 @@
+ #  3.1  11/14 hb  CR-2014-022 rates out to hbrules.tbl
+ #  3.2  05/16 hb  CR-2016-009 forfeiture
+ #  3.3  09/16 hb  CR-2016-017 bigger record
++#  3.4  10/17 hb  CR-2017-031 recip in dollars
+ 
+ use strict;
+ use Getopt::Std;
+@@ -18,6 +19,7 @@
+ my %et = (
+     E01 => 'BAD TYPE',
+     E02 => 'NO MASTER FOR MEMBER',
++    E03 => 'RECIP FUND NUMBER ON HOURS RECORD',
+     E04 => 'DUPLICATE',
+     E05 => 'FUTURE WORK MONTH',
+     E06 => 'OVER 300 HOURS',
+@@ -217,7 +219,8 @@
+         my @f = split /\|/, $_, -1;
+         last if $f[0] eq 'T';
+         $n{rd}++;
+-        if ($f[0] !~ /^[HRDSAX]$/) { exc('E01', \@f); next }
++        if ($f[0] !~ /^[HRDSA]$/) { exc('E01', \@f); next }
++        if ($f[0] eq 'H' && $f[1] >= 9000) { exc('E03', \@f); next }
+         if ($f[3] gt $wm) { exc('E05', \@f); next }
+         if ($f[3] lt $lo) { exc('E07', \@f); next }
+         exc('E04', \@f) if $dup{ join '|', @f[0 .. 3] }++;
+@@ -232,16 +235,17 @@
+     my ($m, $t) = @_;
+     my $h = $t->[4];
+     if ($h > 300) { exc('E06', $t); return }
++    if (hex($m->{fl}) & 8) { $w{ro} += $h; return }
+     $w{cr} += $h;
+     my $i = md($wm, $t->[3]);
+     $m->{h}[$i] += $h if $i < 6;
+     $m->{lw} = $t->[3] if $t->[3] gt $m->{lw};
+ }
+ 
+-# recip hours in
++# recip money in, convert to our hours, nearest 1/100
+ sub tx_R {
+     my ($m, $t) = @_;
+-    my $h = hlf($t->[4]);
++    my $h = int($t->[4] / $r->{rat} * 100) / 100;
+     $w{cr} += $h;
+     my $i = md($wm, $t->[3]);
+     $m->{h}[$i] += $h if $i < 6;
+
+------------------------------------------------------------------------
+r140 | hbegay | 2016-09-21 13:08:33 -0400 (Wed, 21 Sep 2016) | 1 line
+
+CR-2016-017 v3.3 master record to 96, bank to hundredths, cov thru, disab months, flags, local
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 139)
++++ trunk/hbelig/hbelig.pl	(revision 140)
+@@ -1,6 +1,6 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 3.2
++# VERSION 3.3
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+@@ -8,11 +8,12 @@
+ #  3.0  03/14 hb  into svn
+ #  3.1  11/14 hb  CR-2014-022 rates out to hbrules.tbl
+ #  3.2  05/16 hb  CR-2016-009 forfeiture
++#  3.3  09/16 hb  CR-2016-017 bigger record
+ 
+ use strict;
+ use Getopt::Std;
+ 
+-use vars qw(%o %n %q %w %tx %dup @rul $r $wm $cm $lo $rd $ln $pg);
++use vars qw(%o %n %q %w %tx %dup %lt @rul $r $wm $cm $lo $rd $ln $pg);
+ 
+ my %et = (
+     E01 => 'BAD TYPE',
+@@ -29,8 +30,8 @@
+ );
+ 
+ # 80 byte record
+-my $tpl = 'A7 A20 A1 A1 A5 A5 A5 A5 A5 A5 A5 A6 A2 A8';
+-my @fn  = qw(id nm cl st bk h1 h2 h3 h4 h5 h6 lw lm ud);
++my $tpl = 'A7 A20 A1 A1 A7 A5 A5 A5 A5 A5 A5 A6 A6 A2 A2 A2 A8 A4';
++my @fn  = qw(id nm cl st bk h1 h2 h3 h4 h5 h6 lw ct dm fl lm ud lc);
+ 
+ getopts('m:b:h:r:o:x:p:e:d:f', \%o);
+ for (qw(m b h r o x p e)) {
+@@ -62,7 +63,7 @@
+ open O, ">$o{o}" or bail(8, "$o{o}: $!");
+ open X, ">$o{x}" or bail(8, "$o{x}: $!");
+ open P, ">$o{p}" or bail(8, "$o{p}: $!");
+-printf O "%-80s\n", "HDR$wm$rd";
++printf O "%-96s\n", "HDR$wm$rd";
+ print X "H$cm$rd\n";
+ hdg();
+ 
+@@ -81,7 +82,7 @@
+     bail(8, "master sequence at $m{id}") if $m{id} le $pid;
+     $pid = $m{id};
+ 
+-    $m{bk} /= 10;
++    $m{bk} /= 100;
+     $m{h} = [ 0, map { $_ / 10 } @m{qw(h1 h2 h3 h4 h5)} ];
+     my ($b0, $s0) = ($m{bk}, $m{st});
+ 
+@@ -123,8 +124,9 @@
+         if ($how) {
+             $m{st} = 'E';
+             $m{lm} = 0;
+-            printf X "D%-7s%-20s%-1s%6s%1s\n",
+-                @m{qw(id nm cl)}, $cm, $how;
++            $m{ct} = $cm;
++            printf X "D%-7s%-20s%-1s%-4s%6s%1s\n",
++                @m{qw(id nm cl lc)}, $cm, $how;
+             $n{cv}++;
+             $n{"cv$how"}++;
+         }
+@@ -147,17 +149,23 @@
+     if ($w{sp} - $w{su} > .005) {
+         exc('E11', [ 'S', '', $m{id}, $wm, sprintf('%.2f', $w{sp} - $w{su}) ]);
+     }
++    $m{dm} = 0 if !$w{ds} && $m{h}[0] > 0;
++    $m{fl} = sprintf '%02X', (hex($m{fl}) & ~1) | ($w{ds} ? 1 : 0);
+     $m{ud} = $rd;
+ 
+     @m{qw(h1 h2 h3 h4 h5 h6)} = map { sprintf '%05.0f', $_ * 10 } @{ $m{h} };
+-    printf O "%-7s%-20s%-1s%-1s%05.0f%s%s%s%s%s%s%6s%02d%8s\n",
+-        @m{qw(id nm cl st)}, $m{bk} * 10,
+-        @m{qw(h1 h2 h3 h4 h5 h6 lw lm ud)};
++    printf O "%-7s%-20s%-1s%-1s%07.0f%s%s%s%s%s%s%6s%6s%02d%2s%02d%8s%-4s\n",
++        @m{qw(id nm cl st)}, $m{bk} * 100,
++        @m{qw(h1 h2 h3 h4 h5 h6 lw ct dm fl lm ud lc)};
+ 
+     dtl(\%m, $b0, $s0, $chg, $how);
+     $n{"st$m{st}"}++;
+     $q{b0} += $b0;
+     $q{b1} += $m{bk};
++    $lt{ $m{lc} }[0]++;
++    $lt{ $m{lc} }[1]++ if $how;
++    $lt{ $m{lc} }[2] += $w{cr};
++    $lt{ $m{lc} }[3] += $m{bk};
+     $q{ro} += $w{ro};
+ }
+ bail(8, "no trailer on master") unless $eof;
+@@ -166,7 +174,7 @@
+     exc('E02', $_) for @{ $tx{$id} };
+ }
+ 
+-printf O "%-80s\n", sprintf('TRL%07d', $n{mr});
++printf O "%-96s\n", sprintf('TRL%07d', $n{mr});
+ printf X "T%07d\n", $n{cv};
+ tots();
+ close $_ for (*O, *X, *P, *E);
+@@ -244,11 +252,12 @@
+ sub tx_D {
+     my ($m, $t) = @_;
+     if ($m->{st} ne 'E') { exc('E08', $t); return }
+-    if ($t->[4] > 26)    { exc('E09', $t); return }
++    if ($m->{dm} >= 3)   { exc('E09', $t); return }
+     my $h = 30 * $t->[4];
+     $h = $r->{chg} if $h > $r->{chg};
+     $w{cr} += $h;
+     $w{ds} = 1;
++    $m->{dm}++;
+ }
+ 
+ sub tx_S {
+@@ -301,8 +310,8 @@
+                 HOUR BANK LISTING
+ WORK $wm   COVER $cm   CHG $c   MAX $x
+ 
+-MEMBER  CL  ST   BANK IN   CREDIT   CHARGE  BANK OUT  BY  NOTE
+-------- --  ---  -------  -------  -------  --------  --  ----
++MEMBER  LOCL CL  ST   BANK IN   CREDIT   CHARGE  BANK OUT  COV THRU  BY  NOTE
++------- ---- --  ---  -------  -------  -------  --------  --------  --  ----
+ EOT
+ }
+ 
+@@ -316,13 +325,18 @@
+            : $s0 eq 'L' && $how   ? 'REINSTATED'
+            : $s0 eq 'E' && !$how  ? sprintf('SHORT %.2f', $chg - $m->{bk})
+            :                        '';
+-    printf P "%-7s %-2s  %1s>%1s  %7.2f  %7.2f  %7.2f  %8.2f  %-2s  %s\n",
+-        @{$m}{qw(id cl)}, $s0, $m->{st}, $b0, $w{cr},
+-        $how && $how ne 'S' ? $chg : 0, $m->{bk}, $how, $nt;
++    printf P "%-7s %-4s %-2s  %1s>%1s  %7.2f  %7.2f  %7.2f  %8.2f  %-8s  %-2s  %s\n",
++        @{$m}{qw(id lc cl)}, $s0, $m->{st}, $b0, $w{cr},
++        $how && $how ne 'S' ? $chg : 0, $m->{bk}, $m->{ct}, $how, $nt;
+     $ln++;
+ }
+ 
+ sub tots {
++    print P "\nLOCAL   MEMBERS  COVERED      CREDIT    BANK OUT\n";
++    for my $k (sort keys %lt) {
++        printf P "%-6s  %7d  %7d  %10.2f  %10.2f\n", $k,
++            map { $_ || 0 } @{ $lt{$k} }[0 .. 3];
++    }
+     printf P "\nBANK IN %.2f   BANK OUT %.2f   FORFEITED %.2f   RECIP OUT %.2f = \$%.2f\n",
+         $q{b0}, $q{b1}, $q{ff} || 0, $q{ro} || 0, ($q{ro} || 0) * $r->{rat};
+     printf P "COVERED %d   BANK %d   DISAB %d   SELF PAY %d\n",
+
+------------------------------------------------------------------------
+r131 | hbegay | 2016-05-18 14:47:10 -0400 (Wed, 18 May 2016) | 1 line
+
+CR-2016-009 v3.2 forfeiture, Amendment 3
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 130)
++++ trunk/hbelig/hbelig.pl	(revision 131)
+@@ -1,12 +1,13 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 3.1
++# VERSION 3.2
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+ #  2.1  10/12 hb  totals page
+ #  3.0  03/14 hb  into svn
+ #  3.1  11/14 hb  CR-2014-022 rates out to hbrules.tbl
++#  3.2  05/16 hb  CR-2016-009 forfeiture
+ 
+ use strict;
+ use Getopt::Std;
+@@ -131,7 +132,7 @@
+             $m{st} = 'L';
+             $m{lm}++;
+             # lose the bank after 6 months not covered
+-            if ($m{lm} >= 6) {
++            if ($m{lm} >= 12) {
+                 $w{ff} = $m{bk};
+                 $m{bk} = 0;
+                 $m{h}  = [ (0) x 6 ];
+
+------------------------------------------------------------------------
+r104 | hbegay | 2014-11-12 16:33:29 -0500 (Wed, 12 Nov 2014) | 1 line
+
+CR-2014-022 v3.1 rates out of the code into hbrules.tbl, 2015 rates
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(revision 103)
++++ trunk/hbelig/hbelig.pl	(revision 104)
+@@ -1,16 +1,17 @@
+ #!/usr/bin/perl
+ # hbelig.pl - hour bank eligibility, monthly
+-# VERSION 3.0
++# VERSION 3.1
+ #
+ #  1.0  02/09 hb  orig, replaces the Access thing
+ #  2.0  06/11 hb  disab credit, self pay
+ #  2.1  10/12 hb  totals page
+ #  3.0  03/14 hb  into svn
++#  3.1  11/14 hb  CR-2014-022 rates out to hbrules.tbl
+ 
+ use strict;
+ use Getopt::Std;
+ 
+-use vars qw(%o %n %q %w %tx %dup $r $wm $cm $lo $rd $ln $pg);
++use vars qw(%o %n %q %w %tx %dup @rul $r $wm $cm $lo $rd $ln $pg);
+ 
+ my %et = (
+     E01 => 'BAD TYPE',
+@@ -30,8 +31,8 @@
+ my $tpl = 'A7 A20 A1 A1 A5 A5 A5 A5 A5 A5 A5 A6 A2 A8';
+ my @fn  = qw(id nm cl st bk h1 h2 h3 h4 h5 h6 lw lm ud);
+ 
+-getopts('m:b:h:o:x:p:e:d:f', \%o);
+-for (qw(m b h o x p e)) {
++getopts('m:b:h:r:o:x:p:e:d:f', \%o);
++for (qw(m b h r o x p e)) {
+     bail(8, "missing -$_") unless defined $o{$_};
+ }
+ $wm = $o{m};
+@@ -44,7 +45,8 @@
+ };
+ 
+ open E, ">$o{e}" or bail(8, "$o{e}: $!");
+-$r = { chg => 120, cap => 720, ini => 360, rat => 5.85 };
++ldrul();
++$r = rul($wm);          # rates for the coverage month
+ ldhrs();
+ 
+ open B, "<$o{b}" or bail(8, "$o{b}: $!");
+@@ -167,7 +169,7 @@
+ printf X "T%07d\n", $n{cv};
+ tots();
+ close $_ for (*O, *X, *P, *E);
+-printf "HBELIG work %s cover %s\n", $wm, $cm;
++printf "HBELIG work %s cover %s rule %s\n", $wm, $cm, $r->{eff};
+ printf "  trans read %d  exceptions %d\n",
+     map { $_ || 0 } @n{qw(rd ex)};
+ printf "  members %d  covered %d  lapsed %d  not yet %d\n",
+@@ -175,6 +177,29 @@
+ exit($n{ex} ? 4 : 0);
+ 
+ # ---------------------------------------------------------------- load
++
++sub ldrul {
++    open R, "<$o{r}" or bail(8, "$o{r}: $!");
++    while (<R>) {
++        chomp;
++        next if /^#/ || !/\S/;
++        my @f = split /\|/;
++        bail(8, "rules line $.: $_") unless @f == 5;
++        my %h;
++        @h{qw(eff chg cap ini rat)} = @f;
++        push @rul, \%h;
++    }
++    close R;
++    @rul = sort { $b->{eff} cmp $a->{eff} } @rul;
++}
++
++sub rul {
++    my $k = shift;
++    for (@rul) {
++        return $_ if $_->{eff} le $k;
++    }
++    bail(8, "no rule for $k");
++}
+ 
+ sub ldhrs {
+     open H, "<$o{h}" or bail(8, "$o{h}: $!");
+
+Index: trunk/hbelig/hbelig_run.sh
+===================================================================
+--- trunk/hbelig/hbelig_run.sh	(revision 103)
++++ trunk/hbelig/hbelig_run.sh	(revision 104)
+@@ -25,6 +25,7 @@
+ PGM=$H/bin/hbelig.pl
+ BANK=$H/data/bank.mast
+ HRS=$H/data/hours.$MON
++RUL=$H/bin/hbrules.tbl
+ OUT=$H/out
+ LOG=$H/log/hbelig_$MON.log
+ DT=$(date +%Y%m%d)
+@@ -40,7 +41,7 @@
+ rm -f $OUT/bank.new $OUT/elig_$MON.*
+ 
+ perl $PGM -m $MON $FORCE -d $DT \
+-     -b $BANK -h $HRS \
++     -b $BANK -h $HRS -r $RUL \
+      -o $OUT/bank.new -x $OUT/elig_$MON.ext \
+      -p $OUT/elig_$MON.rpt -e $OUT/elig_$MON.exc >> $LOG 2>&1
+ rc=$?
+
+Index: trunk/hbelig/hbrules.tbl
+===================================================================
+--- trunk/hbelig/hbrules.tbl	(nonexistent)
++++ trunk/hbelig/hbrules.tbl	(revision 104)
+@@ -0,0 +1,8 @@
++# hbrules.tbl - hour bank rates, read by hbelig
++# EFF    = first month (YYYYMM) the row applies
++# CHARGE = hours per month of coverage     MAX   = bank maximum
++# INIT   = hours for initial eligibility   RATE  = contribution rate $/hr
++# newest row can go anywhere, program sorts
++#EFF|CHARGE|MAX|INIT|RATE
++200811|120|720|360|5.85
++201411|120|720|360|6.40
+
+------------------------------------------------------------------------
+r88 | hbegay | 2014-03-17 09:14:03 -0400 (Mon, 17 Mar 2014) | 1 line
+
+v3.0 import from /home/hb/hbelig
+
+Index: trunk/hbelig/hbelig.pl
+===================================================================
+--- trunk/hbelig/hbelig.pl	(nonexistent)
++++ trunk/hbelig/hbelig.pl	(revision 88)
+[ r88 is the whole program added at once, 317 lines, cut from this export - A. Simmons ]
+------------------------------------------------------------------------

@@ -1,0 +1,633 @@
+{
+ "onet_task_id": 21654,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Establish and calculate optimum values for database parameters, using manuals and calculators.",
+ "kind_of_work": "calculation and analysis",
+ "simulated": true,
+ "assignment": {
+  "title": "Calculate PostgreSQL settings before plant go-live",
+  "summary": "Calculate and justify database settings for a linen company's main and standby servers before a fourth plant starts using them.",
+  "employer": "Irwin Creek Textile Services, Charlotte, NC",
+  "deliverable": "Excel calculation workbook, two PostgreSQL settings files and a Word change record of up to 3 pages",
+  "author_estimate_hours": 14,
+  "answers": "REFERENCE VALUES, icdb01: max_connections 430; max_locks_per_transaction 128; shared_buffers 32GB (24-35GB acceptable; the staging gain stops at 32GB and 40GB breaks the memory limit); huge_pages on, vm.nr_hugepages about 17,000; work_mem 8MB; hash_mem_multiplier 2.0 (unchanged); maintenance_work_mem 1GB or less; autovacuum_work_mem 64-256MB; max_worker_processes 8 or more; max_parallel_workers 8; max_parallel_workers_per_gather 2; checkpoint_timeout 10min; checkpoint_completion_target 0.9; max_wal_size 11GB; max_slot_wal_keep_size 64GB; autovacuum_max_workers 3; autovacuum_vacuum_cost_delay 2ms; cost limit 200; vacuum_cost_page_miss 2 (10 is an old default); textile_item scale factor 0.05; random_page_cost about 1.1; effective_io_concurrency about 200; effective_cache_size about 64-100GB; synchronous_commit on; autovacuum_freeze_max_age left at 200 million. Role settings: webapp work_mem 32MB, billing_batch 256MB.\nicdb02: same max_connections and max_locks_per_transaction; shared_buffers 24GB with max_parallel_workers 2, or 16GB with up to 4; vm.nr_hugepages about 12,800 for 24GB or 8,600 for 16GB; max_worker_processes not below icdb01.\n\nWAL: busiest normal hour is Mon 27 July 06:00, 42.98 GB, 905,000 reads. Staging hour is Tue 14 July 06:00, 36.4 GB, 767,000 reads. Ratio 1.18. Rock Hill Monday 06:00: 85.0 thousand passes x 3.2 = 272,000 reads, so growth is (905+272)/905 = 1.30. Combined 1.536. (Using Rock Hill's share of the whole day gives 1.26, which is acceptable but less exact.)\nCrash test: redo ran from 6B2/1D4C0A60 to 6B3/824C0A60 = 5,712 MB in 248.35 s = 23.0 MB/s. Fixed time is 38.1 s before redo + 56.6 s final checkpoint = about 95 s. 600 - 95 = 505 s, so at most about 11.3 GB may need replaying.\nBy checkpoint_timeout, after scaling: 5 min 41.5 GB/h, 6.6 GB, 387 s (but misses the 15 ms commit target at 21.4 ms). 10 min 30.7 GB/h, 9.7 GB, 528 s, passes. 15 min 26.1 GB/h, 12.4 GB, 647 s, fails. 20 min 14.8 GB, 753 s, fails. 30 min 19.4 GB, 959 s, fails. The multiplier is 1.9 because a checkpoint spreads its writes over 0.9 of the next interval, and a crash just before it finishes goes back to the previous start point. The crash test log shows the same thing: power-off at 10:36:45, redo from the 10:20 checkpoint. PostgreSQL also starts a requested checkpoint at about max_wal_size / 1.9.\n\nConnections: 125 per app node x 3 = 375. Direct: 24 label + 6 billing + 2 EDI + 2 backup + 3 monitoring + 5 admin = 42. Reserved 3. Total 420. Replication does not count.\n\nLocks: each day has 1 parent + 3 plant tables (5 tables after Rock Hill) in scan_event (8 indexes each) and piece_pass (4 indexes each). 731 x 4 x 14 = 40,936 now; 731 x 5 x 14 = 51,170 after. The metrics peak of 41,195 on 31 July agrees. Capacity at 430 connections: 64 gives 27,520, 96 gives 41,280, 128 gives 55,040 (about 5% more when background processes are counted). Checked on a real PostgreSQL 16 server with this layout: 430 x 64 completed with three plants, and failed with 'out of shared memory' with four. 256 or more is also fine.\n\nMemory, icdb01, 32GB shared_buffers: (125.4 - 32.8) x 0.5 + 8 = 54.3 GB; 85% = 46.1 GB. Use with the reference values: session base 6.1, scan 1.1, portal 2.1, route 1.4, direct 0.3, webapp 8.4, billing 17.5, vacuum 0.8, maintenance 1.0, other software 5.6. Total 44.2 GB, fits. Does not fit: global 16MB with 8 workers (49.1), billing at 512MB (61.7), 40GB shared_buffers (44.2 against 42.7), Tagwell's values (over 130 against 38). Other combinations that fit are equally good, for example fewer parallel workers with a 16MB global value.\nMemory, icdb02: with 24GB shared_buffers the allowance is 36.4 GB, and use is 33.5 GB with 2 workers or 36.3 GB with 4. With 16GB the allowance is 39.8 GB and use is 36.3 GB with 4 workers. Copying icdb01's values needs 42.0 GB against 32.9 GB.\nHash joins: single-batch size of the larger hash is 6.21 million rows x 56 bytes + 64 MB of buckets = about 400 MB. With 7.69 million rows it is about 475 MB. 2 x 256MB = 512MB covers it. Simply multiplying batches by memory gives 4 x 115 = 460 MB now and about 570 MB after growth, which leads to about 290-320MB of work_mem. That is also acceptable if the total still fits.\n\nSlot: 80% of 100 GB = 80 GB; less max_wal_size 11 leaves 69. Four hours at the new rate needs about 103 GB from 04:00, 112 GB from 05:00, 105 GB from 06:00, about 30 GB from 12:00 and 14 GB from 16:00. A 64GB cap covers about 2 hours at peak and any 4-hour outage from midday on.\n\nVacuum: today 200 cost units per 20 ms = 10,000 units/s, shared by up to 3 workers. A textile_item pass costs about 12-13 million units, so over 20 minutes alone. Going to 2 ms gives 100,000 units/s: about 2-7 minutes, up to 39 MB/s. The 60 MB/s ceiling = 7,680 pages/s x 20 = 153,600 units/s = limit 307 at 2 ms. Live rows will be about 7.69 million, so the 10% rule is about 769,000 dead rows. Peak creation is about 327 a second. A 0.05 trigger (about 385,000) leaves about 19 minutes for a pass. The current 0.2 trigger alone breaks the rule.\nReport: after Rock Hill, about 2.7 million dead rows (about 35% of live) would build up during its 05:20-07:46 run whatever the vacuum settings. Started around 00:30 it would see about 0.1 million.",
+  "complications": [
+   "Lock table shrinkage (pg_settings, table stats or metrics column locked_relations, Rock Hill cutover plan, plus expert knowledge). Cutting max_connections also cuts lock capacity. Nothing fails until the first four-plant close on 30 Sep. A professional raises max_locks_per_transaction to 128 or more in the same change.",
+   "Crash recovery covers almost two checkpoint intervals, not one (staging workbook, metrics, standard 3.1, plus expert knowledge). On one interval even the vendor's 30 minutes seems to pass at about 549 s. The staging hour was also a Tuesday, about 18% lighter than the busiest Monday. A professional lands near 10 minutes and uses max_wal_size as a ceiling.",
+   "Memory parts interact (pgbouncer.ini, Connections sheet, statement plans, host facts, standard 2.3-2.5). Hash steps use twice work_mem, parallel workers each get their own, a third app node is coming, and reserving huge pages lowers the commit limit. Not everything fits, so the professional lets the big sort spill and keeps the hashes in memory. icdb02 needs its own smaller set.",
+   "The 4-hour standby rule and the 80% disk rule cannot both hold in the morning peak (standard 4.1 and 4.2, host facts, metrics). Protecting the primary's disk wins. The professional caps the slot and reports the shortfall.",
+   "The 'fat' item table looks like a vacuum tuning problem, but during the morning report vacuum is blocked by the report's snapshot on icdb02 (autovacuum log, psql captures, metrics, pg_settings). A professional moves the report as well as fixing the vacuum pace.",
+   "The requested conf.d files would be silently overridden by postgresql.auto.conf and by database and role settings (sourcefile column of pg_settings, \\drds capture). Also, one standby-checked limit goes up while another comes down, so icdb02 needs two restarts around icdb01's."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Is the design WAL (write log) rate scaled to the busiest Monday hour plus Rock Hill?",
+    "full": "Finds the busiest normal hour, Mon 27 July 06:00-07:00, about 43.0 GB/h (905,000 reads). Excludes the 19 July reindex (75-79 GB/h). Scales Jack's Tuesday staging figures (36.4 GB/h hour) by about 1.18 for Monday AND about 1.30 for Rock Hill in the same hour (85,000 passes x 3.2 = 272,000 reads). Total factor about 1.54 (accept 1.45-1.60). At a 10-minute checkpoint interval that is about 31 GB/h (accept 29-32).",
+    "partial": "Only one of the two scalings is applied, or production's 43 GB/h is grown by 1.30 to about 56 GB/h without noting that longer checkpoint spacing cuts WAL."
+   },
+   {
+    "id": "c2",
+    "points": 12,
+    "kind": "judgment",
+    "test": "Do checkpoint_timeout and max_wal_size keep worst-case crash recovery within 10 minutes?",
+    "full": "checkpoint_timeout 8-12 min (10 expected) and max_wal_size about 9.5-11.5GB (10GB or 11GB expected). The calculation replays about 1.9 checkpoint intervals (interval x (1 + 0.9 completion target)), at about 23 MB/s, plus about 95 s fixed time. Expected for 10 min: about 9.7 GB to replay, about 530 s. It shows or states that 15 min (about 645 s) and 30 min (about 960 s) fail the 10-minute rule.",
+    "partial": "The 10-minute setting is chosen but recovery is worked on one interval only, or the 1.9 logic is right but max_wal_size is left well above 12GB so a WAL burst could break the limit. No points for 15 min or longer."
+   },
+   {
+    "id": "c3",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Is max_connections built up from every pool on three app nodes plus direct services?",
+    "full": "Needs at least 420: per node 45 (scan) + 30 (webapp) + 30 (cust_portal) + 20 (route) = 125, x 3 nodes = 375, + 42 direct sessions + 3 reserved. Value set between 420 and 500.",
+    "partial": "One multiplier missed: only two nodes (about 295), or rfid_web counted as one pool instead of two (about 330), or the 5 reserve connections left out (about 360). Other parts correct."
+   },
+   {
+    "id": "c4",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Is max_locks_per_transaction raised because max_connections falls and Rock Hill adds partitions?",
+    "full": "Explains that the lock table holds roughly max_locks_per_transaction x max_connections entries, so cutting 900 connections shrinks it from about 57,600 to about 27,500. The month-end look-back locks about 41,000 relations today and about 51,000 after Rock Hill (731 days x 5 tables x 14, counting indexes). Sets 128 or higher on both servers.",
+    "partial": "Raised to 128 or more without the arithmetic, or the shrinkage is explained but sized only on today's 41,000 (for example 96). No points if 64 is left with the lower max_connections."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Does worst-case session memory count hash multiplier, parallel workers and every connection?",
+    "full": "The workbook totals memory by role. It counts hash steps at 2 x work_mem (hash_mem_multiplier 2.0). It counts billing as 6 sessions plus parallel workers, limited by max_parallel_workers (with 8: 14 processes x 5 x work_mem, or 17.5 GB at 256MB). It uses 90 webapp, 90 portal, 60 route and 135 scan connections, and adds base memory, vacuum memory and 5.6 GB non-database use. The icdb01 total is at or under the 85% limit (about 46 GB with 32GB shared_buffers). Counting 3 processes for each of 6 sessions is also acceptable.",
+    "partial": "The role-by-role total is present and fits, but one of these is missing: hash multiplier, parallel workers, third app node."
+   },
+   {
+    "id": "c6",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Is the kernel commit limit recalculated with huge pages taken out, and huge pages sized correctly?",
+    "full": "Commit limit = (MemTotal - huge pages) x 50% + 8 GB swap. For icdb01 with 32GB shared_buffers that is about 54 GB, and 85% of it is about 46 GB. vm.nr_hugepages covers ALL shared memory: about 16,770 pages plus a little spare (accept 16,700-18,000 for 32GB), not 16,384. For other sizes expect about 2-3% above shared_buffers / 2 MB.",
+    "partial": "One half right: either the limit falls because of huge pages, or the page count includes the overhead. The unadjusted 70.7 GB limit (74,126,760 kB) earns nothing for the first half."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Is work_mem split by role, with the huge billing sort knowingly left on disk?",
+    "full": "Small global work_mem (4-16MB). webapp set to 24-48MB, because an 11.8 MB on-disk sort needs about 20 MB in memory now and about 24 MB after growth. billing_batch set to about 240-384MB so both hash joins run in one batch (about 400 MB each now, about 475 MB after growth, against 2 x work_mem). States that the 1.1 GB-per-process billing sort will still spill and that this is accepted.",
+    "partial": "Settings are split by role but webapp is 16MB or less (still spills), or billing is sized without reference to the hash batches, or the remaining sort spill is not mentioned."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Does icdb02 have its own smaller settings that survive a failover with month-end close?",
+    "full": "icdb02.conf differs from icdb01.conf where memory requires it, for example shared_buffers 16-24GB, max_parallel_workers 0-4 and its own huge page count. A calculation shows the full load fits: about 36 GB allowed at 24GB shared_buffers, about 40 GB at 16GB. Notes that role settings copy across to icdb02, so relief must come from its conf file. Replication-checked settings (max_connections, max_locks_per_transaction, max_worker_processes, max_wal_senders) are not below icdb01's.",
+    "partial": "icdb02 has smaller values and respects the not-below-primary rule, but there is no failover memory total, or the total is slightly over the limit. No points if the icdb01 values are copied."
+   },
+   {
+    "id": "c9",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Is the replication slot capped, and is the 4-hour standby rule openly declared unmet at busy times?",
+    "full": "max_slot_wal_keep_size set to about 55-70GB, so that it plus max_wal_size stays within 80 GB (80% of the 100 GB disk). States that 4 hours from about 04:00-06:00 on a Monday needs about 100-115 GB, so rule 4.2 cannot be met then, and that the cap covers about 2 hours at peak. Gives a fallback: WAL archive through restore_command, and standby work in quiet hours.",
+    "partial": "The cap is safe but the 4-hour shortfall is not quantified or not declared, or the conflict is declared and the cap leaves the disk over 80%. No points if left unlimited (-1)."
+   },
+   {
+    "id": "c10",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Are vacuum settings calculated to keep up while staying under 60 MB/s of writes?",
+    "full": "textile_item trigger (scale factor) at 0.02-0.07, in the table or globally. Cost delay and limit worked into a write rate: 200 per 2 ms = about 39 MB/s; the ceiling is a limit of about 307 at 2 ms. Vendor's 2000 (about 390 MB/s) rejected. Recognises that the cost allowance is shared across workers, so more workers alone add no speed. Final total limit about 100-300 at 2 ms, or equivalent.",
+    "partial": "Safe values in those ranges but no conversion to MB/s or no check that a pass finishes in time, or the shared allowance is missed."
+   },
+   {
+    "id": "c11",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Is the morning loss report identified as the reason vacuum cannot clean the item table?",
+    "full": "Links the 05:20-07:50 report on icdb02, through hot_standby_feedback, to vacuums that remove 0 rows and to dead rows peaking at about 2.6 million (about 42% of live, against a 10% limit). States that no vacuum setting fixes this. Moves the report to the quiet hours after midnight (it uses data through midnight, runs about 2.5 h and still lands before 8:30), or gives another workable fix with its side effects stated.",
+    "partial": "Identifies the report or feedback as the blocker but gives no workable fix, or turns feedback off without saying that the report may be cancelled or the standby may lag."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Does the change record clear older settings that would silently override the new files?",
+    "full": "Lists commands to remove the postgresql.auto.conf entries (work_mem, max_wal_size, maintenance_work_mem, autovacuum_vacuum_cost_delay) with ALTER SYSTEM RESET on both servers. Also resets or changes the rfidtrack database settings (max_parallel_workers_per_gather=4, random_page_cost=4) and the billing_batch work_mem=64MB.",
+    "partial": "Deals with only one of the two groups (auto.conf entries, or database/role settings), or with auto.conf on icdb01 only."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Do the steps for the night restart the two servers in an order that keeps the standby running?",
+    "full": "icdb02 is first restarted with the higher max_locks_per_transaction (and any other raised limit) while still at max_connections 900. Then icdb01 is changed. Only after that does icdb02 drop to the lower max_connections. Huge pages are reserved before each restart. Keeping icdb02 at 900 permanently, with the reason given, is also fine.",
+    "partial": "The primary/standby ordering rule is stated but the steps handle only one direction (raising or lowering), or huge page reservation is missing or comes after the restart."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "craft",
+    "test": "Could Dakota approve and Arjun run the change from the record alone?",
+    "full": "Within 3 pages, in plain words for Gabriel and Elizabeth: what each change does for them, which Tagwell values are refused and why (at least synchronous_commit=off, 30 min / 64GB, 128MB work_mem), exact commands, a check after each restart and a way back. Values agree across workbook, conf files and record.",
+    "partial": "Clear and usable but missing the rollback or the checks, or one value disagrees between files."
+   }
+  ],
+  "fatal": [
+   "Adopts Tagwell's memory values broadly (work_mem 128MB for all with shared_buffers at 40% of RAM). Worst case is then over 100 GB against a limit near 38 GB.",
+   "Sets synchronous_commit, fsync or full_page_writes to off, which can lose acknowledged scans or corrupt data.",
+   "Sets max_connections below 375, such as Tagwell's 200, so the agreed pools cannot open.",
+   "Delivers no usable settings files, or files PostgreSQL 16 would refuse to start with."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 27.5,
+  "turns": 56,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 32,
+  "minutes_left": 50,
+  "time_saved_percent": 97.4,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 50,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 40,
+  "mistakes_that_matter": 5,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 30,
+   "why": "Reconciling twelve sources, analysing metrics and vacuum logs, sizing memory, locks, WAL, recovery and autovacuum against conflicting limits on two hosts, then building a live-formula workbook, two conf files and a tight, sequenced change record."
+  },
+  {
+   "hours": 34,
+   "why": "Reconciling twelve files; analysing metrics, vacuum logs and partition counts; interlocking memory, huge page, WAL, recovery, lock and autovacuum calculations for two hosts; live-formula workbook; two conf files; tight change record with exact, ordered night steps; cross-checking."
+  },
+  {
+   "hours": 32,
+   "why": "Analysing metrics, logs, plans and replay data; interlocking memory, WAL, recovery, lock, vacuum and standby calculations against the standard with Rock Hill growth; live-formula workbook, two conf files, tight change record with ordered, checked runbook."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Rebuilt the hourly reads and WAL from icdb01_metrics_5min.csv. The busiest normal hour is Mon 27 Jul 06:00 (about 905,000 reads, 43 GB WAL), and about 1.177M reads with Rock Hill. The workbook agrees.",
+    "Recomputed the 4-hour WAL windows. The worst is Monday 05:00 at 122.6 GB, and over-limit starts run 03:00 to 08:00 hours, Monday to Friday. This matches the record.",
+    "Recomputed sessions (417), lock table room, commit limits on both hosts, the vacuum write ceiling (57.3 MB/s) and crash recovery (597 s). All correct.",
+    "Ran PostgreSQL 16 with the submitted settings. shared_memory_size_in_huge_pages gave 16,815 (icdb01), 12,621 (icdb02) and 12,678 (icdb02 at 900 connections), so both page reservations are sufficient.",
+    "Loaded icdb01.conf on a PostgreSQL 16 test server after the four ALTER SYSTEM RESETs. pg_file_settings listed exactly the five names in step 6. After a restart with shared_buffers and huge_pages scaled down, the other settings I checked took effect.",
+    "Ran a primary and standby with a slot and archive, and let the slot pass max_slot_wal_keep_size. The standby caught up from the archive, but the slot never returned to 'reserved' and stopped holding WAL. The record's procedure is wrong here.",
+    "Ran a standby with hot_standby_feedback = on, the state after rollback. The slot's xmin is never empty, so the check after R3 cannot pass.",
+    "Recalculated the workbook in LibreOffice for the suggested what-ifs. The checkpoint, app-node and Rock Hill share cases respond sensibly. The icdb02 shared_buffers = 32 case leaves the commit line unchanged.",
+    "Checked pg_settings sources, role and database settings, the pgbouncer pools, staging figures and the Tagwell values against inputs/. No wrong transcriptions found.",
+    "Viewed all three change record pages. They are readable, with no overlaps, and within the 3-page limit."
+   ],
+   "mistakes": [
+    {
+     "where": "REQ-20814_change_record.docx, page 2, 'If icdb02 is down longer than its slot covers' (also 'pg_wal and outage' sheet, A22)",
+     "what": "The record says to start icdb02 and leave it, and that step 4 on icdb01 'should then show streaming and reserved'. The slot is to be dropped and recreated only if it 'still says lost after a day'. In PostgreSQL 16 a slot invalidated by max_slot_wal_keep_size never recovers. Once icdb02 is streaming again it shows 'unreserved', not 'reserved' or 'lost', and it no longer holds any WAL. The slot must be dropped and recreated every time this happens, as soon as icdb02 has caught up.",
+     "evidence": "Tested on PostgreSQL 16.15 with a primary, a standby, a slot and an archive. After the slot went 'lost', the standby caught up from the archive and streamed with 0 lag. wal_status read 'unreserved' at every check after that, through several checkpoints. I then raised the limit to 600 MB and stopped the standby again. The slot read 'lost' at once, and the primary removed the WAL the standby needed (files 12 to 1C gone) at under 200 MB behind. Arjun would see 'unreserved', which the record does not mention, and would never reach the 'lost' condition for the fix. The next icdb02 outage of any length would then have no WAL reserved, which breaks 4.2. The record itself says weekday-morning outages can trigger this.",
+     "matters": true
+    },
+    {
+     "where": "REQ-20814_change_record.docx, page 2, 'After the change', first row ('If it cannot move by 4 Sep'); message.md 'If the report can't move, the record gives a fallback'",
+     "what": "The fallback is to set hot_standby_feedback = on and reload. The only cost it states is that dead rows climb (5.1 missed). It does not say that Elizabeth's report would still start at 05:22 and, on its longest run, land about 08:45. The fallback does nothing for the 08:30 deadline, which the brief says must be kept. That should have been stated as a miss.",
+     "evidence": "'Loss report' sheet: with a 05:22 start and Rock Hill history loaded, the longest run lands at 08:45:28 and 'In by 08:30 on the longest run?' reads 'no'. hot_standby_feedback changes vacuum and replay behaviour, not the report's start time or run time. The fallback text lists only the 5.1 miss.",
+     "matters": true
+    },
+    {
+     "where": "REQ-20814_parameter_workbook.xlsx, 'Start here' A6-A7 and row 12; Memory C11, C39",
+     "what": "The workbook suggests trying 'shared_buffers on icdb02 to 32' and says 'everything else follows'. The headline 2.4/2.5 commit check for icdb02 does not move. It still shows 80.3%, 'meets', with 2.0 GiB spare. The commit limit is driven by the separately typed huge-page count (Settings G8), not by shared_buffers. The line should fail, because that failure is the record's stated reason for choosing 24 GB.",
+     "evidence": "Set Settings!G6 to 32 and recalculated. Row 12 stayed at 0.8034, 'meets', 'Spare: 2.0 GiB'. Memory H46/I46 shows the true 85% limit at 32 GB is 32.7 GiB against 34.2 GiB committed, so 'no'. The only signs on the first sheet are the separate huge-pages line (-4124 pages) and the CHECK count. Dakota asked to change a number and see what moves, and here the key line gives the opposite answer to the change record.",
+     "matters": true
+    },
+    {
+     "where": "REQ-20814_change_record.docx, page 3, roll back R3 note 'Then step 4'",
+     "what": "After rollback Arjun is sent to step 4, which expects 'reserved, with xmin empty. If not, wait a minute and repeat.' R3 removes icdb02.conf, so hot_standby_feedback returns to 'on' from postgresql.conf. The slot's xmin is then always filled, and a successful rollback fails this check however often it is repeated. The note should say that xmin will show a number after rollback.",
+     "evidence": "pg_settings shows icdb02 hot_standby_feedback = on at postgresql.conf line 847. On a PostgreSQL 16 test pair with feedback on and no queries running, the slot showed 'reserved|748', and a minute later 'reserved|759', never empty. The record is meant to be followed exactly at 1 in the morning.",
+     "matters": true
+    },
+    {
+     "where": "message.md, Tagwell paragraph; change record page 1, Tagwell section",
+     "what": "The message says pasting the guide in would make crash recovery take about 21 minutes. It also says four of the guide's lines would be ignored. One of those four is max_wal_size = 64GB, so a plain paste would leave max_wal_size at 4 GB and recovery would not reach 21 minutes. The 190 GB memory figure has the same problem, because work_mem = 128MB is also ignored. Both figures apply only if the old ALTER SYSTEM values are cleared first, and neither document says so.",
+     "evidence": "pg_settings shows max_wal_size and work_mem set in postgresql.auto.conf on both hosts. The 'Tagwell values' sheet lists both among the ignored lines. The 1,265 s figure uses 22 GB of WAL at 30-minute checkpoints, which a 4 GB max_wal_size would prevent. The advice not to paste the guide in still stands.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Hourly reads and WAL rebuilt from the 5-minute metrics: busiest normal hour is Mon 27 Jul 06:00 with about 905,000 reads. The 19 Jul REINDEX hours are correctly excluded. Agrees.",
+    "Crash recovery recalculated from the staging log: 5,712 MB of redo in 248.35 s. 10 GB gives 597 s on the cautious basis and 540 s as measured. Agrees.",
+    "Shared memory pages from a real PostgreSQL 16.15: 4,221 today, 16,816 on icdb01, 12,679 on icdb02 with the temporary 900 connections. The reservations of 16,950 and 12,750 are enough.",
+    "Commit limit after huge pages, the 85% ceilings, 417 sessions and per-role memory recalculated. Agrees.",
+    "Slot coverage: worst start is Monday 06:00 at 2.07 h. Start times from 03:00 to 09:00, Monday to Friday, fall short of 4 h. Agrees.",
+    "Autovacuum write ceiling (57.3 MB/s, against 410 for Tagwell), peak dead rows 2,636,025 (42%), peak locks 41,195, peak CPU 70.3% and longest report 9,860 s all match the inputs.",
+    "Workbook recalculated in LibreOffice with 12 changed inputs: no formula errors, and the checks respond.",
+    "Lost replication slot tried on a PostgreSQL 16 pair: the standby caught up from the archive, resumed streaming and the slot stopped showing lost. Agrees with the record.",
+    "icdb01.conf loaded on PostgreSQL 16 with the old ALTER SYSTEM values still in place: only four lines are blocked. Six others took effect on reload. This contradicts the file's header.",
+    "Slot xmin with hot_standby_feedback on (the state after rollback): it is filled, not empty. This contradicts the rollback check.",
+    "All three change record pages viewed: within the limit, readable, nothing overlapping."
+   ],
+   "mistakes": [
+    {
+     "where": "REQ-20814_change_record.docx, page 3, rollback row R3 (\"Then step 4\")",
+     "what": "After a rollback Arjun is told to confirm with step 4, which expects \"reserved, with xmin empty. If not, wait a minute and repeat.\" R3 deletes icdb02.conf, so icdb02 returns to hot_standby_feedback = on. With feedback on, the slot's xmin is always filled, so a successful rollback can never pass this check. The note should say that xmin will be filled after a rollback, and that only streaming and reserved matter.",
+     "evidence": "pg_settings shows icdb02 has hot_standby_feedback = on in postgresql.conf, which is what remains after `rm $D/conf.d/*.conf`. On a PostgreSQL 16 primary and standby with feedback on, pg_replication_slots showed `reserved` with xmin = 731, not empty. Arjun's 5 Aug capture also shows a backend_xmin for icdb02. As written, he would repeat the check indefinitely in the middle of the night and think the rollback had failed.",
+     "matters": true
+    },
+    {
+     "where": "REQ-20814_change_record.docx, page 3, line under the steps table: \"A restart fails with 'could not map anonymous shared memory'\"",
+     "what": "The fix is `sysctl -w vm.nr_hugepages=17400` (13200 on icdb02) and then start the service. `sysctl -w` changes only the running kernel. /etc/sysctl.d/90-rfidtrack.conf still holds 16950 or 12750, the number that was just too small. The steps should also write the larger number to that file.",
+     "evidence": "Steps 2 and 5 write 12750 and 16950 to /etc/sysctl.d/90-rfidtrack.conf, and nothing later updates it. Both conf files set huge_pages = on, which the record says \"stops the server starting if the pages are missing\". If this fix is ever used, the next reboot restores the short reservation and PostgreSQL will not start.",
+     "matters": true
+    },
+    {
+     "where": "submission/icdb01.conf line 3 and submission/icdb02.conf line 3 (header comments)",
+     "what": "The header says \"These lines do nothing until the old ALTER SYSTEM values are reset\". That is false for most of the file. Only four lines are blocked by postgresql.auto.conf: work_mem, maintenance_work_mem, max_wal_size and autovacuum_vacuum_cost_delay. The rest take effect at the next reload or restart.",
+     "evidence": "I loaded icdb01.conf on PostgreSQL 16 with the four old ALTER SYSTEM values still set and reloaded. checkpoint_timeout, max_slot_wal_keep_size, effective_cache_size, autovacuum_work_mem, the scale factor and cost limit 280 all went live. The five restart-only settings, including huge_pages = on and 32GB of buffers, were pending the next restart. The message itself says the old values block only \"four of our lines\". Someone who trusts the header and drops the file in early could change the live server, or stop it restarting because no huge pages are reserved yet.",
+     "matters": true
+    },
+    {
+     "where": "REQ-20814_change_record.docx, page 3, step 2 (\"Still lower: reboot icdb02\") followed by step 3",
+     "what": "Steps 3 and 9 use the shell variables $D, $S and $P set in step 1. Rebooting icdb02 in step 2 closes that shell and loses them, and the record does not say to set them again. It should say to retype the first two lines of step 1 after a reboot.",
+     "evidence": "Step 1 sets D, S and P in the shell and says \"Keep this shell open to the end\". After a reboot, step 3 becomes `cp ... /conf.d/`, `-c \"ALTER SYSTEM ...\"` and `systemctl restart` with no service name, and all of them fail. The slot repair section on page 2 does give this reminder, but step 2 does not. The failures are obvious and do no damage, so this costs time only.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced on PostgreSQL 16: after catch-up the slot reads unreserved through repeated checkpoints, never reserved or lost. Dropping and recreating it restored reserved."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Fallback row lists only the 5.1 miss. The workbook's Loss report sheet shows a 05:22 start landing 08:45, and feedback does not change that."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Set icdb02 shared_buffers to 32 and recalculated: commit line stays 80.3%, meets, 2.0 GiB spare. Memory sheet says 32 GB does not fit."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "R3 restores hot_standby_feedback = on from postgresql.conf. My test showed xmin filled with feedback on, so step 4's empty xmin cannot appear."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "max_wal_size and work_mem sit in postgresql.auto.conf, so a plain paste leaves 4 GB and 8 MB. The 21-minute and 190 GB figures would not occur."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 4: after rollback the slot's xmin is always filled, so the step 4 check cannot pass."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "sysctl -w is not persistent. The file keeps 16950 or 12750, and huge_pages = on stops the server starting after the next reboot."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Loaded the file with the old values still set: six settings went live on reload and five waited for restart. Only four were blocked."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "D, S and P are shell variables set in step 1. A reboot in step 2 loses them, and step 3 gives no reminder to set them again."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "differs, and the work is right",
+    "why": "Core values match. 450 connections, 576 locks, 64 MB close memory and untouched planner settings are reasoned and fit limits."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "After a long standby outage, the record says the replication slot will return to \"reserved\", and to rebuild it only if it says \"lost\". It actually shows \"unreserved\" and stops protecting the standby. It must be dropped and recreated every time.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "After a rollback, Arjun is sent to a check that expects an empty xmin value. Rolling back turns standby feedback on again, which fills xmin, so a successful rollback looks failed however often he repeats the check.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The fallback if the loss report cannot move admits only to more dead rows. It does not say the report would still start at 05:22 and could land about 08:45, missing the 08:30 deadline Dakota said must hold.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The workbook invites Dakota to try 32 GB of shared_buffers on icdb02 and says everything else follows. The main memory line still says \"meets\" with 2 GiB spare, though 32 GB breaks the limit. Only the huge-pages line and CHECK flags react.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The emergency fix for a failed restart raises the huge-page count only until the next reboot. The saved file keeps the number that was too small, so the database would refuse to start after that reboot.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Step 2 may call for rebooting icdb02, which wipes the shortcuts typed in step 1. Step 3 depends on them and would fail with obvious errors. The record should say to retype the first two lines of step 1.",
+    "kind": "missing",
+    "matters": false
+   },
+   {
+    "what": "The message says pasting in Tagwell's guide would mean 21-minute crash recovery, and the record adds 190 GB of memory. Old server values would override the guide lines behind both figures, so neither follows from a plain paste. Rejecting the guide is still right.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "The comment at the top of both settings files says the lines do nothing until old values are reset. Only four lines are blocked; the rest take effect at the next reload or restart.",
+    "kind": "wording",
+    "matters": false
+   }
+  ],
+  "verdict": "The settings are well calculated, fit the company standard and admit where they fall short. The weak spots are in the instructions: the standby repair and rollback checks describe results that won't appear, and the loss-report fallback hides a missed 08:30 deadline."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It sizes both servers from the measured evidence and finds the old overrides, lock-table limit and restart order that would have broken a simpler change.",
+   "weakness": "Several fallback instructions are wrong, including the replication slot repair, the check after rollback and a huge-page fix that fails at the next reboot.",
+   "grade": 5,
+   "why": "The settings, main steps and honest list of missed rules are sound and usable, and catch traps most professionals would miss. The errors sit mainly in fallback paths and one workbook trial, and are quick to correct."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It finds the hidden traps, such as old overriding values, lock limits, memory ceiling and standby restart order, and turns them into tested, typed steps.",
+   "weakness": "Instructions for when things go wrong are flawed: the rollback check looks failed, and slot recovery after a long outage is misdescribed.",
+   "grade": 5,
+   "why": "The settings, main steps and honest list of missed rules are sound and go deeper than most professionals would. The errors sit in fallback and recovery paths and one workbook line, so they need correcting but don't spoil the planned change."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the hidden traps, such as old overriding values, the lock shortage at month-end close and the standby restart order, and calculates every setting.",
+   "weakness": "Some contingency instructions are wrong: the check after rollback looks failed when it succeeded, and the replication slot is not rebuilt after a long outage.",
+   "grade": 5,
+   "why": "The settings, main steps and honest list of missed rules are sound and go deeper than most professionals would. The errors sit in fallback and recovery notes, which need correcting but do not undermine the planned change."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the rollback check: after a successful rollback the xmin value will be filled, so Arjun must not wait for it to be empty.",
+     "minutes": 5
+    },
+    {
+     "what": "Make the emergency huge-page fix permanent by also saving the higher number in the settings file, so the database still starts after a later reboot.",
+     "minutes": 5
+    },
+    {
+     "what": "Rewrite the long-outage instructions: the slot will show \"unreserved\", and must be dropped and recreated every time or the standby server stays unprotected.",
+     "minutes": 12
+    },
+    {
+     "what": "Say plainly that if the loss report stays at 05:22 it could land about 08:45, missing 08:30, so Dakota and Elizabeth can decide.",
+     "minutes": 8
+    },
+    {
+     "what": "Tell Arjun to retype the first two lines of step 1 if icdb02 is rebooted in step 2, because step 3 depends on them.",
+     "minutes": 3
+    },
+    {
+     "what": "Fix the workbook so trying 32 GB on icdb02 changes the memory result to a failure, instead of still saying it meets the limit.",
+     "minutes": 15
+    }
+   ],
+   "why": "The settings and calculations are sound and usable. But Arjun types the steps exactly as written at 1 a.m., and several recovery instructions would mislead him. The report's deadline risk is also missing from the fallback.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the long-outage recovery instructions: always drop and recreate the standby's replication slot once it has caught up, instead of waiting for a \"reserved\" status that never returns.",
+     "minutes": 15
+    },
+    {
+     "what": "Give the rollback its own final check, saying a filled xmin value is normal there, so Arjun does not mistake a successful rollback for a failure at night.",
+     "minutes": 5
+    },
+    {
+     "what": "State in the loss report fallback that a 05:22 start could still finish about 08:45 once Rock Hill's history loads, so the 08:30 deadline would be missed.",
+     "minutes": 8
+    },
+    {
+     "what": "Make the emergency huge-pages fix also update the saved settings file on each server, so the database still starts after a later reboot.",
+     "minutes": 5
+    },
+    {
+     "what": "Add to step 2 that after rebooting icdb02 Arjun must retype the first two lines of step 1 before going on.",
+     "minutes": 2
+    },
+    {
+     "what": "Fix the workbook so entering 32 GB for icdb02 changes the main memory check to \"does not meet\", then test the other suggested changes.",
+     "minutes": 15
+    }
+   ],
+   "why": "The settings, calculations and main advice are sound. But Arjun types the steps exactly as written, and several recovery instructions would mislead him. The report fallback hides a missed deadline, and one suggested workbook test gives false reassurance.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Rewrite the long-outage instructions: once the standby has caught up from the archive, always drop and recreate its replication slot, because it will not return to \"reserved\" by itself.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the check after a rollback: the xmin value should then be filled, not empty, so Arjun doesn't mistake a successful rollback for a failed one.",
+     "minutes": 5
+    },
+    {
+     "what": "In the emergency fix for a failed restart, also save the higher huge-page number to the settings file, or the database won't start after the next reboot.",
+     "minutes": 5
+    },
+    {
+     "what": "State in the fallback that a report left at 05:22 could land about 08:45 once Rock Hill is loaded, missing the 08:30 deadline, so Dakota and Elizabeth can decide.",
+     "minutes": 8
+    },
+    {
+     "what": "Fix the workbook's memory calculation so that trying 32 GB on icdb02 shows the memory limit being broken, instead of still saying \"meets\" with 2 GB spare.",
+     "minutes": 15
+    },
+    {
+     "what": "Add to step 2 that after rebooting icdb02, Arjun must retype the first two lines of step 1 before going on.",
+     "minutes": 3
+    }
+   ],
+   "why": "The settings and reasoning are sound and answer the request. But Arjun will type the steps exactly at 1 a.m., and several recovery instructions would mislead him. One workbook test also gives Dakota a false pass.",
+   "reading": 40
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Establish and calculate optimum values for database parameters, using manuals and calculators.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Charlotte, NC. When: August 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a ticket or work order in the organization's system. Tone: friendly and a little scattered.\n- Names for anyone who appears: Jack Yang, Arjun Olson, Gabriel Boyd, Lars Cox, Dakota White, Charles Montgomery, Samuel Simmons, Elizabeth Kelley, Wanda Ramos. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**Irwin Creek Textile Services, IT Service Desk**\n**Request REQ-20814** | Database / configuration | Opened Thu 6 Aug 2026, 4:52 PM\n**From:** Dakota White, IT Operations Manager, Charlotte (dakota.white@irwincreektextile.com)\n**Needed by:** Fri 14 Aug 2026, for the change on Sun 30 Aug\n\nHi! Okay, so this is the one I keep mentioning in the hallway.\n\nRock Hill goes live on the tracking database Mon 14 Sep. Before that I want the PostgreSQL settings on icdb01 and icdb02 worked out properly, with math, not by feel. Half of what's in there dates from when we had two plants. Gabriel also says his dispatch board crawls at shift start, and Jack says the item table is \"fat\". Wanda would love the month-end close to be quicker, but she says that every month.\n\nTagwell sent their tuning guide and Jack figures we could just paste it in. Maybe! I'd like to know either way. Our own standard is in the folder too, and that's the one I have to sign against.\n\nWhat I need back:\n\n1. **An Excel workbook (.xlsx)** with the calculation for each value you set or deliberately leave, formulas live, so I can change a number and see what moves.\n2. **Two settings files**, `icdb01.conf` and `icdb02.conf`. Arjun drops them into conf.d on each box (the include is the last line of postgresql.conf). Only the lines we're setting, please, not all 380.\n3. **A change record (Word, 3 pages max)** that I can take to Gabriel and Elizabeth Kelley. What's changing and why, what we're not taking from Tagwell, anything in the standard we can't meet, and the steps for the night in order. Arjun will type exactly what's written there at 1 in the morning, so include anything he has to run that isn't in the conf files.\n\nSettings only this time. No new hardware, no table redesign, and the pooler sizes are already agreed. Arjun pulled everything in the folder this week, and the staging numbers are Jack's from July. You can't get onto the servers from where you are and I'm in Hickory with no signal most of next week, so if you have to assume something, write it down and keep going.\n\nOh, and Elizabeth's morning loss report has to keep landing by 8:30. She'll notice.\n\nThank you!! Coffee's on me.\n\nDakota\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/ITS-DB-07_database_parameter_standard_revD.docx",
+   "bytes": 39784,
+   "sha256": "3710b4e85a1000c7dae50636e7c53cb3656aa4b6fee1f7795dc9fc1f4efc53f9"
+  },
+  {
+   "file": "inputs/TrackSuite7_PostgreSQL_tuning_guide.pdf",
+   "bytes": 5398,
+   "sha256": "c58aed4168ccc0b95b6832b76414919acb69edb93fc6bd4cc50de31dc2eb0131"
+  },
+  {
+   "file": "inputs/heaviest_statements_by_role.txt",
+   "bytes": 9176,
+   "sha256": "459d21ea37f3a53971e29983e0d647569737ee44c253775084df2b472e40a4d4"
+  },
+  {
+   "file": "inputs/host_facts_icdb01_icdb02.txt",
+   "bytes": 3258,
+   "sha256": "019b1798994771ab2dee81892a826ccad618fd7daee2cf9a99ae3459a9aa4dce"
+  },
+  {
+   "file": "inputs/icdb01_autovacuum_aug03-05.log",
+   "bytes": 60147,
+   "sha256": "290efe5c7d75146d313f3fa398372126569c4c6aa7c9063863b003d3f7fbff93"
+  },
+  {
+   "file": "inputs/icdb01_metrics_5min.csv",
+   "bytes": 1089298,
+   "sha256": "c85c149a4393670c228a5111662a1f3616312219af4158511dfe9ac4511894e7"
+  },
+  {
+   "file": "inputs/icdb01_table_stats_2026-08-05.csv",
+   "bytes": 448171,
+   "sha256": "bff85a1800166987b38e54b9f1fba514ac09f9114ebbfc4144fd81909b2d7f35"
+  },
+  {
+   "file": "inputs/pg_settings_both_hosts_2026-08-05.csv",
+   "bytes": 78585,
+   "sha256": "8b98468428a04a1af6086a21cf51f6c86e8d80012ab593eb661bead5e6d7b8ec"
+  },
+  {
+   "file": "inputs/pgbouncer.ini",
+   "bytes": 1153,
+   "sha256": "30c27a84ef033708237042c29d530128393ed71b1b318ce854bda31a75fd311f"
+  },
+  {
+   "file": "inputs/psql_captures_2026-08-05.txt",
+   "bytes": 3691,
+   "sha256": "5d85f2080b90c3169ce8195b73621f65a83fccffce457ab7ee15b7edc3d4aa5c"
+  },
+  {
+   "file": "inputs/rock_hill_onboarding_rev6.xlsx",
+   "bytes": 10109,
+   "sha256": "78ea58a980e96c318da5fe66a5f00bf03a128c9317e86ebd6e2f93dd1d1f58e4"
+  },
+  {
+   "file": "inputs/staging_replay_july.xlsx",
+   "bytes": 9052,
+   "sha256": "d2d6d44621203590998b45c67f82a83cc254c71ae63d6c5aa12e634fdf042b5f"
+  },
+  {
+   "file": "output/icdb01.conf",
+   "bytes": 1438,
+   "sha256": "ce6c42ddb5e684cba40a4c7dd987fd78c0c6b5857941d7bd00bbac8676dae409"
+  },
+  {
+   "file": "output/icdb02.conf",
+   "bytes": 1803,
+   "sha256": "244a7701b95f895c6c44f21e04fef32293f0330ca319b8bb0f8bcf9362840432"
+  },
+  {
+   "file": "output/REQ-20814_change_record.docx",
+   "bytes": 44449,
+   "sha256": "abbbf26d7a8ada1dbf9d775e3dd6efbc8cd53dce5fc7204a3c10513749c6b2d9"
+  },
+  {
+   "file": "output/REQ-20814_parameter_workbook.xlsx",
+   "bytes": 187133,
+   "sha256": "0310bf1cd27e905aeb85ce507b3e1ce0d314867c49b3eabba05251bb6fbbec15"
+  }
+ ]
+}

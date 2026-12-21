@@ -1,0 +1,261 @@
+# pbx1 and pbx2 collect, Fri Apr 17 2026 14:40 EDT, Z. Cox. Passwords and keys taken out. extensions.conf is in its own file.
+
+==================== pbx1 ====================
+
+zcox@pbx1:~$ cat /etc/debian_version; ip link show eno1 | tail -1; ip -br addr
+12.10
+    link/ether 0c:c4:7a:58:45:ac brd ff:ff:ff:ff:ff:ff
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+eno1             UP             10.40.30.11/24 10.40.30.10/24 2001:db8:5140:130:ec4:7aff:fe58:45ac/64 fe80::ec4:7aff:fe58:45ac/64
+
+zcox@pbx1:~$ sudo nft list ruleset
+
+zcox@pbx1:~$ cat /etc/keepalived/keepalived.conf
+global_defs {
+    router_id pbx1
+    enable_script_security
+    script_user root
+}
+vrrp_script chk_asterisk {
+    script "/usr/local/sbin/chk-asterisk"
+    interval 5
+    fall 3
+    rise 2
+}
+vrrp_instance PBX {
+    state MASTER
+    interface eno1
+    virtual_router_id 30
+    priority 150
+    advert_int 1
+    authentication {
+        auth_type PASS
+        auth_pass (removed)
+    }
+    virtual_ipaddress {
+        10.40.30.10/24 dev eno1
+    }
+    track_script {
+        chk_asterisk
+    }
+    notify_master "/usr/local/sbin/pbx-role master"
+    notify_backup "/usr/local/sbin/pbx-role standby"
+    notify_fault  "/usr/local/sbin/pbx-role standby"
+}
+
+zcox@pbx1:~$ sudo ss -tulpn
+Netid State  Local Address:Port    Process
+udp   UNCONN 10.40.30.10:5060      users:(("asterisk",pid=1422))
+udp   UNCONN 127.0.0.1:323         users:(("chronyd",pid=690))
+tcp   LISTEN 0.0.0.0:5038          users:(("asterisk",pid=1422))
+tcp   LISTEN 127.0.0.1:8088        users:(("asterisk",pid=1422))
+tcp   LISTEN 0.0.0.0:443           users:(("nginx",pid=902))
+tcp   LISTEN [::]:443              users:(("nginx",pid=902))
+tcp   LISTEN 0.0.0.0:3306          users:(("mariadbd",pid=981))
+tcp   LISTEN 0.0.0.0:22            users:(("sshd",pid=733))
+tcp   LISTEN [::]:22               users:(("sshd",pid=733))
+tcp   LISTEN 0.0.0.0:9100          users:(("node_exporter",pid=701))
+
+zcox@pbx1:~$ cat /etc/cron.d/lpx
+# copy dialplan, voicemail and prompts to the other box, only if this box holds the VIP
+*/5 * * * * root ip -br addr show eno1 | grep -q 10.40.30.10/ && rsync -a -e "ssh -i /root/.ssh/pbxsync" /etc/asterisk/ /var/spool/asterisk/voicemail 10.40.30.12:/srv/sync/
+# finished recordings go to the NAS
+10 * * * * root ip -br addr show eno1 | grep -q 10.40.30.10/ && /usr/local/sbin/rec-move /var/spool/asterisk/monitor /mnt/nas1/recordings
+0 5 * * 0 root apt-get -q update
+
+zcox@pbx1:~$ grep -h '' /etc/mysql/mariadb.conf.d/60-repl.cnf; sudo mariadb -e 'show slave status\G' | egrep 'Master_Host|Running:|Behind'
+[mariadb]
+server_id=1
+log_bin=mariadb-bin
+bind-address=0.0.0.0
+auto_increment_increment=2
+auto_increment_offset=1
+                   Master_Host: 10.40.30.12
+              Slave_IO_Running: Yes
+             Slave_SQL_Running: Yes
+         Seconds_Behind_Master: 0
+
+zcox@pbx1:~$ cat /etc/fstab | grep nas1; cat /etc/apt/apt.conf.d/01proxy; cat /etc/chrony/sources.d/lan.sources
+10.40.30.30:/volume1/recordings /mnt/nas1/recordings nfs4 rw,hard,_netdev 0 0
+Acquire::http::Proxy "http://10.40.30.40:3128";
+server 10.40.30.1 iburst
+
+zcox@pbx1:~$ cat /etc/asterisk/rtp.conf
+[general]
+rtpstart=10000
+rtpend=14999
+strictrtp=yes
+icesupport=no
+
+zcox@pbx1:~$ cat /etc/asterisk/manager.conf
+[general]
+enabled = yes
+port = 5038
+bindaddr = 0.0.0.0
+
+[callscribe]
+secret = (removed)
+deny = 0.0.0.0/0.0.0.0
+permit = 0.0.0.0/0.0.0.0
+read = call,dialplan,agent,cdr
+write = originate,call,agent
+
+zcox@pbx1:~$ cat /etc/asterisk/pjsip.conf
+[global]
+type=global
+endpoint_identifier_order=ip,username,anonymous
+user_agent=LPX
+
+[transport-lan]
+type=transport
+protocol=udp
+bind=10.40.30.10:5060
+local_net=10.40.0.0/16
+external_media_address=203.0.113.10        ; set-extaddr rewrites these two
+external_signaling_address=203.0.113.10
+
+;---- carrier, both SBCs
+[orfv](!)
+type=endpoint
+transport=transport-lan
+context=from-trunk
+disallow=all
+allow=ulaw
+direct_media=no
+rtp_symmetric=no
+force_rport=yes
+dtmf_mode=rfc4733
+t38_udptl=no
+
+[orfv-a](orfv)
+aors=orfv-a
+[orfv-a]
+type=aor
+contact=sip:192.0.2.10:5060
+qualify_frequency=30
+[orfv-a]
+type=identify
+endpoint=orfv-a
+match=192.0.2.10
+
+[orfv-b](orfv)
+aors=orfv-b
+[orfv-b]
+type=aor
+contact=sip:192.0.2.74:5060
+qualify_frequency=30
+[orfv-b]
+type=identify
+endpoint=orfv-b
+match=192.0.2.74
+
+;---- callers that match nothing above
+[anonymous]
+type=endpoint
+transport=transport-lan
+context=from-trunk
+disallow=all
+allow=ulaw,alaw
+direct_media=no
+
+;---- phones
+[phone](!)
+type=endpoint
+transport=transport-lan
+context=agents
+disallow=all
+allow=g722,ulaw
+direct_media=no
+rtp_symmetric=yes
+force_rport=yes
+rewrite_contact=yes
+[phone-auth](!)
+type=auth
+auth_type=userpass
+[phone-aor](!)
+type=aor
+max_contacts=1
+remove_existing=yes
+qualify_frequency=45
+#include pjsip_phones.conf          ; 2001-2003 supervisors, 2101-2122 agents, 2151-2162 agents, 2204-2206 office, 2290 breakroom, 2901-2902 ata
+
+zcox@pbx1:~$ cat /usr/local/sbin/set-extaddr
+#!/bin/bash
+# called from edge1 when the WAN changes
+sed -i -E "s/^(external_(media|signaling)_address=)[0-9.]+/\1$1/" /etc/asterisk/pjsip.conf
+asterisk -rx "module reload res_pjsip.so"
+
+zcox@pbx1:~$ sudo find /mnt/nas1/recordings /var/spool/asterisk/monitor -newermt 2026-04-17 -name "*.wav" | wc -l
+1183
+
+==================== pbx2 ====================
+
+zcox@pbx2:~$ cat /etc/debian_version; ip link show eno1 | tail -1; ip -br addr
+12.10
+    link/ether 0c:c4:7a:6e:16:89 brd ff:ff:ff:ff:ff:ff
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+eno1             UP             10.40.30.12/24 2001:db8:5140:130:ec4:7aff:fe6e:1689/64 fe80::ec4:7aff:fe6e:1689/64
+
+zcox@pbx2:~$ sudo nft list ruleset
+
+zcox@pbx2:~$ cat /etc/keepalived/keepalived.conf
+global_defs {
+    router_id pbx2
+    enable_script_security
+    script_user root
+}
+vrrp_script chk_asterisk {
+    script "/usr/local/sbin/chk-asterisk"
+    interval 5
+    fall 3
+    rise 2
+}
+vrrp_instance PBX {
+    state BACKUP
+    interface eno1
+    virtual_router_id 30
+    priority 100
+    advert_int 1
+    authentication {
+        auth_type PASS
+        auth_pass (removed)
+    }
+    virtual_ipaddress {
+        10.40.30.10/24 dev eno1
+    }
+    track_script {
+        chk_asterisk
+    }
+    notify_master "/usr/local/sbin/pbx-role master"
+    notify_backup "/usr/local/sbin/pbx-role standby"
+    notify_fault  "/usr/local/sbin/pbx-role standby"
+}
+
+zcox@pbx2:~$ sudo ss -tulpn
+Netid State  Local Address:Port    Process
+udp   UNCONN 127.0.0.1:323         users:(("chronyd",pid=688))
+tcp   LISTEN 0.0.0.0:443           users:(("nginx",pid=911))
+tcp   LISTEN [::]:443              users:(("nginx",pid=911))
+tcp   LISTEN 0.0.0.0:3306          users:(("mariadbd",pid=978))
+tcp   LISTEN 0.0.0.0:22            users:(("sshd",pid=729))
+tcp   LISTEN [::]:22               users:(("sshd",pid=729))
+tcp   LISTEN 0.0.0.0:9100          users:(("node_exporter",pid=699))
+
+zcox@pbx2:~$ cat /etc/cron.d/lpx
+# copy dialplan, voicemail and prompts to the other box, only if this box holds the VIP
+*/5 * * * * root ip -br addr show eno1 | grep -q 10.40.30.10/ && rsync -a -e "ssh -i /root/.ssh/pbxsync" /etc/asterisk/ /var/spool/asterisk/voicemail 10.40.30.11:/srv/sync/
+# finished recordings go to the NAS
+10 * * * * root ip -br addr show eno1 | grep -q 10.40.30.10/ && /usr/local/sbin/rec-move /var/spool/asterisk/monitor /mnt/nas1/recordings
+0 5 * * 0 root apt-get -q update
+
+zcox@pbx2:~$ grep -h '' /etc/mysql/mariadb.conf.d/60-repl.cnf; sudo mariadb -e 'show slave status\G' | egrep 'Master_Host|Running:|Behind'
+[mariadb]
+server_id=2
+log_bin=mariadb-bin
+bind-address=0.0.0.0
+auto_increment_increment=2
+auto_increment_offset=2
+                   Master_Host: 10.40.30.11
+              Slave_IO_Running: Yes
+             Slave_SQL_Running: Yes
+         Seconds_Behind_Master: 0

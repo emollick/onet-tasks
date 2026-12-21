@@ -1,0 +1,65 @@
+sheet: F-P1
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: (i) A bidder withdraws the leading bid before the hammer
+brief: The case of F-D1. Opened at $600; NX-a bids $700; paddle 125 bids $750 and then withdraws. The clerk picks the bid itself and presses WITHDRAWN. The earlier bid is not brought back to life.
+sidew: 240
+life: BID | Exchange bidders | | person | .9
+life: EX | Northway Exchange | | ext | 1.1
+life: REL | relay | sends events to the Exchange | proc | 1.3
+life: ENG | engine | | proc | .9
+life: PG | postgres | the permanent record | db | 1.2
+life: CON | console | on the podium computer | proc | 1.2
+life: CLK | Clerk | | person | .8
+life: AUC | Auctioneer | | person | .8
+life: RM | Paddle 125 | in the room | person | .85
+--- body
+RM ->> AUC: “I withdraw”
+AUC ->> CLK: allows it
+CLK -> CON: WITHDRAWN, on the line “paddle 125, $750” [[id=key; w=160]]
+CON -> PG: lock the lot; is that bid still leading? [[w=180]]
+alt: it leads
+CON -> PG: mark it withdrawn. No one leads; $700 is asked; event lot.correction; commit [[w=250; id=wd]]
+commit: PG | $750 withdrawn. Lot open with no leader [[side=l]]
+REL -> EX: lot.correction, reason retracted: amount $600, asking $700, leader none [[id=corr; w=330]]
+EX --> REL: 200, applied
+EX ->> BID: no bid stands; $700 is asked
+AUC ->> CLK: asks $700 again
+alt: someone bids $700 or more
+ref: BID..CON | A-P1 or C-P1. NX-a’s bidder may bid $700 again, under a new reference, like anyone else
+else: no one bids
+AUC -> CON: hammer
+CON -> PG: no leader: lot passed, by the steps of D-P1; commit [[w=200]]
+REL -> EX: lot.closing, then lot.passed [[id=pass]]
+end
+else: a higher bid has come in over it meanwhile, for example NX-b at $800
+CON -> PG: mark $750 withdrawn; the lot and its leader are untouched; commit [[w=250; id=over]]
+commit: PG | $750 withdrawn. NX-b still leads at $800 [[side=l]]
+CON --> CLK: done; NX-b leads at $800
+note: EX..REL | No event: the leading bid was neither removed nor lowered
+else: the hammer has fallen
+CON --> CLK: refused: the lot is sold
+end
+--- side
+# What happens
+The withdrawn bid is taken out by name. If it was leading, the lot has no leader and bidding resumes at the figure of the last earlier bid. The Exchange is told by lot.correction, which sets the lot outright.
+# Why NX-a is not put back
+NX-a was displaced at $750 and its bidder was told so. Its offer ended there. As we read section 2-328(3) of the Uniform Commercial Code, a retraction does not revive it. Paragraph 5 of the saleroom procedures now says that UNDO “puts the lot back to the one before”; for a withdrawal, that has to change. This is put to Ms. Guzman in the covering letter.
+**If she advises otherwise,** only message #wd changes: the correction would name NX-a as leader at $700, as on F-P2.
+# Why the amount is $600
+The Exchange applies a new price only if it is higher than the amount it holds. Holding the opening figure, $600, lets a bid of $700 be taken. The next figure is sent separately as asking.
+# Guaranteed
+- The clerk’s key acts on the bid shown on that line and on no other. (change 7)
+- The removal, the new state and the event are one commit. (3, 4)
+# Only happens to be so
+Whether a higher bid arrives first. Both cases are drawn and both end cleanly.
+# If the leading bid is an Exchange bid
+Connect has no message by which an Exchange bidder withdraws. If the auctioneer allows it on word from the Exchange, the same key is used on that bid; the correction removes it, and its disposition stays “accepted, then retracted”.
+# How long each party waits
+No limit but the hammer. The Exchange hears in about 0.1 s.
+# Changes on this sheet
+3 one locked step. 4 ledger. 7 corrections.
+--- foot
+Withdrawn while leading | $600, no leader, $700 asked. NX-a accepted, displaced. Paddle 125’s bid withdrawn. | $600, leader none, $700 asked. NX-a accepted, displaced. | NX-a ended when it was outbid and does not revive. Its bidder is shown the new position and is free to bid or not.
+Overtaken before the key is pressed | $800. Leader NX-b. NX-b and NX-a accepted. | $800. Leader NX-b. NX-b and NX-a accepted. | NX-b leads, unaffected. NX-a stays outbid.
+No further bid | Passed. NX-a accepted, displaced. | Passed. NX-a accepted, displaced. | No offer stands, and the lot is not sold.

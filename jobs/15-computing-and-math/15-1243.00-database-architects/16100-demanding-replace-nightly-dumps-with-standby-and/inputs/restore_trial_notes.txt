@@ -1,0 +1,63 @@
+pgBackRest trial on db1 / vault1                                 S. Nichols
+1 Nov - 8 Nov 2026
+
+Ruth asked for real numbers before anyone designs anything. Two Sunday windows used,
+1 Nov to turn archiving on and 8 Nov to turn it off and put db1 back exactly as found.
+Trial stanza deleted, /pgspare wiped, trial files off /backup.
+
+SETUP
+  pgBackRest 2.52, vault1 as repo host over ssh, 10 GbE in the cabinet row.
+  process-max 8. start-fast on. Bundling and block incremental on.
+
+BACKUP (lz4 full Sun 1 Nov, zst full Mon 2 Nov)
+                       lz4        zst level 3     zst level 9
+  full, db size        1,571 GB   1,571 GB        (stopped it, 5 h in and 60%)
+  full, repo size        702 GB     516 GB
+  full, elapsed          1:38       1:52
+  db1 CPU during         moderate   busy, nobody phoned
+  WAL raw : stored       2.9 : 1    4.0 : 1
+
+  LPR partitions were 397 GB of the 1,571 and 130 GB of the 516 (zst).
+  They move with everything else: take days away and both numbers come down pro rata.
+
+INCREMENTALS (zst 3, Tue 3 to Fri 6 Nov, tried different gaps)
+  gap since last     repo size    elapsed
+   6 h                13 GB        0:14
+   8 h                16 GB        0:17
+  12 h                22 GB        0:22
+  24 h                37 GB        0:35
+  lz4 ones came out about a third bigger. Only one backup of the stanza runs at a time,
+  second one just errors on the lock.
+
+RESTORE (Sat 7 Nov, from vault1 to /pgspare on db1. Monday's full plus incrementals, the last
+one started Fri 22:25, rolled forward to Sat 20:00)
+  1,571 GB laid down in 2:05, call it 210 MB/s. Flat the whole way, vault1's disks are
+  the limit, more processes did nothing. The number of incrementals made no difference
+  I could measure.
+  Replay: 214 GB of WAL in 1:26, so 2.5 GB/min. One core pinned, the startup process.
+  Faster disks won't help that either.
+
+  Either side of the machine work:
+    25 min  from "somebody has deleted something" to pressing return on the restore
+            (who, what, which minute; I had Scott on the phone)
+    20 min  once it was up: counts, copying rows back, Scott checking the screens
+
+ROW COUNTS, copy against db1 at the target time (20:00)
+  tow_call                 212,204,118     212,204,118
+  impound                   48,071,330      48,071,330
+  lien_case                 21,790,552      21,790,552
+  lien_notice               63,868,914      63,868,914
+  payment                   51,839,077      51,839,077
+  payment_intake                 2,307               0
+  lpr_read               1,822,417,960   1,822,417,960
+  lpr_match_scratch             47,905               0
+  release_authorization     44,251,006      44,251,006
+  condition_photo            2,414,092       2,414,092
+
+ONE MORE THING
+  While the copy was up I rebuilt tow_call's indexes to see whether they were bloated.
+  They weren't. 94.5 GB of indexes, 40 min, 4 parallel maintenance workers,
+  maintenance_work_mem 4GB. db2 has the same NVMe so I would expect the same there.
+
+WAL volume per hour is in the csv, from pg_stat_wal. Turning archiving on made about 1%
+difference to it. Times in the csv are UTC because the collector is.

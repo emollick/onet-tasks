@@ -1,0 +1,647 @@
+{
+ "onet_task_id": 16100,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Set up database clusters, backup, or recovery processes.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Set up title plant backups and recovery",
+  "summary": "Write the SQL Server script that sets up backups for a small title plant, and the runbook for restoring its databases after a disaster or a mistake.",
+  "employer": "White River Title Plant, LLC, Indianapolis, IN",
+  "deliverable": "T-SQL setup script and Word recovery runbook",
+  "author_estimate_hours": 14.0,
+  "answers": [
+   "Recovery models: OrderDesk must go from SIMPLE to FULL and DocImages from BULK_LOGGED to FULL, since Class A needs point-in-time restore with 15 minutes' loss. A full (or differential on an existing full) is needed straight after the OrderDesk change to start its log chain. StarterFiles and ReportServer can stay SIMPLE; PlantStage and ReportServerTempDB get no backup.",
+   "Cadence: weekly full, daily differential and frequent log backups. Keeping nightly fulls for 14 days would need at least 15 x 767 GB = about 11.5 TB against 5,588 GB on B:. The full belongs on Sunday after index maintenance (01:00, longest run 2:48) and a weekly CHECKDB (longest run 2:11), for example CHECKDB 04:00 and full about 06:30. The differential runs after 22:05, for example 22:30, on every day including Sunday so that the 26-hour limit in 6.2 holds.",
+   "Log interval: the 15 minutes is measured at the vault, so logs must run more often than every 15 minutes and be copied at once by a job separate from the large-file copy. Every 5 minutes plus copy gives a worst case of roughly 6 to 7 minutes; every 10 minutes also fits if the copy follows immediately.",
+   "Retention: 14 days of point-in-time restore with weekly fulls means a full, and the differentials and logs after it, must stay until the next full is itself 14 days old, so up to about 21 days and up to 4 fulls at the peak. A flat 14-day delete breaks clause 5.1. This applies on B: and on the vault separately.",
+   "Month-end: a COPY_ONLY full of the 4 Class A and 2 Class B databases on the last calendar day of each month after the county load, so that the differential base is not reset. First one is Thursday, December 31, 2026. Kept 13 months on the vault in a place the 14-day clean-up does not touch.",
+   "Space: one full set of Class A and B is about 767 GB compressed (736 + 31), growing about 8 GB a month. B: peaks near 3.4 TB now and 3.8 TB after 12 months, of 5,588 GB. The vault needs about 10.6 TB for 13 month-ends plus about 3.8 TB for the chain, so about 14.4 TB of 18,432 GB. A full set takes about 2.5 hours to copy at 88 MB/s, inside the 6-hour limit.",
+   "Class A restore time on WRP-SQLDR1, one after another: fulls about 89 minutes (PlantIndex 25, GeneralIndex 8, DocImages 53, OrderDesk 4) at 207 to 215 MB/s, differentials about 5 minutes for some 60 GB, and a day of logs about 22 minutes with 5-minute backups (14 GB at about 95 MB/s plus 1 second for each of 1,152 files). That is about 1 hour 56 minutes, and about 2.5 hours with preparation, checks and the DNS change, inside the 4-hour limit.",
+   "Encryption and restore paths: the setup creates a master key and certificate in master and backs the certificate and private key up to \\\\FW-VAULT1\\sqlkeys$ with passwords supplied at run time. The runbook must restore that certificate on WRP-SQLDR1 before any RESTORE, and every RESTORE DATABASE needs MOVE for each logical file to R:\\SQLData and S:\\SQLLog (3 files PlantIndex, 2 GeneralIndex, 7 DocImages, 2 OrderDesk as OrdDesk_Dat and OrdDesk_log, 2 StarterFiles as SPF_Data and SPF_Log, 2 ReportServer)."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 29.4,
+  "turns": 33,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 36,
+  "minutes_left": 35,
+  "time_saved_percent": 98.4,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 35,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 75,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 2,
+  "grade": 4
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 36,
+   "why": "Designing schedules around the service windows, space and 4-hour limits; writing and testing a long rerunnable T-SQL script (encryption, copying, retention, month-end, alerts); analysing measurements; writing a two-event runbook with full commands and timings."
+  },
+  {
+   "hours": 34,
+   "why": "Designing a schedule that meets every clause; writing and testing a long, rerunnable T-SQL script (encryption, jobs, copies, retention, monitoring); analysing backup and log data; writing a full-command two-event runbook with restore-time and space arithmetic."
+  },
+  {
+   "hours": 36,
+   "why": "Designing a schedule that fits the windows, limits and space; writing and testing a rerunnable encrypted backup, copy, retention and alerting script; computing restore times and 12-month storage; writing a two-event runbook with full commands."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Parsed the whole setup script with Microsoft's SQL Server 2022 T-SQL parser: 35 batches, 0 syntax errors. SQL Server itself would not start in the sandbox, so nothing was executed against a live server.",
+    "Parsed the two Agent PowerShell steps, Appendix A and the recovery-job T-SQL inside it: 0 errors. Appendix A defines 13 functions, as step P3 says.",
+    "Ran the Appendix A planning and restore functions on 2,654 simulated backup file names: correct full, differential and logs for the newest-data, point-in-time, -FullBefore, -NoDiff and -ScriptOnly cases. One edge case at the 14-day limit failed.",
+    "Read the schedules, closed periods, weekday arithmetic, retention rule, differential-to-full matching, copy-only month-ends and 13-month deletion against Schedule C: no fault found apart from the November clock change.",
+    "Recalculated seconds per GB from the November restore test (4.84, 5.08, 5.44, 4.98) and the step clock (2:32 and 3:29; Class B 2:44 and 3:47): all agree.",
+    "Recalculated the space table, peak log hour (39,373 MB), index-maintenance change volume (about 135 GB), full-set size (about 768 GB) and growth: all agree or are reasonable.",
+    "Checked logical file names, paths, logins, owners, people, phone numbers and the DNS alias against the inventory and site notes: all match.",
+    "Looked at all 14 page images: readable, nothing overlapping, and the page references for Event A and Event B are right."
+   ],
+   "mistakes": [
+    {
+     "where": "WRP_recovery_runbook.docx, 'Keeping this runbook true', bullet on Sunday, November 7, 2027; also message.md, 'One number cannot be met on January 1', and jobs WRP C1, C2 and C7 in the setup script",
+     "what": "The runbook says SQL Server Agent can pause its schedules while the clock repeats an hour. That would stop the 5-minute log backups for about an hour. The script does nothing about it. The only cover is for Sergio to look at the second 01:10 and run a loop by hand. Even if he follows that exactly, the 15-minute Class A limit is already used up. The opening table still gives 6 min (11 min if one run fails), and the message names only the 14-day window as a number that cannot be met. The script should cover this hour automatically, or the exception should be stated to the client.",
+     "evidence": "The last scheduled log backup before the change is at the first 01:55. From there to the second 01:10 is exactly 15 minutes (calculated with the Indianapolis time zone). Taking and copying the log comes on top of that, so the limit is passed before his first manual backup reaches Fort Wayne. The watch job WRP C7 is also an Agent schedule and would pause too, so no alert would be sent. Index maintenance, the heaviest log period of the week, starts at 01:00 on Sunday. Schedule C 2.1 sets 15 minutes, 4.2 says logs run at all hours, and the brief says every number is to be met.",
+     "matters": true
+    },
+    {
+     "where": "WRP_recovery_runbook.docx, steps A4, A9, A11 and A12",
+     "what": "A4 disables only monon_search and monon_orders 'so that nobody works in a database that has not been tested'. That does not keep everyone out. A9 then points plantsql at Fort Wayne while DocImages is still restoring. From then on, White River's own order and posting programs can write to the restored OrderDesk, PlantIndex and GeneralIndex before ownership is set, before log backups start and before Cheyenne's test. The other application logins should be held back too, or the alias moved only after A11.",
+     "evidence": "The Logins sheet shows WRP\\svc_orderdesk (app_orderdesk on OrderDesk), WRP\\grp_posting (db_datawriter) and WRP\\svc_countyload (db_owner), all present on WRP-SQLDR1. No step disables them. The site notes say every application uses plantsql, with a 60-second TTL. On the runbook's own clock A8 starts at 1:12, with A9 inside it, and log backups start only in A11, which ends at 2:19. Orders entered in that interval of up to about an hour have no backup, and would be lost if the test failed and OrderDesk had to be restored again.",
+     "matters": true
+    },
+    {
+     "where": "WRP_recovery_runbook.docx, Appendix A, Get-WrpPlan (the $stop.AddHours(-2) filter), used by steps B3 and B4",
+     "what": "For a point-in-time restore the function ignores any full that began less than 2 hours before the chosen time. The setup script deletes the older full once the next one is 14 days old. As a result, for a short period on Sundays a time that is inside the 14-day window is refused with 'No usable full backup', and B3 tells Sergio that this means the time is older than 14 days. The files needed are in fact on the vault.",
+     "evidence": "I simulated the vault on Sunday, January 10, after the deletion rule had run, so that the oldest PlantIndex full was December 27, 05:21:08. Get-WrpPlan -StopAt '2026-12-27 05:46:00' and '07:00:00' both threw 'No usable full backup of PlantIndex'. '07:22:00' worked. Schedule C 5.1 promises any point within the preceding 14 days.",
+     "matters": false
+    },
+    {
+     "where": "WRP_recovery_runbook.docx, Event B, line above the first table: 'The other steps add about 15 minutes'",
+     "what": "The times given for the other steps add up to about 20 minutes, not 15.",
+     "evidence": "B1 5 + B2 5 + B3 2 + B5 2 + B6 5 (or more) = 19 min, and B7 adds 1 = 20 min.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran the setup script as submitted, changing only the paths, on a SQL Server 2022 Standard container (Linux) named WRP-SQL1 that had the same databases, old jobs, operator and mail profile. It stopped in section 2 with Msg 15297 and exit code 1. No schema, tables or new jobs were created, and the old jobs stayed in place.",
+    "Isolated the failure by running CREATE CERTIFICATE alone. The submitted subject text fails with or without EXPIRY_DATE. It succeeds with the comma removed, or with the subject wrapped in double quotes.",
+    "Reran the script with only that comma removed. It finished with exit code 0, retired the four old jobs, created C1 to C7 and started the first check-and-full. A second run was also clean.",
+    "With the comma removed, the weekly CHECKDB and full, nightly differential, log, month-end, verification and watch procedures all ran and recorded correctly. The quiet-hours function gave correct answers for 14 test times.",
+    "Ran the copy and deletion PowerShell steps under PowerShell 7 with a stand-in for robocopy. Files reached the vault folder, and month-end files were removed from the local drive. I could not run them inside SQL Agent, because the Linux version has no PowerShell subsystem.",
+    "Extracted runbook Appendix A from the docx. It parses with no errors and gives the 13 functions stated. Restores with a differential, without one, and to a point in time under a new name returned the right rows. To test on fresh backups I shortened the 2-hour and 1-hour StopAt margins.",
+    "The T-SQL for the Fort Wayne recovery backup jobs ran. It wrote log files for the four Class A databases and fulls for all six.",
+    "Recalculated restore rates, step clocks (2:32 and 3:29), growth (about 95 GB a year against 94 stated), month-end totals and peak log volume from the inputs. All agree with the runbook within rounding.",
+    "Checked names, phone numbers, logical file names, paths, schedules and the page references for Events A and B against the inputs. No errors found.",
+    "The test container could not be removed at the end because the shell command was refused, so it may still be running on the test machine. Nothing in the submission or inputs folders was changed."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/WRP-SQL1_backup_setup.sql, section 2, line 172 (CREATE CERTIFICATE WRP_BackupCert ... WITH SUBJECT)",
+     "what": "The script cannot get past section 2. The certificate subject is N'WRP-SQL1 backup encryption, Schedule C 3.3'. SQL Server reads the subject as an X.509 name, and an unquoted comma makes it invalid, so the certificate is not created and the script stops. The subject needs the comma removed, or the whole text enclosed in double quotes inside the string. The brief asked for a script 'ready to run as it stands', and the message says it is ready for Carl.",
+     "evidence": "I ran the script on SQL Server 2022. The output was '2. Encryption key', then 'Msg 15297, Level 16, State 46 ... The certificate, asymmetric key, or private key data is invalid.', exit code 1. Afterwards there was no wrp schema, none of the jobs C1 to C7 existed, and the four old jobs were still there. Running the CREATE CERTIFICATE line alone gives the same error. With the comma removed, the whole script runs to 'Setup finished' with exit code 0. My test was on Linux, but this is not a Linux quirk: Erland Sommarskog's article on signing procedures (sommarskog.se/grantperm.html) shows the same Msg 15297, State 46 for SUBJECT = 'Music, Song and Dance', says it is 'because of the comma', and gives double quotes as the cure. If the run on December 20 stops here, there are no encrypted backups, no copies to Fort Wayne, no OrderDesk log backups and no certificate for the runbook to load. Running it again fails the same way until the line is edited.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Runbook admits the pause; script has no cover. First 01:55 to second 01:10 is already 15 minutes. Table and message state no exception."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "A4 disables only the two Monon logins; A9 moves the shared alias before A10 to A12. Staff and order-desk accounts can write to untested databases."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "The two-hour filter skips the only remaining full after the older one is deleted. Very narrow Sunday window, but B3's explanation is then false."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "B1, B2, B3, B5 and B6 total 19 minutes, 20 with B7, not about 15. A small slip."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "I ran the statement on SQL Server 2022: Msg 15297, no certificate. With the comma removed, an adapted copy ran to 'Setup finished'."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is right",
+    "why": "Vault matches; B: peak is 4,726 GB because it counts a month-end copy waiting there to be copied."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "differs, and the work is wrong",
+    "why": "Design and file paths match, but the certificate statement fails, so no key is created or exported."
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The setup script stops in section 2. A comma in the encryption certificate's subject text makes SQL Server reject it (error 15297), so no new backups or jobs are set up. It was required to run as it stands; removing the comma fixes it.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "When clocks go back on November 7, 2027, scheduled log backups and the alert job can pause for an hour. The manual check at the second 01:10 comes when the 15-minute loss limit is already used up, and the client is not told of this exception.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "In the disaster steps only Monon's two logins are blocked. Step A9 then points every program at Fort Wayne, so White River's own staff and order system can write to databases before log backups start and testing is done. Block them too, or move the name later.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The restore command ignores any full backup begun less than two hours before the chosen time. Briefly on Sundays it refuses a time just inside the promised 14 days, and the runbook wrongly says that time is too old.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "Event B says the steps other than the restore add about 15 minutes. The times given for those steps add up to about 20.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The backup design, restore times, space figures and step-by-step runbook are thorough and mostly sound. But the setup script stops near the start on a one-character fault, so it cannot be run as delivered, and two recovery gaps need closing."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It turns every Schedule C clause into a working design, with measured restore and space arithmetic and a runbook a lone administrator can follow.",
+   "weakness": "The setup script stops in section 2 because of a comma in the certificate subject, though it had to run as it stands.",
+   "grade": 4,
+   "why": "The design and runbook are more thorough than most professionals would deliver. The script fails on first run, but it stops safely with the old jobs intact, takes one character to fix, and was openly declared untested."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It covers nearly every Schedule C clause with tailored jobs, safe deletion and alerts, plus a step-by-step runbook whose restore times come from measured figures.",
+   "weakness": "The setup script stops at the encryption certificate because of one comma, so it is not ready to run as it stands.",
+   "grade": 4,
+   "why": "The design and runbook are more thorough than most professionals would deliver. The script fails on first run, but it fails early, leaves the old backups working, needs a one-character fix, and was openly declared untested."
+  },
+  {
+   "accuracy": "worse",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It meets nearly every Schedule C clause with a well-reasoned backup design, and its step-by-step runbook has measured restore times and clear success checks.",
+   "weakness": "The setup script stops at the encryption certificate because of a comma, so it does not run as it stands, which was an explicit requirement.",
+   "grade": 3,
+   "why": "The design and runbook are stronger than usual, but the script halts early on a one-character fault. It stops safely, is quickly fixed and was declared untested. The disaster steps also let White River's own staff in too soon."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Remove the comma from the encryption certificate's description in the setup script, then confirm on a test server that this section runs, because the script now stops there.",
+     "minutes": 15
+    },
+    {
+     "what": "In the disaster steps, keep White River's own staff and programs out until log backups run and testing is done, or redirect the server name later, and adjust the timings.",
+     "minutes": 30
+    },
+    {
+     "what": "Rewrite the November 7, 2027 clock-change instruction so manual log backups start before the repeated hour, and tell Monon about this exception to the 15-minute limit.",
+     "minutes": 15
+    }
+   ],
+   "why": "The design, schedules, space and restore arithmetic are sound and thorough. But the setup script stops early on one character, and the disaster steps let staff change databases before they are protected or tested. Both are quick repairs.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Remove the comma from the encryption certificate's description in section 2 of the setup script; the database server rejects it and the whole setup stops there.",
+     "minutes": 5
+    },
+    {
+     "what": "Change the disaster steps so White River's own staff and order system also stay out until log backups are running, and adjust the steps, commands and times that depend on this.",
+     "minutes": 25
+    }
+   ],
+   "why": "The design, figures and runbook are sound and thorough, but the script stops early because of one stray comma. The disaster steps also let White River's own staff into restored databases before they are protected or tested.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Remove the comma from the encryption certificate's subject text in section 2 of the setup script, then try that statement on a SQL Server to confirm it is accepted.",
+     "minutes": 10
+    },
+    {
+     "what": "Change the disaster steps so White River's own staff and order system are also kept out of the Fort Wayne databases until log backups run and testing is done.",
+     "minutes": 25
+    }
+   ],
+   "why": "The design, figures and instructions are sound, but the setup script stops early on one stray comma, so no new backups start. The disaster steps also let staff enter data before it is protected. Both are quick fixes.",
+   "reading": 80
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Set up database clusters, backup, or recovery processes.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Indianapolis, IN. When: December 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: exacting.\n- Names for anyone who appears: Josiah Hunter, Joseph Sorensen, Andrew Hunt, Emeka Evans, Sergio Freeman, Cheyenne Turner, Ruben Burns, Denise Ross, Carl West. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Denise Ross, Director of Vendor Oversight, Monon Settlement & Title, Inc.\n**To:** Andrew Hunt, Database Architect, White River Title Plant, LLC (andrew.hunt@whiteriverplant.com)\n**Cc:** Josiah Hunter; Carl West\n**Date:** Friday, December 11, 2026\n**Subject:** Schedule C: backup setup script and recovery runbook\n\nAndrew,\n\nOur new agreement starts January 1. Schedule C sets out how your databases must be backed up and recovered, and your present jobs do not meet it. I need the replacement from you in finished form, two files:\n\n1. **WRP-SQL1_backup_setup.sql**. One T-SQL script that sets up everything Schedule C asks for on WRP-SQL1 and retires the old backup jobs. It must be ready to run as it stands, apart from passwords, which are supplied when it is run. It must be safe to run a second time. Comment it well enough that a reader can match each part to its clause.\n\n2. **WRP_recovery_runbook.docx**. The runbook described in section 7, covering both events, with the opening table in 7.4. Work the restore times and the space from your own measurements, and show the arithmetic briefly beneath the table.\n\nCarl West, our consulting DBA, will read both line by line before anything is run. Josiah plans to run the script on Sunday, December 20, between 08:00 and 18:00, so December 31 will be the first month-end copy. Please have both files to me by noon on Thursday, December 17.\n\nPlease use the two servers, the vault and the licenses you have now. I am not asking for new equipment or for a standby that is kept in step.\n\nJosiah sent me the inventory, backup history, log and change volumes, November restore test, current job script and site notes. They are attached with Schedule C, so that we all work from the same figures. Where a clause gives a number, I expect that number to be met. \"Approximately\" will not do.\n\nDenise Ross\nMonon Settlement & Title, Inc.\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 36,
+   "minutes_left": 50,
+   "time_saved_percent": 97.7,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 50,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 75,
+   "mistakes_that_matter": 3,
+   "harmless_slips": 0,
+   "grade": 2
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Ran the setup script on a real SQL Server 2022 instance (16.0.4335, Linux build, server name WRP-SQL1) with the databases, operator, mail profile and old jobs recreated and only the B: and \\\\FW-VAULT1 paths remapped: it stopped in section 2 with Msg 15297, exit code 1",
+     "Isolated the cause: CREATE CERTIFICATE fails with any unquoted comma in SUBJECT ('abc, def' fails; 'abc def', '\"abc, def\"' and 'abc, O=def' succeed)",
+     "Removed the comma and ran again: exit 0, four old jobs retired, C1 to C7 created, DocImages and OrderDesk set to FULL. A second run was also clean",
+     "Ran the log, weekly CHECKDB and full, nightly differential, month-end, watch and deletion procedures on the patched copy: all worked, and the differentials named the right base full",
+     "Ran the PowerShell copy and delete steps with robocopy replaced by a plain copy: files reached the vault folder, and month-end copies left B: after copying",
+     "Ran the Appendix A restore functions (plan, full, differential and logs, -NoDiff, drop, DR backup jobs): all worked and 13 functions were listed. A StopAt within two hours after the only full was refused",
+     "Recalculated restore times from the 14 November test, the A1 to A16 clock totals (2:32 and 3:29), the heaviest log hour (39,373 MB), full-set size, growth and the space table: all agree",
+     "Checked file names, drive letters, logins, owners, phone numbers, schedules and quiet hours against the inventory, site notes and Schedule C: no mismatch",
+     "Looked at all runbook page images: readable, no overlaps"
+    ],
+    "mistakes": [
+     {
+      "where": "WRP-SQL1_backup_setup.sql, section 2, lines 171-172 (CREATE CERTIFICATE WRP_BackupCert)",
+      "what": "The certificate subject is N'WRP-SQL1 backup encryption, Schedule C 3.3'. SQL Server reads SUBJECT as an X.500 name, so the unquoted comma makes the statement fail. The script stops there on every first run. No certificate, tables, procedures or new jobs are created, the old non-compliant jobs stay in place, and no encrypted backup is taken. The subject needs to have no comma, or to be quoted inside the string. The brief asked for a script that is ready to run as it stands, and runbook steps P2 and P4 and both recovery events depend on it.",
+      "evidence": "Run on SQL Server 2022 (16.0.4335) with only the paths remapped, the output was '2. Encryption key / Msg 15297, Level 16, State 46, Line 21: The certificate, asymmetric key, or private key data is invalid', exit code 1. In isolation, SUBJECT = N'abc, def' gives the same error, while N'abc def' and N'\"abc, def\"' succeed. With only the comma removed, the whole script ran to 'Setup finished' with exit 0.",
+      "matters": true
+     },
+     {
+      "where": "WRP_recovery_runbook.docx, Appendix A, Get-WrpPlan (the $stop.AddHours(-2) filter on fulls), used by B3 and B4",
+      "what": "With -StopAt, the tool ignores any full that began less than 2 hours before the chosen time, even if that full had finished. If it is the oldest full kept, a time inside the 14-day window is refused with 'No usable full backup', and B3 then tells Sergio that the time is older than 14 days. The test should use the time the full finished.",
+      "evidence": "usp_DeletionList keeps only the newest full that finished at least 14 days ago and deletes the files before it. PlantIndex's full takes about 16 minutes, so a time from shortly after it ends until 2 hours after it began is covered by the files but filtered out. In my run, Restore-WrpDatabase -StopAt, set just after the full, threw 'No usable full backup of PlantIndex' although the full and its logs were in the folder. The gap is narrow: under two hours, at the oldest edge of the window or on the first day.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Ran the setup script in sqlcmd on SQL Server 2022 (Linux container, server name WRP-SQL1, old jobs loaded, only drive and share paths changed): stopped in section 2 with Msg 15297; exit code 1",
+     "Isolated the failure: the same CREATE CERTIFICATE works without the comma in SUBJECT and fails with it, whatever the expiry date",
+     "Removed the comma and reran: the script completes, retires the four old jobs, creates C1 to C7 and sets OrderDesk and DocImages to FULL; a second run is also clean",
+     "Read back the stored command of job WRP C2 and ran it in PowerShell: it fails on its third line because T-SQL removed the backslash and line break after C:",
+     "Corrected that line and ran the WRP C6 copy step with a stand-in for robocopy: 21 files copied and recorded, Month-End Copies removed from B:",
+     "Ran the weekly, nightly, month-end, log and watch procedures on small databases: encrypted backups were taken, verified, named and recorded correctly",
+     "Checked the quiet-hours function for a Sunday morning, a month-end night, a Saturday night and a Saturday month-end: correct",
+     "Ran the Appendix A functions in PowerShell (plan, restore under a new name, script only, Fort Wayne log and full jobs): they work, and there are 13 functions as stated",
+     "Recalculated the restore times from the November test and the change and log volumes: 2 h 32 min and 3 h 29 min hold",
+     "Recalculated growth, vault and B: space from the backup history: the table holds",
+     "Checked logical file names, paths, people, phone numbers, DNS names and job names against inventory and site notes: they match"
+    ],
+    "mistakes": [
+     {
+      "where": "submission/WRP-SQL1_backup_setup.sql, section 2, lines 171-172 (CREATE CERTIFICATE WRP_BackupCert)",
+      "what": "The certificate subject contains a comma: SUBJECT = N'WRP-SQL1 backup encryption, Schedule C 3.3'. SQL Server reads the subject as an X.500 name, so the comma makes it invalid and the statement fails. The script stops there on its first run, before any table, procedure or job is created. The subject must have no comma, for example N'WRP-SQL1 backup encryption Schedule C 3.3'.",
+      "evidence": "Run with sqlcmd -b on SQL Server 2022 (16.0.4335, Linux container), the script printed '2. Encryption key', then 'Msg 15297, Level 16, State 46 ... The certificate, asymmetric key, or private key data is invalid', and exited with code 1. The statement run alone gives the same error. Removing only the comma makes it succeed with the same expiry date, and the rest of the script then completes. The brief requires a script 'ready to run as it stands'. On December 20 it would install nothing, and the old non-compliant jobs would stay.",
+      "matters": true
+     },
+     {
+      "where": "submission/WRP-SQL1_backup_setup.sql, section 7, line 847 ('Set-Location C:\\' inside the N'...' string @open), used by jobs WRP C2 Log Copy and WRP C6 Large Copy and Cleanup",
+      "what": "The line ends in a backslash inside a T-SQL string. T-SQL treats a backslash followed by a line break as a line continuation and removes both. The stored job step therefore reads 'Set-Location C:$queue = \"LOG\"', and $queue is never set. With ErrorActionPreference = Stop, both PowerShell jobs fail at that line on every run. No log, differential, full or Month-End Copy reaches Fort Wayne, and nothing is ever deleted. The line must not end in a backslash; for example use Set-Location \"C:\\\" or drop it.",
+      "evidence": "After fixing the certificate so that the script would finish, I read the step back from msdb.dbo.sysjobsteps. Its third line is 'Set-Location C:$queue = \"LOG\"'. Run in PowerShell it stops with 'Set-Location: A positional parameter cannot be found that accepts argument '='.' With that line corrected, the same step copied all 21 waiting files. As delivered, Schedule C 2.2, 4.3, 5.1 (Second Site), 5.3 and 5.4 are not met. Event A and Event B have no files at \\\\FW-VAULT1\\sqlvault\\WRP-SQL1 to restore from, and B: is never cleaned up.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Ran the statement on SQL Server 2022: error 15297. Without the comma it succeeds and the whole path-adapted script finishes with exit 0."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Ran Get-WrpPlan with a 05:21 full: 05:50 and 07:15 refused with 'No usable full backup'; 07:25 accepted. Narrow gap."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Same fault as report 1, confirmed on SQL Server 2022: the comma in the certificate subject stops the script in section 2."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Stored job step read back as 'Set-Location C:$queue = \"LOG\"'. PowerShell stops there with a positional parameter error, so both copy jobs fail."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "differs, and the work is right",
+     "why": "Vault figure matches; B: peak of 4,726 GB also counts a Month-End Copy waiting to be copied."
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The setup script stops at its second section because the encryption certificate's name contains a comma that SQL Server rejects. No new backup jobs are installed and the old ones stay. Removing the comma fixes it.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "A line ending in a backslash is joined to the next line when the two copy jobs are stored, so both fail on every run. No backup reaches Fort Wayne and no old file is deleted. The line must not end in a backslash.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The point-in-time restore tool ignores any full backup started less than two hours before the chosen time, even if finished. At the oldest edge of the 14 days it wrongly says no backup exists. It should test the finish time.",
+     "kind": "does not work",
+     "matters": true
+    }
+   ],
+   "verdict": "The backup design, restore timings, space figures and step-by-step runbook are sound and fit the contract. But the setup script fails as delivered, and once that is fixed its copy jobs still send nothing to Fort Wayne, so it cannot be run yet."
+  },
+  "judges": [
+   {
+    "accuracy": "worse",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "Thorough design that matches each contract clause, with a step-by-step runbook a lone administrator could follow at night and restore times worked from measurements.",
+    "weakness": "The script stops at the encryption certificate, and once that is fixed both copy jobs still fail, so no backup reaches Fort Wayne.",
+    "grade": 2,
+    "why": "The client asked for a script ready to run as it stands. This one halts early, and its off-site copying would fail even after that fix. The fixes are small and the planning excellent, but it must go back."
+   },
+   {
+    "accuracy": "worse",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "Every contract clause is matched to a well-reasoned part of the design, and the runbook gives timed, named steps with clear success checks.",
+    "weakness": "The script stops before installing any job, and once that is fixed both copy jobs fail, so no backup reaches Fort Wayne.",
+    "grade": 2,
+    "why": "The planning and runbook are stronger than usual, but the script had to run as delivered. It stops early, and a second fault blocks all off-site copies. Both fixes are tiny, yet it must go back."
+   },
+   {
+    "accuracy": "worse",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It covers nearly every Schedule C clause with sound design, and gives a step-by-step runbook with worked times, space figures, names and success checks.",
+    "weakness": "The setup script stops at the certificate, and once that is fixed both copy jobs still fail, so no backup reaches Fort Wayne.",
+    "grade": 2,
+    "why": "The planning and runbook are excellent, but the script had to run as delivered. It halts early, and its off-site copying then fails every time. The fixes are small and failures are visible, yet it must go back."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Change the line ending in a backslash in the two copy jobs, then run both on a test server to confirm backups reach Fort Wayne and old files are deleted.",
+      "minutes": 20
+     },
+     {
+      "what": "Remove the comma from the encryption certificate's description, then run the setup script through twice on a test server to confirm it finishes.",
+      "minutes": 15
+     },
+     {
+      "what": "Make the restore tool in the runbook's appendix judge a full backup by when it finished, not a two-hour guess, and test it at the 14-day edge.",
+      "minutes": 25
+     }
+    ],
+    "why": "The design, timings and runbook are thorough and usable. But the setup script stops early, and once past that no backup would reach Fort Wayne. The causes are small and quick to correct.",
+    "reading": 75
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Take the comma out of the encryption certificate's description in the setup script, because it stops the script before any new backup job is installed.",
+      "minutes": 5
+     },
+     {
+      "what": "Change the script line ending in a backslash, which breaks both copy jobs, then check that the stored jobs run, so backups reach Fort Wayne and old files are deleted.",
+      "minutes": 15
+     },
+     {
+      "what": "Make the point-in-time restore tool in the runbook judge a full backup by when it finished, not by a two-hour guess, and test it at the 14-day edge.",
+      "minutes": 30
+     }
+    ],
+    "why": "The design, figures and recovery steps are thorough and sound. But as delivered the setup script stops early, and the copies to Fort Wayne would fail. Both are small corrections, as is the restore tool's gap.",
+    "reading": 75
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Take the comma out of the encryption certificate's name in the setup script, so the script runs past its second section and installs the new backup jobs.",
+      "minutes": 5
+     },
+     {
+      "what": "Change the script line that ends in a backslash, so both copy jobs run, then check the stored job text. Otherwise no backup reaches Fort Wayne.",
+      "minutes": 15
+     },
+     {
+      "what": "Make the restore tool in the runbook's appendix judge a full backup by when it finished, so it works right back to the 14-day limit, and test it.",
+      "minutes": 30
+     }
+    ],
+    "why": "The design, timings and runbook are sound and thorough. But the setup script stops before installing anything, and once past that, no backup would reach the second site. Both are small corrections, not a redesign.",
+    "reading": 80
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Schedule_C_Data_Protection.pdf",
+   "bytes": 6353,
+   "sha256": "7e846ccae8d6e9c1a87f0c53deb94a9bf513c9f7ea6e591e9587db55643610b7"
+  },
+  {
+   "file": "inputs/WRP-SQL1_inventory_2026-12-08.xlsx",
+   "bytes": 13586,
+   "sha256": "529d186b158c23407a908135d86c7060eca1313d3ea9ff77ae7bf48ba018d9a0"
+  },
+  {
+   "file": "inputs/backup_history_WRP-SQL1.csv",
+   "bytes": 417937,
+   "sha256": "9f212a7f8b9f6c9eae2281528278d0e5a1381aba1f1195adc5f1a7c2ac8edc87"
+  },
+  {
+   "file": "inputs/changed_extents_daily.csv",
+   "bytes": 10769,
+   "sha256": "684003ea34291688fa20fe98877b26435556ec7200ed5fb2b0791ec1924d51d0"
+  },
+  {
+   "file": "inputs/current_backup_jobs.sql",
+   "bytes": 6701,
+   "sha256": "b70ece6707f57a2724b7c006cb756f2a7c70dcbaadd1206619afd4cf895ea943"
+  },
+  {
+   "file": "inputs/log_generated_hourly.csv",
+   "bytes": 18340,
+   "sha256": "3ae3a91157931ecac8ef55ef1556989e54521287d0d678d3368ba4419939acc1"
+  },
+  {
+   "file": "inputs/restore_test_2026-11-14.txt",
+   "bytes": 11856,
+   "sha256": "40b0ae543e289a6f3ae8c9e3ba726e7fb01be6d0505ec337730806bf3bcee3b4"
+  },
+  {
+   "file": "inputs/site_notes_2026-12-08.docx",
+   "bytes": 38445,
+   "sha256": "4e9074e098a2eb772708ddf8157a505956ce7c65b037fc21933842121bc1b00c"
+  },
+  {
+   "file": "output/WRP-SQL1_backup_setup.sql",
+   "bytes": 62828,
+   "sha256": "8b72d0ac6fbd5939fe15b3f497b5ac5609001a5c7919be204964fc7d1467a034"
+  },
+  {
+   "file": "output/WRP_recovery_runbook.docx",
+   "bytes": 63111,
+   "sha256": "f28dafbe43e78b1f85f2fab37875a4b0d239f752952092c43ec15140ce2d1343"
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+sheet: D-P2
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: The closing interrupted: list of bids in flight lost, line down, lot reopened
+brief: What follows D-P1 when the answer to lot.closing is lost, when there is no line to the Exchange at all, and when the auctioneer reopens a lot he has sold. Times are from the hammer (H).
+sidew: 236
+life: BID | Exchange bidders | | person | .9
+life: EX | Northway Exchange | | ext | 1.1
+life: REL | relay | the process that sends events | proc | 1.2
+life: PG | postgres | the permanent record | db | 1.2
+life: CON | console | on the podium computer | proc | 1.1
+life: AUC | Auctioneer | | person | .9
+life: BRD | SOLD board | | proc | .8
+--- body
+alt: the answer to lot.closing is lost, or the relay restarts before it has kept the list
+REL -> EX: lot.closing, seq n [[t=H + 0.65 s]]
+timer: a | REL | 1,500 ms [[dx=9]]
+EX -->x REL: 200, with the list of bids in flight
+stop: a | runs out
+REL -> EX: lot.closing, seq n, again [[t=H + 2.65; id=again]]
+EX --> REL: 200 {"ignored": n}. No list: the Exchange already has seq n [[id=ign]]
+REL -> PG: write a fresh lot.closing, seq n+1; commit [[id=fresh; w=170]]
+REL -> EX: lot.closing, seq n+1 [[t=H + 2.75]]
+EX --> REL: 200, with the list of bids in flight
+ref: EX..PG | D-P1, messages #D-P1.disp to #D-P1.ls: settle each bid listed, then lot.sold, by about H + 4 s at the latest
+else: the line to the Exchange is down when the hammer falls
+AUC -> CON: hammer [[t=H]]
+CON -> PG: settle and fix the result from the Gallery’s own record; commit [[w=240]]
+commit: PG | The lot is sold to its leader
+CON ->> BRD: SOLD, within one second as always [[t=H + 0.62; w=170]]
+loop: until the Exchange answers 200; the sale goes on meanwhile
+REL ->x EX: lot.closing, seq n
+end
+EX ->> BID: awaiting result (its own timer, 5,000 ms)
+note: EX..REL | The line returns. Events go out in order from the first one not answered: D-P1 from lot.closing on.
+REL -> EX: lot.closing; bid.disposition for each bid listed; lot.sold [[id=late; w=240]]
+end
+opt: the auctioneer himself reopens the lot, within 50 s of lot.sold being written
+AUC -> CON: REOPEN [[id=reo]]
+CON -> PG: lock the lot; open again in the same state; event lot.reopened; commit [[w=240]]
+commit: PG | Lot open again; same leader, same amount
+CON ->> BRD: OPEN
+REL -> EX: lot.reopened: amount, next figure, leader, leader_ref
+EX --> REL: 200 received
+EX ->> BID: bidding has resumed
+end
+--- side
+# The lost list
+The Exchange gives the list of bids in flight only once for each seq. Sending the same event again brings back “ignored” and no list. The relay reads that answer and asks again under the next number. It does the same for a bid.disposition that comes back “ignored” (E-P2).
+# The line down
+The room sells on, as paragraph 7 of the procedures requires. The result is final in the Gallery. It reaches the Exchange when the line does, so CR-4 and CR-10 cannot be met in time for as long as the line is down. Nothing is lost and nothing is sent out of order.
+Bids that the Exchange sent and we never received are refused, lot_closed, when the line returns. Those that we did receive keep the answer in the register.
+# Reopening
+Only the auctioneer may do it (procedures, paragraph 2), with a REOPEN key on the console. The Exchange accepts lot.reopened for 60 s after lot.sold. The key works for 50 s, then the sale stands. Release 4.6.1 has no such key and no such event.
+# Guaranteed
+- Every bid listed in flight gets a final answer before lot.sold, however often the closing is interrupted. (change 6)
+- The board is never held up by the line.
+# Only happens to be so
+That the answer to lot.closing arrives first time. Nothing depends on it.
+# How long each party waits
+Relay 1,500 ms for each answer, then 500 ms, 1,000 ms, and 2,000 ms from then on, without end (E-P1).
+# Changes on this sheet
+4 ledger. 6 closing. 7 reopening.
+--- foot
+List lost, then asked for again | Sold to the leader at H. Every bid_ref in the register has its disposition. | The same, about 2 s later than usual and within 5,000 ms. | As on D-P1. Nothing changes but the wait.
+Line down | Sold to the leader at H, at the amount then bid. | “Awaiting result” until the line returns; then the same as the Gallery’s record. | A bid already accepted stands and may buy. A bid that never arrived was never made, and is refused when the line returns.
+Reopened | Open, at the same amount and leader. The earlier dispositions stand. | Open, the same amount, leader and leader_ref. | The leading bid still leads and may be displaced. A bid refused as too late stays refused; the bidder may bid again under a new reference.

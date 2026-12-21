@@ -1,0 +1,591 @@
+! First Coast Meridian Networks   FCM-2231   proposed configurations, Rev 1, 3 Sep 2026
+! Extract for design review: RTR-1, RTR-2, CORE stack, GAT stack, RMP stack.
+! PRC and WHF follow the GAT and RMP pattern. AAA, SNMP and banner lines left out.
+! Address plan 10.40.0.0/13. Carrier addresses are placeholders until order.
+
+!========================================================================
+! RTR-1  NX-RT620  ADM
+!========================================================================
+hostname BPR-ADM-RTR1
+license level advanced
+!
+class-map match-any CM-C1
+ match dscp ef af41
+class-map match-any CM-C2
+ match dscp af31
+class-map match-any CM-C4
+ match dscp cs1
+policy-map PM-UPLINK
+ class CM-C1
+  priority percent 35
+ class CM-C2
+  bandwidth percent 30
+ class CM-C4
+  bandwidth percent 5
+  random-detect dscp-based
+ class class-default
+  bandwidth percent 20
+!
+interface Loopback0
+ ip address 10.40.255.11 255.255.255.255
+ ip ospf 10 area 0
+!
+interface TenGigabitEthernet0/0/0
+ description LAN to CORE-A Te1/1/5
+ ip address 10.40.254.21 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ service-policy output PM-UPLINK
+!
+interface TenGigabitEthernet0/0/1
+ description Seminole Fiber Networks 2G handoff, NTU in ADM telecom room
+ bandwidth 2000000
+ ip address 198.51.100.2 255.255.255.252
+ service-policy output PM-WAN-2G
+!
+policy-map PM-WAN-2G
+ class class-default
+  shape average 2000000000
+  service-policy PM-UPLINK
+!
+router ospf 10
+ router-id 10.40.255.11
+ timers throttle spf 50 100 5000
+ passive-interface default
+ no passive-interface TenGigabitEthernet0/0/0
+ default-information originate metric 10 metric-type 1
+!
+router bgp 64620
+ bgp router-id 10.40.255.11
+ bgp log-neighbor-changes
+ neighbor 198.51.100.1 remote-as 64701
+ neighbor 198.51.100.1 description Seminole Fiber Networks
+ neighbor 198.51.100.1 password 7 <removed>
+ !
+ address-family ipv4
+  network 192.0.2.0 mask 255.255.255.0
+  neighbor 198.51.100.1 activate
+  neighbor 198.51.100.1 soft-reconfiguration inbound
+  neighbor 198.51.100.1 prefix-list PL-DEFAULT-IN in
+  neighbor 198.51.100.1 prefix-list PL-BPR-OUT out
+ exit-address-family
+!
+ip prefix-list PL-DEFAULT-IN seq 5 permit 0.0.0.0/0
+ip prefix-list PL-BPR-OUT seq 5 permit 192.0.2.0/24
+!
+ip route 0.0.0.0 0.0.0.0 198.51.100.1
+ip route 192.0.2.0 255.255.255.0 10.40.255.1
+!
+ntp server 10.40.20.10
+logging host 10.40.20.15
+end
+
+!========================================================================
+! RTR-2  NX-RT620  ADM
+!========================================================================
+hostname BPR-ADM-RTR2
+license level advanced
+!
+class-map match-any CM-C1
+ match dscp ef af41
+class-map match-any CM-C2
+ match dscp af31
+class-map match-any CM-C4
+ match dscp cs1
+policy-map PM-UPLINK
+ class CM-C1
+  priority percent 35
+ class CM-C2
+  bandwidth percent 30
+ class CM-C4
+  bandwidth percent 5
+  random-detect dscp-based
+ class class-default
+  bandwidth percent 20
+!
+interface Loopback0
+ ip address 10.40.255.12 255.255.255.255
+ ip ospf 10 area 0
+!
+interface TenGigabitEthernet0/0/0
+ description LAN to CORE-B Te2/1/5
+ ip address 10.40.254.23 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ service-policy output PM-UPLINK
+!
+interface TenGigabitEthernet0/0/1
+ description Palmetto Gulf Telecom 2G handoff, NTU in ADM telecom room
+ bandwidth 2000000
+ ip address 203.0.113.2 255.255.255.252
+ service-policy output PM-WAN-2G
+!
+policy-map PM-WAN-2G
+ class class-default
+  shape average 2000000000
+  service-policy PM-UPLINK
+!
+router ospf 10
+ router-id 10.40.255.12
+ timers throttle spf 50 100 5000
+ passive-interface default
+ no passive-interface TenGigabitEthernet0/0/0
+ default-information originate metric 100 metric-type 1
+!
+router bgp 64620
+ bgp router-id 10.40.255.12
+ bgp log-neighbor-changes
+ neighbor 203.0.113.1 remote-as 64822
+ neighbor 203.0.113.1 description Palmetto Gulf Telecom
+ neighbor 203.0.113.1 password 7 <removed>
+ !
+ address-family ipv4
+  network 192.0.2.0 mask 255.255.255.0
+  neighbor 203.0.113.1 activate
+  neighbor 203.0.113.1 soft-reconfiguration inbound
+  neighbor 203.0.113.1 prefix-list PL-DEFAULT-IN in
+  neighbor 203.0.113.1 route-map RM-PREPEND out
+  neighbor 203.0.113.1 prefix-list PL-BPR-OUT out
+ exit-address-family
+!
+ip prefix-list PL-DEFAULT-IN seq 5 permit 0.0.0.0/0
+ip prefix-list PL-BPR-OUT seq 5 permit 192.0.2.0/24
+route-map RM-PREPEND permit 10
+ set as-path prepend 64620 64620 64620
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+ip route 192.0.2.0 255.255.255.0 10.40.255.1
+!
+ntp server 10.40.20.10
+logging host 10.40.20.15
+end
+
+!========================================================================
+! CORE-A / CORE-B virtual stack  2 x NX-9324R  ADM
+!========================================================================
+hostname BPR-ADM-CORE
+license level advanced
+stack-member 1 priority 15
+stack-member 2 priority 10
+stack-mac persistent timer 0
+!
+class-map match-any CM-C1
+ match dscp ef af41
+class-map match-any CM-C2
+ match dscp af31
+class-map match-any CM-C4
+ match dscp cs1
+policy-map PM-UPLINK
+ class CM-C1
+  priority percent 35
+ class CM-C2
+  bandwidth percent 30
+ class CM-C4
+  bandwidth percent 5
+  random-detect dscp-based
+ class class-default
+  bandwidth percent 20
+!
+interface Loopback0
+ ip address 10.40.255.1 255.255.255.255
+ ip ospf 10 area 0
+!
+interface TenGigabitEthernet1/1/1
+ description RING to GAT-SW1, cable F-01
+ no switchport
+ mtu 9100
+ ip address 10.40.254.0 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ carrier-delay msec 0
+ service-policy output PM-UPLINK
+ no shutdown
+!
+interface TenGigabitEthernet2/1/1
+ description RING to RMP-SW2, cable F-05
+ no switchport
+ mtu 9100
+ ip address 10.40.254.9 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ carrier-delay msec 0
+ service-policy output PM-UPLINK
+ no shutdown
+!
+interface range TenGigabitEthernet1/1/3 , TenGigabitEthernet2/1/3
+ description ADM access stack, 10GBASE-LR riser
+ switchport mode trunk
+ channel-group 10 mode active
+!
+interface TenGigabitEthernet1/1/5
+ description RTR-1
+ no switchport
+ ip address 10.40.254.20 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+!
+interface TenGigabitEthernet2/1/5
+ description RTR-2
+ no switchport
+ ip address 10.40.254.22 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+!
+interface range TenGigabitEthernet1/1/7 , TenGigabitEthernet2/1/7
+ description APP-1
+ switchport access vlan 20
+ channel-group 21 mode active
+!
+interface range TenGigabitEthernet1/1/8 , TenGigabitEthernet2/1/8
+ description APP-2
+ switchport access vlan 20
+ channel-group 22 mode active
+!
+interface range TenGigabitEthernet1/1/9 , TenGigabitEthernet2/1/9
+ description IMG-1
+ switchport access vlan 25
+ channel-group 23 mode active
+!
+interface range GigabitEthernet1/0/11 , GigabitEthernet2/0/11
+ description NVR cluster
+ switchport access vlan 30
+ channel-group 20 mode active
+ spanning-tree portfast
+!
+interface range GigabitEthernet1/0/13 , GigabitEthernet2/0/13
+ description PBX-1
+ switchport access vlan 35
+ channel-group 24 mode active
+!
+interface Port-channel20
+ description NVR cluster LACP
+ switchport access vlan 30
+ load-balance src-dst-ip-port
+!
+interface Vlan20
+ description application hosts
+ ip address 10.40.20.1 255.255.255.0
+ ip ospf 10 area 0
+!
+interface Vlan25
+ description image cache
+ ip address 10.40.25.1 255.255.255.0
+ ip ospf 10 area 0
+!
+interface Vlan30
+ description recorder
+ ip address 10.40.30.1 255.255.255.0
+ ip ospf 10 area 0
+!
+interface Vlan35
+ description voice servers
+ ip address 10.40.35.1 255.255.255.0
+ ip ospf 10 area 0
+!
+interface Vlan110
+ description ADM cameras
+ ip address 10.40.110.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan120
+ description ADM gate and yard devices
+ ip address 10.40.120.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan130
+ description ADM voice
+ ip address 10.40.130.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan140
+ description ADM office
+ ip address 10.40.140.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan160
+ description ADM access points
+ ip address 10.40.160.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+router ospf 10
+ router-id 10.40.255.1
+ timers throttle spf 50 100 5000
+ timers throttle lsa 0 50 5000
+ passive-interface default
+ no passive-interface TenGigabitEthernet1/1/1
+ no passive-interface TenGigabitEthernet2/1/1
+ no passive-interface TenGigabitEthernet1/1/5
+ no passive-interface TenGigabitEthernet2/1/5
+!
+end
+
+!========================================================================
+! GAT stack  2 x NX-4448P
+!========================================================================
+hostname BPR-GAT-STK
+license level advanced
+power supply mode combined
+!
+class-map match-any CM-C1
+ match dscp ef af41
+class-map match-any CM-C2
+ match dscp af31
+class-map match-any CM-C4
+ match dscp cs1
+policy-map PM-UPLINK
+ class CM-C1
+  priority percent 35
+ class CM-C2
+  bandwidth percent 30
+ class CM-C4
+  bandwidth percent 5
+  random-detect dscp-based
+ class class-default
+  bandwidth percent 20
+!
+interface Loopback0
+ ip address 10.41.255.1 255.255.255.255
+ ip ospf 10 area 0
+!
+interface TenGigabitEthernet1/1/1
+ description RING to CORE-A, cable F-01
+ no switchport
+ mtu 9100
+ ip address 10.40.254.1 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ carrier-delay msec 0
+ service-policy output PM-UPLINK
+ no shutdown
+!
+interface TenGigabitEthernet2/1/1
+ description RING to PRC-SW1, cable F-02
+ no switchport
+ mtu 9100
+ ip address 10.40.254.2 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ carrier-delay msec 0
+ service-policy output PM-UPLINK
+ no shutdown
+!
+interface TenGigabitEthernet1/1/4
+ description EYD radio, GAT tower ODU
+ no switchport
+ mtu 9100
+ ip address 10.40.254.30 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ service-policy output PM-UPLINK
+!
+interface range GigabitEthernet1/0/1-10
+ description gate PTZ cameras
+ switchport access vlan 110
+ switchport mode access
+ power inline auto max 60000
+ service-policy input PM-MARK-C2
+ spanning-tree portfast
+!
+interface range GigabitEthernet1/0/11-20
+ description OCR heads, lanes 1 to 10
+ switchport access vlan 120
+ switchport mode access
+ power inline auto max 60000
+ service-policy input PM-MARK-C1
+ spanning-tree portfast
+!
+interface range GigabitEthernet1/0/21-28
+ description RFID readers
+ switchport access vlan 120
+ switchport mode access
+ power inline auto max 60000
+ service-policy input PM-MARK-C1
+ spanning-tree portfast
+!
+interface range GigabitEthernet1/0/29-36
+ description kiosks
+ switchport access vlan 120
+ switchport mode access
+ power inline auto max 60000
+ service-policy input PM-MARK-C1
+ spanning-tree portfast
+!
+interface range GigabitEthernet2/0/1-20
+ description fixed cameras
+ switchport access vlan 110
+ switchport mode access
+ power inline auto max 60000
+ service-policy input PM-MARK-C2
+ spanning-tree portfast
+!
+interface range GigabitEthernet2/0/21-25
+ description access points
+ switchport access vlan 160
+ switchport mode access
+ power inline auto max 60000
+ service-policy input PM-MARK-C1
+ spanning-tree portfast
+!
+interface range GigabitEthernet2/0/26-35
+ description phones
+ switchport access vlan 130
+ switchport mode access
+ power inline auto max 60000
+ service-policy input PM-MARK-C1
+ spanning-tree portfast
+!
+interface range GigabitEthernet2/0/36-40
+ description office
+ switchport access vlan 140
+ switchport mode access
+ power inline auto max 60000
+ service-policy input PM-MARK-C3
+ spanning-tree portfast
+!
+interface Vlan110
+ description GAT cameras
+ ip address 10.41.110.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan120
+ description GAT gate and yard devices
+ ip address 10.41.120.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan130
+ description GAT voice
+ ip address 10.41.130.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan140
+ description GAT office
+ ip address 10.41.140.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan150
+ description GAT photo stations
+ ip address 10.41.150.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan160
+ description GAT access points
+ ip address 10.41.160.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+router ospf 10
+ router-id 10.41.255.1
+ timers throttle spf 50 100 5000
+ timers throttle lsa 0 50 5000
+ passive-interface default
+ no passive-interface TenGigabitEthernet1/1/1
+ no passive-interface TenGigabitEthernet2/1/1
+ no passive-interface TenGigabitEthernet1/1/4
+!
+end
+
+!========================================================================
+! RMP stack  2 x NX-4448P
+!========================================================================
+hostname BPR-RMP-STK
+license level advanced
+power supply mode combined
+!
+class-map match-any CM-C1
+ match dscp ef af41
+class-map match-any CM-C2
+ match dscp af31
+class-map match-any CM-C4
+ match dscp cs1
+policy-map PM-UPLINK
+ class CM-C1
+  priority percent 35
+ class CM-C2
+  bandwidth percent 30
+ class CM-C4
+  bandwidth percent 5
+  random-detect dscp-based
+ class class-default
+  bandwidth percent 20
+!
+interface Loopback0
+ ip address 10.44.255.1 255.255.255.255
+ ip ospf 10 area 0
+!
+interface TenGigabitEthernet1/1/1
+ description RING to WHF-SW2, cable F-04, 10GBASE-SR
+ no switchport
+ mtu 9100
+ ip address 10.40.254.7 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ carrier-delay msec 0
+ service-policy output PM-UPLINK
+ no shutdown
+!
+interface TenGigabitEthernet2/1/1
+ description RING to CORE-B, cable F-05
+ no switchport
+ mtu 9100
+ ip address 10.40.254.8 255.255.255.254
+ ip ospf network point-to-point
+ ip ospf 10 area 0
+ carrier-delay msec 0
+ service-policy output PM-UPLINK
+ no shutdown
+!
+interface Vlan110
+ description RMP cameras
+ ip address 10.44.110.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan120
+ description RMP gate and yard devices
+ ip address 10.44.120.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan130
+ description RMP voice
+ ip address 10.44.130.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan140
+ description RMP office
+ ip address 10.44.140.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan150
+ description RMP photo stations
+ ip address 10.44.150.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+interface Vlan160
+ description RMP access points
+ ip address 10.44.160.1 255.255.255.0
+ ip helper-address 10.40.20.10
+ ip ospf 10 area 0
+!
+router ospf 10
+ router-id 10.44.255.1
+ timers throttle spf 50 100 5000
+ timers throttle lsa 0 50 5000
+ passive-interface default
+ no passive-interface TenGigabitEthernet1/1/1
+ no passive-interface TenGigabitEthernet2/1/1
+!
+end

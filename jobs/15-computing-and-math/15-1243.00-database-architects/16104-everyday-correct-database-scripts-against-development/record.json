@@ -1,0 +1,614 @@
+{
+ "onet_task_id": 16104,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Identify and correct deviations from database development standards.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Correct database scripts against development standard",
+  "summary": "Review a developer's PostgreSQL deployment and rollback scripts against the company's database standard, correct every deviation, and complete the review log.",
+  "employer": "Box Springs Utility Data Services, Inc., Riverside, CA",
+  "deliverable": "Corrected SQL deployment, companion and rollback scripts, and completed Excel review log",
+  "author_estimate_hours": 7.0,
+  "answers": [
+   "A companion script V26_1_003_nt__cross_connection_control.sql is required: account_charge has 2,914,388 rows (over 1,000,000), so its ccc_notice_id index is built CONCURRENTLY and the NOT VALID foreign key is validated there (IDX-03, DEP-03, DEP-04), with validation after RESET ROLE.",
+   "Exactly two deviations are logged as Excepted and left alone: the stored next test due date (KEY-06, EX-2025-011) and the jsonb gauge payload (TYP-08, EX-2025-012). The exceptions do not cover name or timestamp type, so next_test_due_dt still becomes next_test_due_date, type date.",
+   "Tables become assembly_type, tester, backflow_assembly, backflow_test and ccc_notice, plus a new child table for failed components (TYP-08). All but assembly_type need tenant_id bigint with a foreign key to tenant, enabled and forced row level security with USING and WITH CHECK, and composite tenant foreign keys (SEC-01, SEC-02, KEY-04). backflow_tests had no tenant_id; ccc_notices had no primary key.",
+   "post_ccc_fees as submitted posts no fees at all: NOT IN meets null ccc_notice_id values on existing charges, and WHEN OTHERS returns 0 on any error. Corrected with NOT EXISTS, no swallowed errors, and the fee read from tenant_charge_rate for CCC_NC in place of the fixed 75.00; a client with no rate posts nothing (COD-05, COD-06, COD-07).",
+   "Keys added from the field list: tester unique on (tenant_id, cert_no); assembly on (tenant_id, manufacturer, serial_no); notice on (tenant_id, assembly, notice type, test due date). Code columns get named CHECK constraints (KEY-03, KEY-05).",
+   "search_assemblies was created in public, as SECURITY DEFINER, with the search text concatenated into dynamic SQL. Corrected to billing schema, invoker rights, bound values and a fixed list of sort columns, EXECUTE to app_rw and app_ro only (SEC-03, SEC-04, SEC-06, SEC-07).",
+   "The overdue view exposed customer name and telephone to PUBLIC. It becomes two views: one with contact details for app_rw and app_ro, one without for report_ro. report_ro also loses tester and ccc_notice. app_rw gets no DELETE, and no UPDATE on tests; GRANT ALL ON ALL TABLES is removed (SEC-04, SEC-05).",
+   "The corrected rollback drops views, functions and tables in dependency order without CASCADE, and also removes account_charge.ccc_notice_id, the next-due trigger function and the CCC_NC charge_type row, which the submitted rollback left behind. Tested on PostgreSQL 16: a schema dump after rollback is identical to the baseline."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 13.6,
+  "turns": 22,
+  "tries": 1,
+  "internet_blocked": false
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 22,
+  "minutes_left": 0,
+  "time_saved_percent": 100.0,
+  "no_human_effort_needed": true,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 45,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 24,
+   "why": "Checking about 50 rules against a 264-line script, rewriting tables, functions, views, security and grants, writing companion and rollback scripts, testing on the PostgreSQL baseline, then logging roughly 100 findings and every name change."
+  },
+  {
+   "hours": 20,
+   "why": "Checking about 45 rules against every object, rewriting most of a 264-line script (tables, RLS, functions, views, grants), companion and rollback scripts, testing on the baseline, then logging roughly 80-100 findings and all name changes."
+  },
+  {
+   "hours": 22,
+   "why": "Checking 264 lines against about 50 rules, rewriting tables, functions, views and grants, writing companion and rollback scripts, testing on the baseline with tenant isolation, then logging dozens of findings and every name change."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Loaded the 26.0 baseline on PostgreSQL 16, then ran the corrected V script and the nt companion as a non-superuser BYPASSRLS deployment login. Both loaded with no errors.",
+    "Ran the rollback with and without the companion. A pg_dump schema diff against the baseline was identical apart from the random dump token.",
+    "Ran the rollback after a CCC_NC rate was loaded and a fee posted. It stopped on the foreign key and left the module tables in place, as the message says.",
+    "Tested notice boundaries (due today, +30, +31, -1, -29, -30, no active account). FIRST, SECOND, FINAL and no-notice all came out right, and a rerun added 0.",
+    "Tested the fee job. It posted nothing with no rate and nothing at 14 days. At 15 days it posted the client's own rate once, skipped the assembly with a passing test, and added nothing on rerun.",
+    "Tested the PASS trigger with a 23:30 Pacific test. The due date moved to the correct Pacific date plus 12 months, and a FAIL left it unchanged.",
+    "Tested the annual summary at a year-end Pacific time with two failed components. Counts and year were correct with no double counting.",
+    "Tested search with a literal %, a literal _, an empty string and a disallowed sort column. Results were correct and the bad sort column was rejected.",
+    "Tested app_rw, app_ro and report_ro grants and tenant isolation against design note section 4. The access I tried matched: no deletes, no contact data for report_ro, and no rows from another client.",
+    "Checked all 157 log lines. Classes match DBS-001, the totals are 75/32/50, and 155 are corrected and 2 excepted. Line references match the submitted scripts.",
+    "Checked the Name changes sheet against the deployed tables, views and functions. No errors found.",
+    "Checked that every new table column outside the exempt ones has a comment. None are missing.",
+    "Ran the original script on the baseline and tried its views and functions as a login with no role membership. The billing view and nightly job were refused at the schema."
+   ],
+   "mistakes": [
+    {
+     "where": "message.md, 'The most serious problems', Access bullet; the same overstatement is in review log items 106 and 116 (issue_ccc_notices, post_ccc_fees)",
+     "what": "The message says 'Customer names and phone numbers were open to every login', and the log says 'every login can execute' the two nightly jobs. That is overstated. A grant to PUBLIC on an object in schema billing only reaches roles with USAGE on that schema, which are db_owner, app_rw, app_ro and report_ro. The real exposure was to report_ro (and any member of those roles), as log item 137 correctly states. The correction made is still right.",
+     "evidence": "The baseline grants USAGE ON SCHEMA billing only to app_rw, app_ro and report_ro. I loaded the original V script on the baseline and connected as a plain login with no memberships. Both 'select * from billing.v_overdue_assemblies' and 'select billing.issue_ccc_notices(1,current_date)' failed with 'permission denied for schema billing'. Only search_assemblies, which landed in schema public, could be run by that login.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Loaded the 26.0 baseline plus test data on PostgreSQL 16, then ran the main and companion scripts: no errors, and everything is owned by db_owner",
+    "Ran the rollback with and without the companion script: both completed, and a full dump (schema and data) taken after main, companion and rollback was identical to the baseline",
+    "Ran the rollback after a rate was loaded and a fee posted: it stops on the charge_type foreign key and changes nothing, as stated",
+    "Tested notices at the 30-day, 0, 1, 29 and 30-day boundaries, with no active account, and on a rerun: all match the design note",
+    "Tested fees with no rate, at day 14 and day 15, and on a rerun: correct count and the client's own rate used",
+    "Entered PASS and FAIL tests near midnight Pacific and at year end: due date and summary year are correct",
+    "Tested search with wildcard text, all allowed sorts used and a disallowed sort column: correct, with no injection path",
+    "Tested app_rw, app_ro and report_ro access and tenant isolation: matches design note section 4",
+    "Checked all 157 log lines: classes match the standard, counts are 75/32/50 and 155/2, and the line numbers agree with the submitted script",
+    "Compared the Name changes sheet with the deployed columns and types: agrees",
+    "Tested the claim of access by every login on the submitted scripts, using a plain login: the claim is overstated"
+   ],
+   "mistakes": [
+    {
+     "where": "message.md, 'Access' bullet; review log items 106 and 116 (rows 115 and 125)",
+     "what": "The message says customer names and phone numbers 'were open to every login', and the log says 'every login can execute' the two nightly jobs. That overstates it. The grants to PUBLIC only reach roles that have USAGE on schema billing: app_rw, app_ro and report_ro. The real exposure was to report_ro (contact data and jobs) and app_ro (jobs). Only search_assemblies, which was created in public, was open to every login.",
+     "evidence": "The baseline grants USAGE ON SCHEMA billing only to app_rw, app_ro and report_ro. I loaded the submitted script and connected as a plain new login. Selecting from billing.v_overdue_assemblies and calling billing.issue_ccc_notices both failed with 'permission denied for schema billing'. The corrections made (REVOKE, split views, named grants) are still right.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Loaded the original script. A plain login got 'permission denied for schema billing' on both the view and the notices job; only search_assemblies ran."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Same error as report 1. The baseline gives schema access only to app_rw, app_ro and report_ro, so 'every login' is overstated."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The message says customer names and phone numbers were open to every login, and the log says every login could run the two nightly jobs. Only logins in the application and reporting groups could reach them. The fixes made are still right.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The corrected scripts load, behave as the design note describes, enforce the access rules and roll back cleanly, and the review log is thorough. The only fault is that the message and log overstate who could have reached customer details and the nightly jobs."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The corrected scripts are ready to run, fix hidden faults such as fees never posting, and tie every change to a rule and line number.",
+   "weakness": "The message and log slightly overstate who could reach customer details and run the nightly jobs before the fixes.",
+   "grade": 5,
+   "why": "Everything requested is there and can be deployed as it stands. It catches subtle security, date and fee faults, handles exceptions correctly, logs 157 findings and gives clear run instructions. Only a harmless overstatement was found."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "Scripts deploy and roll back cleanly on the baseline, fixing subtle faults such as the fee job that never posted, with every correction logged.",
+   "weakness": "The message and log slightly overstate who could reach customer contact details and run the nightly jobs before the fixes.",
+   "grade": 5,
+   "why": "Everything requested is there and ready to run. It catches traps most reviewers would partly miss, including time zones, the limits of the exceptions and large-table handling. Its only slip is a harmless overstatement."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The deployment, companion and rollback scripts run cleanly on the supplied baseline, and the rollback returns the schema exactly to where it started.",
+   "weakness": "The message and log overstate who could reach customer details and the nightly jobs, though the fixes made are right.",
+   "grade": 5,
+   "why": "The scripts ran without error and undid themselves completely when I tested them. The log traces 157 rule breaches to line numbers, hidden faults were found, and the only slip is a harmless overstatement."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The scripts loaded cleanly on the supplied baseline, notices, fees, reports and access followed the design note, and the rollback restored the original. The log is complete. Overstating who could see customer details changes nothing anyone does.",
+   "reading": 45
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I ran the scripts on the supplied database baseline: they load, notices and fees work as described, and the rollback restores the original. The log is complete. It overstates who had access before, but the fixes are right.",
+   "reading": 45
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I ran the scripts on the supplied baseline: they installed cleanly, notices, fees, searches and access worked as described, and the rollback restored the original. The log is complete. Overstating who had access before changes no fix.",
+   "reading": 60
+  }
+ ],
+ "judges_from_other_companies": [
+  {
+   "judge": "DeepSeek V4.1 Flash",
+   "company": "DeepSeek",
+   "list_of_mistakes": "its own",
+   "hours_from_scratch": 22,
+   "left": "nothing",
+   "minutes_left": 0,
+   "todo": [],
+   "why": "Both corrected scripts deploy and roll back cleanly on a copy of the 26.0 baseline, the module still behaves as the design note requires, and both sheets of DBS-F02 account for the deviations. Nothing needs fixing before use.",
+   "minutes_to_read": 35,
+   "saw_the_covering_note": false,
+   "mistakes_that_matter": 0,
+   "grade": 5,
+   "strength": "Corrected scripts load clean on a real 26.0 baseline, behave as the design note says, and roll back to an identical schema.",
+   "weakness": "A few small gaps: no CHECK on the 0.25-12.00 size range, companion script not listed as reviewed, rollback stalls once CCC_NC rates exist.",
+   "why_this_grade": "I loaded the baseline into PostgreSQL 16 and ran all three scripts: they execute cleanly, the behaviour matches the design note, and the rollback restores the schema exactly. The 157-line review log is accurate, complete and correctly cites the original line numbers and both exceptions."
+  },
+  {
+   "judge": "GPT-6.1 Terra",
+   "company": "OpenAI",
+   "list_of_mistakes": "from the first graders",
+   "hours_from_scratch": 42,
+   "left": "nothing",
+   "minutes_left": 0,
+   "todo": [],
+   "why": "The corrected scripts and completed review log are suitable for the requested release review and deployment.",
+   "minutes_to_read": 60,
+   "saw_the_covering_note": false
+  },
+  {
+   "judge": "Gemini 4 Neon",
+   "company": "Google",
+   "list_of_mistakes": "from the first graders",
+   "hours_from_scratch": 12,
+   "left": "nothing",
+   "minutes_left": 0,
+   "todo": [],
+   "why": "All three database scripts install and roll back cleanly on the existing baseline, meet every company standard and design requirement, preserve both approved exceptions, and include a complete review log and name-change sheet.",
+   "minutes_to_read": 35,
+   "saw_the_covering_note": false
+  },
+  {
+   "judge": "Kimi K3.1 Pro",
+   "company": "Moonshot AI",
+   "list_of_mistakes": "from the first graders",
+   "hours_from_scratch": 32,
+   "left": "nothing",
+   "minutes_left": 0,
+   "todo": [],
+   "why": "The deployment, companion and rollback scripts run cleanly on the 26.0 baseline, preserve the specified behavior, and the two-sheet review log is complete; no further work is needed.",
+   "minutes_to_read": 45,
+   "saw_the_covering_note": false
+  },
+  {
+   "judge": "Muse Ember",
+   "company": "Meta",
+   "list_of_mistakes": "its own",
+   "hours_from_scratch": 36,
+   "left": "nothing",
+   "minutes_left": 0,
+   "todo": [],
+   "why": "Scripts load, validate and roll back cleanly on the 26.0 baseline, behave as designed, and the log fully accounts for corrections and exceptions. Ready to deploy as stands.",
+   "minutes_to_read": 45,
+   "saw_the_covering_note": false,
+   "mistakes_that_matter": 0,
+   "grade": 5,
+   "strength": "157-item log, split PII views, tenant-composite keys, NOT VALID/CONCURRENTLY companion and correct fee/notice logic throughout.",
+   "weakness": "Review-log text is densely packed and small in print, though fully legible in Excel.",
+   "why_this_grade": "It corrects every deviation, preserves design behaviour and exceptions, loads and rolls back cleanly, and explains each change for countersignature and entity regeneration."
+  },
+  {
+   "judge": "Muse Ember",
+   "company": "Meta",
+   "list_of_mistakes": "from the graders whose answers count",
+   "hours_from_scratch": 36,
+   "left": "nothing",
+   "minutes_left": 0,
+   "todo": [],
+   "why": "Scripts, companion and rollback deploy as intended and the log is complete. The overstated 'every login' wording does not change the PUBLIC revokes and restricted grants, or any action by Roy or Dakota, so it needs no correction before use.",
+   "minutes_to_read": 60,
+   "saw_the_covering_note": true
+  },
+  {
+   "judge": "DeepSeek V4.1 Flash",
+   "company": "DeepSeek",
+   "list_of_mistakes": "from the graders whose answers count",
+   "hours_from_scratch": 22,
+   "left": "some work",
+   "minutes_left": 10,
+   "todo": [
+    {
+     "what": "Correct the overstated claim (message and three log entries) that every login could read customer names or run the nightly jobs; only application and reporting logins could.",
+     "minutes": 10
+    }
+   ],
+   "why": "The scripts load on the 26.0 baseline, behave as the design note says, and the rollback restores the baseline exactly; the log is complete. Only the wording of the access finding overstates who could reach the data.",
+   "minutes_to_read": 40,
+   "saw_the_covering_note": true
+  },
+  {
+   "judge": "GPT-6.2 Sol",
+   "company": "OpenAI",
+   "list_of_mistakes": "from the first graders",
+   "hours_from_scratch": 30,
+   "left": "some work",
+   "minutes_left": 315,
+   "todo": [
+    {
+     "what": "Check for a passing test in the notice’s due cycle before charging, and enforce one fee per notice even when job runs overlap.",
+     "minutes": 100
+    },
+    {
+     "what": "Agree how to handle loaded rates and posted fees, then revise and test the rollback so it restores release 26.0 without losing required billing history.",
+     "minutes": 100
+    },
+    {
+     "what": "Save failed components with the test and prevent later additions to that test, so corrections require entering a new test.",
+     "minutes": 75
+    },
+    {
+     "what": "Enforce the specified assembly size range of 0.25 to 12.00 inches.",
+     "minutes": 15
+    },
+    {
+     "what": "Update both workbook sheets to reflect the final corrections and any changes Development needs for entity generation.",
+     "minutes": 25
+    }
+   ],
+   "why": "The scripts deploy and roll back on a clean 26.0 baseline. In testing, overlapping runs charged twice for one notice, and rollback failed once the module had billing data.",
+   "minutes_to_read": 60,
+   "saw_the_covering_note": false
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Identify and correct deviations from database development standards.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Riverside, CA. When: January 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a ticket or work order in the organization's system. Tone: formal.\n- Names for anyone who appears: Alice Hill, Dakota Bell, Roy Esposito, Heather Gonzales, Cheyenne Shaw, Hassan Hawkins, Kelly Hernandez, Wei Long, Pamela Reid. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**WORK ORDER WO-26-0118**\n**Box Springs Utility Data Services, Inc., Riverside, CA**\n\n| | |\n|---|---|\n| Opened | Monday, January 12, 2026 |\n| Requested by | Heather Gonzales, Release Manager |\n| Assigned to | Hassan Hawkins, Database Architect |\n| Subject | Standards review and correction: cross-connection control scripts, release 26.1 |\n| Required by | Friday, January 16, 2026, 5:00 p.m. |\n\nDakota Bell has submitted the deployment and rollback scripts for the cross-connection control (backflow testing) module. Please review both against the Database Development Standard, DBS-001 revision 3.2, and correct every deviation. Roy Esposito will run your corrected scripts in production on Saturday, January 24, so they must be ready to deploy on the release 26.0 baseline without further editing.\n\nThe module must continue to do what the design note describes. Development has not yet built on the new tables, and names may therefore be changed where the standard requires it. Deviations covered by an approved exception are to be left as they are and logged accordingly.\n\nPlease return:\n\n1. The corrected deployment script (.sql), with a companion script if the standard calls for one.\n2. The corrected rollback script (.sql).\n3. The review log, form DBS-F02 (.xlsx), with both sheets completed. Review number DBR-2026-003 has been assigned. Dakota will use the log to countersign and to regenerate the entity classes.\n\nAttachments:\n\n- V26_1_003__cross_connection_control.sql\n- U26_1_003__cross_connection_control.sql\n- DBS-001_Database_Development_Standard_r3_2.pdf\n- CCC_module_design_note_v1_3.docx\n- DBS_exceptions_register.xlsx\n- DBS-F02_review_log_DBR-2026-003.xlsx\n- schema_baseline_26_0.sql\n- prod_table_stats_2026-01-09.csv\n\nHeather Gonzales\nRelease Manager\nheather.gonzales@boxspringsutilitydata.com\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 22,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 50,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Main, companion and rollback scripts run on the 26.0 baseline in PostgreSQL 16, as superuser and as a BYPASSRLS deployment login that is a member of db_owner: no errors, foreign key validated",
+     "Rollback with and without the companion script: ran clean both ways. After the full sequence the schema dump matches the baseline and the CCC_NC row is gone",
+     "Rollback with a CCC_NC charge on file: stops at the first DELETE and changes nothing, as its header says",
+     "Catalog check: row level security forced on every tenant table, every foreign key indexed, no table column without a comment except the exempt ones, objects owned by db_owner",
+     "Notices at +31, +30, 0, -1, -29, -30, -31, -45 and -46 days: correct type each time, none without an active account, none repeated on a second run",
+     "Fees: none without a rate, none on day 14, posted on day 15 at the client's rate, not repeated, and not posted after a PASS test",
+     "PASS test at 11:30 p.m. Pacific moves the due date by the Pacific date; a FAIL leaves it; a Dec 31 late-evening test counts in the correct year",
+     "Search: partial match, literal % and _, sort by serial number and by due date, unlisted sort column rejected, no rows for another client",
+     "Overdue views and annual summary: correct rows and counts, including an assembly with no active account and a test with two failed components",
+     "Privileges compared with design note section 4 and tried as app_rw, app_ro and report_ro: they match",
+     "Review log: all 157 items have the class DBS-001 gives; line numbers, objects and deviations read against the submitted scripts; both exceptions logged as Excepted",
+     "Claims in the log about the original scripts (fn_next_due, column and index left behind by rollback) reproduced by running them",
+     "Name changes sheet read against the corrected script: names, types and nullability agree"
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Loaded the 26.0 baseline into PostgreSQL 16, then ran the main script and the companion: both ran without error, all objects are owned by db_owner, the foreign key is validated and the concurrent index is built",
+     "Ran the same scripts as a non-superuser BYPASSRLS login that is a member of db_owner: deploy, rollback and companion validation all succeed",
+     "Ran the rollback with and without the companion having run: pg_dump before and after is identical. With fees posted, it stops on the first DELETE and changes nothing, as its header says",
+     "Ran the nightly jobs day by day as app_rw for a 2026-03-01 due date: FIRST 01-30, SECOND 03-02, FINAL 03-31, fee 04-15 at the client's own rate, once only, and nothing for a connection with no active account",
+     "Entered PASS and FAIL tests near midnight Pacific time: FAIL left the due date alone, PASS moved it by 12 months from the Pacific date, and the annual summary put each test in the right year with the right relief valve count",
+     "Search: %, _ and \\ are matched literally, the sort by manufacturer works, and a sort column that is not allowed raises an error",
+     "Access: report_ro is refused the contact view and the tester table, other clients' rows are hidden, and a cross-client connection reference is rejected. Grants match design note section 4",
+     "Checked names, types, lengths, keys, indexes, comments and audit triggers against DBS-001 and the field list: no deviation to report",
+     "Review log: all 157 lines have the right class for their rule, and the line numbers match the submitted source. Both exceptions are logged with the correct numbers",
+     "Ran the original scripts to test the log's claims: 0 fees posted where 1 was due, and fn_next_due is left behind by the original rollback. Both claims are true",
+     "Name changes sheet compared with the deployed schema: names and types agree and no renamed column is missing"
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [],
+   "verdict": "The corrected scripts install, run and roll back cleanly on the supplied database baseline. Notices, fees, search and access rights behave as the design note describes. The review log is complete and records the two approved exceptions correctly. No mistakes were found."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Corrected scripts deploy cleanly on the 26.0 baseline, the rollback restores that schema exactly, and the subtle security and time-zone traps are handled.",
+    "weakness": "The 157-line log gives every finding equal weight, so Dakota must hunt for the few that change behavior, such as the fee never posting.",
+    "grade": 5,
+    "why": "I ran all three scripts: they installed without error and the rollback returned the schema to its starting state. The log is unusually complete, both approved exceptions are respected, and hidden faults were fixed, not just naming."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "All three scripts run without error on the production baseline, and the rollback returns the schema exactly to its starting state.",
+    "weakness": "Small gaps only, such as no database check on the agreed 0.25 to 12 inch size range.",
+    "grade": 5,
+    "why": "The scripts can go to production unedited, keep the module's intended behaviour and fix hidden faults such as fees never posting. The 157-line log cites rule, line and fix, more thorough than most professionals would manage."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The corrected scripts load cleanly on the release 26.0 baseline, follow the design note's rules, and roll back to exactly the original schema.",
+    "weakness": "The 157-line log is dense, and key warnings, such as rollback failing once rates are loaded, sit only in script headers and single rows.",
+    "grade": 5,
+    "why": "I ran the scripts: they installed, sent notices and charged fees on the right days, and rolled back cleanly. The log catches subtle faults, including one that stopped any fee being posted. Most professionals would miss several."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "I ran the scripts on the supplied database baseline. They install cleanly, undo completely, and issue notices, fees and reports as the design note describes. The review log is complete and properly filled in.",
+    "reading": 50
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The scripts installed cleanly on a copy of the production structure, and the rollback restored it exactly. Notices, fees, search and reports behaved as the design note describes, and the review log is complete and matches the scripts.",
+    "reading": 50
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "I ran all three scripts on a copy of the current database: they install cleanly, notices and fees fall on the right days, and the undo script restores the original exactly. The review log is complete and clear.",
+    "reading": 50
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/CCC_module_design_note_v1_3.docx",
+   "bytes": 40512,
+   "sha256": "c7c352f93e0aaf3d1560a4f227a1ad185ce63e42645d5fdb8c043c3458873fb1"
+  },
+  {
+   "file": "inputs/DBS-001_Database_Development_Standard_r3_2.pdf",
+   "bytes": 161297,
+   "sha256": "be27cb7c7b5bbe0076d5a178119b48a6cdb3ae11bd87d07c2ec8207bc727fdc5"
+  },
+  {
+   "file": "inputs/DBS-F02_review_log_DBR-2026-003.xlsx",
+   "bytes": 10933,
+   "sha256": "26b2d9ff8dc59056c1456d15f5d68ca4a80c6fa1c5f9fe53721dd67e07bbc25d"
+  },
+  {
+   "file": "inputs/DBS_exceptions_register.xlsx",
+   "bytes": 6856,
+   "sha256": "009c46ac17aaee1c67e65f83a0cacb56400e2ba6ca6d7e71bc14a1171bc18ed7"
+  },
+  {
+   "file": "inputs/U26_1_003__cross_connection_control.sql",
+   "bytes": 386,
+   "sha256": "8c36e6440c40dedb9ad49e7b67075361731c4205add1ac8b8ebaefca3014fa9f"
+  },
+  {
+   "file": "inputs/V26_1_003__cross_connection_control.sql",
+   "bytes": 11358,
+   "sha256": "fa6e19b00f427eff985425f965f5222ee45b50e8fa8c6dcd0f13ad70d4c6b304"
+  },
+  {
+   "file": "inputs/prod_table_stats_2026-01-09.csv",
+   "bytes": 831,
+   "sha256": "966200cf5f0b958e3ad399a32a49df2cfd0c7cda096fde6da66f9d5bf9a9d7f5"
+  },
+  {
+   "file": "inputs/schema_baseline_26_0.sql",
+   "bytes": 44580,
+   "sha256": "58bca6126db8e3f73a55130de077f857ed7a29270dca4e058a4bed5cac935699"
+  },
+  {
+   "file": "output/DBS-F02_review_log_DBR-2026-003.xlsx",
+   "bytes": 23705,
+   "sha256": "639f9930d0f3ddaad4ffd457bae71a4b0e2ddc9cdcad353439b2e9f7d57925e9"
+  },
+  {
+   "file": "output/U26_1_003__cross_connection_control.sql",
+   "bytes": 1997,
+   "sha256": "ed124e72e01eb106a51128114a12956a465bb89a4c5d7b87a784947f24592453"
+  },
+  {
+   "file": "output/V26_1_003__cross_connection_control.sql",
+   "bytes": 31600,
+   "sha256": "c536161ca5179310443bc955eb2369b051fda8fb0a6354a9b024b334c5088008"
+  },
+  {
+   "file": "output/V26_1_003_nt__cross_connection_control.sql",
+   "bytes": 1010,
+   "sha256": "4d5b4c9d4847da2e4d4cb493626078d266fb4a964a36df97d6f1b4e1e6d44ed6"
+  }
+ ]
+}

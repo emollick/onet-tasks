@@ -1,0 +1,71 @@
+sheet: C-D1
+status: DEPLOYED
+release: Rostrum 4.6.1
+title: A room bid and an Exchange bid for the same amount at the same moment
+brief: Three orders are possible, a few thousandths of a second apart. The published Terms (paragraph 8) give one answer for all of them; the system gives three. Figures are those of lot 214, where the first order occurred. Full times are on R214-1.
+sidew: 226
+life: BID | Exchange bidder | | person | 1
+life: EX | Northway Exchange | | ext | 1
+life: GW | gateway-2 | through the edge | proc | .95
+life: ENG | engine | queue in redis not drawn | proc | 1.1
+life: PG | postgres | the permanent record | db | 1.2
+life: CON | console | on the podium computer | proc | 1.1
+life: CLK | Clerk | enters bids the auctioneer takes | person | 1
+life: REL | relay | sends events to the Exchange | proc | 1
+--- body
+note: PG | $1,300 is bid. Next figure $1,400 [[w=150]]
+par: the two bids arrive together
+BID ->> EX: bids $1,400
+EX -> GW: NX-7E52F8, $1,400
+GW -> ENG: queue, and wait
+and:
+CLK -> CON: ENTER, paddle 117, $1,400
+end
+alt: 1. the console reads the lot while the engine is deciding (this happened on lot 214)
+ENG -> PG: lock the lot; read $1,300
+CON -> PG: read the lot, without a lock: $1,300 too [[cr=CR-5; id=r1; w=190]]
+ENG -> PG: NX-7E52F8 leads at $1,400; commit [[w=180]]
+commit: PG | NX-7E52F8 accepted, $1,400 [[side=l]]
+CON -> PG: without looking again: paddle 117 leads at $1,400 [[cr=CR-5; id=w1; w=190]]
+commit: PG | Paddle 117, $1,400, in its place [[side=l]]
+ENG --> GW: accepted
+GW --> EX: 200 accepted
+REL -> EX: lot.price $1,400, NX-7E52F8 leads: applied
+REL -> EX: lot.price $1,400, saleroom, no outbid_ref: not applied [[cr=CR-4; id=e1]]
+else: 2. the engine has committed before the console reads
+ENG -> PG: lock the lot; NX-7E52F8 leads at $1,400; commit [[w=230]]
+commit: PG | NX-7E52F8 accepted, $1,400 [[side=l]]
+CON -> PG: read the lot
+PG --> CON: $1,400; next figure $1,500
+CON --> CLK: refused: below_minimum, $1,500 is asked [[cr=CR-5; id=r2; w=190]]
+REL -> EX: lot.price $1,400, NX-7E52F8 leads: applied
+else: 3. the console has written before the engine reads
+CON -> PG: paddle 117 leads at $1,400
+commit: PG | Paddle 117, $1,400 [[side=l]]
+REL -> EX: lot.price $1,400, saleroom: applied
+ENG -> PG: lock the lot; read $1,400; next figure $1,500
+ENG --> GW: rejected: below_minimum
+GW --> EX: 200 rejected, below_minimum. Correct
+end
+--- side
+# What the Terms say
+Paragraph 8: the room bid is preferred, provided the auctioneer has not already called for the next figure. In all three orders drawn here he has not.
+# What happens
+1. Both bids are accepted and the room ends in front, but the Exchange is not told so.
+2. The room bid is refused, although the Terms prefer it.
+3. The room bid leads and the Exchange bid is refused. This is the only order in which record, Exchange and Terms agree.
+# Guaranteed
+The engine holds the lot while it decides, so two internet bids can never both be taken at one figure.
+# Only happens to be so
+Who leads. It depends on which process reads first. Nothing in the system knows paragraph 8, or whether the next figure has been called.
+# How long each party waits
+As on A-D1 for the Exchange bid. The console waits for the lock if the engine has it: 4 ms longer on lot 214. The clerk’s screen has no time limit.
+# Departures from the rules
+- CR-5 The console reads and writes the lot in separate steps, without holding it, so the last to write leads (console.js 56–71). Equal bids are not ranked by the Terms.
+- CR-4 No room bid names the Exchange bid it displaces (console.js 73–75). This is so at **every** amount, not only at equal ones. On June 11 it happened on lots 207, 212, 213, 214 and 215.
+# Also possible from the same cause
+A room bid entered as the hammer is pressed can be written after the lot is sold, because the write does not check that the lot is still open (console.js 65–71).
+--- foot
+1. Read together | $1,400. Leader paddle 117. NX-7E52F8 accepted. | $1,400. Leader NX-7E52F8. NX-7E52F8 accepted. | Accepted and displaced, and the bidder is not told. If sold, the lot is marked “disputed”.
+2. Exchange first | $1,400. Leader NX-7E52F8. NX-7E52F8 accepted. Paddle 117 not recorded. | $1,400. Leader NX-7E52F8. NX-7E52F8 accepted. | It leads, though the Terms prefer the room. The room bidder must go to $1,500.
+3. Room first | $1,400. Leader paddle 117. NX-7E52F8 refused (in the log only). | $1,400. Leader saleroom. NX-7E52F8 rejected: below_minimum. | It is refused at once, as the Terms require, and the bidder is asked for $1,500.

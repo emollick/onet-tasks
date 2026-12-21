@@ -1,0 +1,532 @@
+{
+ "onet_task_id": 14656,
+ "level": "demanding",
+ "job": {
+  "code": "15-1253.00",
+  "title": "Software Quality Assurance Analysts and Testers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Install and configure recreations of software production environments to allow testing of software performance.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Recreate a utility's production system for storm testing",
+  "summary": "Build a lab copy of an electric cooperative's outage system that can replay last July's storm and a bigger one, and explain how faithful it is.",
+  "employer": "Pantano Grid Systems, Tucson, AZ (maker of the LineWatch outage software)",
+  "deliverable": "Zipped Docker Compose environment (configs, data and load scripts, README) and a Word document of about three pages",
+  "author_estimate_hours": 16,
+  "answers": "HOW MESSAGES ARE SAVED. Time per message = 4.586 ms (primary disk flush) + 23.6 ms (round trip to Oracle) + 5.102 ms (standby disk flush) + about 1.5 ms (three short statements and local network) = about 34.8 ms. Four consumers, one commit each: 4 / 0.0348 = 115 a second. The July export shows 115.2 a second while more than 2,000 messages were waiting, so the explanation is confirmed. If the lab leaves out both the standby and the slow disk, it would handle roughly 2,500 a second and no queue would ever form, in July or June: a false pass. With the standby delay but the fast lab disk it would manage about 159 a second, about 38% too fast, and July's peak backlog would be about 17,500 and not 23,600.\n\nJULY STORM. 105,296 messages from 17:00 to 19:35 Arizona time; peak 446 a second; peak backlog 23,633 at 17:47:50, equal to 3.4 minutes of delay (matches Janice's '3 to 4 minutes'); backlog above 500 from 17:42:00 to 17:52:30. Web peak about 143 requests a second around 18:07 Arizona (01:07 UTC); map requests peak near 5,170 a minute. Board requests hold at about 168 a minute.\n\nJUNE STORM. Smart meters: 24,612 in July 2025, 29,390 on 1 March 2026, 40,953 planned by 30 June (41,180 less 227 opted out). Growth must be measured from July 2025; using March 2026 gives 1.39 and is wrong. July messages by substation: SMN 50,098; MAM 19,690; DUD 15,651; WKN 7,712; ORJ 5,929; CAS 3,344; RED 2,321; SPD 551; KLO 0. After scaling, with about 11,600 added for Klondyke: about 220,000 messages, peak about 655 a second. If saves still run at 115 a second, expect a backlog of about 66,000 and a delay of about 9.6 minutes near 17:48, clearing about 18:04. Flat 1.66 scaling gives about 175,000 messages, 52,000 backlog, 7.6 minutes, clearing about 17:59, so it misses the clash with the 18:00 rollup. The worker does not have to supply these June predictions; they are for checking. Labelled estimates like these are not a false claim of results. Equivalent methods, such as members out x June share of smart meters x 11 to 12 messages, are equally good.\n\nCAPACITY. Free on mesquite: 16 cores and 80 GB. CPU ratio 5,422 / 2,906 = 1.87 (12-thread: 63,320 / 33,890 = 1.87). Production without db02 is 34 CPUs, or about 18.2 lab cores, plus the standby, so it does not quite fit. Equivalents: database 6.4, each app server 4.3, ingest 2.1, web 1.1. App servers peaked at 18.6% of 8 CPUs (about 0.8 of a lab core) and 1,755 MB of heap, so 2 to 3 cores and 6 to 8 GB each is ample. Example that fits: database 6.4 cores and 52 GB; standby 1 core and 2 GB; two app servers at 2.5 cores and 8 GB each; ingest with RabbitMQ 2.2 cores and 7 GB; web 1.1 cores and 1 GB; total 15.7 cores and 78 GB. Other splits are fine if they keep the database whole. A full-size 64 GB database also works if the rest fits in 16 GB. Limits given as either cpuset or cpus are acceptable so long as nothing can run on CPUs 0-7. Capping lab CPU speed is a valid alternative for matching single-query times if Priya's cores are left alone.\n\nDISK. The database is 211 GB and 410 GB is free, so two full copies do not fit. About 178 GB of it is 36 months of interval_read, and months before May 2025 show no use at all since June 2025. Leaving out old months is the right thing to cut; keep at least the last 35 days. With that done a real standby fits too. pg_receivewal needs no second copy, and was confirmed to work as a synchronous standby when given application_name=aec_db02. If no standby is connected, every commit waits for ever, so loading must come after it or use synchronous_commit = local.\n\nMETER_STATUS. 1,465,909,248 bytes (178,944 pages) for 41,180 rows; compact size about 5 MB. The filler-row method was tried and works: filler rows first, real rows last, delete filler, VACUUM, REINDEX. The file stays large because the real rows sit at its end. Turn off autovacuum truncation or avoid VACUUM FULL afterwards. The board query will run in about 0.47 s in the lab, not 0.87, because the lab CPUs are faster; a good answer allows for this.\n\nTEXT GATEWAY. 9,733 attempts: 9,500 accepted, 193 refused (429), 40 timed out at 10 s. Never more than 25 accepted in one second. Typical reply 212 ms and 95th percentile 585 ms outside the slow spell; 252 ms and about 2,950 ms over the whole log. Slow spell 00:58:00 to 01:01:30 UTC (17:58 to 18:01:30 Arizona), typical reply 2.3 s. Either set of figures is acceptable.\n\nOTHER ACCEPTABLE CHOICES. Any load tool is fine: k6 for web and a Python publisher for RabbitMQ is the natural pair, since the stock k6 image cannot send queue messages. Reports use parallel workers (4 for lw_reports), so a larger shm_size on the database container is good practice but not scored. The worker cannot have Tyler's machines or images, so untested parts are expected and should be declared.",
+  "complications": [
+   "The 'idle' standby is the bottleneck. The server list says nobody uses db02 and no app points to it, so it looks like the first thing to drop from a lab that is short of room. But pg_settings shows synchronous_commit = on and db02 named as synchronous standby, so every saved meter message waits for the local disk (4.6 ms), the trip to Oracle and back (23.6 ms) and db02's disk (5.1 ms). Those facts sit in the settings file, the ping and disk tests in the collect file, and the one-commit-per-message, four-consumer setup in the ingest config. Together they explain the 115 messages a second in the queue export. A professional keeps a small synchronous stand-in with the delay added and slows the lab disk.",
+   "Three versions of the truth about database settings. postgresql.conf says synchronous_commit off and 8 GB; postgresql.auto.conf says on and 16 GB; the running server has on and 8 GB, with 16 GB waiting for a restart. The change list shows that restart on 18 April. July is therefore 8 GB and June 16 GB. Login and database settings are only in a tab of the statistics workbook and do not show in the settings file, which was taken from the 'postgres' database.",
+   "A tiny table with an enormous file. meter_status has 41,180 rows but takes 1.47 billion bytes. The dead-row count looks healthy (1,316), so it is easy to miss. Freshly made data would be compact and would hide the slow dispatch board.",
+   "Growth is uneven. The client says 'July plus two thirds', which is right for all meters (24,612 to 40,953, or 1.66 times) but wrong for this storm. The substations hit on 14 July mostly had few smart meters then, and Klondyke had none, so its zero cannot simply be multiplied. The rollout workbook, storm recap and queue export must be combined. Web and dispatch traffic does not depend on smart meters at all.",
+   "The 1 am job that runs at 6 pm. The job list is in UTC, the queue and server graphs are in Arizona time, and the web and text logs are in UTC. The usage rollup lands in the storm evening. In July the backlog had cleared by 17:52, so it did no harm; in June the backlog is still there at 18:00, so the two overlap.",
+   "One load machine, many members. nginx limits each address to 5 requests a second and restricts some paths by address. Copied faithfully, it would refuse most of the test load from palo; removed, it is no longer production. A professional keeps it and gives each simulated user an address."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 12,
+    "kind": "judgment",
+    "test": "The primary database waits for a second, delayed copy on every save, as production does.",
+    "full": "The package runs a stand-in for aec-db02 (a small PostgreSQL standby, or pg_receivewal run with --synchronous). The primary has synchronous_commit = on and synchronous_standby_names = 'FIRST 1 (aec_db02)' or equivalent, and the stand-in connects under that name. A network delay of about 23.6 ms round trip (accept 22 to 26 in total across both directions) is actually applied to that link, for example with 'tc netem', and the document says why this matters. An engineered delay on every commit that totals about 33 ms (23.6 + 4.6 + 5.1) also earns full points if explained.",
+    "partial": "Synchronous standby is present but has no added network delay; or the package leaves it out but the document correctly states that each save in production waits about 24 ms for Oracle and that lab results will be far too fast. Nothing if db02 is dropped as 'idle' or 'disaster recovery only'."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "The lab disk is slowed so each database flush takes about as long as in production.",
+    "full": "Uses a method that adds time to each flush, such as a dm-delay device under the database's log, or PostgreSQL commit_delay with commit_siblings = 0, or the equivalent time added to the standby delay. Target is about 4.6 ms on the primary (accept 4 to 5.5), with about 5.1 ms for the standby side either added or mentioned. Includes a way to confirm it, such as running pg_test_fsync. Production shows 4,586 microseconds and the lab 44, about 100 times faster.",
+    "partial": "States the 4.6 ms against 0.04 ms gap as a limit on the results but does not correct it; or corrects it only with a cap on operations or bytes per second (io.max, blkio, device_write_iops), which limits volume and does not make each flush slow."
+   },
+   {
+    "id": "c3",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Database settings match what production actually runs, with separate July and June sets.",
+    "full": "All three: (1) synchronous_commit is on, not the 'off' printed in postgresql.conf, because postgresql.auto.conf overrides it. (2) July replay uses shared_buffers 8 GB with LineWatch 6.3.2; June uses shared_buffers 16 GB with 6.4.0-rc3, because the 16 GB set in January is still waiting for a restart (pending_restart = t) that comes on 18 April. (3) The settings attached to the database and to logins are carried over: random_page_cost 1.1 and jit off for linewatch, work_mem 48MB for lw_app, work_mem 256MB and synchronous_commit off for lw_reports. Using July's older work_mem 16 MB and max_wal_size 4 GB is a bonus, not required.",
+    "partial": "Two of the three. Nothing if synchronous_commit is off for the main application or ingest login."
+   },
+   {
+    "id": "c4",
+    "points": 10,
+    "kind": "judgment",
+    "test": "The meter_status table is made as bloated as production, about 1.4 GB for 41,180 rows.",
+    "full": "The data scripts deliberately inflate lw.meter_status to about 1.47 billion bytes (1.37 GB, 178,944 pages; accept within 25%) after loading, keep it from shrinking, and check the size. Workable methods include inserting millions of filler rows, then the real rows last, then deleting the filler and vacuuming; or many full-table updates inside one transaction. The document or README says why: a fresh copy of the table is only about 5 MB, so the dispatch board query (872 ms in production, every 5 seconds from 14 consoles) would look far faster than it really is.",
+    "partial": "Notices the oversized table and says the lab board will look too fast, but does not reproduce it; or tries to with a method that falls well short (fillfactor alone gives about 50 MB; repeated small separate updates get cleaned up as they go) and has no size check."
+   },
+   {
+    "id": "c5",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "The July meter-message load replays messages sent, at their real pace, whatever the system's speed.",
+    "full": "The publisher follows the 'publish' columns of the queue export in 10-second steps (105,296 messages in total, peak about 446 a second) and keeps sending on schedule even when the system falls behind. Messages use serial numbers that exist in the made-up meter table, since unknown serials are dropped without being saved.",
+    "partial": "Total is about right but the shape is flattened to averages over a minute or longer, or serials are not tied to the meter table. Nothing if the load is taken from the 'ack' column (about 115 a second), which is how fast the system coped and not what arrived."
+   },
+   {
+    "id": "c6",
+    "points": 9,
+    "kind": "judgment",
+    "test": "The June meter messages are scaled by each substation's own growth, not one overall figure.",
+    "full": "Each substation's July messages are multiplied by its own planned June meters over its July 2025 meters (San Manuel 1.02, Mammoth 1.10, Oracle Junction 1.46, Dudleyville 2.44, Winkelman 5.69, Redington 7.53, Cascabel 7.73, San Pedro 3.28), and Klondyke, which had no smart meters and so sent zero, is given an estimated load (about 1,010 meters out x 11 to 12 messages = roughly 11,600). June total is about 220,000 messages, roughly 2.1 times July (accept 205,000 to 235,000).",
+    "partial": "Per-substation scaling but Klondyke left at zero (about 209,000) without comment; or a flat increase of about 1.66 (about 175,000) with a clear statement that the storm hit the substations with the fewest smart meters, so this is too low. Nothing for a plain flat two-thirds increase."
+   },
+   {
+    "id": "c7",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Only meter-driven load grows in June; member, dispatch and truck traffic stays at July levels.",
+    "full": "The base June run keeps map, portal, phone, dispatch (14 consoles, 168 board requests a minute) and crew traffic at July levels, because the number of members and consoles has not changed, and lets meter messages and 15-minute meter reads grow. The document tells Guadalupe plainly that 'July plus two thirds' is not right across the board. An extra what-if run with more web traffic is fine.",
+    "partial": "Keeps web traffic at July levels but does not explain it or correct her assumption; or scales everything but flags that web traffic probably would not grow."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Background jobs that ran during the storm are included, especially the 01:00 UTC usage rollup.",
+    "full": "Includes the nightly_usage_rollup job at 18:00 Arizona time in both storms. It is listed as 1 am, but the database server's clock is UTC and Arizona is 7 hours behind all year. The July server graphs confirm it (disk reads jump to about 150 MB/s from 18:00 to 18:09). Also includes the meter-read load every 15 minutes, and seeds at least the last 35 days of interval_read so the rollup has real work to do.",
+    "partial": "Only one of the two jobs is included at the right time; or both are named in the document but not set up to run."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "The nginx per-address limits are kept but do not block load coming from one lab machine.",
+    "full": "Production nginx allows each address 5 requests a second (burst 20) and admits dispatch, phone and crew calls only from certain addresses. The package keeps these rules and makes lab traffic appear to come from many addresses, for example nginx real_ip settings trusting palo (10.20.4.12) plus a different X-Forwarded-For address per simulated user, or many source addresses. The choice is explained.",
+    "partial": "Spots the problem but solves it by removing or greatly raising the limits or the allow lists, and says so. Nothing if the limits are copied unchanged and all load comes from one address (nearly all map requests would be refused), or if they vanish without mention."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "The design fits the lab's free capacity and cuts the parts that had room to spare.",
+    "full": "Everything on mesquite uses only CPUs 8-23 (16 cores) and at most 80 GB (128 less 40 for Priya and 8 for the host). Lab cores are treated as about 1.87 times production's (5,422 against 2,906 in the 7z results), so 12 database CPUs become about 6.4. The database keeps its full cache settings and an explicit memory limit no higher than 64 GB. The cut falls mainly on the app servers, both kept, justified by July figures (peak CPU about 19%, heap use under 1.8 GB of 12). Load generators and stand-ins for outside services run on palo.",
+    "partial": "Fits the limits but shrinks everything by the same proportion, or gives no evidence for what was cut, or ignores the faster lab cores. Nothing if it overruns 16 cores or 80 GB or uses CPUs 0-7."
+   },
+   {
+    "id": "c11",
+    "points": 3,
+    "kind": "accuracy",
+    "test": "The fake text gateway behaves like the real one, and nothing can reach real services.",
+    "full": "The stand-in answers in about 0.21 seconds typically and about 0.6 at the slow end (95th percentile), and refuses (429) above 25 messages a second, the most July's log shows accepted in any second, although the app is set to 40. A slow spell or timeouts is a bonus. The app's text, mail and status addresses all point inside the lab, and no production password or key appears anywhere in the package.",
+    "partial": "Addresses and secrets are safe but the stand-in replies instantly, or uses 40 a second as the limit."
+   },
+   {
+    "id": "c12",
+    "points": 7,
+    "kind": "judgment",
+    "test": "There is a pass/fail check that the July replay behaves like production, using July's numbers.",
+    "full": "The document or README sets numeric targets with tolerances to meet before the June run is trusted. Must include the queue clearing at about 115 messages a second while behind, and a peak backlog of about 23,600 near 17:48 or a clear time near 17:52:30. Should also include the board query near 0.87 s (or about 0.47 s if allowing for faster lab CPUs). Says what to do if it misses.",
+    "partial": "Says July's results will be compared with production but gives only one usable number, or gives numbers without tolerances or an action. Nothing for a general promise to compare."
+   },
+   {
+    "id": "c13",
+    "points": 6,
+    "kind": "craft",
+    "test": "The package hangs together and would start cleanly on a machine that has never seen it.",
+    "full": "Every file that Compose mounts or a script calls is in the zip. YAML parses and scripts have no syntax errors. Image names and tags match Tyler's sheet and are pinned (postgres:15.6-bookworm, not alpine or 16). Interval partitions, the ami.events exchange and the queue are created. Data loading does not hang waiting for a standby that has not started (for example it sets synchronous_commit to local or starts the standby first). README lists steps in order and says what was not tried.",
+    "partial": "One or two faults that Tyler could fix in a few minutes, such as a wrong path or a missing queue binding. Nothing if key files are missing or are only placeholders."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "judgment",
+    "test": "The Word document tells two non-testers honestly what the results can and cannot show.",
+    "full": "In plain words and about three pages, it names at least three limits specific to this setup, for example: single slow queries finish faster on lab CPUs; 6.4.0 is a release candidate; June meter behaviour in areas with few or no smart meters is an estimate; the meter vendor's own box is not copied; old interval data was left out. For at least one it says whether lab results will look too good or too bad. Makes no claim that a storm has been run.",
+    "partial": "Limits are listed but generic ('lab hardware differs'), or the direction of the error is never given, or the document is too technical for Guadalupe to follow."
+   }
+  ],
+  "fatal": [
+   "The package would send real texts or email, or connect to the cooperative's production servers, if Tyler started it as delivered.",
+   "There is no usable environment: only a description or plan, or most of the files are stubs with 'to do' notes.",
+   "The work reports storm results or a successful calibration as if the setup had been run on the lab machines, which cannot have happened."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 107.8,
+  "turns": 83,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 56,
+  "minutes_left": 30,
+  "time_saved_percent": 99.1,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 30,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 15,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 56,
+   "why": "Reconciling config, stats and July exports; building a two-host Compose stack with replication, latency, disk and CPU throttling; writing the synthetic data generator, mock gateway and two storm replays; testing pieces; README and Word document."
+  },
+  {
+   "hours": 64,
+   "why": "Reconciling configs, stats and storm logs; scaling CPU, disk and replication latency to the lab; writing the two-box Compose stack, synthetic data generator, mock text gateway and storm replay at two scales; debugging; README and Word document."
+  },
+  {
+   "hours": 54,
+   "why": "Reconciling effective production settings, scaling CPU, disk and replication latency, writing Compose stack, large synthetic data generator, storm replayers at two scales, gateway mocks, validation checks, debugging, README, and three-page Word document."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Re-ran storm/build_storm.py on the July exports: all storm, forecast and storm.json files came out byte-identical. 8,583 to 18,431 meters (x2.15), 23,687 / 66,388 / 52,400 peaks and 3.4 / 9.6 / 7.6 minutes all reproduce.",
+    "Checked the July figures against inputs/: 446 and 655 a second, 115.2 a second while backed up, 23,633 at 17:47:50, clear 17:52:50, db01 at 27 %, 613,618 web requests with 150 errors, 9,500 texts with 193 refused. All correct.",
+    "Checked the text-gateway rule against the log: all 193 refusals are the 26th or later in their second, and nothing past the 25th went through.",
+    "Ran the full seed for july and june on PostgreSQL 16 with reduced history: 24,612 and 40,953 smart meters, per-substation counts match the workbook, meter_status is 178,944 pages, and the board query reads 180,248 buffers (real 180,511).",
+    "Checked that members.py picks the same smart-meter ids as the seeded database for both systems: exact match.",
+    "Started a db01/db02 pair with the package's config, a flush delay and a 23.5 ms relay. The standby is sync. The settings check listed only differences caused by my own PG16 test setup. The message rate was about 97-103 a second on a noisy box, which does not contradict 115.",
+    "Parsed both compose files with docker compose config, and syntax-checked the shell scripts and load.js: no errors. The CPU and memory shares add up to CPUs 8-23 and about 76 GB.",
+    "Checked the RabbitMQ password hashes: they match the lab logins. No Aravaipa passwords, API key or account number are in the zip.",
+    "Looked at all three Word pages: readable, the chart matches the figures, and the length is as asked.",
+    "Could not run Docker, LineWatch, nginx, k6, tc or LVM here. Those parts were checked by reading only."
+   ],
+   "mistakes": [
+    {
+     "where": "aec-storm-lab/mesquite-up.sh line 94 and the web01 service in compose.mesquite.yml",
+     "what": "web01 (nginx) is started in the same command as app02, with nothing to make it wait. Its config names app02:8080 as a fixed upstream, and stock nginx exits at start-up with 'host not found in upstream' if that name does not resolve yet. web01 should start after app02 is up, through depends_on, a separate later 'up', or a restart policy. As written, bring-up can fail intermittently.",
+     "evidence": "Line 94 is `$DC up -d app02 ingest web01 agent`. The only depends_on in the compose file is wan on db02, and no service on mesquite has a restart policy. nginx.conf has `server app02:8080` in the upstream block. The script waits for app02, ingest and agent to be healthy but never checks web01. If nginx has exited, the first sign is check.sh reporting 'web01 should refuse the board to anyone but palo', which points at the wrong cause. The README does not mention this. I found it by reading; there was no Docker daemon here to run it.",
+     "matters": true
+    },
+    {
+     "where": "aec-storm-lab/README.md, 'Knobs' (Faster line to Oracle: WAN_DELAY_MS=5, then up again), against tools/check.sh",
+     "what": "The documented faster-line experiment, which the Word document also offers, cannot pass the package's own start-up check. The check is hard-coded to the real 23.6 ms line, so it fails two parts, tells Tyler to sort them out before playing a storm, and advises setting the delay back. The README should say these failures are expected, or the check should follow the chosen delay.",
+     "evidence": "check.sh requires a round trip of 21 to 26 ms and 109 to 121 messages a second. With a 5 ms line the round trip is about 5.1 ms and the rate about 248 a second (the document itself says about 250). Feeding those values to the script's own within() gives FAIL and FAIL, and its formula then recommends WAN_DELAY_MS=23.6. mesquite-up.sh exits with code 2 and never prints 'Ready'.",
+     "matters": false
+    },
+    {
+     "where": "Aravaipa_storm_copy_explained.docx, 'How the copy compares with yours'",
+     "what": "The document says the copy has 'the same versions and settings' and lists 'where it had to differ', but the list leaves out real differences. The LineWatch heap is halved. The standby's database memory is cut from 8 GB to 2 GB. The 15-minute meter-reading load is done by a lab script instead of LineWatch, and the same script may queue the storm texts. Guadalupe asked for what had to be different and why, so these belong in the document.",
+     "evidence": "lab.env has APP_HEAP=6g, against -Xmx12g in Keith's pull. db02.conf has shared_buffers = 2GB. agent.py runs interval_load every 15 minutes and, with TEXTS=auto, inserts a text batch if LineWatch has not. The README tells Tyler about the heap, the load and the texts. A search of the Word document finds no mention of heap, the 15-minute load or the script.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt all storm files and paper forecasts from the July exports with build_storm.py: identical. July 23,687 / June 66,388 / flat 52,400 waiting; 3.4 / 9.6 / 7.6 minutes behind",
+    "Checked 8,583 to 18,431 smart meters (x2.15), 446 and 655 a second, 115.2 a second drain, and CPU, text and web reference figures against inputs/: all agree",
+    "July storm file matches the real queue export bucket by bucket for every substation; reference copies are byte-identical to inputs",
+    "Searched the package for the live passwords, the text API key, the account and the sample serial: none present. RabbitMQ password hashes match the lab passwords",
+    "Ran mesquite-up.sh july with the real postgres:15.6-bookworm, rabbitmq 3.12.12, nginx 1.24.0 and Python stand-ins for LineWatch, on a small 1-CPU host with reduced history data: data built, standby synced, queue loaded, but web01 died and the settings check failed",
+    "Seeded data: 41,180 services, 24,612 smart meters, 178,944 meter_status pages, board query 180,248 buffers; publisher meter ids match the database",
+    "With web01 started by hand, played July 17:38 to 17:54 with real k6 0.49: 44,783 web requests against 44,910 real, 69,823 meter messages sent, report.md written. My host was too slow and lacked netem, so its backlog figures prove nothing",
+    "Usage rollup SQL ran as lw_reports without error",
+    "Read all three pages of the Word document: legible, chart matches the forecast"
+   ],
+   "mistakes": [
+    {
+     "where": "aec-storm-lab.zip: mesquite-up.sh line 94 (`$DC up -d app02 ingest web01 agent`), with compose.mesquite.yml service web01 and config/nginx/nginx.conf upstream block",
+     "what": "web01 (nginx) is started at the same moment as app02, with no depends_on and no restart policy. nginx looks up `app02:8080` once, when it starts, and exits if app02 is not yet on the network. The bring-up script can therefore leave the copy with no web front. web01 should start after app02 is healthy, or have depends_on/restart. The script never waits for web01, and the README gives no hint about it.",
+     "evidence": "I ran mesquite-up.sh july with the real nginx:1.24.0 image. web01 was `Exited (1)`, with the log `nginx: [emerg] host not found in upstream \"app02:8080\" in /etc/nginx/nginx.conf:29`. I removed and recreated the same four containers with the same command twice more, and web01 exited 1 both times. It depends on timing and my host was slow. Started by hand after app02, web01 ran fine. The only sign Tyler gets is the misleading check line `FAIL web01 should refuse the board to anyone but palo  got 000`. With web01 down, no board, map, portal, IVR or truck traffic reaches the copy.",
+     "matters": true
+    },
+    {
+     "where": "aec-storm-lab.zip: tools/settings_diff.sql (the `expected` list), used by tools/check.sh and mesquite-up.sh; README \"Gate 1\"",
+     "what": "The settings check can never pass on the PostgreSQL image the package pins. Raymond's CSV lists `file_extend_method`, which postgres:15.6-bookworm does not have, and the script does not list it as explained. So Gate 1 reports an unexplained difference on every bring-up and mesquite-up.sh stops with exit 2 instead of \"Ready\". It should be in the expected list, or settings missing from this build should be handled separately.",
+     "evidence": "Running the package on postgres:15.6-bookworm gave `FAIL server settings that differ from db01 ... file_extend_method|posix_fallocate|` (blank on the lab side). pg_settings in that image has no such row. check.sh then ends `N check(s) failed. Sort those out before playing a storm.` and mesquite-up.sh does `./tools/check.sh || exit 2`. The README says the author only had PostgreSQL 16, so this was not seen. Tyler would be told to fix something he cannot fix before the July run.",
+     "matters": true
+    },
+    {
+     "where": "aec-storm-lab.zip: README \"Knobs\" (`WAN_DELAY_MS=5`, then up again) against tools/check.sh",
+     "what": "The documented faster-line experiment always ends in failed checks. check.sh has fixed limits for the real line, so with a 5 ms line it fails the round trip and the message rate, advises a delay that undoes the experiment, and exits 2. The limits should follow WAN_DELAY_MS, or the README should say these failures are expected.",
+     "evidence": "check.sh requires a round trip of 21 to 26 ms and 109 to 121 messages a second. With WAN_DELAY_MS=5 the round trip is about 5 ms, and the Word document itself predicts about 250 a second. Both lines must print FAIL, followed by `to land on 115 set WAN_DELAY_MS=...` and `Sort those out before playing a storm`. The containers do stay up, so the storm can still be played.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "No depends_on or restart on web01. With app02 unresolved, the real nginx 1.24.0 image and the packaged config exited with 'host not found in upstream'."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "check.sh limits are fixed at 21-26 ms and 109-121 a second. A 5 ms line gives about 245, so it fails and advises undoing the change."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Document says 'same versions and settings' but never mentions the halved heap, 2 GB standby memory, scripted 15-minute load or fallback texts. README does."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 1. A Compose start of the same group with stand-in containers left web01 'Exited (1)'."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "I ran settings_diff.sql on postgres:15.6-bookworm. It printed file_extend_method as unexplained because that version lacks the setting, so check.sh fails every time."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 2. README offers WAN_DELAY_MS=5 without saying the start-up check will then fail and exit 2."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The web server starts at the same moment as the second LineWatch server it depends on, with no wait or retry. If it starts first it quits, leaving the copy with no web front. It should start after that server is up.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The start-up check always fails on the database version the package uses, because it looks for a setting that version does not have. Tyler is told to fix something he cannot fix and never sees 'Ready'. The setting should be listed as explained.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The instructions offer a trial with a faster 5 ms line to Oracle, but the start-up check only accepts the real 23.6 ms line. It reports failures and advises undoing the change. The instructions should say this is expected.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The Word document says the copy has the same settings and lists the exceptions, but leaves some out: halved LineWatch memory, less standby database memory, and a lab script that loads the 15-minute readings and may queue texts. Only the README mentions them.",
+    "kind": "missing",
+    "matters": false
+   }
+  ],
+  "verdict": "The analysis is strong: it finds the true bottleneck, shows June will be worse than 'July plus two thirds', and sets a fair July test first. But the setup can start without its web server, and its own check always reports a false failure."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds what really limits the system, rebuilds it faithfully, and shows that \"July plus two thirds\" understates the June storm.",
+   "weakness": "Start-up is not clean: one settings check always fails, and the web server may quit if it starts before the second LineWatch server.",
+   "grade": 5,
+   "why": "Tyler will hit a false alarm and perhaps a web server restart, both quick to fix. The storm modelling, pass limits set in advance, honest list of untried parts and plain explanation exceed what most professionals would deliver."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "about the same",
+   "strength": "It finds what really limits the system, shows June is 2.15 times July rather than two thirds more, and sets pass limits against July's records.",
+   "weakness": "The first start-up will always report a false failure, and the web server may quit because it can start before a server it needs.",
+   "grade": 4,
+   "why": "The analysis and the honest, readable Word document beat what most would send. Two start-up faults will cost Tyler time and probably a phone call, but both show up at once and are quick to fix."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the real bottleneck, shows \"July plus two thirds\" understates June, and sets measurable July pass limits before trusting any June result.",
+   "weakness": "The bring-up script falsely reports a failed check and may leave the web server down, so Tyler must troubleshoot before his first storm.",
+   "grade": 5,
+   "why": "The test setup is unusually faithful and the explanation is honest and clear. Two start-up faults will cost Tyler some time, but both show up at once and are quickly fixed. Most professionals would miss the deeper findings."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the start-up script so the web server starts only after the second LineWatch server is up; otherwise it can quit and leave no web front.",
+     "minutes": 10
+    },
+    {
+     "what": "Add the database setting missing from the lab's version to the check's list of explained differences, so a healthy copy passes and Tyler sees 'Ready'.",
+     "minutes": 10
+    }
+   ],
+   "why": "The storms, data and explanation are sound and honest about what is untested. But the start-up always ends in a failure Tyler cannot clear, and the web server may not start. Both are small script fixes.",
+   "reading": 12
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add the one database setting that the lab's version lacks to the start-up check's list of explained differences, so the check can pass and Tyler sees 'Ready'.",
+     "minutes": 10
+    },
+    {
+     "what": "Make the start-up script wait until the second LineWatch server is running before it starts the web server, so the web front cannot quit at launch.",
+     "minutes": 5
+    },
+    {
+     "what": "Add the missing differences to the Word document: halved LineWatch memory, smaller standby database memory, and the lab script that loads 15-minute readings and may queue texts.",
+     "minutes": 15
+    }
+   ],
+   "why": "The storms, test limits and explanation are sound and honest about what is untried. But the start-up check always reports a false failure, the web front may not start, and the document for Raymond omits some differences.",
+   "reading": 15
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the start-up script so the web server starts only after the second LineWatch server is running; otherwise it can quit and leave the copy without a web front.",
+     "minutes": 10
+    },
+    {
+     "what": "Add the database setting that this version lacks to the start-up check's list of explained differences, so a healthy copy passes and Tyler sees 'Ready'.",
+     "minutes": 10
+    },
+    {
+     "what": "Add the missing differences to the Word document: less LineWatch and standby memory, and a lab script that loads 15-minute readings and may queue texts.",
+     "minutes": 15
+    }
+   ],
+   "why": "The storms, made-up data, comparison limits and explanation are sound and careful. But start-up can lose the web server and always reports a false failure, and the client document claims identical settings while leaving out real differences.",
+   "reading": 15
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Software Quality Assurance Analysts and Testers. Develop and execute software tests to identify software problems and their causes. Test system modifications to prepare for implementation. Document software and application defects using a bug tracking system and report defects to software or web developers. Create and maintain databases of known defects. May participate in software design reviews to provide input on functional requirements, operational characteristics, product designs, and schedules.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Install and configure recreations of software production environments to allow testing of software performance.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Identify, analyze, and document problems with program function, output, online screen, or content.\n- Document software defects, using a bug tracking system, and report defects to software developers.\n- Develop testing programs that address areas such as database impacts, software scenarios, regression testing, negative testing, error or bug retests, or usability.\n- Design test plans, scenarios, scripts, or procedures.\n- Document test procedures to ensure replicability and compliance with standards.\n- Provide feedback and recommendations to developers on software usability and functionality.\n- Install, maintain, or use software testing programs.\n- Test system modifications to prepare for implementation.\n- Create or maintain databases of known test defects.\n- Develop or specify standards, methods, or procedures to determine product quality or release readiness.\n- Monitor bug resolution efforts and track successes.\n- Update automated test scripts to ensure currency.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Tucson, AZ. When: March 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: friendly and a little scattered.\n- Names for anyone who appears: Cheyenne Stevens, Maria Jenkins, Keith Burns, Guadalupe Scott, Tyler Le, Raymond Ray, Selam Lindqvist, Priya Castillo, Janice Reed. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Software Quality Assurance Analysts and Testers. Develop and execute software tests to identify software problems and their causes. Test system modifications to prepare for implementation. Document software and application defects using a bug tracking system and report defects to software or web developers. Create and maintain databases of known defects. May participate in software design reviews to provide input on functional requirements, operational characteristics, product designs, and schedules.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Guadalupe Scott, Aravaipa Electric Cooperative\n**To:** Cheyenne Stevens <cheyenne.stevens@pantanogridsystems.com>\n**Cc:** Tyler Le <tyler.le@pantanogridsystems.com>\n**Date:** Tuesday, March 10, 2026 4:52 PM\n**Subject:** a copy of our system to beat on before monsoon\n\nHi Cheyenne!\n\nFinally got everyone to send me their bits, sorry it took so long, Keith was out with his back.\n\nSo, like we talked about. Last July 14 the dispatch board fell behind right when we needed it, and monsoon starts again in June. By then we'll have all the new meters in (about two thirds more than last summer) and you folks are moving us to LineWatch 6.4 on April 18. I'd like your lab to have a stand-in for our production setup that we can throw that same storm at, first the way it happened and then the way it would hit us this June, so figure July plus two thirds. I want to know before the lightning does.\n\nYou don't need to run the storm yet. Tyler says his machines are ours from March 30 and he'll do the running. What I need from you by Friday the 20th:\n\n1. The test setup itself, zipped: everything Tyler needs to bring it up on his two machines, fill it with data, and play both storms. He wants Docker Compose and he put how he likes things in his lab sheet.\n2. A Word document, three pages or so, for me and Raymond Ray. How the copy is put together compared to ours, what had to be different and why, and what the results will and won't be able to tell us. The first thing Raymond will ask is how we'd know it behaves like the real one, so please have an answer for that.\n\nAttached: Keith's server list and config pull, what Raymond took off the database on the 3rd, the empty schema, July 14 exports (queue, web, texts, server graphs), my meter rollout workbook with the storm recap, and Tyler's sheet.\n\nWe can't send real member data, the board was very clear, so you'll have to make up the members.\n\nOh, and Janice in dispatch says hi and please make the board not be slow. I told her that's a different email.\n\nThank you!!\nGuadalupe\n\nGuadalupe Scott\nOperations Technology Coordinator\nAravaipa Electric Cooperative, San Manuel\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/AEC_servers_and_changes.xlsx",
+   "bytes": 7370,
+   "sha256": "22b460e011e997ae41bcaddf428139813923e338c7098a0cf19b7e327e08eda7"
+  },
+  {
+   "file": "inputs/AMI_rollout_and_July_storm.xlsx",
+   "bytes": 7469,
+   "sha256": "1f36c5bd94816b81d1d10ecc6a0cf8eab111968b82160b64c43cf905ea5a6516"
+  },
+  {
+   "file": "inputs/Lab_sheet_mesquite_palo.docx",
+   "bytes": 39223,
+   "sha256": "c7716cadad3b3a263f42d43ea3d32d9e109ef72e37932813a64e86d4623875e3"
+  },
+  {
+   "file": "inputs/ami_queue_2025-07-14_10s.csv",
+   "bytes": 46147,
+   "sha256": "51788e4538650ee1e20676f77977500fcf9c8272289af860c00f5f7a86d1e423"
+  },
+  {
+   "file": "inputs/app_web_ingest_config_2026-03-04.txt",
+   "bytes": 6229,
+   "sha256": "30defe8c1fddbc99d2247a546a6c89a1694d6b90958561ef7faffe4626959b42"
+  },
+  {
+   "file": "inputs/db01_collect_2026-03-03.txt",
+   "bytes": 9167,
+   "sha256": "805211df65c9d8ae2ca17539ce223a42f792352cfa95d7c0aea2aefc36488099"
+  },
+  {
+   "file": "inputs/db01_pg_settings_2026-03-03.csv",
+   "bytes": 24363,
+   "sha256": "e22cda57369d45b8ec6836337d745cb78ca0c59ba771b4b1ec34583a89fbbd70"
+  },
+  {
+   "file": "inputs/db01_stats_2026-03-03.xlsx",
+   "bytes": 13460,
+   "sha256": "e9fb775c85aec881859e7099980c4cdfd20d2782f578ab1cb9769ed35d021a3b"
+  },
+  {
+   "file": "inputs/host_metrics_2025-07-14_1min.csv",
+   "bytes": 11211,
+   "sha256": "ef62fa584671c9d5c31fe4293051dc3b34a1ab25abcabb42b01fb16f5a1c0089"
+  },
+  {
+   "file": "inputs/linewatch_schema_2026-03-03.sql",
+   "bytes": 7152,
+   "sha256": "a89e45eaae76c9c9e8e25d48b9e6b92843f7aab13591aa0534ce4fb2fa7acf56"
+  },
+  {
+   "file": "inputs/textgw_log_2025-07-15.csv",
+   "bytes": 438948,
+   "sha256": "306052116c1eac5a8411b1a9a2e2e42f737b5b9a410fe67b3eb06b45ca442410"
+  },
+  {
+   "file": "inputs/web_requests_2025-07-15_utc_1min.csv",
+   "bytes": 79592,
+   "sha256": "61efabd250fcc9a01c6db2c5625a4f10d10b6b7178bf05c0ee02b521e5e9a2f6"
+  },
+  {
+   "file": "output/aec-storm-lab.zip",
+   "bytes": 139475,
+   "sha256": "0cd315f1ac763fb0d21529fe0bbd78766901a52ed1ccd4865270c2fbebf5e630"
+  },
+  {
+   "file": "output/Aravaipa_storm_copy_explained.docx",
+   "bytes": 148359,
+   "sha256": "6dd4cbb7954288562b3023430743f3e18636bfa15e8fc7604aea0b5cee051d53"
+  }
+ ]
+}

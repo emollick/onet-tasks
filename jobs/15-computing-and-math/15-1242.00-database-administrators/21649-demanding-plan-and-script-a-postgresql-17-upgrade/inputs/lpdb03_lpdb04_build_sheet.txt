@@ -1,0 +1,73 @@
+LAMBERTS POINT EQUIPMENT POOL - SERVER BUILD SHEET
+Hosts: lpdb03 (to be primary), lpdb04 (to be standby). Identical hardware, same rack, PO 26-0418.
+Built 2026-10-09, re-imaged after the October rehearsal. Sheet updated 2026-11-03 by Andre Turner.
+
+Addresses
+  lpdb01   10.20.4.11   primary today
+  lpdb02   10.20.4.12   standby today, report reads
+  lpdb03   10.20.4.13   new
+  lpdb04   10.20.4.14   new
+  lpapp01  10.20.4.30   YardLine application, pgbouncer 1.23 on 6432
+  lpedi01  10.20.4.31   EDI loader (connects straight to the database, port 5432, host set in /etc/ediload/ediload.ini)
+  lpbak01  10.20.4.40   backup NAS, NFS export mounted at /backup on all four database hosts, 14 TB free
+  lpmon01  10.20.4.50   Nagios
+
+All database hosts are on the same 10 Gb switch. lpdb01 and lpdb02 have 10 Gb cards but the SAS array
+tops out well before the network does.
+
+State on 2026-11-03: operating system and packages installed, /pgdata empty, no PostgreSQL cluster
+initialised on either host. postgres has passwordless ssh between all four hosts. The replicator password
+is in ~postgres/.pgpass on all four.
+
+----------------------------------------------------------------------------------------------------------
+[root@lpdb03 ~]# cat /etc/rocky-release; uname -r; rpm -q glibc glibc-langpack-en openssl-libs
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.5.1.el9_7.x86_64
+glibc-2.34-231.el9_7.2.x86_64
+glibc-langpack-en-2.34-231.el9_7.2.x86_64
+openssl-libs-3.5.1-4.el9_7.x86_64
+
+[root@lpdb03 ~]# lscpu | egrep '^(CPU\(s\)|Thread|Core|Socket|Model name)'
+CPU(s):                  16
+Model name:              Intel(R) Xeon(R) Silver 4509Y
+Thread(s) per core:      2
+Core(s) per socket:      8
+Socket(s):               1
+
+[root@lpdb03 ~]# free -g | head -2
+               total        used        free      shared  buff/cache   available
+Mem:             125           2         122           0           1         123
+
+[root@lpdb03 ~]# df -hT /pgdata /backup /
+Filesystem                  Type  Size  Used Avail Use% Mounted on
+/dev/mapper/vg_pg-pgdata    xfs   1.6T   12G  1.6T   1% /pgdata
+lpbak01:/export/dbbackup    nfs4   22T  8.1T   14T  37% /backup
+/dev/mapper/rl-root         xfs    70G  6.2G   64G   9% /
+
+[root@lpdb03 ~]# xfs_info /pgdata | egrep 'meta-data|crc|reflink|^data'
+meta-data=/dev/mapper/vg_pg-pgdata isize=512    agcount=32, agsize=13107200 blks
+         =                       crc=1        finobt=1, sparse=1, rmapbt=0
+         =                       reflink=1    bigtime=1 inobtcount=1 nrext64=0
+data     =                       bsize=4096   blocks=419430400, imaxpct=5
+
+[root@lpdb03 ~]# dnf list installed | egrep 'postgresql|pg_cron'
+postgresql14.x86_64                14.24-1PGDG.rhel9        @lp-mirror-pgdg14
+postgresql14-contrib.x86_64        14.24-1PGDG.rhel9        @lp-mirror-pgdg14
+postgresql14-libs.x86_64           14.24-1PGDG.rhel9        @lp-mirror-pgdg14
+postgresql14-server.x86_64         14.24-1PGDG.rhel9        @lp-mirror-pgdg14
+pg_cron_14.x86_64                  1.6.7-1PGDG.rhel9        @lp-mirror-pgdg14
+postgresql17.x86_64                17.11-1PGDG.rhel9        @lp-mirror-pgdg17
+postgresql17-contrib.x86_64        17.11-1PGDG.rhel9        @lp-mirror-pgdg17
+postgresql17-libs.x86_64           17.11-1PGDG.rhel9        @lp-mirror-pgdg17
+postgresql17-server.x86_64         17.11-1PGDG.rhel9        @lp-mirror-pgdg17
+pg_cron_17.x86_64                  1.6.7-1PGDG.rhel9        @lp-mirror-pgdg17
+
+lpdb04: same output apart from host name.
+
+Mirror notes
+  lp-mirror was last synced 2026-11-02. It carries el9 builds of 14 and 17 only.
+  There are no el7 builds of 17 anywhere. PGDG stopped building for el7 before 16.
+
+Accounts
+  postgres (uid 26) on all four. The on-call operator signs in as himself and uses sudo -iu postgres.
+  Operator for the change: Andre Turner.

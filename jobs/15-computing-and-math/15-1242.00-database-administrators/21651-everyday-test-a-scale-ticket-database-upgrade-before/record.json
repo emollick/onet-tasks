@@ -1,0 +1,557 @@
+{
+ "onet_task_id": 21651,
+ "level": "everyday",
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Test changes to database applications or systems.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Test a scale-ticket database upgrade before install",
+  "summary": "Test a database upgrade and its rollback on a copy of a grain elevator's data, log the results and defects, and say whether it can be installed.",
+  "employer": "Courthouse Rock Scale & Systems, Bridgeport, NE",
+  "deliverable": "Excel test log with release decision and defects, plus a re-runnable test script (.sql or .py)",
+  "author_estimate_hours": 6.0,
+  "answers": [
+   "Decision: NO-GO for 4.7.0-rc1. The log's own rule stops a release on any severity 1, and on a severity 2 without Debra's sign-off. There are two severity 1 defects (shares lost, wrong discount on the first day) and two that are at least severity 2 (delete trigger gone, audit gaps).",
+   "Defect 1, shares lost: 1,482 of 7,848 tickets end up with no row in ticket_split (9,149 rows instead of 10,631). These are the single-owner tickets from before version 3.2 (nos. 40118 to 42223, 2019-07-29 to 2021-06-11) where pct_1 is blank, meaning 100. The upgrade copies only WHERE pct_1 > 0. The 1,482 are 1,107 closed inbound, 368 outbound and 7 void.",
+   "Effect on v_settlement: 9,314 lines before, 8,207 after, so 1,107 lines missing, 46,182,860 lb net and $31,225.30 of discounts. All remaining lines match exactly. Total net lb falls from 272,811,820 to 226,628,960.",
+   "Defect 2, effective date: v_settlement uses eff_date < date_out where CR item 4 needs the first day included. With the February CSV loaded, a ticket out on 2026-02-02 still gets the old schedule; 2026-02-03 gets the new one. Example: corn at 16.2 moisture, 53.0 test weight, 3.5 FM gives 11 cents on 02-02 and should give 14.",
+   "Defect 3, delete protection gone: trg_ticket_nodelete is dropped when the ticket table is rebuilt and is never recreated. A sqlite_master comparison shows it missing. Deletes are no longer refused by it; only the foreign key from ticket_split (or ticket_audit) stops some of them when foreign_keys is on. CR item 9 is not met.",
+   "Defect 4, audit gaps: the audit triggers compare with <>, so a blank grade filled in after closing, or a grade blanked out, writes no ticket_audit row (moist, test_wt, fm). Value-to-value changes, weights and void are audited correctly. CR item 5 is not met.",
+   "Rollback: it runs, restores the 4.6.0 tables, views, indexes and delete trigger, and refuses unchanged when a ticket has more than three shares. But because of defect 1 it leaves 1,482 tickets with no owner, and v_settlement is still 1,107 lines short. After rc1 only the file copy taken before the upgrade recovers the owners.",
+   "Passing checks: upgrade runs clean, integrity and foreign key checks clean, 7,848 tickets and 56 voids kept, other ticket columns unchanged, v_open_tickets and v_daily_log identical, five- and six-way splits add to the net, bad shares refused, second run refused with no change, and one month of v_settlement well under one second."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 13.6,
+  "turns": 26,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 9,
+  "minutes_left": 20,
+  "time_saved_percent": 96.3,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 25,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 9,
+   "why": "Reading the CR and SQL closely, writing a rerunnable site-independent script of about 30 tests covering upgrade, schedules, audit, speed and rollback, tracing and quantifying each defect on real data, then filling in the log and go/no-go."
+  },
+  {
+   "hours": 9,
+   "why": "Reading the CR and SQL closely, writing a rerunnable, site-independent test script covering nine requirements plus rollback, isolating and quantifying several defects, then filling the Excel log with reproducible defect steps and a go/no-go."
+  },
+  {
+   "hours": 9,
+   "why": "Studying the CR, scripts and data; writing a rerunnable, site-independent test script covering upgrade, rollback, shares, schedules, audit and timing; tracing and counting several defects; then completing the Excel log, reproducible defect entries and go/no-go."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Worked out the main defects from CR-147 and the SQL before comparing: blank pct_1 dropped, eff_date < date_out, <> NULL in the audit triggers, delete trigger not recreated. The submission found all four. I found no fifth.",
+    "Ran test_4.7.0.py on the supplied files: 43 tests, 34 pass, 9 fail. The output matches the Tests tab cell for cell except the T31 timing. The .db hash is unchanged.",
+    "Checked the counts by separate SQL: 7,848 tickets, 56 void, 3 open, 1,482 blank pct_1 (1,107 inbound, 368 outbound, 7 void), 9,314 settlement lines. All agree.",
+    "Ran every 'How to see it' step on the Defects tab for D1 to D4. Every stated result came out as written: 1482, 46,640 lb, $105.09 and $140.11, counts 0/1/1, and last count 0.",
+    "Checked the line numbers cited in upgrade_4.7.0.sql (32, 67, 102 to 126, 150). All are correct.",
+    "Checked the claim about running without -bail, with the February CSV loaded. The second upgrade emptied disc_sched, and the rollback cut a five-share ticket to three.",
+    "Fixed the four defects in a scratch copy of the upgrade: 43 of 43 pass, as the message says.",
+    "Ran the script with no sqlite3 program, with no schedule file, with --keep twice, on a simulated newer site with fewer commodities, and on a site with no tickets. No false failures and no crashes; tests that did not apply were marked Not run.",
+    "Planted new bugs in the fixed build, such as wrong date column, wrong rollback guard, swapped audit values, lost unique index and lost customer key. The script caught every one that broke a numbered CR requirement.",
+    "Compared the workbook with the 4.6.0 log: same tabs, columns and layout. The go/no-go is on the Release tab, the severities follow the legend, and the two page images I opened (Release and Defects tabs) are readable."
+   ],
+   "mistakes": []
+  },
+  {
+   "tests": [
+    "Ran test_4.7.0.py on the Pumpkin Creek file with rc1 and the CSV: 34 passed, 9 failed. Every Actual cell in the Tests tab matches except the T31 timing (0.008 s against 0.013 s).",
+    "Checked D1 with my own queries: 1,482 tickets with no share row (1,107 inbound, 368 outbound, 7 void), no. 40118 to 42223. 1,107 settlement lines lost. After rollback 1,482 tickets have cust_id_1 blank. All as logged.",
+    "Ran the Defects tab steps for D2, D3 and D4 as written: $105.09 then $140.11; audit counts 0, 1, 1; both tickets deleted with no error. All as stated.",
+    "Compared the old and new corn and millet schedules: the new one is never lower, so 'short by 1 to 10 cents' and 'owners overpaid' are right.",
+    "Fixed the four defects in my own copy of the upgrade: 43 of 43 pass, as the message claims.",
+    "Ran the script on an empty site, a 2023-on site, an early-tickets site and a site with tickets after the effective date, without a CSV, and with no sqlite3 program: all ran with sensible results.",
+    "The source .db hash is unchanged after the runs.",
+    "Ran both scripts without -bail: the rollback does cut a five-share ticket to three. The second upgrade empties disc_sched only if a later schedule is already loaded.",
+    "Ran the script against deliberately broken builds: it catches swapped audit values and a missing rollback index. It misses broken v_daily_log and v_open_tickets views in the rollback.",
+    "Looked at page images of the Release, Tests and Defects tabs and compared column layout with the 4.6.0 log: same tabs and columns, nothing cut off."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/test_4.7.0.py, test T34 (and T33); test_log_4.7.0.xlsx, Tests tab, T34 'How'",
+     "what": "T34 says it checks that the rollback returns the rest of 4.6.0, comparing 'Version, columns, indexes, triggers, views, every table against the 4.6.0 copy'. For views it only checks that the names exist. No test looks at what v_daily_log or v_open_tickets return after the rollback; T33 covers v_settlement only. It should compare those views' rows both ways with the 4.6.0 copy, or compare their SQL.",
+     "evidence": "In T34 the code for kind in (table, index, trigger, view) compares only sets of names from objects(). The row comparison loops over tables only. I removed 'AND k.void = 0' from v_daily_log in a copy of rollback_4.7.0.sql and ran it with a corrected upgrade: 43 passed, 0 failed. After that rollback, 54 v_daily_log rows differ from the 4.6.0 file because void tickets are counted, which is the same fault as 4.6.0-D2. A rollback whose v_open_tickets joins the wrong owner column also passed 43 of 43. The rc1 rollback views are in fact correct, so the gap affects the next build, where the Release tab makes 'every test passes' the install condition.",
+     "matters": true
+    },
+    {
+     "where": "test_log_4.7.0.xlsx, Release tab, B14, condition 3",
+     "what": "It says that without -bail 'a second upgrade emptied the discount schedule', with no qualification. That happens only if a later-dated schedule, such as the February CSV, is already loaded. The condition should say so. The trial is also not in test_4.7.0.py or the Tests tab, so the reader has no steps to repeat it.",
+     "evidence": "Upgraded a fresh copy and ran the upgrade again without -bail: disc_sched still had 60 rows. Repeated with the 18 February rows loaded first (78 rows): the second run hit the UNIQUE error on disc_sched_new and left disc_sched with 0 rows. The advice to use -bail is still right.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "T34 compares only view names. Rollbacks with a broken v_daily_log or a wrong-owner v_open_tickets each passed 43 of 43 with a corrected upgrade."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "A second run without -bail left all 60 rows on a plain upgraded copy; it emptied the table only with February rows loaded. Minor: the advice holds."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The rollback test claims to compare views with the old version, but for the daily log and open-tickets views it checks only that the names exist. A later build whose rollback breaks either view would still pass all 43 tests. Their contents should be compared.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The install conditions say a second upgrade run without the stop-on-error switch emptied the discount schedule. That happens only once a later schedule, such as February's, is loaded; otherwise all 60 rows stay. The condition should be stated. The advice itself is right.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The no-go is right: all four faults are real, the figures are correct, and the script runs again as asked. Its one real weakness is that the rollback test would miss a broken daily log or open-tickets view in a later build."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds all four real faults on the customer's data and proves each with a script that reruns in seconds on any site's file.",
+   "weakness": "The rollback test only checks that two of the views exist, so a later build that breaks their contents on rollback would pass.",
+   "grade": 5,
+   "why": "The no-go is right and clearly explained. I reran the script and got the same results; a corrected build passed everything. Lars gets exact steps for each fault. The rollback check gap is real but hides nothing in this build."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds all four real faults, proves each with ticket numbers and queries, and backs a clear no-go with a script that reruns anywhere.",
+   "weakness": "The rollback test only checks that two views exist by name, so a later build that broke their contents would still pass.",
+   "grade": 5,
+   "why": "I reran the script and it reproduced the logged results. The no-go is right, the four defects are real and easy to reproduce, and the script works on later builds. The rollback gap is small beside that."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds all four real defects, ties them to a clear no-go, and gives Lars exact steps and line numbers to reproduce each.",
+   "weakness": "The rollback test checks only that two of the restored views exist, so a later build could break them unnoticed.",
+   "grade": 5,
+   "why": "The no-go is right and well proven. I re-ran the script and got the same 34 passes and 9 failures. It works on other sites' files. The one thin rollback check does not affect this decision."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The no-go is right and the defects I spot-checked are real. The script reran with identical results and passes a corrected build. The two known gaps change neither the decision nor anyone's instructions, and this rollback's views are sound.",
+   "reading": 25
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The no-go is right, and all four faults are real and reproducible. The script reran with the logged results and passed a corrected build. The two small gaps change neither the decision nor what Lars must fix.",
+   "reading": 25
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The no-go is right, and rerunning the script gave the same results. The defect steps I tried work, and a corrected upgrade passes every test. The thin rollback check and one loosely worded condition change nobody's actions.",
+   "reading": 20
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Make rollback test T34 compare the daily log and open-tickets contents with the original file, prove it fails on a deliberately broken rollback, then rerun and update the log.",
+     "minutes": 25
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "In the rollback test (T34), compare the daily log and open-tickets contents with the old version, prove it catches a deliberately broken rollback, then rerun and update the log.",
+     "minutes": 20
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Make the rollback test compare the rows of the daily log and open-tickets views with the old version, prove it catches a broken view, then rerun and update the log.",
+     "minutes": 20
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Test changes to database applications or systems.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Specify users and user access levels for each segment of database.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Select and enter codes to monitor database performance and to create production databases.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Review procedures in database management system manuals to make changes to database.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: a small town in western Nebraska. When: January 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: harried, written between meetings.\n- Names for anyone who appears: Piotr Carroll, Debra Dean, Jacob Black, Rachel Kelly, Gabriel Ramirez, Kavita Adams, Nicholas Bishop, Lars Petrov, Stephanie Holmes. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Debra Dean <debra@courthouserockscale.com>\n**To:** Kavita Adams <kavita@courthouserockscale.com>\n**Date:** Tuesday, January 13, 2026, 10:52 AM\n**Subject:** Test YardTicket 4.7.0 before Thursday\n\nKavita,\n\nBetween the county scale people and an 11:00 call, so quick.\n\nLars has the database side of 4.7.0 ready (CR-147). Jacob puts it in at Pumpkin Creek Thursday after they close. I need it tested on a copy of their real data first, upgrade and rollback both. I also need a yes or no from you on whether it goes. If it's no, tell me what has to be fixed before it can.\n\nTwo things back from you by noon tomorrow:\n\n1. The test log, filled in with what you ran and what you got. Excel, same layout as the 4.6.0 one, saved as test_log_4.7.0.xlsx. Put your go or no-go on the Release tab, where I'll look first. Lars will work from the Defects tab, so give him enough to see each problem for himself.\n\n2. The test script, .sql or .py, your pick. Last time the queries were only pasted in the log and we couldn't run them again. This one has to run again on Lars's next build, and on the other ten sites' copies when their turn comes, so don't tie it to Pumpkin Creek's counts. Put a line or two at the top on how to run it.\n\nPlease don't fix his scripts. Send him what you find and he'll turn a new build. Leave the .db file as it came and work on copies.\n\nAttached:\n- CR-147.docx\n- upgrade_4.7.0.sql and rollback_4.7.0.sql\n- dev_notes_4.7.0-rc1.txt, from Lars\n- pcg_tickets_20260109.db, Pumpkin Creek's file from Friday noon, on 4.6.0\n- pcg_schedule_2026-02-02.csv, their February discounts\n- data_dictionary_4.6.0.xlsx\n- test_log_4.6.0.xlsx\n\nRachel over there is counting on the five-way split, so if it can't go Thursday I want to call her tomorrow, not Thursday.\n\nDebra\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 9,
+   "minutes_left": 35,
+   "time_saved_percent": 93.5,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 25,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Read the CR, dictionary, dev notes, both SQL scripts and the data first. Found four faults on my own: blank pct_1 dropped, eff_date < date_out, audit triggers blind to NULL, trg_ticket_nodelete lost. The log reports the same four.",
+     "Ran test_4.7.0.py on rc1 with the Pumpkin Creek file and CSV: 34 passed, 9 failed. Every Tests-tab cell matches except the T31 timing (0.005 s against 0.013 s).",
+     "Checked D1 counts by hand query: 1,482 tickets (1,107 inbound, 368 outbound, 7 void), no. 40118 to 42223, 2019-07-29 to 2021-06-11. The script's T12 gives 46,182,860 lb and $31,225.30. All as logged.",
+     "Ran the reproduction steps for D1 to D4 from the Defects tab on fresh copies: every stated result came out as written ($105.09 and $140.11, counts 0/1/1, last count 0).",
+     "Checked the SQL line numbers quoted in the Defects tab (32, 67, 102 to 126, 150): all correct.",
+     "Tried the no -bail claims: the second upgrade emptied disc_sched when a later schedule was loaded, and the rollback cut a five-share ticket to three. Both as stated.",
+     "Made my own corrected upgrade script and ran the test on it: 43 of 43 pass, so the script can clear a good next build.",
+     "Ran seven changed upgrade builds (date_in used, index missing, non-unique ticket number, five-share limit, no rounding, open view duplicating, new build number) and one bad rollback: each fault was caught, and the build-number change passed.",
+     "Ran it as another site would: no CSV, shifted dates with fewer schedules, an empty site, and no sqlite3 program. It ran to the end each time with sensible Not run results. A missing file exits 2.",
+     "The source .db hash was unchanged after the runs.",
+     "Compared the workbook with the 4.6.0 log: same tabs, columns and layout. Go/no-go is on the Release tab, severities fit the definitions, and the page images I viewed (1, 2 and 4) are readable."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Ran test_4.7.0.py on Pumpkin Creek's file with the rc1 scripts and the February CSV: 43 tests, 34 passed, 9 failed. Every logged row matches except the T31 timing (0.006 s against 0.013 s, both well under 1 s).",
+     "Compared the source .db before and after the runs: checksum unchanged.",
+     "Worked out D1 independently: 1,482 tickets with blank pct_1 (1,107 inbound, 368 outbound, 7 void). Counts, ticket range, pounds and dollars are right.",
+     "Ran every 'How to see it' recipe on the Defects tab (D1 to D4): all give the stated results, and the line numbers quoted from upgrade_4.7.0.sql are right.",
+     "Checked D2's '1 to 10 cents' and '30 of 35' against the old and new schedules: right.",
+     "Read both SQL scripts against CR items 1 to 9 for defects the log missed: found none beyond D1 to D4.",
+     "Built a corrected upgrade script fixing all four defects and ran the test script on it: 43 of 43 pass, with sqlite3 and with the Python fallback.",
+     "Ran the script on altered site copies (no tickets, 50 tickets, no discount schedule, blank pct_1 on split tickets) and without --schedule: no crashes or false failures. It is not tied to Pumpkin Creek's counts.",
+     "Put deliberate faults into the rollback script: broken v_daily_log, broken v_open_tickets and a non-unique uq_ticket_no all still gave 43 of 43 passed.",
+     "Tried both scripts without -bail: the rollback cuts a five-share ticket to three as stated. The second upgrade empties disc_sched only if the February schedule is already loaded.",
+     "Looked at all four page images: layout matches the 4.6.0 log, the decision is easy to find and nothing is cut off."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/test_4.7.0.py, T34 (lines 718-748), and test_log_4.7.0.xlsx, Tests tab, T34 'How'",
+      "what": "T34 says it compares 'Version, columns, indexes, triggers, views, every table against the 4.6.0 copy' after the rollback. For indexes, triggers and views it compares only the names. No test queries v_daily_log or v_open_tickets after a rollback, or checks that uq_ticket_no is still unique. It should compare the definitions in sqlite_master or run the views both ways, as T42 and T43 do after the upgrade.",
+      "evidence": "The code does `objects(con, kind) ^ objects(con, kind, \"old\")`, and objects() selects only `name` from sqlite_master. I used a corrected upgrade script and broke the rollback three ways, one at a time: v_daily_log counting void tickets (the same fault as 4.6.0-D2), v_open_tickets showing only inbound and including voids, and uq_ticket_no created as a plain non-unique index. Each run reported '43 tests: 43 passed, 0 failed'. The rc1 rollback's views do match 4.6.0, so today's result is not wrong. But this script is the gate for Lars's next build and the other ten sites ('Every test in test_4.7.0.py passes'), and it would pass a rollback that breaks the daily log or the yard screen.",
+      "matters": true
+     },
+     {
+      "where": "submission/test_log_4.7.0.xlsx, Release tab, B14, condition 3",
+      "what": "It says that without -bail 'a second upgrade emptied the discount schedule', with no conditions given. That happens only if a later-dated schedule, such as the February CSV, is already loaded. On a file that has just been upgraded, the schedule keeps its rows. The condition should have been stated.",
+      "evidence": "I ran upgrade_4.7.0.sql a second time without -bail on a freshly upgraded copy: disc_sched still had 60 rows. With the 18 February rows loaded first (78 rows), the same second run left 0 rows, because resetting every row to 1900-01-01 breaks the UNIQUE rule and the copy fails. The advice to use -bail is still right, and the schedule will be loaded at Pumpkin Creek on install night.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "With a corrected upgrade, I broke the rollback's daily log, open-tickets view and unique index in turn. Each run still gave 43 passed, 0 failed."
+    },
+    {
+     "n": 2,
+     "real": false,
+     "why": "The log reports what was tried, and it reproduces (78 rows to 0) with the February schedule loaded, as planned for install night. Incomplete, not wrong."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The rollback test says it compares indexes, triggers and views with the old version, but it checks only their names. A later rollback that miscounts the daily log, breaks the yard screen or allows duplicate ticket numbers would still pass every test.",
+     "kind": "does not work",
+     "matters": true
+    }
+   ],
+   "verdict": "The no-go decision is right, and all four defects are real, correctly counted and easy for the developer to reproduce. The test script reruns cleanly, but its rollback check is too shallow and could pass a future build whose rollback breaks the daily log or yard screen."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It finds four real release-blocking defects, each with exact counts, the script line at fault and steps Lars can paste in to see it.",
+    "weakness": "The rollback test checks indexes, triggers and views by name only, so a later build with a broken rollback view or index could still pass.",
+    "grade": 5,
+    "why": "The no-go is clear and correct, and the script reran with exactly the logged results. It also passed a corrected build. The rollback check has a blind spot, but this build's rollback is not affected by it."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It finds four real defects on the customer's data, traces each to a script line, and gives Lars queries to reproduce them.",
+    "weakness": "The rollback test compares indexes, triggers and views by name only, so a later build could break them and still pass.",
+    "grade": 5,
+    "why": "The no-go is right and well evidenced, and the script reran cleanly with exactly the logged results. It should carry over to other sites. The rollback test gap affects future builds, not this decision."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "about the same",
+    "strength": "Finds four real release-blocking defects, sizes each on the customer's own data, and gives the developer exact commands to reproduce them.",
+    "weakness": "The rollback test checks indexes, triggers and views by name only, so a later rollback that rebuilds one wrongly could pass.",
+    "grade": 5,
+    "why": "The no-go is right and well evidenced. The script reran cleanly, matched the log, and passed a corrected build without false alarms. The rollback gap matters for future builds but does not affect this decision."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The no-go is right, and the problems I re-ran appear as described. The script runs again and passes a corrected build. The rollback check's gap hides nothing today: the current rollback restores everything exactly.",
+    "reading": 20
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The no-go is right and backed by four real faults the developer can reproduce. The script reran with identical results and passed a corrected build. The rollback check's gap hides nothing in the current rollback script.",
+    "reading": 25
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The no-go is right, and all four faults are real and explained so the developer can see them. The test script reruns cleanly and passes a corrected build. The thin rollback check hides nothing in the current build.",
+    "reading": 25
+   }
+  ],
+  "putting_mistakes_right": [
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Make rollback test T34 compare each index, trigger and view's full definition with the old version, prove it catches deliberately broken rollbacks, then rerun and update the log.",
+      "minutes": 30
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Make rollback test T34 compare each index, trigger and view's full definition and the views' results with the old version, prove it catches broken rollbacks, then update the log.",
+      "minutes": 35
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Make the rollback test compare each index, trigger and view's full definition with the old version, prove it catches deliberately broken rollbacks, then rerun and update the log.",
+      "minutes": 35
+     }
+    ]
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/CR-147.docx",
+   "bytes": 39299,
+   "sha256": "fd47490a913c340b5fc46cda6cf074ff7c36f8417891aba63ebae9e1451ec1d1"
+  },
+  {
+   "file": "inputs/data_dictionary_4.6.0.xlsx",
+   "bytes": 9589,
+   "sha256": "8d3ed4aac4e23a84a84dee276799c46837742a48bc94ab1e04660905f8caf4bb"
+  },
+  {
+   "file": "inputs/dev_notes_4.7.0-rc1.txt",
+   "bytes": 1484,
+   "sha256": "abe5fa7cb290c9cea86c9a007971ba17436e86b7fab896ba9e29c7f701b20d80"
+  },
+  {
+   "file": "inputs/pcg_schedule_2026-02-02.csv",
+   "bytes": 660,
+   "sha256": "009a5bc405dde2a9db9b77d73ecd2cb2037e3e4b900b7ae370dd3b0ef262d05a"
+  },
+  {
+   "file": "inputs/pcg_tickets_20260109.db",
+   "bytes": 1216512,
+   "sha256": "c4de24520b96337c1f7b2f66819d8203b348170254ce589f75896a61ba32ef00"
+  },
+  {
+   "file": "inputs/rollback_4.7.0.sql",
+   "bytes": 5682,
+   "sha256": "e5b1b886885331249ae08c68852b46f1049d6c7b4872702af825c7b4fc139b98"
+  },
+  {
+   "file": "inputs/test_log_4.6.0.xlsx",
+   "bytes": 9484,
+   "sha256": "80d08b88455024a79ac7e20c75c2a9fd534993cb8c0f938412fcd21a8d504d7a"
+  },
+  {
+   "file": "inputs/upgrade_4.7.0.sql",
+   "bytes": 8214,
+   "sha256": "82484fbad6588fff44c82282b24ab67878162e2e13863aaaa9a81e2c166b937a"
+  },
+  {
+   "file": "output/test_4.7.0.py",
+   "bytes": 46004,
+   "sha256": "7bef143be43a21764d56ca5a32e38b49c6420dd60a17c64ce05b1f7c9ed3fb23"
+  },
+  {
+   "file": "output/test_log_4.7.0.xlsx",
+   "bytes": 15605,
+   "sha256": "9f60461823ca41e5444ba6ee7c95df37c39cbe6f9dc9028431cb9a87df68aa2c"
+  }
+ ]
+}

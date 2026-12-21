@@ -1,0 +1,65 @@
+sheet: E-P2
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: The event feed is interrupted: the relay restarts; the Exchange asks for a snapshot
+brief: The events of lot 216 again (E-D2), with the relay stopping after seq 57, followed by a request for a snapshot, which the Exchange may make at any time.
+sidew: 240
+life: BID | Exchange bidder | 71-0093 | person | .9
+life: EX | Northway Exchange | | ext | 1.1
+life: GW | gateway-1 | through the edge | proc | 1.0
+life: CON | console | on the podium computer | proc | .9
+life: ENG | engine | decides internet bids | proc | .9
+life: PG | postgres | the permanent record, with the ledger of events | db | 1.3
+life: REL | relay | keeps nothing in memory that matters | proc | 1.2
+--- body
+REL -> EX: seq 57: lot 216, $325, saleroom
+EX --> REL: 200 received
+REL -> PG: seq 57 delivered
+down: REL | 
+ENG -> PG: website bid leads at $350; event 58; commit
+commit: PG | $350, and event 58 [[side=l]]
+CON -> PG: paddle 119 leads at $375; event 59; commit
+commit: PG | $375, and event 59 [[side=l]]
+up: REL
+REL -> PG: on starting: which is the first event not yet delivered? [[id=ask]]
+PG --> REL: seq 58
+loop: 58, then 59
+REL -> EX: lot 216: $350; then $375 [[id=catch]]
+EX --> REL: 200 received
+REL -> PG: delivered
+end
+EX ->> BID: $375 is bid; $400 is asked
+opt: the Exchange, or its operator, asks for the whole position
+EX -> GW: GET snapshot
+GW -> PG: in a single reading: the last seq, and every lot [[id=one; w=200]]
+PG --> GW: last seq 63, and the lots as event 63 left them
+GW --> EX: snapshot, as_of_seq 63; leader “none” where no bid stands [[id=snap; w=300]]
+note: EX | Sets every lot, and counts 63 as its highest seq [[w=170]]
+REL -> EX: seq 62, which was on its way when the snapshot was read
+EX --> REL: 200 {"ignored": 62}: its effect is in the snapshot already [[id=ign]]
+opt: the event ignored was a lot.closing or a bid.disposition, which a snapshot does not carry
+REL -> PG: write it again under the next number; commit [[id=again]]
+REL -> EX: the same content, as a new event
+EX --> REL: 200 received
+end
+end
+--- side
+# What happens
+The relay can stop and start at any moment. Its place in the feed is in the permanent record, so it goes on from the first event that has not been answered. An event answered just before the stop, but not yet ticked off, is sent once more and ignored.
+# Guaranteed
+- Seq runs from 1 to the last event of the sale, whatever is restarted. (change 4)
+- Order of seq is the order of the commits: each commit takes its number while it holds the counter.
+- The snapshot and its as_of_seq are one reading of the record, so it holds every event up to that number and none after. (9)
+# The small print of a snapshot
+A snapshot carries lots, not answers to bids. If the Exchange passes over a bid.disposition or a lot.closing because it is below as_of_seq, the answer or the list of bids in flight would be lost. The relay reads “ignored” and sends the content again under a new number. Repeating a disposition does no harm: it is the same one.
+# Other restarts
+**Engine:** undecided bids are in the register; it takes them up again, and after 1,800 ms the gateway does so (B-P2). **Redis:** only wake-up calls are lost; relay and gateways look for themselves every 250 ms. **Gateway:** the edge goes to the other one.
+# Only happens to be so
+How long a restart takes: 4.5 s or more on June 11. CR-4’s 1,000 ms is missed for an event that falls in it.
+# How long each party waits
+As on E-P1. The snapshot is one short reading.
+# Changes on this sheet
+4 ledger. 9 snapshot.
+--- foot
+After the restart | $375. Leader paddle 119. Events 58 and 59 delivered. | $375. Leader saleroom. Next figure $400. | An Exchange bidder is asked for $400, the true figure. NX-7E570C would not have been invited at $350.
+After the snapshot | The lots as at seq 63. | The same, as at seq 63; later events then apply one by one. | No offer changes. Each bid_ref keeps the disposition it had.

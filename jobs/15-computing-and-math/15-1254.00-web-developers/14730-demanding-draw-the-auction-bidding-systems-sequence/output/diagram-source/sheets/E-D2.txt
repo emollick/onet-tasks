@@ -1,0 +1,62 @@
+sheet: E-D2
+status: DEPLOYED
+release: Rostrum 4.6.1
+title: The event feed is interrupted: the relay restarts (lots 216 and 217)
+brief: As it happened on June 11. The relay stopped some time after 14:07:28.65 and was running again at 14:07:37.93; the log does not show why it stopped. Times are on the office server’s clock, with the console’s own figures in parentheses.
+sidew: 240
+life: BID | Exchange bidder | 71-0093 | person | .9
+life: EX | Northway Exchange | | ext | 1.1
+life: GW | gateway-1 | through the edge | proc | 1
+life: PG | postgres | the permanent record | db | 1.1
+life: ENG | engine | decides internet bids | proc | 1
+life: CON | console | on the podium computer | proc | .9
+life: RED | redis | passes messages on, keeps none | proc | 1.1
+life: REL | relay | last seq: in memory | proc | 1.1
+--- body
+REL -> EX: seq 57: lot 216, $325, saleroom [[t=14:07:28.600; id=s57]]
+EX --> REL: 200, applied
+state: EX | lot 216: $325; $350 is asked [[w=130]]
+down: REL | 
+ENG -> PG: website bid leads at $350; commit [[t=33.426]]
+commit: PG | $350 [[side=l]]
+ENG ->> RED: lot.price $350
+RED ->x REL: no one is listening; redis keeps nothing [[t=33.429; cr=CR-7; w=190; id=l1]]
+CON -> PG: paddle 119 leads at $375; commit [[t=36.097 (37.499)]]
+commit: PG | $375 [[side=l]]
+CON ->> RED: lot.price $375
+RED ->x REL: lost in the same way [[cr=CR-7; id=l2]]
+up: REL
+note: REL | starts with seq = 0 [[t=37.930; cr=CR-6; w=90]]
+BID ->> EX: bids $350, as asked
+EX -> GW: NX-7E570C, $350 [[t=43.215]]
+GW --> EX: 200 rejected, below_minimum: $400 is asked in the room [[t=43.31; w=170; id=rej]]
+EX ->> BID: refused; invited to bid $350 again
+ENG ->> RED: website bid leads at $400: lot.price [[t=49.524]]
+RED ->> REL: lot.price $400
+REL -> EX: seq 1: lot 216, $400. The Exchange had a different seq 1 at 14:01:02 [[t=49.566; cr=CR-6; w=340; id=s1]]
+EX --> REL: 200 {"ignored": 1}. The relay does not read it, and logs “sent” [[cr=CR-7; id=ign]]
+loop: every later event: lot 216 sold (seq 2); lot 217 opened, $90, $100, sold (seq 3 to 6)
+REL -> EX: seq 2 to 6 [[t=to 14:08:33.4; cr=CR-7,CR-10]]
+EX --> REL: 200, ignored
+end
+state: EX | lot 216: $325, still open. Lot 217: never opened [[w=200]]
+--- side
+# What happens
+Events published while the relay was down are gone. When it came back it began to count again from 1. The Exchange had already reached 57, so it ignored everything that followed, and said so each time. The relay took “200” for success. Nobody at the Gallery could see that the feed was dead.
+# Why it does not heal
+A gap would make the Exchange ask for a snapshot. Here there is no gap, only old numbers. Had the sale gone on, seq 58 would have been taken as the event after 57, though 59 other changes lay between the two.
+# Guaranteed
+Nothing in the feed survives a restart. The sale itself goes on, correctly, in the permanent record.
+# Only happens to be so
+That the relay restarted between bids and not at a hammer.
+# How long each party waits
+The Exchange waits for no event: it has no timer on silence, except “awaiting result”, 5,000 ms from a hammer of which it has heard.
+# Departures from the rules
+- CR-6 Seq starts again at 1 after a restart (relay.js 33, 39). Numbers 1 to 6 were each used for two events.
+- CR-7 Two events lost; six more sent but not taken in. No one was warned (relay.js 58–59, 94–98).
+- CR-10 The results of lots 216 and 217 were sent in time, but under numbers the Exchange ignores.
+# Evidence
+Log 14:07:28.648 (seq 57 sent), 37.930 (start seq=0), 49.614 (seq 1). Trace: the last six lines, “ignored: seq at or below held”.
+--- foot
+Lot 216 | Sold, $400. Leader website bidder W-2017. NX-7E570C refused (in the log only). | $325. Leader saleroom. Still open. NX-7E570C rejected: below_minimum. | It is refused, rightly, since $375 was already bid. But the bidder was asked for $350 by an Exchange that did not know, and would be asked for it again.
+Lot 217 | Sold, $100. Leader website bidder W-2044. No Exchange bids. | Not opened. | No Exchange bidder could bid on it.

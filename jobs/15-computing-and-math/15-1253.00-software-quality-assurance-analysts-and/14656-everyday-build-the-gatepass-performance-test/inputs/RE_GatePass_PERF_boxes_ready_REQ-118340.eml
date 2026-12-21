@@ -1,0 +1,88 @@
+From: Carolyn Dixon <dixonc@thornwellinstitution.org>
+To: Mark Perkins <perkinsm@thornwellinstitution.org>
+Cc: Beatriz Rojas <rojasb@thornwellinstitution.org>,
+ Tyler Brown <brownt@thornwellinstitution.org>,
+ Nadia Parker <parkern@thornwellinstitution.org>
+Date: Wed, 14 Jan 2026 15:42:10 -0500
+Message-ID: <20260114204210.7731C@thornwellinstitution.org>
+Subject: RE: GatePass PERF boxes - ready (REQ-118340)
+In-Reply-To: <20260114161855.2290B@thornwellinstitution.org>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Mark,
+
+Both boxes are up and patched. Details below, with Beatriz's database note un=
+derneath.
+
+perf-app-01.perf.thornwellinstitution.org
+  10.48.70.21   20 vCPU, 48 GB RAM, 200 GB on /
+perf-db-01.perf.thornwellinstitution.org
+  10.48.70.22   12 vCPU, 48 GB RAM, 100 GB on /, 500 GB on /data
+
+On both:
+- RHEL 9.5, SELinux enforcing, Docker Engine 27.4 with the compose plugin 2.3=
+2. Docker is already logged in to registry.thornwellinstitution.org.
+- Same kernel profile as the production GatePass hosts (swappiness, huge page=
+ settings, file limits), so nothing to set there.
+- Monitoring agent runs on the box itself and listens on port 4317 of the box=
+'s own address. It picks up container logs from journald and sends everything=
+ to the PERF tenant.
+- Vault agent writes /etc/gatepass/secrets.env (root, 0600). Variable names a=
+re the same as production: DB_PASSWORD, REDIS_PASSWORD, PAYMENT_API_KEY, MEMB=
+ERS_TOKEN, BOTCHECK_SECRET on the app box, POSTGRES_PASSWORD and DB_PASSWORD =
+on the db box. No finance SFTP key, PERF doesn't get one.
+- /opt/gatepass is there and empty. That's where the package should go.
+
+Public name: gatepass-perf.thornwellinstitution.org, points to 10.48.70.21.
+Certificate from the internal CA: /etc/pki/gatepass-perf/fullchain.pem and pr=
+ivkey.pem on the app box. Both boxes and the load generators trust the CA.
+
+Load generators: perf-lg-01, 02, 03 at 10.48.72.11, .12, .13. The subnet is 1=
+0.48.72.0/28.
+
+Firewall: load generators to app box on 443. App box to db box on 5432. SSH f=
+rom the admin jump host. Outbound from PERF is closed except for the registry=
+, vault and monitoring.
+
+Storage: /data on the db box is the same SSD tier as production, but it's pro=
+visioned at 3,000 IOPS. Production has 12,000.
+
+WireMock is in the registry as registry.thornwellinstitution.org/platform/wir=
+emock:3.10.0. It's the stock image.
+
+Tyler has sudo on both and has the change window on Wednesday 21 January, 09:=
+00 to 13:00 (CHG-31126).
+
+Carolyn Dixon
+Hosting Services
+
+
+-----Original Message-----
+From: Beatriz Rojas <rojasb@thornwellinstitution.org>
+Sent: Wednesday, January 14, 2026 11:18 AM
+To: Carolyn Dixon <dixonc@thornwellinstitution.org>; Mark Perkins <perkinsm@t=
+hornwellinstitution.org>
+Subject: RE: GatePass PERF boxes - ready (REQ-118340)
+
+Masked copy is on perf-db-01, made from the 11 January backup:
+
+/data/restore/gatepass_masked_20260111/     pg_dump directory format, 31 GB, =
+zstd
+/data/restore/roles.sql                     creates gatepass_app (owner) and =
+gatepass_ro, no passwords
+
+- The dump is of the one database, gatepass. It doesn't include CREATE DATABA=
+SE.
+- gatepass_app needs its password set from DB_PASSWORD after roles.sql runs.
+- Extensions (pg_stat_statements, btree_gist) come with the dump. Restore as =
+postgres.
+- Restoring with 8 jobs took me 55 minutes on a similar box.
+- Nothing dropped in masking, so every table should match production's row co=
+unts for that backup. Names, emails and phone numbers are fake, and every ema=
+il address ends in @example.com.
+- Visit slots run through 30 June 2026, so there are plenty open for load scr=
+ipts.
+
+Beatriz

@@ -1,0 +1,331 @@
+DAL-R1#terminal length 0
+DAL-R1#show running-config
+Building configuration...
+
+Current configuration : 11874 bytes
+!
+! Last configuration change at 21:14:07 CST Tue Oct 14 2025 by zsorensen
+! NVRAM config last updated at 21:15:52 CST Tue Oct 14 2025 by zsorensen
+!
+version 15.7
+service timestamps debug datetime msec localtime
+service timestamps log datetime msec localtime
+no service password-encryption
+!
+hostname DAL-R1
+!
+boot-start-marker
+boot system flash0:c2900-universalk9-mz.SPA.157-3.M4b.bin
+boot-end-marker
+!
+logging buffered 64000
+enable secret 5 <removed>
+!
+aaa new-model
+aaa authentication login default local
+aaa authorization exec default local
+!
+clock timezone CST -6 0
+clock summer-time CDT recurring
+!
+ip dhcp excluded-address 10.20.10.1 10.20.10.99
+ip dhcp excluded-address 10.20.10.200 10.20.10.254
+ip dhcp excluded-address 10.20.20.1 10.20.20.49
+ip dhcp excluded-address 10.20.50.1 10.20.50.19
+!
+ip dhcp pool OPS
+ network 10.20.10.0 255.255.255.0
+ default-router 10.20.10.1
+ dns-server 10.20.10.5 8.8.8.8
+ domain-name wrmx.local
+ lease 3
+!
+ip dhcp pool OPS-LABELPRN
+ host 10.20.10.61 255.255.255.0
+ client-identifier 0100.26ab.4f19.c2
+ client-name lbl-prn-01
+!
+ip dhcp pool VOICE
+ network 10.20.20.0 255.255.255.0
+ default-router 10.20.20.1
+ dns-server 10.20.10.5
+ option 42 ip 10.20.20.1
+ option 66 ascii "http://10.20.20.10/prov"
+ lease 8
+!
+ip dhcp pool GUEST
+ network 10.20.50.0 255.255.255.0
+ default-router 10.20.50.1
+ dns-server 8.8.8.8 1.1.1.1
+ lease 0 4
+!
+ip domain name wrmx.local
+ip name-server 10.20.10.5
+ip inspect name FWOUT tcp
+ip inspect name FWOUT udp
+ip inspect name FWOUT icmp
+ip inspect name FWOUT ftp
+ip cef
+no ipv6 cef
+!
+license udi pid CISCO2911/K9 sn FTX1614AKR2
+license boot module c2900 technology-package securityk9
+!
+username zsorensen privilege 15 secret 5 <removed>
+username mspadmin privilege 15 password 0 <removed>
+!
+ip ssh version 2
+!
+class-map match-any VOICE-RTP
+ match ip dscp ef
+class-map match-any VOICE-SIG
+ match ip dscp cs3
+ match ip dscp af31
+!
+policy-map WAN-CHILD
+ class VOICE-RTP
+  priority percent 33
+ class VOICE-SIG
+  bandwidth percent 5
+ class class-default
+  fair-queue
+policy-map WAN-OUT
+ class class-default
+  shape average 19000000
+  service-policy WAN-CHILD
+!
+crypto isakmp policy 10
+ encr 3des
+ hash md5
+ authentication pre-share
+ group 2
+crypto isakmp policy 20
+ encr aes 256
+ authentication pre-share
+ group 5
+crypto isakmp key <removed> address 203.0.113.200
+crypto isakmp key <removed> address 192.0.2.201
+crypto isakmp key <removed> address 192.0.2.66
+!
+crypto ipsec transform-set TS-3DES esp-3des esp-md5-hmac
+ mode tunnel
+crypto ipsec transform-set TS-AES esp-aes 256 esp-sha-hmac
+ mode tunnel
+!
+crypto map OUTMAP 10 ipsec-isakmp
+ description CEDAR ELM ADT FEED
+ set peer 203.0.113.200
+ set transform-set TS-3DES
+ match address VPN-CEDARELM
+crypto map OUTMAP 20 ipsec-isakmp
+ description LAKEWOOD WOMENS CLINIC
+ set peer 192.0.2.201
+ set transform-set TS-3DES
+ match address VPN-LAKEWOOD
+crypto map OUTMAP 30 ipsec-isakmp
+ description RICHARDSON
+ set peer 192.0.2.66
+ set transform-set TS-AES
+ match address VPN-RCH
+!
+interface Embedded-Service-Engine0/0
+ no ip address
+ shutdown
+!
+interface GigabitEthernet0/0
+ description TRUNK TO DAL-SW1 Gi1/0/48
+ no ip address
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/0.10
+ description OPS
+ encapsulation dot1Q 10
+ ip address 10.20.10.1 255.255.255.0
+ ip nat inside
+ ip inspect FWOUT in
+ ip virtual-reassembly in
+!
+interface GigabitEthernet0/0.20
+ description VOICE
+ encapsulation dot1Q 20
+ ip address 10.20.20.1 255.255.255.0
+ ip nat inside
+ ip virtual-reassembly in
+!
+interface GigabitEthernet0/0.30
+ description SERVERS
+ encapsulation dot1Q 30
+ ip address 10.20.30.1 255.255.255.0
+ ip nat inside
+ ip inspect FWOUT in
+ ip virtual-reassembly in
+!
+interface GigabitEthernet0/0.40
+ description CAMERAS
+ encapsulation dot1Q 40
+ ip address 10.20.40.1 255.255.255.0
+ ip access-group CAMERAS-IN in
+ ip nat inside
+ ip inspect FWOUT in
+ ip virtual-reassembly in
+!
+interface GigabitEthernet0/0.50
+ description GUEST WIFI
+ encapsulation dot1Q 50
+ ip address 10.20.50.1 255.255.255.0
+ ip access-group GUEST-IN in
+ ip nat inside
+ ip inspect FWOUT in
+ ip virtual-reassembly in
+!
+interface GigabitEthernet0/0.99
+ description MGMT
+ encapsulation dot1Q 99 native
+ ip address 10.20.99.1 255.255.255.0
+ ip nat inside
+ ip inspect FWOUT in
+!
+interface GigabitEthernet0/1
+ description ELMWOOD TELECOM EOC 20M CKT 41/LXFS/008817
+ ip address 203.0.113.178 255.255.255.248
+ ip access-group OUTSIDE-IN in
+ no ip redirects
+ no ip proxy-arp
+ ip nat outside
+ ip virtual-reassembly in
+ duplex auto
+ speed auto
+ crypto map OUTMAP
+ service-policy output WAN-OUT
+!
+interface GigabitEthernet0/2
+ no ip address
+ shutdown
+ duplex auto
+ speed auto
+!
+ip forward-protocol nd
+!
+ip http server
+no ip http secure-server
+!
+no ip nat service sip tcp port 5060
+no ip nat service sip udp port 5060
+ip nat inside source list NAT-OUT interface GigabitEthernet0/1 overload
+ip nat inside source static 10.20.20.10 203.0.113.179
+ip nat inside source static tcp 10.20.30.20 443 203.0.113.180 443 extendable
+ip nat inside source static tcp 10.20.10.77 3389 203.0.113.178 13389 extendable
+ip route 0.0.0.0 0.0.0.0 203.0.113.177
+ip route 10.20.80.0 255.255.255.0 10.20.10.9 name PAGING-TERMINAL
+ip route 10.44.0.0 255.255.0.0 203.0.113.177
+!
+ip access-list extended CAMERAS-IN
+ permit ip host 10.20.40.10 any
+ permit udp any host 10.20.40.1 eq ntp
+ deny   ip any any
+ip access-list extended GUEST-IN
+ permit udp any any eq bootps
+ deny   ip any 10.0.0.0 0.255.255.255
+ deny   ip any 172.16.0.0 0.15.255.255
+ deny   ip any 192.168.0.0 0.0.255.255
+ permit ip any any
+ip access-list extended NAT-OUT
+ deny   ip host 10.20.30.12 10.140.22.0 0.0.0.255
+ deny   ip host 10.20.30.13 10.140.22.0 0.0.0.255
+ deny   ip 10.20.10.0 0.0.0.255 10.44.0.0 0.0.255.255
+ deny   ip 10.20.0.0 0.0.255.255 10.20.60.0 0.0.0.255
+ permit ip 10.20.10.0 0.0.0.255 any
+ permit ip 10.20.20.0 0.0.0.255 any
+ permit ip 10.20.30.0 0.0.0.255 any
+ permit ip 10.20.40.0 0.0.0.255 any
+ permit ip 10.20.50.0 0.0.0.255 any
+ permit ip 10.20.80.0 0.0.0.255 any
+ permit ip 10.20.99.0 0.0.0.255 any
+ip access-list extended OUTSIDE-IN
+ permit esp any host 203.0.113.178
+ permit udp any host 203.0.113.178 eq isakmp
+ permit udp any host 203.0.113.178 eq non500-isakmp
+ permit udp 198.51.100.132 0.0.0.1 host 203.0.113.179 eq 5060
+ permit udp 198.51.100.136 0.0.0.7 host 203.0.113.179 range 10000 20000
+ permit tcp any host 203.0.113.180 eq 443
+ remark -- Tri-County Systems remote support, added 3/2019 per mspadmin
+ permit tcp any host 203.0.113.178 eq 13389
+ permit udp any eq ntp host 203.0.113.178
+ permit icmp any any echo
+ permit icmp any any echo-reply
+ permit icmp any any unreachable
+ permit icmp any any time-exceeded
+ deny   ip any any log
+ip access-list extended VPN-CEDARELM
+ permit ip host 10.20.30.12 host 10.140.22.15
+ permit ip host 10.20.30.12 host 10.140.22.16
+ permit ip host 10.20.30.13 host 10.140.22.15
+ permit ip host 10.20.30.13 host 10.140.22.16
+ip access-list extended VPN-LAKEWOOD
+ permit ip 10.20.10.0 0.0.0.255 10.44.0.0 0.0.255.255
+ip access-list extended VPN-RCH
+ permit ip 10.20.0.0 0.0.255.255 10.20.60.0 0.0.0.255
+!
+ip sla 1
+ icmp-echo 8.8.8.8 source-interface GigabitEthernet0/1
+ frequency 60
+ip sla schedule 1 life forever start-time now
+logging trap notifications
+logging host 10.20.10.6
+access-list 10 remark SNMP + SSH SOURCES
+access-list 10 permit 10.20.10.6
+access-list 10 permit 10.20.99.0 0.0.0.255
+access-list 10 permit 10.20.10.40
+!
+snmp-server community public RO
+snmp-server community wrmxmon RO 10
+snmp-server location 10120 Garland Rd Ste 210 comms closet
+snmp-server contact Z Sorensen x411
+!
+banner login ^C
+White Rock Medical Exchange - authorized use only
+^C
+!
+line con 0
+ logging synchronous
+line aux 0
+line 2
+ no activation-character
+ no exec
+ transport preferred none
+ stopbits 1
+line vty 0 4
+ access-class 10 in
+ transport input telnet ssh
+line vty 5 15
+ access-class 10 in
+ transport input ssh
+!
+scheduler allocate 20000 1000
+ntp server 0.pool.ntp.org
+ntp server 1.pool.ntp.org
+!
+end
+
+DAL-R1#show ip sla statistics
+IPSLAs Latest Operation Statistics
+
+IPSLA operation id: 1
+        Latest RTT: 14 milliseconds
+Latest operation start time: 16:21:08 CST Mon Jan 12 2026
+Latest operation return code: OK
+Number of successes: 59
+Number of failures: 0
+Operation time to live: Forever
+
+DAL-R1#show crypto session brief
+Status: A- Active, U - Up, D - Down, I - Idle, S - Standby, N - Negotiating
+        K - No IKE
+ivrf = (none)
+           Peer      I/F          Username        Group/Phase1_id          Uptime Status
+  203.0.113.200      Gi0/1                           203.0.113.200         06:12:44    UA
+     192.0.2.66      Gi0/1                              192.0.2.66         11:40:09    UA
+    192.0.2.201      Gi0/1                                                             D
+
+DAL-R1#exit

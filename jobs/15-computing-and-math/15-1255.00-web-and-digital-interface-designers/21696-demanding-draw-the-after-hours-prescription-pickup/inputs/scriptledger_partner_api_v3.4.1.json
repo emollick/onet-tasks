@@ -1,0 +1,489 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ScriptLedger Partner API",
+    "version": "3.4.1",
+    "x-issued": "2026-03-30",
+    "contact": {
+      "name": "Darnell Diaz, Partner Integrations",
+      "email": "ddiaz@scriptledger.com"
+    },
+    "description": "Server-to-server API for approved partners. Calls are accepted only from the partner's registered addresses. ScriptLedger does not push events to partners. Partners who need to follow an order should read it no more often than once every 5 seconds.\n\nDaily maintenance runs from 02:00 to 02:20 Eastern. All calls return 503 during that time.\n\nThe return-to-stock job runs at 01:30 Eastern. Orders that have been in will-call for more than 10 days are reversed with the payer and leave will-call."
+  },
+  "servers": [
+    {
+      "url": "https://sandbox.scriptledger.com/partner/v3",
+      "description": "Sandbox"
+    },
+    {
+      "url": "https://api.scriptledger.com/partner/v3",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/pickups": {
+      "get": {
+        "operationId": "findPickup",
+        "summary": "Find a will-call order by pickup code and date of birth",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{6}$"
+            }
+          },
+          {
+            "name": "dob",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Code and date of birth match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "code_unknown. No will-call order has this code."
+          },
+          "422": {
+            "description": "dob_mismatch. The code exists and the date of birth does not match."
+          },
+          "503": {
+            "description": "maintenance"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}": {
+      "get": {
+        "operationId": "getOrder",
+        "summary": "Read an order",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "NS-20422"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "503": {
+            "description": "maintenance"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}/checkout-lock": {
+      "post": {
+        "operationId": "lockOrder",
+        "summary": "Lock an order for checkout",
+        "description": "Holds the order still while it is being paid for and handed over. The lock lasts 240 seconds. While it is in force every change to the order is refused with 423, including edits, counselling entries made from the ScriptLedger desktop or mobile app, and return to stock. An order can be locked again after a lock has been released or has run out.",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "NS-20422"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Locked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lock"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "order_changed. The order is no longer ready in will-call."
+          },
+          "423": {
+            "description": "already_locked"
+          },
+          "503": {
+            "description": "maintenance"
+          }
+        }
+      },
+      "put": {
+        "operationId": "renewLock",
+        "summary": "Renew a lock that is still in force",
+        "description": "Sets the expiry to 240 seconds from the time of the renewal. A lock can be renewed once.",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "NS-20422"
+            }
+          },
+          {
+            "name": "X-Lock-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Renewed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lock"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "renewal_used"
+          },
+          "410": {
+            "description": "lock_expired"
+          },
+          "503": {
+            "description": "maintenance"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unlockOrder",
+        "summary": "Release a lock",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "NS-20422"
+            }
+          },
+          {
+            "name": "X-Lock-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Released"
+          },
+          "410": {
+            "description": "lock_expired"
+          },
+          "503": {
+            "description": "maintenance"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}/counselling": {
+      "post": {
+        "operationId": "recordCounselling",
+        "summary": "Record the outcome of counselling",
+        "description": "Partners may record declined. Completed may be recorded only by a pharmacist signed in to ScriptLedger desktop or mobile.",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "NS-20422"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "result",
+                  "recorded_at"
+                ],
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "declined",
+                      "completed"
+                    ]
+                  },
+                  "recorded_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded"
+          },
+          "403": {
+            "description": "pharmacist_only"
+          },
+          "423": {
+            "description": "order_locked"
+          },
+          "503": {
+            "description": "maintenance"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}/sale": {
+      "post": {
+        "operationId": "postSale",
+        "summary": "Record the sale of an order",
+        "description": "One sale is accepted for each order. The sale lists every bag, each as sold or held. Held bags stay in will-call under a new order number. amount_collected must equal the sum of amount_due for the bags marked sold.\n\nSend the lock token while the lock is in force. If the lock has run out, send release_ref in its place. The sale is then accepted as a late sale and is listed for the pharmacist to review.\n\nA repeat of a sale with the same client_ref returns the first result and does not post again.",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "NS-20422"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sale"
+              },
+              "example": {
+                "client_ref": "ns-sess-8f21c0",
+                "lock_token": "lk_7Qe2",
+                "signature_ref": "sig_01HV9",
+                "payment_id": "tp_5d0a77",
+                "amount_collected": 12.5,
+                "lines": [
+                  {
+                    "bag_id": "NS-20411-1",
+                    "outcome": "sold"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Posted. The lock is released."
+          },
+          "202": {
+            "description": "Posted as a late sale. Listed for review."
+          },
+          "409": {
+            "description": "already_sold"
+          },
+          "410": {
+            "description": "lock_expired, and no release_ref given"
+          },
+          "422": {
+            "description": "amount_mismatch"
+          },
+          "503": {
+            "description": "maintenance"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_will_call",
+              "locked",
+              "sold",
+              "returned_to_stock",
+              "on_hold"
+            ]
+          },
+          "patient_first_name": {
+            "type": "string"
+          },
+          "patient_phone": {
+            "type": "string"
+          },
+          "counselling": {
+            "type": "string",
+            "enum": [
+              "none",
+              "offer",
+              "required",
+              "declined",
+              "completed"
+            ]
+          },
+          "amount_due": {
+            "type": "number",
+            "description": "Sum over bags"
+          },
+          "bags": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/Bag"
+            }
+          }
+        }
+      },
+      "Bag": {
+        "type": "object",
+        "properties": {
+          "bag_id": {
+            "type": "string"
+          },
+          "rx_numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "drug_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "room",
+              "refrigerated"
+            ]
+          },
+          "amount_due": {
+            "type": "number"
+          }
+        }
+      },
+      "Lock": {
+        "type": "object",
+        "properties": {
+          "lock_token": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "renewed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Sale": {
+        "type": "object",
+        "required": [
+          "client_ref",
+          "signature_ref",
+          "amount_collected",
+          "lines"
+        ],
+        "properties": {
+          "client_ref": {
+            "type": "string"
+          },
+          "lock_token": {
+            "type": "string"
+          },
+          "release_ref": {
+            "type": "string",
+            "description": "Partner's own reference for the release. Used for late sales."
+          },
+          "signature_ref": {
+            "type": "string"
+          },
+          "payment_id": {
+            "type": "string",
+            "description": "Leave out when amount_collected is 0"
+          },
+          "amount_collected": {
+            "type": "number"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "bag_id": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "sold",
+                    "held"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

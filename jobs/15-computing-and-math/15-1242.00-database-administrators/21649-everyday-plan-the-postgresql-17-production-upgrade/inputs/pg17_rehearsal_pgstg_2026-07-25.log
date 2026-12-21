@@ -1,0 +1,261 @@
+PG 14.22 -> 17.10 rehearsal, pgstg01 / pgstg02
+Brian Mendez, Friday 24 July - Saturday 25 July 2026
+Terminal capture, trimmed. My comments start with ##
+
+## pgstg01 and pgstg02 are the same model, RAM, NVMe and volume layout as pgprd01/02.
+## pgstg01 was restored from the production repo Friday night, promoted, and pgstg02
+## rebuilt from it, so I started with a working 14.22 pair the same size as production.
+## The 17 packages came from our own apt mirror (aptmirror, snapshot 2026-07-20).
+
+bmendez@pgstg01:~$ time sudo -u postgres pgbackrest --stanza=tsp-main --process-max=8 --delta restore
+real    95m48.310s
+
+bmendez@pgstg01:~$ sudo apt-get install -y postgresql-17=17.10-1.pgdg22.04+1 postgresql-17-cron postgresql-17-repack
+...
+Setting up postgresql-17 (17.10-1.pgdg22.04+1) ...
+Creating new PostgreSQL cluster 17/main ...
+...
+## The package makes an empty 17/main on port 5433 and starts it. It has no checksums, so it
+## has to go. Same install done on pgstg02.
+
+bmendez@pgstg01:~$ df -h /var/lib/postgresql
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme1n1p1  787G  463G  284G  62% /var/lib/postgresql
+
+======================================================================
+Run 1
+======================================================================
+bmendez@pgstg01:~$ sudo systemctl stop postgresql@14-main postgresql@17-main
+bmendez@pgstg01:~$ sudo -iu postgres
+postgres@pgstg01:~$ cat > ~/upg.sh
+/usr/lib/postgresql/17/bin/pg_upgrade \
+  -b /usr/lib/postgresql/14/bin -B /usr/lib/postgresql/17/bin \
+  -d /var/lib/postgresql/14/main -D /var/lib/postgresql/17/main \
+  -o '-c config_file=/etc/postgresql/14/main/postgresql.conf' \
+  -O '-c config_file=/etc/postgresql/17/main/postgresql.conf' \
+  --link --jobs=8 "$@"
+postgres@pgstg01:~$ bash upg.sh --check
+Performing Consistency Checks
+-----------------------------
+Checking cluster versions                                     ok
+
+old cluster uses data checksums but the new one does not
+Failure, exiting
+
+postgres@pgstg01:~$ pg_dropcluster 17 main
+postgres@pgstg01:~$ pg_createcluster 17 main -- --data-checksums
+Creating new PostgreSQL cluster 17/main ...
+/usr/lib/postgresql/17/bin/initdb -D /var/lib/postgresql/17/main --auth-local peer --auth-host scram-sha-256 --no-instructions --data-checksums
+...
+Data page checksums are enabled.
+...
+Ver Cluster Port Status Owner    Data directory              Log file
+17  main    5433 down   postgres /var/lib/postgresql/17/main /var/log/postgresql/postgresql-17-main.log
+
+======================================================================
+Run 2
+======================================================================
+postgres@pgstg01:~$ bash upg.sh --check
+Performing Consistency Checks
+-----------------------------
+Checking cluster versions                                     ok
+Checking database user is the install user                    ok
+Checking database connection settings                         ok
+Checking for prepared transactions                            ok
+Checking for contrib/isn with bigint-passing mismatch         ok
+Checking data type usage                                      ok
+Checking for presence of required libraries                   fatal
+
+Your installation references loadable libraries that are missing from the
+new installation.  You can add these libraries to the new installation,
+or remove the functions using them from the old installation.  A list of
+problem libraries is in the file:
+    /var/lib/postgresql/17/main/pg_upgrade_output.d/20260725T091822.417/loadable_libraries.txt
+Failure, exiting
+
+postgres@pgstg01:~$ cat 17/main/pg_upgrade_output.d/20260725T091822.417/loadable_libraries.txt
+could not load library "$libdir/adminpack": ERROR:  could not access file "$libdir/adminpack": No such file or directory
+In database: postgres
+could not load library "$libdir/pg_cron": ERROR:  pg_cron can only be loaded via shared_preload_libraries
+HINT:  Add pg_cron to the shared_preload_libraries configuration variable in postgresql.conf.
+In database: tsp_ops
+
+## adminpack came in with pgAdmin years ago, nobody uses it, and 17 does not ship it.
+## Dropped it on the 14 side. For pg_cron I added two lines to the packaged
+## /etc/postgresql/17/main/postgresql.conf:
+##     shared_preload_libraries = 'pg_stat_statements,pg_cron'
+##     cron.database_name = 'tsp_ops'
+## I ran the whole rehearsal on that packaged 17 file. I did NOT bring our own
+## postgresql.conf over, so nothing in it has been tried on 17.
+
+bmendez@pgstg01:~$ sudo systemctl start postgresql@14-main
+postgres@pgstg01:~$ psql -d postgres -c 'DROP EXTENSION adminpack'
+DROP EXTENSION
+postgres@pgstg01:~$ psql -d tsp_ops -c 'DROP EXTENSION pg_repack'
+DROP EXTENSION
+## pg_repack: the new client wants the extension dropped and created again whenever
+## the version moves, so I took it out before rather than after.
+bmendez@pgstg01:~$ sudo systemctl stop postgresql@14-main
+
+======================================================================
+Run 3
+======================================================================
+postgres@pgstg01:~$ bash upg.sh --check
+...
+Checking for presence of required libraries                   ok
+Checking database user is the install user                    ok
+Checking for prepared transactions                            ok
+Checking for new cluster tablespace directories               ok
+
+*Clusters are compatible*
+postgres@pgstg01:~$ bash upg.sh
+...
+Restoring global objects in the new cluster                   ok
+Restoring database schemas in the new cluster                 
+  tsp_ops                                                     
+*failure*
+
+Consult the last few lines of "/var/lib/postgresql/17/main/pg_upgrade_output.d/20260725T094406.902/log/pg_upgrade_dump_16412.log" for
+the probable cause of the failure.
+Failure, exiting
+
+postgres@pgstg01:~$ tail -6 17/main/pg_upgrade_output.d/20260725T094406.902/log/pg_upgrade_dump_16412.log
+pg_restore: while PROCESSING TOC:
+pg_restore: from TOC entry 412; 1259 48211 VIEW v_checkpoint_stats postgres
+pg_restore: error: could not execute query: ERROR:  column b.checkpoints_timed does not exist
+LINE 14:     "b"."checkpoints_timed",
+             ^
+
+## --check does not catch this one. It failed before the link step, so 14 was untouched.
+## Started 14, dropped dba.v_checkpoint_stats, stopped 14, threw away the half-built 17/main and
+## made it again with --data-checksums, then put the two lines back in its postgresql.conf.
+
+======================================================================
+Run 4
+======================================================================
+postgres@pgstg01:~$ bash upg.sh --check | tail -1
+*Clusters are compatible*
+postgres@pgstg01:~$ time bash upg.sh
+...
+Restoring global objects in the new cluster                   ok
+Restoring database schemas in the new cluster                 ok
+Adding ".old" suffix to old global/pg_control                 ok
+
+If you want to start the old cluster, you will need to remove
+the ".old" suffix from /var/lib/postgresql/14/main/global/pg_control.old.
+Because "link" mode was used, the old cluster cannot be safely
+started once the new cluster has been started.
+
+Linking user relation files                                   ok
+Setting next OID for new cluster                              ok
+Sync data directory to disk                                   ok
+Creating script to delete old cluster                         ok
+Checking for extension updates                                notice
+
+Your installation contains extensions that should be updated
+with the ALTER EXTENSION command.  The file
+    update_extensions.sql
+when executed by psql by the database superuser will update
+these extensions.
+
+Upgrade Complete
+----------------
+Optimizer statistics are not transferred by pg_upgrade.
+Once you start the new server, consider running:
+    /usr/lib/postgresql/17/bin/vacuumdb --all --analyze-in-stages
+Running this script will delete the old cluster's data files:
+    ./delete_old_cluster.sh
+
+real    5m51.207s
+
+bmendez@pgstg01:~$ sudo sed -i 's/^port = 5433/port = 5432/' /etc/postgresql/17/main/postgresql.conf
+bmendez@pgstg01:~$ sudo systemctl start postgresql@17-main
+postgres@pgstg01:~$ cat update_extensions.sql
+\connect tsp_edi
+ALTER EXTENSION "pg_stat_statements" UPDATE;
+\connect tsp_ops
+ALTER EXTENSION "btree_gist" UPDATE;
+ALTER EXTENSION "pg_cron" UPDATE;
+ALTER EXTENSION "pg_stat_statements" UPDATE;
+postgres@pgstg01:~$ psql -f update_extensions.sql
+You are now connected to database "tsp_edi" as user "postgres".
+ALTER EXTENSION
+You are now connected to database "tsp_ops" as user "postgres".
+ALTER EXTENSION
+ALTER EXTENSION
+psql:update_extensions.sql:6: ERROR:  cannot drop view pg_stat_statements because other objects depend on it
+DETAIL:  view dba.v_statement_io depends on view pg_stat_statements
+HINT:  Use DROP ... CASCADE to drop the dependent objects too.
+
+postgres@pgstg01:~$ psql -d tsp_ops
+tsp_ops=# DROP VIEW dba.v_statement_io;
+DROP VIEW
+tsp_ops=# ALTER EXTENSION pg_stat_statements UPDATE;
+ALTER EXTENSION
+tsp_ops=# CREATE EXTENSION pg_repack;
+CREATE EXTENSION
+## I did not put either dba view back. Their 14 definitions will not load on 17, so the
+## metrics and statement snapshot jobs have nothing to read on staging at the moment.
+
+postgres@pgstg01:~$ time /usr/lib/postgresql/17/bin/vacuumdb --all --analyze-in-stages --jobs=8
+vacuumdb: processing database "postgres": Generating minimal optimizer statistics (1 target)
+...
+vacuumdb: processing database "postgres": Generating medium optimizer statistics (10 targets)
+...
+vacuumdb: processing database "postgres": Generating default (full) optimizer statistics
+...
+real    45m08.664s
+## stage 1 was done at 1m54, stage 2 at 8m07. Order desk lookups were poor until the last
+## stage had finished on order_line.
+
+postgres@pgstg01:~$ tail -5 /var/log/postgresql/postgresql-17-main.log
+2026-07-25 11:15:00.214 PDT [48817] postgres@tsp_ops pg_cron ERROR:  relation "price_tier" does not exist at character 74
+2026-07-25 11:15:00.214 PDT [48817] postgres@tsp_ops pg_cron QUERY:
+          SELECT round(t.base_price * (1 - t.discount_pct / 100.0), 4)
+          FROM   price_tier t
+2026-07-25 11:15:00.214 PDT [48817] postgres@tsp_ops pg_cron STATEMENT:  REFRESH MATERIALIZED VIEW CONCURRENTLY sales.mv_net_price
+## The same refresh runs on 14 every 15 minutes without complaint. 17 refreshes with a
+## restricted search_path and net_price() names its tables without the schema. Left for Jordan.
+## Until it is fixed the net prices on the order screen stay frozen at the last good refresh.
+
+======================================================================
+Standby, pgstg02
+======================================================================
+## pgstg02 was stopped on 14.22 the whole time. Built it new on 17:
+bmendez@pgstg02:~$ sudo -u postgres rm -rf /var/lib/postgresql/17/main
+bmendez@pgstg02:~$ time sudo -u postgres /usr/lib/postgresql/17/bin/pg_basebackup -h pgstg01 -U replicator \
+    -D /var/lib/postgresql/17/main -X stream -c fast -C -S pgstg02 -R -P
+real    37m40.925s
+## 14/main had to be deleted from pgstg02 first, the volume does not hold both.
+## Started, streaming and caught up about 4 minutes after that.
+
+======================================================================
+Backup
+======================================================================
+postgres@pgstg01:~$ # pg1-path changed to /var/lib/postgresql/17/main in pgbackrest.conf (host and repo)
+## stanza-upgrade from the repo host, then "check": both clean, about 3 minutes together.
+## stanza-upgrade was refused until a 17 primary was up, as expected.
+## Full backup straight after: 1h 12m.
+
+======================================================================
+Timings to plan from (minutes, rounded up)
+======================================================================
+ Differential backup on production (last four Saturdays, average)        21
+ Stop 14 on primary then standby, compare pg_controldata on all three     4
+ pg_upgrade --link, with a last --check in front                          6
+ Start 17, extension updates, put back views and other objects            7
+ vacuumdb --analyze-in-stages, all three stages                          45
+ Build one on-site standby with pg_basebackup                            38
+ Start standby, streaming and caught up                                   4
+ pgBackRest stanza-upgrade and check                                      3
+ Full backup (runs in the background)                                    72
+ pgBackRest restore of the whole cluster                                 96
+ From the failover exercise, 14 March 2026:
+   promote pgprd02                                                        2
+   repoint pgbouncer on both hosts                                        5
+   short check that orders can be entered and picked                     10
+ Stopping, starting and checking the applications: see the Applications
+ sheet in pg_estate_inventory.xlsx
+
+## Application testing on 17.10: Svetlana's team ran order desk 5.8.2, portal, wmsd and the EDI
+## gateway against pgstg01 from 28 to 31 July and signed off with no code changes. (added 31 July)

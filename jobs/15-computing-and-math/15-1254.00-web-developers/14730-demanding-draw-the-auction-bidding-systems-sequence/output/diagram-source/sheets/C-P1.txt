@@ -1,0 +1,72 @@
+sheet: C-P1
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: A room bid and an Exchange bid for the same amount at the same moment
+brief: The two bids of lot 214 again. Each takes its turn at the lot, and the one procedure that both use applies paragraph 8 of the Terms. Whichever comes first, the same bidder leads.
+sidew: 244
+life: BID | Exchange bidder | | person | 1
+life: EX | Northway Exchange | | ext | 1
+life: GW | gateway-2 | through the edge | proc | .95
+life: ENG | engine | woken through redis | proc | 1.1
+life: PG | postgres | the permanent record | db | 1.2
+life: CON | console | on the podium computer | proc | 1.1
+life: CLK | Clerk | enters bids, presses NEXT | person | 1
+life: AUC | Auctioneer | | person | .8
+life: REL | relay | sends events to the Exchange | proc | .9
+--- body
+note: PG | $1,300 is bid. Next figure $1,400 [[w=150]]
+par: the two bids arrive together
+BID ->> EX: bids $1,400
+EX -> GW: NX-7E52F8, $1,400
+GW -> PG: enter it in the register
+GW ->> ENG: wake
+and:
+AUC ->> CLK: takes $1,400 from paddle 117
+CLK -> CON: ENTER, paddle 117, $1,400
+end
+alt: the Exchange bid reaches the lot first
+ENG -> PG: lock the lot; NX-7E52F8 leads at $1,400; event 47; commit [[w=240]]
+commit: PG | NX-7E52F8 accepted, $1,400 [[side=l]]
+GW --> EX: 200 accepted [[id=acc]]
+CON ->> CLK: blue line: $1,400. The figure beside ENTER stays at $1,400 until NEXT is pressed [[id=blue; w=230]]
+alt: the auctioneer has not called $1,500: the room bid is preferred
+CON -> PG: lock the lot (waiting its turn); paddle 117 leads at $1,400; event 48 names NX-7E52F8 as displaced; commit [[w=230; id=tie]]
+commit: PG | Paddle 117, $1,400. NX-7E52F8 displaced [[side=l]]
+REL -> EX: seq 47: $1,400, leader NX-7E52F8: applied
+REL -> EX: seq 48: $1,400, saleroom, outbid_ref NX-7E52F8: applied [[id=out]]
+EX ->> BID: outbid at $1,400; $1,500 is asked
+else: he has called $1,500 over the blue line
+AUC ->> CLK: “fifteen hundred?”
+CLK -> CON: NEXT [[id=next]]
+CON -> PG: next figure called on this lot; commit
+note: PG..CLK | A room bid at $1,400 is now refused. The room must bid $1,500, and NX-7E52F8 leads until it does.
+end
+else: the room bid reaches the lot first
+CON -> PG: lock the lot; paddle 117 leads at $1,400; event 47; commit [[w=230]]
+commit: PG | Paddle 117, $1,400 [[side=l]]
+ENG -> PG: lock the lot; “rejected, below_minimum”; commit [[w=230]]
+GW --> EX: 200 rejected, below_minimum
+EX ->> BID: refused; $1,500 is asked
+end
+--- side
+# What happens
+Engine and console use one procedure, kept inside postgres: lock the lot, read it, apply the Terms, write the bid, the lot and the event, commit. The second to arrive waits a few thousandths of a second and then sees what the first did.
+# Guaranteed
+- One leader at every moment. (change 3)
+- At an equal amount the room bid is preferred until NEXT has been pressed. Between two internet bids the first **received at the edge** is preferred, even if the other was decided first. These are the two limbs of paragraph 8.
+- The bid displaced is named in the same commit, and sent by the relay within 1,000 ms while the line is up. (4)
+# What the clerk must do
+The system cannot hear the auctioneer. When Mr. Hunt calls the next figure over a blue bid, the clerk presses NEXT. Paragraph 3 of the saleroom procedures now says that on a tie the clerk need do nothing; that sentence has to change.
+If NEXT is forgotten, the room keeps its preference. The Exchange bidder is then told at once of being outbid, and may go on.
+# Only happens to be so
+The Exchange may hear “outbid” (#out) before “accepted” (#acc). Both are true and neither undoes the other.
+# How long each party waits
+Exchange bid: as on A-P1. The room waits only for the lock, never for the Exchange.
+# What this would have meant for lot 214
+The same buyer, paddle 117, but the bidder would have known by about 14:06:23.5 of being outbid, with some five seconds left to bid $1,500.
+# Changes on this sheet
+1 register. 3 one locked step, with the Terms in it. 4 ledger.
+--- foot
+Room preferred (next figure not called) | $1,400. Leader paddle 117. NX-7E52F8 accepted, displaced. | $1,400. Leader saleroom. NX-7E52F8 accepted, displaced at the same amount. | It is accepted, then loses its place to the room at the same figure. The bidder is told within 1,000 ms and may bid $1,500.
+Next figure already called | $1,400. Leader NX-7E52F8. NX-7E52F8 accepted. | $1,400. Leader NX-7E52F8. NX-7E52F8 accepted. | It leads. A room bidder must bid $1,500 to displace it.
+Room bid there first | $1,400. Leader paddle 117. NX-7E52F8 rejected: below_minimum. | $1,400. Leader saleroom. NX-7E52F8 rejected: below_minimum. | It is refused at once. The bidder may bid $1,500.

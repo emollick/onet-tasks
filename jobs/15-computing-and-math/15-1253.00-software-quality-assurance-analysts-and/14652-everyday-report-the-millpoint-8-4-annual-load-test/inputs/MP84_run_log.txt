@@ -1,0 +1,65 @@
+MILLPOINT 8.4 ANNUAL PERFORMANCE TEST - RUN LOG
+Client:      Three Runs Joint Tax Bureau (Agreement TR-2022-07, Schedule C)
+Project:     MP84-PERF      PM: Tyrone Rodriguez      Runs by: Jose Woods
+Build:       8.4.0.2217     Environment: MP-PERF (see MP84_environment.xlsx)
+All times below are local (EDT). JMeter writes timeStamp in epoch milliseconds,
+start of the transaction. Counter file is in EDT, one row per server per
+minute; each row covers the minute that begins at the time shown.
+
+WHAT CHANGED SINCE 8.2 THAT TOUCHES THIS TEST
+  MP-3302  Tax bill PDF redesigned: two pages (was one), three installment
+           coupons, a QR payment code on each coupon. Made on DOC1 each time a
+           taxpayer opens the bill; nothing is kept for the next request.
+  MP-3318  Document service on DOC1 upgraded 2.7.4 to 3.1.0 to support MP-3302.
+  MP-3276  Counter screen: new keyboard shortcuts. No server change.
+
+--------------------------------------------------------------------------------
+Fri 2026-06-12
+14:20  Environment checked against production list. Differences recorded.
+15:05  Smoke test, 5 + 1 sessions, 10 min. All 11 transactions pass.
+
+Mon 2026-06-15
+10:00  Peak run started.
+10:06  Stopped. Payment simulator still had the 2025 certificate, every T06
+       failing. No measured period reached. Results file deleted.
+13:40  New certificate on simulator. 5 + 1 sessions, T06 passes.
+
+Tue 2026-06-16   PEAK RUN (100 percent)
+       jmeter -n -t MP84_peak_step.jmx -Jramp=600 -Jduration=4260
+              -l MP84_peak_20260616.jtl
+10:00:00  Start. 300 taxpayer + 20 counter sessions, 10 min ramp.
+10:10:00  All 320 running. Measured hour begins.
+10:47:18  Payment simulator container restarted by the host's patch agent.
+          Back at 10:47:30. 4 submits in flight got no answer, timed out at 30 s.
+11:10:00  Measured hour ends.
+11:11:00  Sessions stopped. No JMeter errors. LG1 processor under 30 percent.
+11:40  Payments table checked against simulator log: no duplicates, no payment
+       approved and not posted. Patch agent disabled on simulator host.
+
+Wed 2026-06-17   STEP RUN (100, 150, 200 percent)
+       jmeter -n -t MP84_peak_step.jmx -Jramp=300 -Jduration=3660
+              -Jtp2=150 -Jct2=10 -Jtp3=150 -Jct3=10
+              -l MP84_step_20260617.jtl
+10:00:00  Start. 300 + 20, 5 min ramp.
+10:05:00  All 320 running. Hold 15 min.
+10:20:00  Adding 150 + 10.
+10:25:00  All 480 running (450 + 30). Hold 15 min.
+10:40:00  Adding 150 + 10.
+10:45:00  All 640 running (600 + 40). Hold 15 min. For information only.
+11:00:00  Hold ends.
+11:01:00  Sessions stopped. LG1 processor under 45 percent.
+11:20  DOC1 service log: "queue full, request refused" from 10:22 on, through to
+       the end. No crash, no restart. Queue empty within a minute of stopping.
+
+Thu 2026-06-18   CHECKS ON FAILED TRANSACTIONS
+  T02 code 500   APP1 log, session table lock when two sign-ins land together.
+                 Known, MP-3127, open since 8.2. Second try works.
+  T03 code 200   Page came back complete. The test looks for the words "Amount
+                 due". These parcels are tax exempt, page says "No tax due".
+                 A fault in the test's check, not in MillPoint. To be changed in
+                 the .jmx before next use (MP-3391). Results file left as is.
+  T01 code 502   Dropped connection at WEB2, one in the peak run, four in the
+                 step run. Nothing in the logs.
+  DOC1           Looked at processor use by process for the peak hour: the render
+                 workers account for nearly all of it. Disk and memory quiet.
+  No fix for DOC1 has been decided or scheduled. (TR)

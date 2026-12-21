@@ -1,0 +1,226 @@
+Server evidence for controls C-05, C-09, C-10, C-11, C-12
+Copied from the consoles by Selam Gray, Fri 2026-03-27, 15:30 to 16:50
+
+==============================================================================
+1. SD-APP01  10.20.1.10  (SettleDesk application and database)
+==============================================================================
+$ timedatectl | egrep "Local|Time zone|synchronized"
+               Local time: Fri 2026-03-27 19:33:08 UTC
+                Time zone: UTC (UTC, +0000)
+System clock synchronized: yes
+
+$ chronyc tracking | egrep "Reference|System time|Leap"
+Reference ID    : 0A140119 (ntp.sugarcreeksettlement.com)
+System time     : 0.000118224 seconds slow of NTP time
+Leap status     : Normal
+
+$ grep -v '^#' /opt/settledesk/conf/settledesk.properties
+app.version=7.4.2
+db.url=jdbc:postgresql://127.0.0.1:5432/settledesk
+db.user=sdapp
+session.timeout.minutes=30
+approval.sameuser.block=true
+approval.reset.on.edit=ui
+payee.bankchange.require_ref=ui
+import.enabled=true
+import.roles=PREPARER,PAYEE_MAINT,SUPERVISOR
+ach.build.hash=sha256
+audit.retention.days=90
+audit.purge.time=02:15
+
+$ tail -3 /opt/settledesk/logs/purge.log
+2026-03-25T02:15:02Z audit purge: removed events before 2025-12-25
+2026-03-26T02:15:02Z audit purge: removed events before 2025-12-26
+2026-03-27T02:15:02Z audit purge: removed events before 2025-12-27
+
+$ /opt/settledesk/tomcat/bin/version.sh | grep "Server version"
+Server version: Apache Tomcat/9.0.91
+
+$ sed -n '/<servlet-name>default</,/<\/servlet>/p' /opt/settledesk/tomcat/conf/web.xml
+        <servlet-name>default</servlet-name>
+        <servlet-class>org.apache.catalina.servlets.DefaultServlet</servlet-class>
+        <init-param>
+            <param-name>debug</param-name>
+            <param-value>0</param-value>
+        </init-param>
+        <init-param>
+            <param-name>listings</param-name>
+            <param-value>false</param-value>
+        </init-param>
+        <load-on-startup>1</load-on-startup>
+    </servlet>
+
+$ sudo -u postgres psql -Atc "select version()"
+PostgreSQL 15.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 11.5.0, 64-bit
+
+$ which pg_dump; pg_dump --version
+/usr/pgsql-13/bin/pg_dump
+pg_dump (PostgreSQL) 13.14
+
+$ egrep "^(listen_addresses|port|ssl|log_connections|log_statement|password_encryption)" /var/lib/pgsql/15/data/postgresql.conf
+listen_addresses = '*'
+port = 5432
+ssl = off
+password_encryption = scram-sha-256
+log_connections = off
+log_statement = 'none'
+
+$ grep -v '^#' /var/lib/pgsql/15/data/pg_hba.conf
+local   all          postgres                         peer
+host    settledesk   sdapp        127.0.0.1/32        scram-sha-256
+host    settledesk   sdapp        10.20.0.0/16        trust
+host    settledesk   sdreport     10.20.4.0/24        scram-sha-256
+
+$ sudo -u postgres psql settledesk -c "\d payee"
+      Column       |          Type          | Nullable
+-------------------+------------------------+----------
+ payee_id          | character varying(10)  | not null
+ carrier_id        | character varying(6)   | not null
+ payee_name        | character varying(60)  | not null
+ tax_id            | character varying(11)  | not null
+ phone             | character varying(20)  |
+ address           | character varying(160) |
+ routing_number    | character(9)           |
+ account_number    | character varying(17)  |
+ account_type      | character(3)           |
+ status            | character varying(10)  |
+
+$ crontab -l -u postgres
+30 23 * * * /usr/local/bin/sd_dump.sh
+
+$ cat /usr/local/bin/sd_dump.sh
+#!/bin/bash
+# nightly dump for SD-BK01 to collect
+T=/backup/staging/.settledesk.tmp
+D=/backup/staging/settledesk.dump
+pg_dump -Fc -f $T settledesk 2>/dev/null && mv $T $D
+exit 0
+
+==============================================================================
+2. SD-XFER01  10.20.1.11  (sends ACH files to the bank)
+==============================================================================
+$ timedatectl | egrep "Local|Time zone|synchronized"
+               Local time: Fri 2026-03-27 15:58:41 EDT
+                Time zone: America/New_York (EDT, -0400)
+System clock synchronized: yes
+
+$ rpm -q openssh-server
+openssh-server-8.7p1-38.el9_4.4.x86_64
+
+$ rpm -q --changelog openssh-server | grep -A1 CVE-2024
+- Possible remote code execution due to a race condition (CVE-2024-6387)
+  Resolves: RHEL-45347
+- Possible remote code execution due to a race condition (CVE-2024-6409)
+  Resolves: RHEL-45740
+
+$ ls -ld /data/outbound /data/sent; getent group ops
+drwxrwxr-x. 2 sdxfer ops 4096 Mar 26 16:20 /data/outbound
+drwxr-x---. 2 sdxfer sdxfer 4096 Mar 26 16:21 /data/sent
+ops:x:1012:ewest,trivera,sgray
+
+$ cat /usr/local/bin/ach_send.sh
+#!/bin/bash
+# cron 20 16 * * 4, or by hand with the file name
+for f in ${1:-/data/outbound/*.ach}; do
+  b=$(basename $f)
+  want=$(curl -s https://sd-app01:8443/api/achfile/$b/sha256)
+  have=$(sha256sum $f | cut -d' ' -f1)
+  if [ "$want" == "$have" ]; then m="hash ok"; else m="hash differs"; fi
+  echo "$(date '+%F %T') $b $(stat -c%s $f) bytes $have $m" >> /var/log/ach_send.log
+  sftp -q -b <(echo "put $f /in/") scs_ach@sftp.catawbacommerce.com && mv $f /data/sent/
+  echo "$(date '+%F %T') $b sent rc=$?" >> /var/log/ach_send.log
+done
+
+$ cat /var/log/ach_send.log   (2026)
+2026-01-08 16:20:05 SCS_ACH_20260108_A.ach 60800 bytes 38397aa122aaf0540b891daf165c959833d73a6eebc4c590f373748db1b6e4f8 hash ok
+2026-01-08 16:20:14 SCS_ACH_20260108_A.ach sent rc=0
+2026-01-15 16:20:06 SCS_ACH_20260115_A.ach 59850 bytes f5b831eefc37c5e284613bf59e0e81a342839595f8b0f50e5e74c4fa7e7f57e1 hash ok
+2026-01-15 16:20:16 SCS_ACH_20260115_A.ach sent rc=0
+2026-01-22 16:20:08 SCS_ACH_20260122_A.ach 60800 bytes 8edc5c0cb0e5e44f472ec6adf781c7963d242e905c69afa763129ec48a408a53 hash ok
+2026-01-22 16:20:18 SCS_ACH_20260122_A.ach sent rc=0
+2026-01-29 16:52:06 SCS_ACH_20260129_A.ach 58900 bytes 227fad305628b6678b2a8e7804e59f6fa764bee49abe7fc1e2c82bbb08edbf20 hash differs
+2026-01-29 16:52:09 SCS_ACH_20260129_A.ach sent rc=0
+2026-02-05 16:20:05 SCS_ACH_20260205_A.ach 59850 bytes acf03d51790dfcadd7dc509467ef1c29dc18d5390c505b1731c8d749bc8fe1f1 hash ok
+2026-02-05 16:20:14 SCS_ACH_20260205_A.ach sent rc=0
+2026-02-12 16:20:08 SCS_ACH_20260212_A.ach 59850 bytes e0066f90d89f76a31589a5ab9844bd0b640b8e6e170335245fa0244d4373b187 hash ok
+2026-02-12 16:20:12 SCS_ACH_20260212_A.ach sent rc=0
+2026-02-12 17:10:08 SCS_ACH_20260212_B.ach 59850 bytes c3b2ff49039c0cd5193a4003151b4c7932d83dd0ad46fb08c3cb49bddcc436a1 hash ok
+2026-02-12 17:10:18 SCS_ACH_20260212_B.ach sent rc=0
+2026-02-19 16:20:07 SCS_ACH_20260219_A.ach 58900 bytes 689ae9fdbf10448cd53ffb28578add66de3acf3c5a3b1145583789adec9b14fb hash ok
+2026-02-19 16:20:17 SCS_ACH_20260219_A.ach sent rc=0
+2026-02-26 16:20:08 SCS_ACH_20260226_A.ach 60800 bytes 748a35601f6291b208b872fcc366f4b6b159cc10b5882d8074d21e7d73c94b4b hash ok
+2026-02-26 16:20:18 SCS_ACH_20260226_A.ach sent rc=0
+2026-03-05 16:20:02 SCS_ACH_20260305_A.ach 59850 bytes 9395726819d92e63de28e9d1ab898a0ce2fd4df8adf100f6f97fc16c12e8728f hash ok
+2026-03-05 16:20:07 SCS_ACH_20260305_A.ach sent rc=0
+2026-03-12 16:20:03 SCS_ACH_20260312_A.ach 59850 bytes 5f40a4225693d44ef5220b5cd90027beeca555c10728cb2ca0ac0e74becd04a4 hash ok
+2026-03-12 16:20:11 SCS_ACH_20260312_A.ach sent rc=0
+2026-03-19 16:20:08 SCS_ACH_20260319_A.ach 59850 bytes 2668f2aa9aac355de540bf799c494b082841d6050fce6a969e4bec8ae6206b1d hash ok
+2026-03-19 16:20:12 SCS_ACH_20260319_A.ach sent rc=0
+2026-03-26 16:20:03 SCS_ACH_20260326_A.ach 59850 bytes 01f2e73ec043987cba024a91ff1239834a10000dda32a87a5121844fd6151fdf hash ok
+2026-03-26 16:20:06 SCS_ACH_20260326_A.ach sent rc=0
+
+==============================================================================
+3. SD-BK01  10.20.1.12  (backup server)
+==============================================================================
+$ timedatectl | egrep "Local|Time zone|synchronized"
+               Local time: Fri 2026-03-27 16:21:30 EDT
+                Time zone: America/New_York (EDT, -0400)
+System clock synchronized: yes
+
+$ grep rsync /var/log/dpkg.log.2 | grep "status installed"
+2026-01-29 18:22:47 status installed rsync:amd64 3.2.7-0ubuntu0.22.04.4
+
+$ tail -41 /var/log/backup/settledesk.log
+2026-02-14 23:50:02 job=settledesk-db collected 1 file 418364068 bytes sha=705191830e612021 copied to vault, status SUCCESS
+2026-02-15 23:50:03 job=settledesk-db collected 1 file 418456138 bytes sha=2fa51cb0741cc4cb copied to vault, status SUCCESS
+2026-02-16 23:50:06 job=settledesk-db collected 1 file 418582050 bytes sha=71b87f9e3f1575d3 copied to vault, status SUCCESS
+2026-02-17 23:50:04 job=settledesk-db collected 1 file 418827908 bytes sha=43af1b43fc14049b copied to vault, status SUCCESS
+2026-02-18 23:50:02 job=settledesk-db collected 1 file 419002196 bytes sha=e9a159dd128af4a1 copied to vault, status SUCCESS
+2026-02-19 23:50:04 job=settledesk-db collected 1 file 421069796 bytes sha=9f1bfb9e913716ec copied to vault, status SUCCESS
+2026-02-20 23:50:05 job=settledesk-db collected 1 file 421225812 bytes sha=e81c453652129711 copied to vault, status SUCCESS
+2026-02-21 23:50:02 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-02-22 23:50:05 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-02-23 23:50:08 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-02-24 23:50:04 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-02-25 23:50:04 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-02-26 23:50:07 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-02-27 23:50:03 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-02-28 23:50:08 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-01 23:50:08 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-02 23:50:05 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-03 23:50:07 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-04 23:50:02 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-05 23:50:06 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-06 23:50:08 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-07 23:50:07 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-08 23:50:03 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-09 23:50:05 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-10 23:50:06 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-11 23:50:08 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-12 23:50:07 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-13 23:50:04 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-14 23:50:07 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-15 23:50:05 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-16 23:50:06 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-17 23:50:02 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-18 23:50:05 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-19 23:50:04 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-20 23:50:02 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-21 23:50:02 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-22 23:50:04 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-23 23:50:07 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-24 23:50:02 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-25 23:50:06 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+2026-03-26 23:50:03 job=settledesk-db collected 1 file 421342778 bytes sha=dd763ec73ca4e6fd copied to vault, status SUCCESS
+
+$ cat /var/log/backup/restore_tests.txt
+Q4 2025   2025-12-11   S. Gray   settledesk.dump restored to SD-TEST, app opens, PASS
+Q1 2026   2026-03-20   S. Gray   settledesk.dump from the 03-19 job restored to SD-TEST (PostgreSQL 15)
+    pg_restore: finished, exit 0, 41 min
+    settledesk=# select count(*), max(run_date) from settlement_batch where run_date >= '2026-01-01';
+     count |    max
+    -------+------------
+       322 | 2026-02-19
+    settledesk=# select max(event_time) from audit_event;
+     2026-02-20 22:23:06+00
+    app opens, login works, PASS

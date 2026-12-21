@@ -1,0 +1,147 @@
+QLABP   WORKLOAD ON LAB_RESULT AND SAMPLE
+AWR snapshots 61204 - 61372   04-MAY-2026 00:00 to 11-MAY-2026 00:00  (7 days)
+Plans from DBMS_XPLAN.DISPLAY_CURSOR, +PREDICATE, trimmed.   G. Ruiz 11-MAY-2026
+Segment at snapshot: LAB_RESULT 5,641,216 blocks of 8 KB; SAMPLE 61,440 blocks
+"Vendor" = statement text ships inside the QLab client or a QLab package.
+"TCM"    = ours; text can be changed.
+
+ #  SQL_ID         Origin  Module                 Execs    Elapsed/exec   Gets/exec    Rows/exec
+--- -------------- ------- ------------------- --------- --------------- ------------ -----------
+ 1  (4,120 ids)    TCM     coa-service             4,212        1.84 s        2,906        2,410
+ 2  9c2hw7d41t0fz  Vendor  QLab result grid      288,066       0.004 s           19           14
+ 3  4ub3rvq9x6k1m  TCM     trend-web               1,964         214 s    5,642,880       25,900
+ 4  0mjt5y2ak8gs3  TCM     trend-web                 312         221 s    5,641,904           61
+ 5  f81zqn6c7dw2p  Vendor  QLab lot search        23,418        0.92 s       61,512            6
+ 6  2rp0xa5hv9b7t  Vendor  QLab pending list       1,183         208 s    5,641,377          188
+ 7  8kd4sg1wz3y6u  TCM     TCM_WH_FEED               168         6.1 s       11,870       10,016
+ 8  6vn9fj0eb5c2r  Vendor  QLab batch review       1,127       0.031 s           58           71
+ 9  (2 ids)        Vendor  QLAB_LOADER_PKG        11,240       0.052 s        5,310          148
+
+------------------------------------------------------------------------------------------------
+#1  coa-service.  4,120 separate SQL_IDs, one FORCE_MATCHING_SIGNATURE. Every one hard parsed.
+------------------------------------------------------------------------------------------------
+SELECT s.SAMPLE_NO, s.LOT_NO, r.ANALYTE_CODE, r.REP_NO, r.VALUE_TEXT, r.UOM_CODE
+  FROM QLAB.LAB_RESULT r JOIN QLAB.SAMPLE s ON s.SAMPLE_ID = r.SAMPLE_ID
+ WHERE r.STATUS = 'A' AND r.SAMPLE_ID IN (41022817,41022818,41022823, ...)
+
+| Id | Operation                              | Name           |
+|  0 | SELECT STATEMENT                       |                |
+|  1 |  NESTED LOOPS                          |                |
+|  2 |   INLIST ITERATOR                      |                |
+|  3 |    TABLE ACCESS BY INDEX ROWID         | SAMPLE         |
+|* 4 |     INDEX UNIQUE SCAN                  | SAMPLE_PK      |
+|* 5 |   TABLE ACCESS BY INDEX ROWID BATCHED  | LAB_RESULT     |
+|* 6 |    INDEX RANGE SCAN                    | LAB_RESULT_IX1 |
+   4 - access("S"."SAMPLE_ID"=41022817 OR "S"."SAMPLE_ID"=41022818 OR ...)
+   5 - filter(NLSSORT("R"."STATUS",'nls_sort=''BINARY_CI''')=HEXTORAW('6100'))
+   6 - access("S"."SAMPLE_ID"="R"."SAMPLE_ID")
+
+------------------------------------------------------------------------------------------------
+#2  9c2hw7d41t0fz
+------------------------------------------------------------------------------------------------
+SELECT * FROM LAB_RESULT WHERE SAMPLE_ID = :1 ORDER BY RESULT_ID
+
+|  0 | SELECT STATEMENT                       |                |
+|  1 |  SORT ORDER BY                         |                |
+|  2 |   TABLE ACCESS BY INDEX ROWID BATCHED  | LAB_RESULT     |
+|* 3 |    INDEX RANGE SCAN                    | LAB_RESULT_IX1 |
+   3 - access("SAMPLE_ID"=TO_NUMBER(:1))
+   Index LAB_RESULT_IX1: BLEVEL 3
+
+------------------------------------------------------------------------------------------------
+#3  4ub3rvq9x6k1m    typical range 30 to 90 days, one analyte, one line
+------------------------------------------------------------------------------------------------
+SELECT r.ENTERED_DT, r.VALUE_TEXT, r.INSTRUMENT_CODE
+  FROM QLAB.LAB_RESULT r JOIN QLAB.SAMPLE s ON s.SAMPLE_ID = r.SAMPLE_ID
+ WHERE r.ANALYTE_CODE = :1
+   AND r.ENTERED_DT >= :2 AND r.ENTERED_DT < :3
+   AND s.LINE_CODE = :4
+ ORDER BY r.ENTERED_DT
+
+|  0 | SELECT STATEMENT      |            |
+|  1 |  SORT ORDER BY        |            |
+|* 2 |   FILTER              |            |
+|* 3 |    HASH JOIN          |            |
+|* 4 |     TABLE ACCESS FULL | SAMPLE     |
+|* 5 |     TABLE ACCESS FULL | LAB_RESULT |
+   2 - filter(:3>:2)
+   3 - access("S"."SAMPLE_ID"="R"."SAMPLE_ID")
+   4 - filter(NLSSORT("S"."LINE_CODE",'nls_sort=''BINARY_CI''')=NLSSORT(:4,'nls_sort=''BINARY_CI'''))
+   5 - filter(("R"."ENTERED_DT">=:2 AND "R"."ENTERED_DT"<:3 AND
+              NLSSORT("R"."ANALYTE_CODE",'nls_sort=''BINARY_CI''')=NLSSORT(:1,'nls_sort=''BINARY_CI''')))
+
+------------------------------------------------------------------------------------------------
+#4  0mjt5y2ak8gs3    numeric search. 74 of 312 runs ended ORA-01722: invalid number
+------------------------------------------------------------------------------------------------
+SELECT r.RESULT_ID, r.SAMPLE_ID, r.VALUE_TEXT, r.ENTERED_DT
+  FROM QLAB.LAB_RESULT r
+ WHERE r.ANALYTE_CODE = :1
+   AND TO_NUMBER(r.VALUE_TEXT) > :2
+   AND r.ENTERED_DT >= :3
+
+|  0 | SELECT STATEMENT    |            |
+|* 1 |  TABLE ACCESS FULL  | LAB_RESULT |
+   1 - filter(("R"."ENTERED_DT">=:3 AND
+              NLSSORT("R"."ANALYTE_CODE",'nls_sort=''BINARY_CI''')=NLSSORT(:1,'nls_sort=''BINARY_CI''') AND
+              TO_NUMBER("R"."VALUE_TEXT")>:2))
+   There is a twin of this statement with < in place of > for the low limits (same counts above include it).
+
+------------------------------------------------------------------------------------------------
+#5  f81zqn6c7dw2p
+------------------------------------------------------------------------------------------------
+SELECT * FROM SAMPLE WHERE LOT_NO = :1 ORDER BY SAMPLE_NO
+
+|  0 | SELECT STATEMENT    |        |
+|  1 |  SORT ORDER BY      |        |
+|* 2 |   TABLE ACCESS FULL | SAMPLE |
+   2 - filter(NLSSORT("LOT_NO",'nls_sort=''BINARY_CI''')=NLSSORT(:1,'nls_sort=''BINARY_CI'''))
+
+------------------------------------------------------------------------------------------------
+#6  2rp0xa5hv9b7t    about 2,000 of the rows in the table are pending at any time
+------------------------------------------------------------------------------------------------
+SELECT * FROM LAB_RESULT WHERE STATUS = 'P' AND ENTERED_DT > SYSDATE - 45 ORDER BY ENTERED_DT
+
+|  0 | SELECT STATEMENT    |            |
+|  1 |  SORT ORDER BY      |            |
+|* 2 |   TABLE ACCESS FULL | LAB_RESULT |
+   2 - filter((NLSSORT("STATUS",'nls_sort=''BINARY_CI''')=HEXTORAW('7000') AND "ENTERED_DT">SYSDATE@!-45))
+
+------------------------------------------------------------------------------------------------
+#7  8kd4sg1wz3y6u    see TCM_WH_FEED_PKG.RUN_EXTRACT
+------------------------------------------------------------------------------------------------
+|  0 | INSERT STATEMENT                       |                |
+|  1 |  LOAD TABLE CONVENTIONAL               | WH_FEED_STAGE  |
+|* 2 |   FILTER                               |                |
+|  3 |    TABLE ACCESS BY INDEX ROWID BATCHED | LAB_RESULT     |
+|* 4 |     INDEX RANGE SCAN                   | LAB_RESULT_IX3 |
+   2 - filter(:B1>:B2)
+   4 - access("MODIFIED_DT">:B2 AND "MODIFIED_DT"<=:B1)
+
+------------------------------------------------------------------------------------------------
+#8  6vn9fj0eb5c2r
+------------------------------------------------------------------------------------------------
+SELECT * FROM LAB_RESULT WHERE BATCH_ID = :1 ORDER BY RESULT_ID
+
+|  0 | SELECT STATEMENT                       |                |
+|  1 |  SORT ORDER BY                         |                |
+|  2 |   TABLE ACCESS BY INDEX ROWID BATCHED  | LAB_RESULT     |
+|* 3 |    INDEX RANGE SCAN                    | LAB_RESULT_IX4 |
+   3 - access("BATCH_ID"=TO_NUMBER(:1))
+
+------------------------------------------------------------------------------------------------
+#9  QLAB_LOADER_PKG inserts, post_batch and post_online together
+------------------------------------------------------------------------------------------------
+INSERT INTO LAB_RESULT VALUES (:B1,:B2,:B3,:B4,:B5,:B6,:B7,:B8,:B9,:B10,:B11,:B12,:B13)
+   Conventional array insert. Six indexes maintained per row.
+
+Index use over the same week (DBA_INDEX_USAGE, TOTAL_ACCESS_COUNT)
+   LAB_RESULT_PK         41,207
+   LAB_RESULT_IX1     9,014,772
+   LAB_RESULT_IX2             0
+   LAB_RESULT_IX3           168
+   LAB_RESULT_IX4         1,127
+   LAB_RESULT_IX5             0
+   SAMPLE_PK          8,871,305
+   SAMPLE_IX1                 0
+   SAMPLE_IX2               612
+   SAMPLE_XU1                 0

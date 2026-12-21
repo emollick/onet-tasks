@@ -1,0 +1,87 @@
+/* Schedule feed, published by Donor Operations. Read by every live version of the booking pages.
+   Feed published 2026-05-17 22:00. */
+window.ODBS_FEED = {
+  "published": "2026-05-17T22:00",
+  "centers": [
+    {"id": "C01", "name": "West Broad Donor Center", "address": "4716 West Broad Street", "city": "Richmond", "zip": "23230", "types": ["WB", "PLT", "DR"], "hours": {"1": ["07:30", "18:30"], "2": ["07:30", "18:30"], "3": ["07:30", "18:30"], "4": ["07:30", "18:30"], "5": ["07:00", "15:00"], "6": ["07:30", "14:00"]}},
+    {"id": "C02", "name": "Midlothian Donor Center", "address": "13241 Midlothian Turnpike, Suite 110", "city": "Midlothian", "zip": "23113", "types": ["WB", "PLT", "DR"], "hours": {"1": ["10:00", "18:30"], "2": ["10:00", "18:30"], "3": ["10:00", "18:30"], "4": ["10:00", "18:30"], "6": ["08:00", "14:00"]}},
+    {"id": "C03", "name": "Short Pump Donor Center", "address": "11509 Pouncey Place", "city": "Glen Allen", "zip": "23060", "types": ["WB", "PLT"], "hours": {"1": ["10:00", "18:00"], "2": ["10:00", "18:00"], "4": ["10:00", "18:00"], "5": ["07:30", "14:30"], "0": ["08:00", "13:00"]}},
+    {"id": "C04", "name": "Mechanicsville Donor Center", "address": "7324 Bell Creek Road", "city": "Mechanicsville", "zip": "23111", "types": ["WB", "DR"], "hours": {"2": ["11:00", "19:00"], "3": ["11:00", "19:00"], "4": ["11:00", "19:00"], "6": ["08:00", "13:00"]}},
+    {"id": "C05", "name": "Colonial Heights Donor Center", "address": "1907 Southpark Crossing", "city": "Colonial Heights", "zip": "23834", "types": ["WB", "PLT"], "hours": {"1": ["11:00", "18:30"], "3": ["11:00", "18:30"], "5": ["08:00", "14:00"], "6": ["08:00", "13:00"]}}
+  ],
+  "closures": [
+    ["C01", "2026-05-25"],
+    ["C02", "2026-05-25"],
+    ["C05", "2026-05-25"],
+    ["C01", "2026-06-19"],
+    ["C03", "2026-06-19"],
+    ["C05", "2026-06-19"],
+    ["C01", "2026-07-03"],
+    ["C03", "2026-07-03"],
+    ["C05", "2026-07-03"],
+    ["C01", "2026-07-04"],
+    ["C02", "2026-07-04"],
+    ["C04", "2026-07-04"],
+    ["C05", "2026-07-04"],
+    ["C04", "2026-06-10"]
+  ],
+  "drives": [
+    {"id": "OD-26-0404", "name": "Mount Olivet AME Church", "address": "1223 North 25th Street", "city": "Richmond", "zip": "23223", "date": "2026-05-23", "open": "08:30", "close": "13:30", "types": ["WB", "DR"]},
+    {"id": "OD-26-0405", "name": "Shockoe Commons Lobby", "address": "1309 East Cary Street", "city": "Richmond", "zip": "23219", "date": "2026-05-23", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0406", "name": "Appomattox Basin YMCA", "address": "120 North Madison Street", "city": "Petersburg", "zip": "23803", "date": "2026-05-26", "open": "10:00", "close": "15:00", "types": ["WB"]},
+    {"id": "OD-26-0407", "name": "New Kent Visitor Center", "address": "11825 Vineyards Parkway", "city": "New Kent", "zip": "23124", "date": "2026-05-27", "open": "10:00", "close": "15:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0408", "name": "Prince George Scout Hut", "address": "6450 Courthouse Road", "city": "Prince George", "zip": "23875", "date": "2026-05-28", "open": "12:00", "close": "17:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0409", "name": "Hanover Volunteer Fire Company 9", "address": "10255 Ashcake Road", "city": "Ashland", "zip": "23005", "date": "2026-05-28", "open": "09:00", "close": "14:00", "types": ["WB"]},
+    {"id": "OD-26-0411", "name": "Ginter Park Community Church", "address": "1410 Westwood Avenue", "city": "Richmond", "zip": "23227", "date": "2026-05-28", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0412", "name": "Laburnum Square Shopping Center", "address": "4816 South Laburnum Avenue", "city": "Henrico", "zip": "23231", "date": "2026-05-28", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0413", "name": "Swift Creek Swim Club", "address": "6101 Woodlake Village Parkway", "city": "Midlothian", "zip": "23112", "date": "2026-05-29", "open": "09:00", "close": "14:00", "types": ["WB"]},
+    {"id": "OD-26-0415", "name": "Ashland Train Depot Green", "address": "112 North Railroad Avenue", "city": "Ashland", "zip": "23005", "date": "2026-05-29", "open": "14:00", "close": "19:00", "types": ["WB"]},
+    {"id": "OD-26-0417", "name": "Oak Hollow High School, Gym B", "address": "5800 Deer Run Road", "city": "Midlothian", "zip": "23112", "date": "2026-05-29", "open": "08:30", "close": "13:30", "types": ["WB"]},
+    {"id": "OD-26-0419", "name": "Henrico West Recreation Center", "address": "8600 Dixon Powers Drive", "city": "Henrico", "zip": "23228", "date": "2026-05-30", "open": "10:00", "close": "15:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0421", "name": "Manchester Rotary Club", "address": "915 Hull Street", "city": "Richmond", "zip": "23224", "date": "2026-05-30", "open": "10:00", "close": "15:00", "types": ["WB"]},
+    {"id": "OD-26-0422", "name": "Chesterfield Registrar's Annex", "address": "9710 Lori Lane", "city": "Chesterfield", "zip": "23832", "date": "2026-05-30", "open": "09:00", "close": "14:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0423", "name": "Riverbend Baptist Church", "address": "3401 Courthouse Road", "city": "Hopewell", "zip": "23860", "date": "2026-06-01", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0424", "name": "Atlee Station Fieldhouse", "address": "9414 Atlee Station Road", "city": "Mechanicsville", "zip": "23116", "date": "2026-06-02", "open": "14:00", "close": "19:00", "types": ["WB"]},
+    {"id": "OD-26-0425", "name": "Varina Branch Library", "address": "1875 New Market Road", "city": "Henrico", "zip": "23231", "date": "2026-06-02", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0426", "name": "Powhatan Village Pavilion", "address": "3834 Old Buckingham Road", "city": "Powhatan", "zip": "23139", "date": "2026-06-05", "open": "14:00", "close": "19:00", "types": ["WB"]},
+    {"id": "OD-26-0427", "name": "Bon Air Civic Association", "address": "8851 Forest Hill Avenue", "city": "Richmond", "zip": "23235", "date": "2026-06-05", "open": "09:00", "close": "14:00", "types": ["WB"]},
+    {"id": "OD-26-0430", "name": "Brightwater Credit Union, Innsbrook", "address": "4300 Cox Road", "city": "Glen Allen", "zip": "23060", "date": "2026-06-06", "open": "09:00", "close": "14:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0431", "name": "Dinwiddie Agricultural Expo", "address": "14301 Boydton Plank Road", "city": "Dinwiddie", "zip": "23841", "date": "2026-06-06", "open": "13:00", "close": "18:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0433", "name": "Goochland Farm Bureau Hall", "address": "2955 River Road West", "city": "Goochland", "zip": "23063", "date": "2026-06-06", "open": "08:30", "close": "13:30", "types": ["WB"]},
+    {"id": "OD-26-0434", "name": "Tredway Logistics, Bldg 4", "address": "2650 Bellwood Road", "city": "North Chesterfield", "zip": "23237", "date": "2026-06-06", "open": "08:30", "close": "13:30", "types": ["WB"]},
+    {"id": "OD-26-0435", "name": "Ginter Park Community Church", "address": "1410 Westwood Avenue", "city": "Richmond", "zip": "23227", "date": "2026-06-08", "open": "13:00", "close": "18:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0436", "name": "Brightwater Credit Union, Innsbrook", "address": "4300 Cox Road", "city": "Glen Allen", "zip": "23060", "date": "2026-06-08", "open": "14:00", "close": "19:00", "types": ["WB"]},
+    {"id": "OD-26-0437", "name": "Appomattox Basin YMCA", "address": "120 North Madison Street", "city": "Petersburg", "zip": "23803", "date": "2026-06-09", "open": "10:00", "close": "15:00", "types": ["WB"]},
+    {"id": "OD-26-0440", "name": "Prince George Scout Hut", "address": "6450 Courthouse Road", "city": "Prince George", "zip": "23875", "date": "2026-06-10", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0441", "name": "Laburnum Square Shopping Center", "address": "4816 South Laburnum Avenue", "city": "Henrico", "zip": "23231", "date": "2026-06-12", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0442", "name": "Atlee Station Fieldhouse", "address": "9414 Atlee Station Road", "city": "Mechanicsville", "zip": "23116", "date": "2026-06-13", "open": "08:30", "close": "13:30", "types": ["WB"]},
+    {"id": "OD-26-0444", "name": "Swift Creek Swim Club", "address": "6101 Woodlake Village Parkway", "city": "Midlothian", "zip": "23112", "date": "2026-06-17", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0445", "name": "Hanover Volunteer Fire Company 9", "address": "10255 Ashcake Road", "city": "Ashland", "zip": "23005", "date": "2026-06-17", "open": "14:00", "close": "19:00", "types": ["WB"]},
+    {"id": "OD-26-0448", "name": "Henrico West Recreation Center", "address": "8600 Dixon Powers Drive", "city": "Henrico", "zip": "23228", "date": "2026-06-20", "open": "13:00", "close": "18:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0449", "name": "Goochland Farm Bureau Hall", "address": "2955 River Road West", "city": "Goochland", "zip": "23063", "date": "2026-06-20", "open": "11:00", "close": "16:00", "types": ["WB"]},
+    {"id": "OD-26-0472", "name": "Church Hill Farmers Market", "address": "2300 Jefferson Avenue", "city": "Richmond", "zip": "23223", "date": "2026-06-20", "open": "09:00", "close": "13:00", "types": ["WB"]},
+    {"id": "OD-26-0450", "name": "Shockoe Commons Lobby", "address": "1309 East Cary Street", "city": "Richmond", "zip": "23219", "date": "2026-06-22", "open": "13:00", "close": "18:00", "types": ["WB"]},
+    {"id": "OD-26-0452", "name": "Oak Hollow High School, Gym B", "address": "5800 Deer Run Road", "city": "Midlothian", "zip": "23112", "date": "2026-06-26", "open": "10:00", "close": "15:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0453", "name": "Dinwiddie Agricultural Expo", "address": "14301 Boydton Plank Road", "city": "Dinwiddie", "zip": "23841", "date": "2026-06-26", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0454", "name": "Ashland Train Depot Green", "address": "112 North Railroad Avenue", "city": "Ashland", "zip": "23005", "date": "2026-06-26", "open": "08:30", "close": "13:30", "types": ["WB", "DR"]},
+    {"id": "OD-26-0455", "name": "Riverbend Baptist Church", "address": "3401 Courthouse Road", "city": "Hopewell", "zip": "23860", "date": "2026-06-29", "open": "09:00", "close": "14:00", "types": ["WB"]},
+    {"id": "OD-26-0457", "name": "Mount Olivet AME Church", "address": "1223 North 25th Street", "city": "Richmond", "zip": "23223", "date": "2026-06-30", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0458", "name": "Chesterfield Registrar's Annex", "address": "9710 Lori Lane", "city": "Chesterfield", "zip": "23832", "date": "2026-07-02", "open": "11:00", "close": "16:00", "types": ["WB"]},
+    {"id": "OD-26-0459", "name": "Tredway Logistics, Bldg 4", "address": "2650 Bellwood Road", "city": "North Chesterfield", "zip": "23237", "date": "2026-07-02", "open": "11:00", "close": "16:00", "types": ["WB"]},
+    {"id": "OD-26-0462", "name": "Powhatan Village Pavilion", "address": "3834 Old Buckingham Road", "city": "Powhatan", "zip": "23139", "date": "2026-07-07", "open": "13:00", "close": "18:00", "types": ["WB"]},
+    {"id": "OD-26-0463", "name": "Varina Branch Library", "address": "1875 New Market Road", "city": "Henrico", "zip": "23231", "date": "2026-07-08", "open": "08:30", "close": "13:30", "types": ["WB"]},
+    {"id": "OD-26-0464", "name": "Bon Air Civic Association", "address": "8851 Forest Hill Avenue", "city": "Richmond", "zip": "23235", "date": "2026-07-09", "open": "10:00", "close": "15:00", "types": ["WB"]},
+    {"id": "OD-26-0466", "name": "Shockoe Commons Lobby", "address": "1309 East Cary Street", "city": "Richmond", "zip": "23219", "date": "2026-07-10", "open": "12:00", "close": "17:00", "types": ["WB"]},
+    {"id": "OD-26-0468", "name": "Varina Branch Library", "address": "1875 New Market Road", "city": "Henrico", "zip": "23231", "date": "2026-07-14", "open": "09:00", "close": "14:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0469", "name": "Brightwater Credit Union, Innsbrook", "address": "4300 Cox Road", "city": "Glen Allen", "zip": "23060", "date": "2026-07-14", "open": "10:00", "close": "15:00", "types": ["WB", "DR"]},
+    {"id": "OD-26-0470", "name": "Saint Brigid Parish Hall", "address": "2205 Grove Avenue", "city": "Richmond", "zip": "23220", "date": "2026-07-15", "open": "12:00", "close": "17:00", "types": ["WB"]}
+  ]
+};
+
+/* Staging test donors. "Book again" links open the page as ?again=<token>. */
+window.ODBS_DONORS = {
+  "TK-WB-0318": {"first": "Dana", "last": "Whitlow", "dob": "1984-07-09", "phone": "804-555-0118", "email": "dana.whitlow@donor.test", "site": "C01", "lastType": "WB", "lastDate": "2026-03-18"},
+  "TK-WB-0420": {"first": "Reggie", "last": "Sandoval", "dob": "1991-11-30", "phone": "804-555-0163", "email": "r.sandoval@donor.test", "site": "C04", "lastType": "WB", "lastDate": "2026-04-20"},
+  "TK-PL-0512": {"first": "Priya", "last": "Venkat", "dob": "1978-02-14", "phone": "804-555-0127", "email": "pvenkat@donor.test", "site": "C02", "lastType": "PLT", "lastDate": "2026-05-12"},
+  "TK-DR-0324": {"first": "Marcus", "last": "Oyelaran", "dob": "1980-10-02", "phone": "804-555-0194", "email": "m.oyelaran@donor.test", "site": "C01", "lastType": "DR", "lastDate": "2026-03-24"}
+};

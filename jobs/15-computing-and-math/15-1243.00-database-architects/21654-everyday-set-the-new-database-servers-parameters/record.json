@@ -1,0 +1,555 @@
+{
+ "onet_task_id": 21654,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Establish and calculate optimum values for database parameters, using manuals and calculators.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Set the new database server's parameters",
+  "summary": "Work out every PostgreSQL memory, connection, log and autovacuum setting for a milk testing lab's new server, and hand over the files that install them.",
+  "employer": "Kings River Herd Testing Cooperative, Fresno, CA",
+  "deliverable": "PostgreSQL settings file, SQL script for role and table settings, and Excel parameter sheet",
+  "author_estimate_hours": 6.0,
+  "answers": [
+   "Connections: live pool ceilings total 112 (90 OLTP, 16 reporting, 6 admin; retired PalmSync and the wal sender standby not counted, portal counts as 24 not 600). 112 x 1.2 + 5 = 139.4, so max_connections = 140 with superuser_reserved_connections = 5.",
+   "Memory: 125 GB from free less 4 GB OS, 8 GB Jasper and 1 GB agents = 112 GB for PostgreSQL. shared_buffers = 28GB; cache floor 44.8 GB, so effective_cache_size = 72GB; maintenance_work_mem = 2GB; autovacuum_work_mem = 256MB (500,000 dead rows x 6 bytes is only 3 MB, so the floor applies). vm.nr_hugepages about 14,700 to 15,000 (PostgreSQL 16 itself reports 14,656 pages of 2 MB for these settings; 14,336 covers the buffers alone and is too few).",
+   "work_mem: largest daily OLTP temp file 5.93 MB x 2.5 = 14.8, so 16MB server-wide; largest daily reporting file 96.9 MB x 2.5 = 242, so 256MB for report_svc and bi_reader by ALTER ROLE. Worst case 96 x 2 x 16 MB x 2 = 6 GB plus (16 + 8 workers) x 2 x 256 MB x 2 = 24 GB, total 30 GB, inside the 34.2 GB left (112 - 28 - 44.8 - 5). Weekly 412 MB, monthly 1.9 GB and month-end billing 60 MB sorts may spill.",
+   "WAL: busiest 15 minutes is 5.80 GB, ending 03:00 on 1 March 2026. 5.80 x 1.25 x 1.9 (a WAL-driven checkpoint starts at max_wal_size / (1 + completion target)) = 13.8, so max_wal_size = 16GB and min_wal_size = 4GB, with checkpoint_timeout 15min. Busiest 4 hours is 45.6 GB (00:45 to 04:45, 1 March), so max_slot_wal_keep_size = 48GB. Together 64 GB, under half of the 200 GB volume.",
+   "Autovacuum server-wide: vacuum 500 + 0.02, analyze 250 + 0.01, 4 workers (16 cores / 4), cost delay 2ms. Cost limit: 10% of 1570 MiB/s = 157 MiB/s = 20,096 pages/s x 20 credits x 0.002 s = 804, so 800.",
+   "Six tables pass 500,000 dead rows under the 2% rule and need vacuum threshold 500000, analyze threshold 250000 and scale factors 0: sample_result, sample_event, audit_log, milk_sample, cow_test_day, invoice_line. Weekly insert thresholds (13-week inserts / 13), about: 632,000; 415,000; 608,000; 105,000; 105,000; 78,000, with insert scale factor 0.",
+   "Queue tables: (updates + deletes) / (91 days x 17 h x 6) = about 1,500 for instrument_queue and 190 for notify_outbox, as fixed vacuum and analyze thresholds with scale factors 0. Existing fillfactor settings stay as they are.",
+   "Parallel and planner: max_parallel_workers = 8, max_parallel_workers_per_gather = 0 server-wide and 4 for the two reporting roles, max_parallel_maintenance_workers = 4, max_worker_processes above 8 (such as 12 to 16). NVMe storage: random_page_cost about 1.1, effective_io_concurrency about 200 or higher. Section 8 house values also go in the file."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 8.5,
+  "turns": 24,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 14,
+  "minutes_left": 25,
+  "time_saved_percent": 97.0,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 2,
+  "minutes_to_read": 25,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 12,
+   "why": "Applying the standard's rules to WAL snapshots, temp-file logs and table stats; per-table autovacuum thresholds; reviewing old settings; building a live-formula parameter workbook; writing and testing the conf and SQL; cross-checking all three."
+  },
+  {
+   "hours": 14,
+   "why": "Applying the standard's rules to host, WAL, temp-file and table data; resolving memory-budget and carry-over traps; building a live-formula parameter sheet; writing and testing the conf and rerunnable SQL; cross-checking all three and a short cover note."
+  },
+  {
+   "hours": 14,
+   "why": "Reading the standard and inputs, analyzing WAL snapshots and temp-file logs, memory budgeting, per-table autovacuum thresholds, writing and testing the .conf and rerunnable .sql, building a live-formula parameter workbook, and cross-checking all three."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Connections: live pool ceilings sum to 112; x 1.2 + 5 = 139.4, so 140. Matches.",
+    "Memory: 125 - 4 = 121 GB gives shared_buffers 30GB, effective_cache_size 78GB, 37.6 GB for queries against a 30 GB worst case. Matches. The 'If Jasper is counted' figures (28GB / 72GB / 14800) also check.",
+    "Temp file log parsed (398 files, 11 statements): largest daily OLTP file 5.93 MB gives 16MB; largest daily reporting file 96.9 MB gives 256MB. Weekly and monthly jobs correctly left out.",
+    "WAL recomputed from all 1,343 snapshots: busiest 15 min 5.80 GB gives 16GB max_wal_size; busiest 4 h 45.63 GB gives a 48GB slot cap; total 64 GB is under 100 GB. Matches.",
+    "Autovacuum: six tables pass 500,000 dead rows; weekly insert thresholds, queue thresholds (1500 and 190) and cost limit (804, so 800) all recomputed and match.",
+    "Huge pages: PostgreSQL 16.15 run with the submitted .conf asks for 15,700 pages at 30GB and 14,656 at 28GB, so 15,800 and 14,800 are right.",
+    "Settings file loaded on PostgreSQL 16.15 for the page count; then started with test overrides for memory, huge pages, port, archiving and SSL. No line was rejected.",
+    "SQL script run twice on an empty copy of the 32 tables and roles: both runs committed with the same result, 2 roles and 8 tables listed, fillfactor kept.",
+    "Parameter sheet compared with the .conf (51 settings), db01's old values and the restart/reload context in pg_settings: all agree, and every live value equals the issued value.",
+    "Sheet copies of the table statistics and WAL snapshots compared row by row with the inputs: no differences.",
+    "All 12 page images viewed: readable, nothing cut off or overlapping in a way that loses content.",
+    "Message and Notes claims checked (7 of 8 parallel workers, 121 GB database, 1.4 GB dip below the cache floor, standby limits, archive stanza warning): all hold."
+   ],
+   "mistakes": []
+  },
+  {
+   "tests": [
+    "Connections: pool ceilings sum to 112; x1.2 + 5 = 139.4, so 140. Matches. PalmSync, the standby and the browser-side 600/80 are correctly left out.",
+    "work_mem: parsed all 398 temp files. Largest daily OLTP file 5.93 MB gives 16MB; largest daily reporting file 96.9 MB gives 256MB. The weekly, monthly and billing jobs are correctly excluded. Matches.",
+    "WAL: recomputed from the LSNs. Busiest 15 min is 5.80 GB, x1.25 x1.9 = 13.78, so 16GB. Busiest 4 h is 45.63 GB, so 48GB. Total 64 is under 100. Matches.",
+    "Autovacuum: the six big tables, insert thresholds, queue thresholds 1500 and 190, cost limit 804 rounded to 800, and 4 workers all match my own figures.",
+    "Memory: recomputed both ways. Taking off 4 GB gives 30/78GB. Taking off 4+8+1 GB gives 28/72GB. The files use the first.",
+    "Huge pages: ran PostgreSQL 16.15 with the submitted .conf. 30GB asks for 15,700 pages, 28GB for 14,656, and db01's settings for 2,116. All match the sheet.",
+    "Settings file: PostgreSQL 16 started with it, with shared_buffers, huge_pages, ssl, archive_mode and port overridden for the test machine. No parameter was rejected.",
+    "SQL script: ran twice on 32 stub tables and the login roles. No errors, same result both times, fillfactor kept, 2 roles and 8 tables listed.",
+    "Parameter sheet: old values and restart/reload column checked against db01_pg_settings.csv, and table counts against db01_table_stats.csv. No differences.",
+    "Looked at all 12 page images. All readable, nothing cut off that matters."
+   ],
+   "mistakes": [
+    {
+     "where": "20-krh-params.conf, Memory block (shared_buffers = 30GB, effective_cache_size = 78GB) and header (vm.nr_hugepages = 15800); db02_parameter_sheet.xlsx, Calculation B46:B50 and B68, Parameters D7, D14, D16; message.md table and 'Question for you'",
+     "what": "The issued memory settings take only 4 GB off the 125 GB for everything that is not PostgreSQL. They leave out JasperReports (8 GB docker limit) and the roughly 1 GB of small services that Homer listed as running on db02. The standard says to take off 4 GB for the operating system 'and whatever else runs on the host', so the deduction should be 4 + 8 + 1 = 13 GB, leaving 112 GB for PostgreSQL. The right values are shared_buffers 28GB, effective_cache_size 72GB and vm.nr_hugepages 14800. The work calculates these in a side column and raises the point as a question, but the file Homer installs from carries the larger numbers and the message calls them safe.",
+     "evidence": "db02_hostinfo.txt, 'WHAT ELSE LIVES ON THIS BOX': Jasper mem_limit 8g, the rest 'call it 1 GB for the lot'. 125 - 13 = 112; 25% = 28; 28 + 44.8 = 72.8, so 72. PostgreSQL 16 asks for 14,656 pages at 28GB. The sheet's own check shows the issued values break the standard's 40 percent file cache floor: Calculation B61 says 13 GB is 'really needed', and B62 leaves 47.0 GB against the 48.4 GB floor in B49. The 13 GB column passes, with 49.0 against 44.8. Homer installs straight from the .conf, and correcting shared_buffers and the huge page count later needs another restart.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Host notes list Jasper at 8 GB plus 1 GB of services. Issued values deduct only 4 GB, and the sheet's own check shows 47.0 against a 48.4 floor."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "differs, and the work is wrong",
+    "why": "Issues 30GB, 78GB and 15800 after deducting only 4 GB; 28GB, 72GB and 14800 appear only as an alternative."
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The memory settings reserve only 4 GB for everything besides the database, though the reporting software and small services there need about 9 GB more. Shared memory should be 28GB, not 30GB; the cache figure 72GB, not 78GB; huge pages about 14800, not 15800.",
+    "kind": "reasoning or advice",
+    "matters": true
+   }
+  ],
+  "verdict": "A thorough, ready-to-run set of settings with clear workings and useful warnings, correct almost throughout. The exception is memory: the install file gives the database slightly too much by not allowing for other software on the server, though the message raises this and supplies the right numbers."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "All three files are ready to install, with live traceable arithmetic, tested scripts, and a timely warning that backup archiving could fill the log volume.",
+   "weakness": "It issues memory settings that reserve only 4 GB for other software, though Jasper and small services need about 9 GB more.",
+   "grade": 5,
+   "why": "Nearly every setting is right, explained and ready to install. The memory reserve is too small, but the message says so, shows the effect is mild, and supplies the three replacement numbers before go-live."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Nearly every setting is correctly worked out from the measurements, with live formulas, ready-to-run files, and a timely warning about backups filling the log disk.",
+   "weakness": "The installed memory values set aside only 4 GB for other software, although the reporting server and small services need about 9 GB more.",
+   "grade": 5,
+   "why": "All three files are complete, tested and usable. The memory reserve is too small, but it follows the standard's literal wording, and the message raises the problem and gives the exact replacement numbers. Most professionals would slip more often."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "All three files are ready to install, with live, traceable arithmetic for every setting and warnings about the backup and standby traps.",
+   "weakness": "The issued memory figures reserve only 4 GB for other software that needs about 13 GB, leaving the correction as a question for Anna.",
+   "grade": 4,
+   "why": "Nearly every setting is correctly worked out, tested and explained. The memory numbers are somewhat too high because the reporting software was not counted, but the message says so and gives the right replacements."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The files are complete, tested and follow the signed standard, including its 4 GB allowance. Even at peak use the server keeps ample spare memory. The message flags the reporting software question openly and gives alternative numbers.",
+   "reading": 25
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Count the reporting software's memory: change shared memory to 28GB, cache figure to 72GB and huge pages to 14800 in the settings file, its comments and the parameter sheet.",
+     "minutes": 15
+    }
+   ],
+   "why": "The settings, script and sheet are careful, traceable and nearly ready to install. But the memory plan leaves out about 9 GB used by other software. The corrected numbers are already worked out and should go in before the first restart.",
+   "reading": 25
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The files follow the signed standard Anna said to keep. The 4 GB memory allowance is tight, but nothing runs out even at peak. The message says so plainly and gives ready alternative numbers.",
+   "reading": 30
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Set aside 13 GB instead of 4 GB in the sheet's calculation, then carry the three lower memory figures through the settings file, parameter sheet, install notes and cover message.",
+     "minutes": 20
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Count the reporting software and small services in the memory set aside, then change the three resulting figures in the settings file, parameter sheet, install notes and cover message.",
+     "minutes": 25
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Set aside 13 GB instead of 4 GB for other software, then carry the three new memory figures through the settings file, parameter sheet, notes and cover message, and recheck.",
+     "minutes": 25
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Establish and calculate optimum values for database parameters, using manuals and calculators.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Fresno, CA. When: March 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: friendly and a little scattered.\n- Names for anyone who appears: Arthur Murphy, Anna Hollis, Homer Parker, Joe Choi, Jean Garrett, Bruce Tucker, Ngozi Guerrero, Stephen Ramirez, Amber Ward. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Anna Hollis <ahollis@kingsriverherd.com>\n**To:** Stephen Ramirez <sramirez@kingsriverherd.com>\n**Date:** Tuesday, March 10, 2026, 7:52 AM\n**Subject:** Fwd: db02 is ready for its numbers\n\nHi Stephen,\n\nHomer's note is below. The new database server is in the rack (finally!!) and it needs its settings worked out before we load anything. Could you do the whole set, please? Bruce's standard is attached and it still applies. He wrote it, I signed it, let's stick to it.\n\nThree things back by end of day Friday the 13th:\n\n1. the settings file for db02 (.conf)\n2. the script with the role and table settings (.sql)\n3. the parameter sheet (.xlsx), which goes in the server binder\n\nHomer will install straight from 1 and 2, so please have them ready to run. Oh, and Joe says the pool sizes aren't changing, so don't let him talk you into it later.\n\nThanks a million. There are peaches in the break room, the canned kind, sorry, it's March.\n\nAnna\n\n---------- Forwarded message ---------\n**From:** Homer Parker <hparker@kingsriverherd.com>\n**To:** Anna Hollis <ahollis@kingsriverherd.com>\n**Date:** Monday, March 9, 2026, 4:38 PM\n**Subject:** db02 is ready for its numbers\n\nAnna,\n\ndb02 is up with Postgres 16 on stock settings. I pulled everything I could think of off both boxes:\n\n- db02_hostinfo.txt: hardware, disk tests, what else runs there\n- db01_pg_settings.csv: what the old server runs today\n- db01_table_stats.csv: 13 weeks of table activity\n- db01_wal_snapshots.csv: every 15 minutes for two weeks, month end included\n- db01_tempfiles log, same two weeks\n- Joe's connection list\n\nPlan is a practice dump and restore on Monday the 16th, then the real one Saturday the 21st. The table script runs after the restore. Old db01 gets wiped and becomes the standby the week after.\n\nI also need the number for vm.nr_hugepages. Put it on the sheet and I'll set it before I restart.\n\nHomer\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 14,
+   "minutes_left": 28,
+   "time_saved_percent": 96.7,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 2,
+   "minutes_to_read": 30,
+   "mistakes_that_matter": 2,
+   "harmless_slips": 0,
+   "grade": 4
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Connections: live pool ceilings sum to 112; x 1.2 + 5 = 139.4, so 140. Matches.",
+     "Memory: 125 - 4 = 121 GB gives shared_buffers 30GB, effective_cache_size 78GB, 37.6 GB for queries against a 30 GB worst case. Matches; the Jasper conflict is disclosed with correct alternative values.",
+     "Temp file log re-parsed: 398 files in 11 statements. Largest daily file is 5.93 MB for OLTP (16MB) and 96.9 MB for reporting (256MB). Matches.",
+     "WAL snapshots recomputed: busiest 15 minutes 5.80 GB, busiest 4 hours 45.63 GB, and the one 45-minute gap does not affect either. 16GB, 4GB and 48GB are right, and 64 is under 100.",
+     "Autovacuum: six tables pass 24,975,000 live rows. Weekly insert thresholds, queue thresholds 1500 and 190, and cost limit 800 (804 before rounding) all match.",
+     "Huge pages: PostgreSQL 16.15 run with this .conf reports 15,700 pages at 30GB and 14,656 at 28GB. Key db01 settings give 2,116, the same as db01 reports. 15800 is sound.",
+     "The .conf was loaded on PostgreSQL 16.15 with shared_buffers, huge_pages, port and archive_mode changed to suit the test machine. The server started and pg_file_settings showed no errors.",
+     "The .sql was run twice on 32 empty tables with the original fillfactors. Both runs succeeded, listing 2 roles and 8 tables, with fillfactor kept on the queue tables.",
+     "The sheet's old values were checked against db01_pg_settings.csv, and its new values against the .conf and .sql. No mismatches.",
+     "Workbook recalculated in LibreOffice with no differences from the stored values. Changing inputs moved the live values and the count of differing values correctly.",
+     "Restart or reload labels were checked against each parameter's context, and the section 8 house values against the standard. All correct.",
+     "Page images: 11 of the 12 sheet pages viewed (page 6 of the Calculation sheet included). Nothing unreadable or overlapping."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Connections: the live pool ceilings sum to 112 (600 and 80 browser-side figures, PalmSync and the standby excluded). 112 x 1.2 + 5 = 139.4, so 140. Matches.",
+     "Memory, reading S3's 4 GB as the whole allowance: 125 - 4 = 121, giving shared_buffers 30GB and effective_cache_size 78GB. Worst-case query memory of 30 GB fits in 37.6 GB. Matches.",
+     "Jasper's 8 GB plus about 1 GB of small services is not deducted in the issued values. The sheet says so openly, gives the 28GB / 72GB / 14800 alternative, and follows the standard's literal wording. I treated this as a defensible reading, not a mistake.",
+     "Huge pages: I ran PostgreSQL 16.15 with the submitted .conf. shared_memory_size_in_huge_pages returned 15,700 at 30GB and 14,656 at 28GB, exactly as the sheet says. 15800 is enough.",
+     "work_mem: I parsed all 398 temp-file entries. The largest daily OLTP file is 5.93 MB, so 16MB. The largest daily reporting file is 96.9 MB, so 256MB. The weekly, monthly and billing jobs are correctly left to spill.",
+     "WAL: I recomputed from the LSNs. The busiest 15 minutes is 5.80 GB, so 16GB using the 1.9 factor. The busiest 4 hours is 45.63 GB, so 48GB. The total of 64 is under 100. The snapshot gap is handled correctly.",
+     "Autovacuum: six tables pass the 500,000 limit. The weekly insert thresholds, queue thresholds of 1500 and 190, 4 workers and cost limit of 800 all recompute correctly.",
+     ".conf: loaded on PostgreSQL 16 with shared_buffers, huge_pages, port and archive_mode overridden to suit the test machine. Every line was accepted and the units were read as intended.",
+     ".sql: run twice against 32 stub tables and the login roles. Both runs committed with the same result, listing 2 roles and 8 tables, and the fillfactor settings were kept.",
+     "Parameter sheet: old values and the restart/reload column checked against db01_pg_settings.csv. The table and WAL inputs match the CSVs row for row. There are no formula errors, and the New values agree with both files.",
+     "House values in S8, the parallel settings in S5 and the settings carried over from db01 are all present and correct.",
+     "Page images: I viewed pages 1, 2, 4 to 8 and 10 to 12, and all were readable with nothing overlapping or cut off. I did not open pages 3 and 9."
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "differs, and the work is wrong",
+     "why": "It deducts only 4 GB, ignoring Jasper's 8 GB and 1 GB of agents; its own check breaks the cache floor."
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The memory budget sets aside only 4 GB for everything besides the database, though the reporting server (8 GB) and small services (1 GB) share the machine. shared_buffers should be 28GB, not 30GB; effective_cache_size 72GB, not 78GB; and vm.nr_hugepages about 14,800, not 15,800.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The notes call the memory settings safe and in line with the standard. The sheet's own worst case leaves 47 GB of file cache, below the 48.4 GB the standard requires. This appears only in the workbook; the settings file Homer installs from doesn't mention it.",
+     "kind": "reasoning or advice",
+     "matters": true
+    }
+   ],
+   "verdict": "The connection, log, cleanup and query settings are correct, traceable and ready to run. The main memory settings are too high because they ignore most of the other software on the server; the corrected figures appear only as an option in the notes."
+  },
+  "judges": [
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "about the same",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Nearly every setting is correctly derived from the measurements, with live arithmetic, a rerunnable script, install steps and a sharp warning about backup archiving.",
+    "weakness": "The issued memory settings ignore the 9 GB used by the reporting server and small services, and the notes call that safe.",
+    "grade": 4,
+    "why": "All three files are usable and most of the hard calculations are right. Three memory figures are slightly too high, but the workbook discloses the issue and gives the corrected values, so the practical harm is small."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "about the same",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Nearly every setting is correctly derived from the measurements, with live arithmetic, ready-to-run files, and install steps that warn about the backup archiving risk.",
+    "weakness": "It sets aside only 4 GB for other software though the reporting server needs 8 GB, and calls that safe while its own figures miss the standard's floor.",
+    "grade": 4,
+    "why": "All three files are usable and most numbers check out. The memory figures are slightly too high because the reporting software was not fully counted, but the notes disclose this and give the exact replacement values."
+   },
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "about the same",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "All three files are ready to run, every value is traced to the standard or measurements, and the install steps warn of real start-up and archiving dangers.",
+    "weakness": "Memory is sized as if only 4 GB were needed outside the database, and the notes call that safe despite missing the standard's cache floor.",
+    "grade": 4,
+    "why": "Nearly every setting is correct, explained and ready to install. Three memory figures run slightly high because the reporting server was not counted; the workbook admits this and gives the right alternatives, but the settings file does not."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "Settings follow the signed standard as written and are ready to install. Memory is slightly generous given the reporting software, but the server still runs safely, and the notes disclose this with ready alternative numbers.",
+    "reading": 30
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The settings follow the signed standard as Anna asked and are ready to install. The memory allowance is slightly generous to the database, but nothing runs out even at peak, and the notes give the alternative figures.",
+    "reading": 35
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Lower the three memory figures to 28GB, 72GB and 14,800 in the settings file, its comments and the parameter sheet, so the reporting server sharing the machine is counted.",
+      "minutes": 15
+     },
+     {
+      "what": "Rewrite the note calling the memory settings safe and in line with the standard, so it matches the corrected figures and says why more was set aside.",
+      "minutes": 5
+     }
+    ],
+    "why": "Nearly everything is correct, tested and ready to install. But the memory figures overlook other software on the machine, and the installer's file doesn't say so. The right figures are already worked out in the workbook, so fixing it is quick.",
+    "reading": 30
+   }
+  ],
+  "putting_mistakes_right": [
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Set aside 13 GB instead of 4 GB on the calculation sheet, then carry the three lower memory figures through the settings file, its comments, the parameter sheet and the notes.",
+      "minutes": 20
+     },
+     {
+      "mistake": 2,
+      "what": "Rewrite the note that calls the settings safe to state the true file cache against the required minimum, and add a short comment on the memory allowance to Homer's settings file.",
+      "minutes": 8
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Set aside 13 GB instead of 4 in the workbook, then carry the three resulting figures, already worked out there, through the settings file, its comments and the install notes.",
+      "minutes": 20
+     },
+     {
+      "mistake": 2,
+      "what": "Rewrite the note that calls the memory settings safe, giving the corrected file cache and minimum, and add a short comment on this to the settings file Homer installs.",
+      "minutes": 8
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Set aside 13 GB instead of 4 GB for other software, then carry the resulting three memory figures through the settings file, its comments, the workbook and install steps.",
+      "minutes": 20
+     },
+     {
+      "mistake": 2,
+      "what": "Rewrite the workbook note to say plainly that 4 GB breaches the file cache minimum and 13 GB meets it, and add a short warning to the settings file.",
+      "minutes": 8
+     }
+    ]
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/IT-DB-04_PostgreSQL_Parameter_Standard_rev3.docx",
+   "bytes": 40479,
+   "sha256": "315a0b3ba44e522fa4fa98226d104dc6fb3617be5863b61d3e07f6d29c38b268"
+  },
+  {
+   "file": "inputs/db01_pg_settings.csv",
+   "bytes": 30498,
+   "sha256": "de88d97cf314b0bf99dccec99012c6c6c8e060ab002cc10376bd90bd9348a49f"
+  },
+  {
+   "file": "inputs/db01_table_stats.csv",
+   "bytes": 5116,
+   "sha256": "65943bc89638ac300c0767a354193a0dfbd360f56072b1d9e33f433a00b06732"
+  },
+  {
+   "file": "inputs/db01_tempfiles_20260221-20260306.log",
+   "bytes": 163264,
+   "sha256": "096aa40fd395b119ef186868f6faad84d4b0e91e46b459d086f4496817ece789"
+  },
+  {
+   "file": "inputs/db01_wal_snapshots.csv",
+   "bytes": 110551,
+   "sha256": "98ac7d224a632f541f2f95d9e6322ca9f3df4a506fb242d08215cbc7f50ee077"
+  },
+  {
+   "file": "inputs/db02_hostinfo.txt",
+   "bytes": 4065,
+   "sha256": "26a4eaaa3a0808d26c80446abf20ddf88277acc19ed6cfe8a7a8aef3eaad3732"
+  },
+  {
+   "file": "inputs/herdlab_connections.xlsx",
+   "bytes": 6846,
+   "sha256": "c610a648b0e6dc8424b197490f597c02cc0d9815e2721d34134b8778149dc64c"
+  },
+  {
+   "file": "output/20-krh-params.conf",
+   "bytes": 4210,
+   "sha256": "0775ddc8704d710efedcf49743a95ac904a036ef83fe1ebfc4f39a18c4f22fad"
+  },
+  {
+   "file": "output/db02_parameter_sheet.xlsx",
+   "bytes": 174693,
+   "sha256": "8734c5e9e7d405ebcaa43e76b3b48fb7dee62f54d7c3e92f4765ff4819001d10"
+  },
+  {
+   "file": "output/db02_role_table_settings.sql",
+   "bytes": 5522,
+   "sha256": "27a58495411742acaf47ddfd6dc2b2955660e196c85e31efd76229b5f3ed4e5e"
+  }
+ ]
+}

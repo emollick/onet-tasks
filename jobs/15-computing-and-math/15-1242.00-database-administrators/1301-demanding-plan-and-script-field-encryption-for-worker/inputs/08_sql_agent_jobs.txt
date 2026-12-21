@@ -1,0 +1,187 @@
+SQL Server Agent job export      server: SQL-PRD-11      filter: BBG_HR      taken: 2026-01-09 17:22
+All jobs run on SQL-PRD-11 (and fail over to SQL-PRD-12) unless stated. SSIS packages are stored in msdb on the same server.
+==============================================================================================================
+
+Job       : BBG - 010 Backup full nightly
+Schedule  : Daily 22:00
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:31:08
+Command   :
+    BACKUP DATABASE BBG_HR TO DISK = N'\\BKP-01\BBG_HR\full\BBG_HR_$(ESCAPE_SQUOTE(DATE)).bak' WITH COMPRESSION, CHECKSUM, INIT;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 011 Backup log
+Schedule  : Every 15 min
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:00:22
+Command   :
+    BACKUP LOG BBG_HR TO DISK = N'\\BKP-01\BBG_HR\log\BBG_HR_$(ESCAPE_SQUOTE(DATE))_$(ESCAPE_SQUOTE(TIME)).trn' WITH COMPRESSION, CHECKSUM;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 012 Backup month-end to object store
+Schedule  : Last day of month 23:30
+Run as    : LR\svc-sqlagent
+Type      : CmdExec
+Last run  : OK, duration 01:12:40
+Note      : retention set by bucket policy, 7 years
+Command   :
+    D:\ops\monthend_copy.cmd BBG_HR lr-bbg-monthend
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 020 Inbound new hires
+Schedule  : Every 15 min
+Run as    : LR\svc-sqlagent
+Type      : T-SQL + SSIS
+Last run  : OK, duration 00:00:41
+Command   :
+    step 1  dtexec /SQL "\BBG\InboundPickup"   -- SFTP pickup, writes intg.InboundFile.RawPayload
+    step 2  EXEC BBG_HR.intg.usp_ProcessInbound;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 021 Inbound purge
+Schedule  : Sunday 06:00
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:00:09
+Command   :
+    EXEC BBG_HR.intg.usp_Inbound_Purge @KeepDays = 90;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 030 ACH build and send
+Schedule  : Wednesday 18:00
+Run as    : LR\svc-sqlagent
+Type      : SSIS
+Last run  : OK, duration 00:06:15
+Note      : do not rerun without Doris
+Command   :
+    dtexec /SQL "\BBG\AchBuild"   -- OLE DB source: EXEC pay.usp_ACH_Build ?, ?   -> \\APP-ETL-02\out$\ach\*.ach.pgp  -> bank SFTP
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 031 Duplicate account check
+Schedule  : Monday 06:00
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:00:07
+Note      : history kept in msdb, no cleanup job
+Command   :
+    EXEC msdb.dbo.sp_send_dbmail @profile_name = N'LR-Ops', @recipients = N'payroll-ops@latahridge.com',
+         @subject = N'BBG duplicate deposit accounts', @query = N'EXEC BBG_HR.pay.usp_DirectDeposit_DupCheck;',
+         @attach_query_result_as_file = 1, @query_attachment_filename = N'dup_accounts.txt';
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 032 Garnishment match
+Schedule  : Tuesday 20:00
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:00:05
+Command   :
+    EXEC BBG_HR.pay.usp_Garnishment_Match;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 033 FraudWatch feed
+Schedule  : Daily 02:30
+Run as    : LR\svc-sqlagent
+Type      : SSIS
+Last run  : OK, duration 00:01:50
+Command   :
+    dtexec /SQL "\BBG\FraudWatchFeed"   -- SELECT from cdc.fn_cdc_get_all_changes_pay_DirectDeposit(...)  -> PGP -> vendor SFTP
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 040 Minors on site
+Schedule  : Daily 05:30
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:00:03
+Command   :
+    EXEC msdb.dbo.sp_send_dbmail @profile_name = N'LR-Ops', @recipients = N'bbg-supervisors@latahridge.com',
+         @subject = N'Minors on site today', @query = N'EXEC BBG_HR.hr.usp_Report_Minors;', @attach_query_result_as_file = 1,
+         @query_attachment_filename = N'minors.txt';
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 050 W-2 load and extract
+Schedule  : On demand (January, corrections February)
+Run as    : LR\svc-sqlagent
+Type      : T-SQL + SSIS
+Last run  : OK, duration 00:19:33
+Note      : last run 2026-01-08, 92,771 forms
+Command   :
+    step 1  EXEC BBG_HR.pay.usp_W2_Load @TaxYear = 2025;
+    step 2  dtexec /SQL "\BBG\W2Extract"   -- EXEC pay.usp_W2_Extract ? -> EFW2 file
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 060 Deactivate idle workers
+Schedule  : Daily 03:15
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:00:04
+Command   :
+    UPDATE BBG_HR.hr.Worker SET StatusCode = 'I', ModifiedAt = SYSDATETIME()
+    WHERE StatusCode = 'A' AND LastPunchAt < DATEADD(DAY, -60, SYSDATETIME());
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 070 Index and statistics maintenance
+Schedule  : Saturday 23:00
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:48:27
+Command   :
+    EXECUTE master.dbo.IndexOptimize @Databases = 'BBG_HR', @UpdateStatistics = 'ALL';
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 071 CHECKDB
+Schedule  : Saturday 20:00
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 01:22:10
+Command   :
+    DBCC CHECKDB (BBG_HR) WITH NO_INFOMSGS, ALL_ERRORMSGS;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 072 ErrorLog purge
+Schedule  : Monthly, 2nd
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:00:01
+Command   :
+    EXEC BBG_HR.dbo.usp_ErrorLog_Purge @KeepDays = 400;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : BBG - 080 Refresh UAT from production
+Schedule  : First Saturday 08:00
+Run as    : LR\svc-sqlagent
+Type      : T-SQL (runs on SQL-UAT-02)
+Last run  : OK, duration 02:41:52
+Note      : last run 2026-01-03
+Command   :
+    RESTORE DATABASE BBG_HR_UAT FROM DISK = N'\\BKP-01\BBG_HR\full\<latest>.bak' WITH REPLACE, MOVE N'BBG_HR' TO N'E:\BBG_HR_UAT.mdf', MOVE N'BBG_HR_log' TO N'L:\BBG_HR_UAT.ldf';
+    ALTER AUTHORIZATION ON DATABASE::BBG_HR_UAT TO sa;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : cdc.BBG_HR_capture
+Schedule  : Continuous
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : Running, duration -
+Command   :
+    EXEC sys.sp_MScdc_capture_job;
+--------------------------------------------------------------------------------------------------------------
+
+Job       : cdc.BBG_HR_cleanup
+Schedule  : Daily 02:00
+Run as    : LR\svc-sqlagent
+Type      : T-SQL
+Last run  : OK, duration 00:00:02
+Command   :
+    EXEC sys.sp_MScdc_cleanup_job;   -- retention 14400 min
+--------------------------------------------------------------------------------------------------------------
+
+Job       : SQL-PRD-11-BBG_HR-PUB_BBG_RPT-SQL-RPT-03-4
+Schedule  : Continuous
+Run as    : LR\svc-sqlagent
+Type      : Replication Distributor
+Last run  : Running, duration -
+Command   :
+    -Subscriber [SQL-RPT-03] -SubscriberDB [BBG_HR_RPT] -Publisher [SQL-PRD-11] -PublisherDB [BBG_HR] -Publication [PUB_BBG_RPT] -Continuous
+--------------------------------------------------------------------------------------------------------------

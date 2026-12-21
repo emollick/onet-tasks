@@ -1,0 +1,72 @@
+! DEA-RTR1 (ISR 4331, IOS XE 17.9) - QoS sections only
+! Pulled 10/12/2026 14:35 by mreyes
+! ECK-RTR1 carries the same classes and WAN-QUEUE policy, shaped to 50 Mbps
+! on its Deanwood subinterface (Gi0/0/0.152)
+!
+ip access-list extended ACL-EHR
+ permit tcp 10.42.49.0 0.0.0.255 10.42.0.0 0.0.31.255 eq 443
+ permit tcp 10.42.52.0 0.0.0.255 10.42.0.0 0.0.31.255 eq 443
+!
+class-map match-any CM-EHR-APP
+ match access-group name ACL-EHR
+class-map match-any VOICE
+ match dscp ef
+class-map match-any CALL-SIG
+ match dscp cs3
+class-map match-any EHR
+ match dscp af31
+!
+policy-map LAN-IN
+ class CM-EHR-APP
+  set dscp af31
+ class VOICE
+ class CALL-SIG
+ class class-default
+  set dscp default
+!
+policy-map WAN-QUEUE
+ class VOICE
+  priority percent 10
+ class CALL-SIG
+  bandwidth percent 5
+ class EHR
+  bandwidth percent 30
+ class class-default
+  fair-queue
+policy-map WAN-OUT
+ class class-default
+  shape average 50000000
+   service-policy WAN-QUEUE
+!
+interface GigabitEthernet0/0/0
+ description DEA-WAN 50 Mbps to Eckington hub
+ bandwidth 50000
+ ip address 10.42.63.2 255.255.255.252
+ service-policy output WAN-OUT
+!
+interface GigabitEthernet0/0/1
+ description DEA-SW1 trunk
+ no ip address
+!
+interface GigabitEthernet0/0/1.20
+ description Voice
+ encapsulation dot1Q 20
+ ip address 10.42.50.1 255.255.255.0
+ service-policy input LAN-IN
+!
+interface GigabitEthernet0/0/1.40
+ description Clinical devices
+ encapsulation dot1Q 40
+ ip address 10.42.52.1 255.255.255.0
+ ip access-group CLIN-IN in
+ service-policy input LAN-IN
+!
+end
+
+DEA-RTR1# show policy-map interface Gi0/0/0 output     (trimmed; counters cleared 09/12/2026)
+
+  Class            queue        5-min rate     packets       total drops
+  VOICE            priority      1.1 Mbps      61,204,118              0
+  CALL-SIG         cbwfq         0.1 Mbps       4,118,902              0
+  EHR              cbwfq         8.7 Mbps     118,650,337            212
+  class-default    fair-queue   36.4 Mbps     402,771,560      7,652,660

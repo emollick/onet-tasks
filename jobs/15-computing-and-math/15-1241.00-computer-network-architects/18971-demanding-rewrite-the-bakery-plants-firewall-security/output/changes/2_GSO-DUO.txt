@@ -1,0 +1,74 @@
+#============================================================================
+# 2. GSO-DUO   10.20.20.15, Ubuntu 22.04, Duo authentication proxy
+#============================================================================
+# WHEN: by Wednesday July 22, before file 5 step A4. 45 minutes.
+# STAFF VPN SIGN-INS FAIL for about a minute at step 4. Do it early or late in the day.
+# Paste ONE block at a time. Lines that start with # are notes.
+# Paths are Duo's normal ones. If yours differ, adjust.
+
+# ---------------------------------------------------------------------------
+# STEP 1  DOES DUO ACTUALLY WORK TODAY?   (do this first, it matters for statement 1)
+# ---------------------------------------------------------------------------
+# The firewall log covers every outgoing web connection since May 24, and this server is not in
+# it once. About twelve people use the staff VPN on a working day. If this server cannot reach Duo, it may be
+# letting people in on the password alone (Duo's default when its cloud cannot be reached).
+#
+#   a. Sign in to the staff VPN and press DENY on the phone. You must be refused.
+#   b. Sign in again and ignore the prompt. You must be refused.
+#   c. Duo admin panel, Reports, Authentication Log: both attempts are listed.
+#
+# If you got in either time, tell Nancy the same day: staff VPN has no second factor at present.
+sudo /opt/duoauthproxy/bin/authproxy_connectivity_tool
+sudo grep -nE '^\[|^(port|failmode|api_host|client|radius_ip|security_group_dn)' /opt/duoauthproxy/conf/authproxy.cfg
+sudo ufw status
+
+# ---------------------------------------------------------------------------
+# STEP 2  DUO ADMIN PANEL
+# ---------------------------------------------------------------------------
+#   a. Users, filter by status "Bypass". There should be nobody. Fix any you find.
+#   b. Applications, Protect an Application, "RADIUS". Name it "RFB vendor VPN".
+#      Policy, New User policy: "Deny Access". Keep the three values it shows for step 3.
+#   c. Add users: labelpro, triad1, triad2, triad3, triad4. One phone each, belonging to the named
+#      person. Ben Elliott sends the four names and mobile numbers.
+#   d. Licences: 58 of 75 used. These five make 63. The two planners, if they are not on Duo yet,
+#      make 65. No purchase needed.
+
+# ---------------------------------------------------------------------------
+# STEP 3  ADD THE VENDOR SECTION
+# ---------------------------------------------------------------------------
+sudo cp -p /opt/duoauthproxy/conf/authproxy.cfg /opt/duoauthproxy/conf/authproxy.cfg.before-july26
+sudo nano /opt/duoauthproxy/conf/authproxy.cfg
+
+# Add this at the bottom, without the # signs. Do not change the staff section's port (1812).
+# Make up a long random <VENDOR-RADIUS-SECRET>; the same one goes into file 5, step A4.
+#
+# [radius_server_duo_only]
+# ikey=<FROM-STEP-2b>
+# skey=<FROM-STEP-2b>
+# api_host=<FROM-STEP-2b>
+# radius_ip_1=10.20.254.1
+# radius_secret_1=<VENDOR-RADIUS-SECRET>
+# port=18120
+# failmode=secure
+#
+# In the STAFF section, set the same last line:   failmode=secure
+# "secure" means: if Duo cannot be reached, nobody gets in. Without it statement 1 is not true.
+# The cost: if Duo is down, so is the staff VPN. Jeremy can still work from inside the building.
+
+# If "ufw status" in step 1 said "active":
+sudo ufw allow from 10.20.254.1 to any port 18120 proto udp
+
+# ---------------------------------------------------------------------------
+# STEP 4  RESTART AND CHECK
+# ---------------------------------------------------------------------------
+sudo /opt/duoauthproxy/bin/authproxyctl restart
+sudo ss -lunp | grep -E '1812|18120'
+sudo tail -n 30 /opt/duoauthproxy/log/authproxy.log
+
+# EXPECT: two lines, 1812 and 18120. No "error" in the log.
+# Then: a staff VPN sign-in works with APPROVE and is refused with DENY.
+# Vendors are tested in file 5, step A4.
+
+# BACK OUT
+# sudo cp -p /opt/duoauthproxy/conf/authproxy.cfg.before-july26 /opt/duoauthproxy/conf/authproxy.cfg
+# sudo /opt/duoauthproxy/bin/authproxyctl restart

@@ -1,0 +1,574 @@
+{
+ "onet_task_id": 1311,
+ "level": "everyday",
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Select and enter codes to monitor database performance and to create production databases.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build and monitor a production dealer database",
+  "summary": "Write the SQL Server scripts that create a heating-oil dealer's production database, set up monitoring on its server, and check that both were built as required.",
+  "employer": "Ash Creek Fuel Systems LLC, Bridgeport, CT",
+  "deliverable": "Three T-SQL scripts: create, monitor, check",
+  "author_estimate_hours": 10.0,
+  "answers": [
+   "Month-36 used size by filegroup (used pages x 8 KB x projected rows / trial rows): FG_DATA 5.56 GB (trial 4.05), FG_INDEX 1.81 GB (trial 1.29), FG_HIST 6.30 GB (trial 3.01), FG_DOC 130.77 GB (trial 71.84).",
+   "Keep periods cap the rows of three tables: DeliveryForecast 12,483,000, TankReading 68,328,000, TruckPing 14,929,200. AuditLog is not capped, because 14,417,300 is below the 84-month figure of 14,700,000.",
+   "Initial data files after dividing by 0.80 and rounding up: PRIMARY 4 GB, FG_DATA 7 GB (6.95), FG_INDEX 3 GB (2.26), FG_HIST 8 GB (7.88), FG_DOC 163.46 GB as three equal files of 55 GB each. PRIMARY, DATA and INDEX go on D:, HIST and DOC on H:.",
+   "Log file: 25 percent of (5.56 + 1.81) is 1.84 GB, so the 8 GB minimum applies; 1,024 MB growth, 32 GB maximum, on L:. Data file maximums are 150 percent of initial: 6, 10.5, 4.5, 12 and 82.5 GB each for DOC. DOC grows by 2,048 MB, the other data files by 1,024 MB, and FG_DOC is set to AUTOGROW_ALL_FILES.",
+   "Options: compatibility level 150 (not the server's 160), collation SQL_Latin1_General_CP1_CI_AS, read committed snapshot ON, snapshot isolation OFF, database MAXDOP 4, asynchronous statistics update ON, legacy cardinality estimator OFF, FULL recovery, CHECKSUM, 60-second target recovery, FG_DATA default, owner sa, Query Store read-write at 2,048 MB.",
+   "Free space after the build: D: 175 of 200 GB (87 percent), H: 226 of 400 GB (56 percent), L: 49 of 60 GB (82 percent), all above the 25 percent floor.",
+   "M10 needs Agent alerts for errors 823, 824, 825 (severity 10, so a severity alert misses it), 9002 and 1105 (both severity 17), plus severities 19 to 25, each notifying DBA OnCall with a 900-second delay between responses.",
+   "M05 and M06 must store the difference between two snapshots of cumulative counters (dm_io_virtual_file_stats, dm_os_wait_stats). M09 must skip log-backup age for DBAdmin because it is in SIMPLE recovery, and M02 must record T: (about 16 percent free) without alerting."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 21.0,
+  "turns": 20,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 22,
+  "minutes_left": 70,
+  "time_saved_percent": 94.7,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 70,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 75,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 22,
+   "why": "Mostly the monitoring script: ten collectors with interval deltas, limits table, alert suppression, Agent jobs, alerts and purge. Then filegroup sizing and create script (3-4h), a full PASS/FAIL check script (4h), and testing on a sandbox instance."
+  },
+  {
+   "hours": 24,
+   "why": "Mostly hand-writing and testing ten monitoring collectors with limits, alert suppression, Agent jobs and purge. Then the item-by-item check script, the 36-month filegroup sizing, the create script, and test runs on a scratch instance."
+  },
+  {
+   "hours": 20,
+   "why": "Mostly the monitoring script: ten collectors, interval deltas, limits table, alert suppression, jobs and Agent alerts. Then the check script, sizing from the trial load, the create script, and testing reruns on a scratch instance."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recalculated the DB-07 sizing from the trial-load CSV and dealer sheet: every filegroup, table row, file count, log size, maximum and volume percentage in 01 and the message agrees.",
+    "Ran 01, Dmitri's schema, 02 and 03 in order on SQL Server 2022 Standard (Linux container). Paths were changed, DOC and log files shrunk and the drive-space check skipped. All scripts exited 0.",
+    "03 returned 151 rows as claimed: 140 PASS, 11 FAIL. Every FAIL traced to the test rig: shrunk file sizes, no D:/H:/L:/B:/T: volumes, no mail server.",
+    "Re-ran 01 against an existing database: it stops with nothing changed, with and without -b.",
+    "Re-ran 02: no errors, still 7 jobs, 7 schedules, 13 alerts and 13 notifications, and one limit row per item.",
+    "Real three-session blocking chain: head session correct, WARN mail after 30 s, PAGE after 120 s, correct operators.",
+    "Forced M01, M03 (real full log), M07 and M09 conditions, the 60-minute repeat rule, M05/M06 intervals, the M08 top 25 and the purge: all behaved as the watch list asks.",
+    "Disabled operator DBA OnCall and ran the Backup age job: the unsent pages were logged as sent and then suppressed.",
+    "Ran large cold reads while the blocking collector ran: ordinary disk-read waits were stored as blocking with head session -5.",
+    "M02 and the actual firing of the M10 Agent alerts could not be exercised on Linux; checked by reading and against sys.messages."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/02_monitoring_SQL03.sql, mon.SendAlerts (lines 435-502), as called by mon.CollectBackupAge (M09) and mon.CollectBlocking (M04)",
+     "what": "The comment says an alert is logged \"once it has gone\", but the procedure never checks whether sp_notify_operator worked. If the call fails (operator disabled or renamed, mail profile missing), the severity 16 error does not stop the procedure. It still inserts the row in mon.AlertLog, so the page is recorded as sent and the 60-minute rule then holds it back. The Backup age and Blocking jobs call it with no TRY/CATCH, so both are exposed. The insert should happen only if the send succeeded, for example by using TRY/CATCH or testing the return code.",
+     "evidence": "With DBA OnCall disabled, I started the job 'ACFS Mon - Backup age' while backups were overdue. The job failed with 'Operator \"DBA OnCall\" is not enabled and therefore cannot receive notifications', yet mon.AlertLog gained three M09 PAGE rows. I enabled the operator and started the job again. It reported success and sent nothing: sysmail_allitems held no M09 mail at all. A missed-backup page would stay silent for up to an hour with the job green and the log saying it was sent.",
+     "matters": true
+    },
+    {
+     "where": "submission/02_monitoring_SQL03.sql, mon.CollectBlocking, WHERE clause at lines 697-698",
+     "what": "The filter is blocking_session_id <> 0 and <> session_id, so it also accepts the negative codes SQL Server 2019 and later return. -5 means a latch wait whose owner is not tracked, which is what an ordinary disk read (PAGEIOLATCH) shows. These are not blocked by any session, but they are stored in mon.Blocking with head session -5 and no head details. Watch list M04 says to store only when something is blocked. The -5 rows should be left out.",
+     "evidence": "On SQL Server 2022 I ran cold table scans with the collector running. mon.Blocking received rows with HeadSession = -5, WaitType = PAGEIOLATCH_SH and HeadStatement NULL, though no session was blocking those reads. Heavy I/O such as the weekend load will add this noise to the blocking history. A single read stalled over 30 s would go out as a blocking warning.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recalculated the DB-07 sizing from the trial CSV and dealer sheet: trial pages, month-36 pages, GB and file counts match for all four filegroups, the log, and every table line in the header of 01",
+    "Checked file names, folders, sizes, growth, maximums, volume percentages and every option in 01 against DB-07 rev D and the 8.4.2 requirements: all match",
+    "Ran 01, Dmitri's unedited schema script, 02 and 03 in order on a real SQL Server 2022 container with Agent, changing only paths, file sizes, the drive-space check and the volume name for Linux: all ended with return code 0",
+    "03 returned 151 items. The only FAILs on the first full run came from my smaller files, Linux paths and volumes, and having no mail server",
+    "Ran 01 again with BR_LORDSHIP in place: it stopped with 'nothing changed' and return code 1",
+    "Ran 02 again: no errors, no duplicate jobs or alerts, history and changed limits kept, and 03 showed the changed limits as FAIL, as documented",
+    "Created a real blocking chain: the head session was found correctly, it warned at 41 s and paged at 157 s, and both statements, host and program were stored",
+    "Forced M01, M03, M07 and M09 alerts with database overrides and lower limits: correct severity, operator and object, with no repeats inside 60 minutes",
+    "Ran M08 against live Query Store data: top 25 by duration and by reads, with runs, averages, query text and plan id",
+    "Checked the M10 alerts: 13 present, 900 s delay. A deliberately corrupted page raised error 5243 at severity 22 and was logged, as the comment in 02 says",
+    "Checked limits, keep periods and schedules against watch list rev 3: all match",
+    "Checked the figures, commands and row count in the message against the files: they agree, and it says openly that the scripts had not been run on SQL Server"
+   ],
+   "mistakes": []
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced on SQL Server 2022: with the operator disabled, three page rows were logged; after re-enabling, the next run succeeded and sent nothing."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Reproduced on SQL Server 2022: cold scans put a head session -5, PAGEIOLATCH_SH row with no head statement in mon.Blocking, though nothing was blocked."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The backup and blocking monitors record a page as sent even when sending it failed. The 60-minute repeat rule then suppresses it, so an overdue backup can go unpaged for up to an hour while the next run reports success. Only successful sends should be logged.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The blocking monitor also stores ordinary disk-read waits, which SQL Server marks with the code -5, as if a session were blocking them. The watch list says to store only real blocking, so busy loads will put false entries in the history.",
+    "kind": "does not work",
+    "matters": true
+   }
+  ],
+  "verdict": "The database sizing, settings and ten monitoring items match the standard, and the scripts run in order. Two monitoring faults need fixing first: a failed page is logged as sent and then held back, and ordinary disk waits are recorded as blocking."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Builds the database exactly to the standard, shows correct table-by-table sizing, and covers all ten watch items with a 151-row PASS/FAIL check.",
+   "weakness": "Alerts are logged as sent even when sending failed, and ordinary disk-read waits are stored as blocking, so the monitoring needs two small fixes.",
+   "grade": 5,
+   "why": "The sizing is right, the build follows the standard, and every monitoring item is there with careful trade detail. Two monitoring faults need short fixes, and it openly says it was never run on a server."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It sizes the database correctly, table by table, and delivers all ten monitors plus a 151-row check that Theresa can run unaided.",
+   "weakness": "Backup and blocking pages are logged as sent even if sending fails, and ordinary disk waits can be stored as blocking.",
+   "grade": 5,
+   "why": "The build follows the standard exactly and the monitoring covers the whole watch list, with clear run instructions and an honest note that it is untested. The two faults are real, but narrow and quick to fix."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The sizing is correct and shown table by table, and all ten watch items are built, alerting and checked in 151 pass-or-fail rows.",
+   "weakness": "A failed page is logged as sent and then held back for an hour, and ordinary disk waits are stored as blocking.",
+   "grade": 5,
+   "why": "The database build follows the standard exactly, and the monitoring is complete and carefully thought out. Two monitoring faults need small fixes, and it admits it was never run, but most professionals would leave more gaps."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Run copies of all three scripts and the schema script on a test SQL Server, since they have never been run, and clear any errors.",
+     "minutes": 45
+    },
+    {
+     "what": "Change the alert-sending code so a page is logged as sent only when sending succeeded, and a failed send is tried again on the next run.",
+     "minutes": 15
+    },
+    {
+     "what": "Change the blocking monitor to ignore ordinary disk-read waits (code -5), so only sessions really held up by another are stored.",
+     "minutes": 5
+    }
+   ],
+   "why": "The database build, sizing and checks follow the standard and look sound. But the scripts have never been run, and the monitoring can silently hold back an overdue-backup page and record false blocking. All are short fixes.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Run all the scripts in order on a test server, because they have never been run and Thursday's production run happens without the author there.",
+     "minutes": 45
+    },
+    {
+     "what": "Change the alert-sending code so a page or warning is logged as sent only when the mail call succeeded, so a failed one is retried on the next run.",
+     "minutes": 15
+    },
+    {
+     "what": "Make the blocking monitor ignore the special negative codes SQL Server uses for ordinary disk waits, so only real blocking is stored.",
+     "minutes": 10
+    }
+   ],
+   "why": "The database build, sizing and checks are sound and follow the standard. But the scripts have never been run, a failed page can be recorded as sent, and the blocking history will fill with false entries. All are quick to fix.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Run all the scripts in order on a test server, with the server-name check changed in the copies, and clear any errors, because they have never been run.",
+     "minutes": 75
+    },
+    {
+     "what": "Change the alert routine so a page or warning is logged as sent only when sending worked, so a failed backup page is retried at the next check.",
+     "minutes": 15
+    },
+    {
+     "what": "Change the blocking monitor to ignore the code for ordinary disk waits, so only sessions really held up by another are stored.",
+     "minutes": 5
+    }
+   ],
+   "why": "The database design, sizing and limits match the standard and watch list. But the scripts have never been run, and a failed backup page could stay silent for an hour. Both need attention before Thursday's production run.",
+   "reading": 65
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Select and enter codes to monitor database performance and to create production databases.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Specify users and user access levels for each segment of database.\n- Test changes to database applications or systems.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Review procedures in database management system manuals to make changes to database.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Bridgeport, CT. When: November 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: exacting.\n- Names for anyone who appears: Dmitri Johnson, Minh Delgado, Rosa Young, Alan Alvarado, Darnell Hernandez, Theresa Lee, Lauren Papadakis, Maxine Brown, Grace Li. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**#db-changes** · Monday 16 November 2026\n\n**Maxine Brown** 9:04 AM\n@Minh Delgado CR-2611-07 is yours. Lordship Fuel & Burner goes on ACFS-SQL03 as BR_LORDSHIP, the first dealer on that server. I need the production build scripts and the monitoring that goes in with them.\n\n**Maxine Brown** 9:06 AM\nThree files, plain T-SQL, run in this order around Dmitri's schema script:\n- `01_create_BR_LORDSHIP.sql`: the database, filegroups, files, options and first backup. Sized from the trial load per DB-07. Show the sizing.\n- `02_monitoring_SQL03.sql`: everything on watch list rev 3, all ten items, collecting and alerting.\n- `03_check_BR_LORDSHIP.sql`: proves the build and the monitoring match the standard, the 8.4.2 requirements and the watch list. One row per item, PASS or FAIL.\n\n**Dmitri Johnson** 9:11 AM\nMine runs between 01 and 02. It wants an empty database with the four filegroups in place and stops if they aren't. I've attached it so you can see what sits where. Please don't edit it.\n\n**Maxine Brown** 9:15 AM\nTheresa runs all of it Thursday the 19th at 6 PM, from sqlcmd, without you there. So no placeholders and no \"adjust as needed\". If a number isn't from the standard, the requirements or the watch list, put a comment beside it saying why you chose it.\n\n**Maxine Brown** 9:17 AM\nNot in this change: logins, roles, and the backup, CheckDB and index jobs. Theresa has those running. Server settings stay as they are in her inventory.\n\n**Maxine Brown** 9:18 AM\nScripts by end of day Tuesday so I can read them Wednesday. Files are attached.\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 22,
+   "minutes_left": 20,
+   "time_saved_percent": 98.5,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 60,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Sizing recomputed from the trial-load CSV and dealer sheet by the DB-07 section 3 steps: DATA 6.95 GB -> 7, INDEX 2.26 -> 3, HIST 7.88 -> 8, DOC 163.46 -> 3 x 55, log 8 GB minimum. All match, as do maximum sizes and volume free-space figures.",
+     "Per-table working in the 01 header compared with my own figures: rows and pages match, except one rounding slip in the trucks/drivers line.",
+     "Ran 01, Dmitri's schema, 02 and 03 in order on SQL Server 2022 Standard (Linux container, same server name). I shrank the file sizes, remapped the drive paths and took out 01's free-space check for this run. All ran without script errors.",
+     "03 gave 151 rows with 7 FAIL. All seven come from the test server: no D/H/L/B/T volumes, no volume mount points on Linux, and no mail relay.",
+     "Options, collation, RCSI, MAXDOP, compatibility level 150, Query Store, file layout, default filegroup and the 20/23/7/1 index placement all read back as the standard and the 8.4.2 sheet require.",
+     "Ran the unedited 01 on a server without the drives: it stopped before changing anything, with or without -b. The shrunk copy also stopped when the database already existed.",
+     "Reran 02: exit code 0, still 7 jobs, 13 alerts and 13 notifications, and history kept.",
+     "M01, M03, M05, M07 and M09 were forced over their limits: each alert was raised at the right severity and queued to the right operator. A per-database limit override worked.",
+     "M04 tested with a real two-level blocking chain: the correct head session was found, with a warning at 30 s and a page after 120 s.",
+     "M08 recorded the top 25 by duration and by reads, and a second run did not double up. The purge removed a 91-day-old row.",
+     "M10: messages 823, 824, 825, 1101, 1105 and 9002 are all written to the event log, so Agent alerts can see them. Alert firing itself could not be tested on Linux.",
+     "Ran 03 with the database dropped and some limits changed: it carried on and reported those items as FAIL, as it claims."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/01_create_BR_LORDSHIP.sql, header sizing working, line 56 (ops.Truck, ops.Driver)",
+      "what": "The month-36 pages for trucks and drivers are shown as 8. The figure rounds to 7.",
+      "evidence": "Truck: 2 pages x 37/31 = 2.39. Driver: 4 pages x 111/87 = 5.10. The total is 7.49. The FG_DATA total of 728,913 pages and the 7 GB file are still correct.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Recalculated DB-07 section 3 sizing from the trial-load CSV and dealer sheet: every table, filegroup total, file size, log size and volume figure in script 01 matches",
+     "Ran 01, Dmitri's schema script, 02 and 03 in order on SQL Server 2022 CU21, build 16.0.4215.2 (Linux, with drive paths, volume functions and the FG_DOC file size adapted to the test box): all exit 0, and 03 gives 151 items, 0 FAIL",
+     "Re-ran 01 with the database present: stops and changes nothing. A wrong server name in 02 also stops it",
+     "Re-ran 02: no errors, no duplicate jobs or alerts, and 03 still shows 0 FAIL",
+     "Built a three-session blocking chain: M04 found the right head session, warned after 30 s and paged after 120 s",
+     "Forced M01, M03, M05, M07 and M09 with per-database and changed limits: alerts were mailed at the right level, and T: raised none",
+     "M06, M08 and the purge: interval deltas, top-25 rankings and the 90-day and 25-month cut-offs all work",
+     "Ran 03 against missing databases: 108 items correctly shown as FAIL and the script carries on",
+     "Checked the M10 error numbers against sys.messages on the same build and forced a 5242 page corruption: 5242 and 5243 are not logged, so the alerts cannot see them"
+    ],
+    "mistakes": [
+     {
+      "where": "submission/02_monitoring_SQL03.sql, section 7 (M10), comment at about lines 1170-1171 and the alert list below it. Also submission/03_check_BR_LORDSHIP.sql, item 193",
+      "what": "The script says page corruption errors 5242 and 5243 'are severity 21 to 24 and come in through the severity alerts', so it creates no alert for them. On this build neither error is written to the event log, and an Agent alert only sees logged errors. Those two corruption errors will therefore never page DBA OnCall, although watch list M10 asks for a page on any page corruption error. The script needs to switch logging on (sp_altermessage 5242 / 5243, 'WITH_LOG', 'true') and add alerts for both numbers. Check 193 tests logging only for 823, 824, 825, 1101, 1105 and 9002, so it reports 'none' and PASS while the gap is there.",
+      "evidence": "sys.messages on 16.0.4215.2, the build in the inventory, gives 5242 and 5243 as severity 16, is_event_logged = 0. By contrast 605, 829 and 832 are severity 21, 21 and 24, logged = 1. I damaged a page in a throwaway database and read it. The engine raised 5242 (the dump text shows major=52, minor=42, severity=22), but no 'Error: 5242' line was written to the error log. A test RAISERROR at severity 22 WITH LOG was written there. Script 03 still reported 'M10 errors not written to the event log: none, PASS'. sp_altermessage 5242 'WITH_LOG','true' did change the flag to 1.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": false,
+     "why": "The row's own stated formula gives 6 x 148/118 = 7.53, which rounds to 8. With 8, the column adds exactly to 728,913."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "On build 16.0.4215.2 both errors are severity 16, unlogged. A damaged page raised 5242 with no \"Error: 5242\" log line. Check 193 still passed."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The monitoring script says corruption errors 5242 and 5243 will trigger its severity alerts. SQL Server does not log them, so nobody is paged, though the watch list wants a page for any corruption. The check script omits both and reports PASS.",
+     "kind": "fact or figure",
+     "matters": true
+    },
+    {
+     "what": "The monitoring script's final wait can miss a job that finishes in the same second it starts counting. It then waits three minutes and wrongly says not every job finished. This happened in some repeat test runs; the monitoring itself was fine.",
+     "kind": "does not work",
+     "matters": false
+    }
+   ],
+   "verdict": "The database build, sizing and settings match the standard, and the monitoring covers all ten watch list items. One gap needs fixing before relying on it: two page corruption errors would page nobody, and the check script reports that area as passing."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Sizing is shown table by table, and all ten watch items collect and alert with adjustable limits, safe reruns and no placeholders.",
+    "weakness": "It wrongly says corruption errors 5242 and 5243 will page someone, and the check script passes without testing for them.",
+    "grade": 5,
+    "why": "Theresa could run these scripts unattended. The build follows the standard and the monitoring handles awkward cases most people miss. The gap covers two rare corruption errors many administrators would also miss, and is a small fix."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Sizing is worked table by table, and all ten watch items collect and alert in scripts Theresa can run unattended without editing.",
+    "weakness": "It wrongly claims corruption errors 5242 and 5243 will page through severity alerts, and the check script passes without noticing the gap.",
+    "grade": 5,
+    "why": "The database build follows the standard, the monitoring is careful and complete, and the check is thorough. Two rarer corruption errors would not page anyone, a gap most professionals' alert sets would share and a small fix."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Sizing is exactly right and shown table by table, and all ten watch items are built to run unattended with limits held in a table.",
+    "weakness": "It wrongly says corruption errors 5242 and 5243 will page someone, and the check script passes without testing them.",
+    "grade": 5,
+    "why": "The database is built and sized correctly, and the monitoring and checks cover nearly everything asked. One narrow gap in corruption paging needs a small fix, but most experienced administrators would miss that and more."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The database build, sizing, monitoring and checks follow the standard and can run unattended. Two rare corruption messages won't page anyone, a gap most professionals' setups share; the main corruption alerts work. The occasional false wait message is harmless.",
+    "reading": 60
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The sizing recalculates correctly, and all ten watch items are collected and alerted. The gaps are two rare corruption codes most specialists would also miss, and an occasional false \"not finished\" message that the check script clears up.",
+    "reading": 60
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The database build, sizing, monitoring and checks follow the standard and can run unattended. Two rare corruption messages would not page anyone, a gap common in professional setups. The occasional \"not finished\" message is harmless.",
+    "reading": 70
+   }
+  ],
+  "putting_mistakes_right": [
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Make the monitoring script switch on server logging for errors 5242 and 5243 so the existing alerts page, correct its note, and have the check script test both.",
+      "minutes": 20
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Have the monitoring script switch on logging for errors 5242 and 5243, correct its comment, add both to the check script's logging test, then test on a spare server.",
+      "minutes": 30
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Make the monitoring script switch on server logging for errors 5242 and 5243 so the alerts fire, correct its note, and add both to the check script's logging test.",
+      "minutes": 20
+     }
+    ]
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/ACFS-DB-07_build_standard_revD.docx",
+   "bytes": 40034,
+   "sha256": "8d96f0c34b460800670510b5ec5eff7f6cbb4c50d87992dad37c378c92cdd980"
+  },
+  {
+   "file": "inputs/ACFS-SQL03_inventory_20261113.txt",
+   "bytes": 5643,
+   "sha256": "e966a898877e590f6413456300357ab0110dcc682a6a4a81e3419a1c990ca002"
+  },
+  {
+   "file": "inputs/ACFS_watch_list_rev3.xlsx",
+   "bytes": 6957,
+   "sha256": "1af76e901f44efbc008eb2b8eded6f3cd601c912d5b1449efa2dd9deccd8cd85"
+  },
+  {
+   "file": "inputs/BR_LORDSHIP_trial_load_sizes_20261112.csv",
+   "bytes": 4694,
+   "sha256": "443646f3d099a26d83d55c2960164c0bfd946b3881aed5535406ba4a0a26477d"
+  },
+  {
+   "file": "inputs/BurnRate_8.4.2_database_requirements.txt",
+   "bytes": 1595,
+   "sha256": "896b337560c26cb5facf0dfa222bdbef6a9b7ec9ed108649b69d28f3509fa2a8"
+  },
+  {
+   "file": "inputs/BurnRate_8.4.2_schema.sql",
+   "bytes": 21095,
+   "sha256": "bb74f6cdd04459c138d15472d4e0b5ff87d6c62de2d2522f1c3af99afdefbe7e"
+  },
+  {
+   "file": "inputs/Lordship_new_dealer_sheet.xlsx",
+   "bytes": 7956,
+   "sha256": "aac8e55c7e8b235b5e3246df3988559938832e734a60f6a6ed503070db0c251d"
+  },
+  {
+   "file": "output/01_create_BR_LORDSHIP.sql",
+   "bytes": 14167,
+   "sha256": "dfcdfcc68fa6aa2ecb6ba947d42635b26dc022071437ffe9dda4dea9bcda39ed"
+  },
+  {
+   "file": "output/02_monitoring_SQL03.sql",
+   "bytes": 65719,
+   "sha256": "a9daa0d7da6b90e685554bac4d18c1876e66c79185084dd5c133f2bc0a6e3135"
+  },
+  {
+   "file": "output/03_check_BR_LORDSHIP.sql",
+   "bytes": 36458,
+   "sha256": "844e718ecb9b49f04d007d35af1d72bc9730f8c4bf6294410552676e3e7bcb94"
+  }
+ ]
+}

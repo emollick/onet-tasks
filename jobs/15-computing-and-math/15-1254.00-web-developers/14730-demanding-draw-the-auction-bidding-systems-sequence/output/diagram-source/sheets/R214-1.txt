@@ -1,0 +1,68 @@
+sheet: R214-1
+status: DEPLOYED
+release: Rostrum 4.6.1 (as run June 11)
+title: Lot 214 reconstructed, part 1: two bids at $1,400
+brief: Rehearsal of June 11, 2026. Every time is on the office server’s clock, which agrees with the Exchange’s. Console times have been corrected by 1.402 s, because the podium computer ran fast (proof on R214-2). Where the console’s own log reads differently, its figure is given in parentheses.
+sidew: 218
+life: BID | Exchange bidder | 88-4471 | person | 1
+life: EX | Northway Exchange | | ext | 1
+life: GW | gateway-2 | through the edge | proc | 1
+life: ENG | engine | queue in redis not drawn | proc | 1.2
+life: PG | postgres | the permanent record | db | 1.2
+life: CON | console | on the podium computer | proc | 1
+life: CLK | Clerk | Ms. Watson’s post | person | .8
+life: RM | Paddle 117 | in the room | person | .85
+life: REL | relay | sends events to the Exchange | proc | 1.0
+--- body
+note: PG | Lot 214 is open at $1,300. Leader: website bidder W-2017 [[w=150]]
+BID ->> EX: bids $1,400
+EX -> GW: NX-7E52F8, $1,400 [[t=14:06:23.240]]
+RM ->> CLK: bids $1,400; the auctioneer takes it [[gap=.5]]
+GW -> ENG: received and queued [[t=23.281; id=recv]]
+ENG -> PG: lock the lot and read it [[t=23.287; id=elock]]
+PG --> ENG: $1,300; next figure $1,400 [[t=23.291]]
+CLK -> CON: ENTER, paddle 117, $1,400 [[t=23.290 (24.692); id=enter]]
+CON -> PG: read the lot, without a lock [[id=cread; cr=CR-5]]
+PG --> CON: still $1,300; next figure $1,400
+note: ENG..CON | Both have now read $1,300. Both will find $1,400 to be good. [[pad=10]]
+ENG -> PG: write NX-7E52F8; set the lot to $1,400, leader NX-7E52F8; commit [[t=23.300; id=ew]]
+commit: PG | NX-7E52F8 accepted, $1,400 [[side=l]]
+CON -> PG: write paddle 117 at $1,400, and set the lot to $1,400, leader paddle 117. This had to wait for the engine’s lock; it does not look again [[t=23.301 (24.703); id=cw; cr=CR-5]]
+commit: PG | Paddle 117, $1,400. It replaces NX-7E52F8 as leader [[side=l]]
+par: the two results are published by two processes, neither aware of the other
+ENG ->> REL: lot.price $1,400, leader NX-7E52F8 [[t=23.302; w=240]]
+REL -> EX: seq 47: $1,400, leader exchange, NX-7E52F8 [[t=23.341; id=s47]]
+EX --> REL: 200, applied
+and:
+ENG --> GW: accepted [[t=23.306]]
+GW --> EX: 200 accepted [[t=23.345; id=acc]]
+EX ->> BID: accepted: you lead
+and:
+CON ->> REL: lot.price $1,400, leader floor. No outbid_ref: the console does not know whom it displaced [[t=23.306; cr=CR-4; id=cpub; w=250]]
+REL -> EX: seq 48: $1,400, leader saleroom, no outbid_ref [[t=23.431; id=s48; cr=CR-4]]
+EX --> REL: 200. Not applied: the amount is not higher, and no displaced bid is named
+and:
+ENG ->> CON: lot.price $1,400, internet [[t=23.303 (24.705); id=blue]]
+CON ->> CLK: blue line, 13 ms after ENTER [[w=130]]
+end
+state: EX | Exchange: $1,400, NX-7E52F8 leads [[w=110]]
+state: PG | Gallery: $1,400, paddle 117 leads [[w=110]]
+--- side
+# How this result came about
+The Exchange’s bid reached the Gallery at 23.281. The clerk entered paddle 117 at the same figure at 23.290, 9 ms later. The engine was already deciding the first bid, but the console read the lot without waiting (#cread) and was shown the old price. So both bids were taken as good.
+The console then wrote last, and its bidder became the leader. The Exchange bid stayed in the record as accepted, but nobody told the Exchange that it had been displaced.
+The Exchange **was** sent an event (#s48). It did not say which bid it displaced, so by the Connect reference the Exchange was right to treat it as a stray.
+# Who should have led at $1,400
+! Paddle 117. Paragraph 8 of the Terms: where a room bid and an internet bid are for the same amount, the room bid is preferred, provided the auctioneer has not already called for the next figure.
+**Had he called $1,500?** The log does not record what is said at the podium. But an internet bid of $1,400 could only have prompted him through the blue line, and that appeared at 23.303, 13 ms after the clerk had entered paddle 117. He had not called past a bid he could not yet see.
+That the Exchange bid arrived 9 ms earlier does not matter. Order of receipt ranks two internet bids, not a room bid against an internet one.
+# Right result, by accident
+The system did not apply paragraph 8. The room won because its write came second. In other orders it gives other results: sheet C-D1.
+# What went wrong
+- CR-5 The console reads and writes the lot without holding it (console.js 56–71).
+- CR-4 Within 1,000 ms the Exchange should have been told that NX-7E52F8 was displaced. It never was.
+# Evidence
+Rehearsal log 14:06:23.281 to 23.478, and console lines at 24.692 to 24.709. Exchange trace seq 47 and 48. The room’s write took 11 ms; every other room bid that day took 7.
+--- foot
+At 14:06:23.5, after both bids | $1,400. Leader paddle 117. NX-7E52F8 accepted, still on file, not marked as displaced. | $1,400. Leader NX-7E52F8. NX-7E52F8 accepted. | **It was accepted, led for a few thousandths of a second, and was displaced.** The bidder went on believing that the bid led.
+What should have been held | $1,400. Leader paddle 117. NX-7E52F8 accepted, then displaced. | $1,400. Leader saleroom. NX-7E52F8 accepted, then displaced at the same amount by an event naming it in outbid_ref. | By about 14:06:24.3 at the latest the bidder should have been told: outbid at $1,400, $1,500 is asked. Some four seconds of bidding remained.

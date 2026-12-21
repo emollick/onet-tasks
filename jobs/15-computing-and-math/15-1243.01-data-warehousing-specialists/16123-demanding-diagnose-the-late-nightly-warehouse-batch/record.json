@@ -1,0 +1,648 @@
+{
+ "onet_task_id": 16123,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.01",
+  "title": "Data Warehousing Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Diagnose the late nightly warehouse batch",
+  "summary": "Work out why a food distributor's nightly warehouse report is late, rule on eight proposed fixes, and forecast on-time mornings through June.",
+  "employer": "San Pascual Foodservice Distributors, Los Angeles, CA",
+  "deliverable": "Word memo of up to three pages, Excel workbook and the analysis scripts",
+  "author_estimate_hours": 14,
+  "answers": "CONVENTIONS. Batch date is the evening the run starts; the report is read next morning. job_run_history is in UTC (subtract 8 hours in this period). On time means P_BUYDESK finishes by 03:45 local. All figures below were produced by a replay built only from the supplied files. The replay reproduces every job start and finish on all 90 nights exactly.\n\nACTUALS. 2 Nov-9 Jan: 60 nights, average 03:21, median 03:19, 11 late (batch dates 13, 20, 21, 26 Nov; 9, 11, 12, 15, 16, 17, 19 Dec). 11-18 Jan: 7 nights, average 03:06, 1 late (13 Jan, late order file). 19-30 Jan: 11 nights, average 03:45, 6 late. 1-13 Feb: 12 nights, average 04:02, 10 late. Since 11 Jan: 17 of 30 late.\n\nCAUSES, average minutes off the finish when removed.\n1-13 Feb: tempdb back on local disk 23; January rows no longer re-read 15; fleet jobs at low priority 14 (10 if they are removed from the batch altogether); all three together 62 (04:02 to 03:00).\n19-30 Jan: tempdb 15; partition 0; fleet 28; together 45 (03:45 to 03:00).\n11-18 Jan: tempdb 6; the others 0.\nSince 11 Jan, all 30 nights: tempdb 16; partition 6; fleet 16 (15 if removed); together 43 (03:43 to 03:00), and late nights fall from 17 to 0.\n\nEACH REQUEST ON 1-13 FEB, average finish and late nights out of 12, from 04:02 and 10 late.\nCR-0412 storage: 03:45, 5 late. CR-0415 tempdb: 03:39, 5 late. CR-0416 8 slots: about 04:41, 12 late. CR-0418 boundaries: 03:47, 5 late. CR-0419 inventory snapshot: 04:01, 9 late. CR-0421 as written: 03:52, 6 late, but dispatch finishes at 05:35 (median) and misses 05:00 on all 12. Fleet at low priority: 03:48, 6 late, dispatch by 04:04 at worst. CR-0422 early start: no change. CR-0423 price waterfall: 04:01, 10 late.\nCombinations: 0415+0418+fleet priority: 03:00, 0 late. Adding 0423: 02:34. Adding 0412 instead: 02:45. Adding 0419 instead: 03:00, no gain.\n\nREBUILD TIME FOR CR-0418. 3 h 25 min at 13 Feb, with 149.9 million rows past the last boundary (93.7m + 56.2m). By 22 Feb about 174m rows: 3 h 58 min. By 8 Mar about 223m rows: 5 h 4 min. A normal window gives 5 h 30 min of work; 8 March gives 4 h 30 min. By 12 April it would be about 7 h 55 min and would fit no window. If CR-0415 went first on 22 Feb and CR-0418 waited until 12 April, about 13 March and 10 April mornings would be late.\nA lighter method is also right: split at 1 March (and later months) in the 22 Feb window while those ranges are empty, which moves little or no data. January and February then stay in one partition, which is harmless because closed months are not rebuilt. Changing the two procedures to filter on date is a weaker fix: the tables are clustered on line or scan key, so the whole partition is still read.\n\nRECOMMENDED PLAN. 20 Feb: CR-0421 changed to a low priority for NX120, NM060, NM070 and NP060, ideally with the Buy Desk chain raised too. 22 Feb: CR-0418. 8 Mar: CR-0415. 11 Mar, or any Wednesday from April to the end of May: CR-0423. Decline CR-0412, CR-0416, CR-0419 (for this purpose) and CR-0422. Ask for the monthly OMS restart to be moved clear of the 22:30 export.\n\nFORECAST, late mornings by calendar month of the morning (26 mornings in each of March to June). These are central estimates; random variation adds 0-2 a month.\nDo nothing: 26, 26, 26, 26. Median finish 04:47 in March, 05:26 in April, 06:11 in May, 07:11 in June.\nThree changes without CR-0423: 0, 0, 1, 8. June median 03:32. Late mornings: 13 May; 5, 10, 12, 13, 19, 20, 26, 27 June.\nWith CR-0423 as well: 0, 0, 1, 2 (13 May; 10 and 27 June). June is then 24 of 26, or 92%, just short of 95%.\nWith CR-0423 and the Buy Desk chain's priority raised above the rest: 0, 0, 1, 1 (13 May and 10 June, both order-file nights). That meets 95% in every month from March.\n15 April is borderline at 03:44. Nights up to 19 Feb, before any change can go in, will mostly be late under any plan, and February's 95% is already lost.\nStorage alone: every morning still late from March on.\n\nACCEPTABLE ALTERNATIVES. Other ways of spreading the weekly forecast over the week, or of fitting run time to volume, will move single dates and shift counts by 1-3. Medians in place of averages are fine if stated. CR-0423 may go in March, April or May. Moving both CR-0415 and CR-0418 in one window is not allowed by board rule 4. CR-0419 may be deferred as a later tidy-up if it is not credited with Buy Desk minutes.",
+  "complications": [
+   "The storage argument has two right halves. The storage review shows faster data volumes. Only file_io_weekly and the last row of the review's volume table show tempdb on the slow tier, and the quote does not cover it. A professional separates the two and moves tempdb back.",
+   "The missing month boundary. partition_inventory, warehouse_procs and the job history have to be read together. Nothing fails, the results are correct, and January looks normal, so the effect appears only from 1 February. The request that cures it is marked Low with no batch benefit.",
+   "Savings do not add up. The finish is set by a chain of jobs and by waiting for four slots. The longest job is not on the chain. CR-0423 is worth almost nothing now and a lot after the other fixes. A professional replays the schedule.",
+   "Two windows before the freeze, one database change in each, and 8 March is the night clocks go forward. The quoted 3 h 25 min rebuild time is also out of date by then. The long rebuild fits only on 22 February, though moving tempdb first looks more attractive because it saves more at once.",
+   "CR-0421 as written helps buyers and breaks the 05:00 dispatch commitment. The scheduler export shows the fleet jobs at priority 10, so a priority change does the job without harm.",
+   "The order system restarts on the second Tuesday of each month. The change log and file arrival times show it, and it has to be carried forward. No change on the list removes it."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 11,
+    "kind": "accuracy",
+    "test": "Minutes of lateness are split by cause on the P_BUYDESK finish, not on individual job run times.",
+    "full": "For batch dates 1-13 Feb the average finish is 04:02. With all three causes removed it is about 03:00, so about 62 minutes are explained (accept 55-70). Taken away one at a time: tempdb about 23 min (accept 18-29), January's rows re-read by the open-month jobs about 15 (accept 10-20), fleet jobs holding worker slots about 10-14 (accept 7-19). Says the single figures do not simply add up to the total because the causes interact. Figures for other sensible periods (19-30 Jan, or all since 11 Jan) are fine if they agree with the table in 'answers'. Any clear order of removal is acceptable.",
+    "partial": "All three causes are given minutes on the finish time but one or two fall outside the ranges; or the total is right and the split is missing; or no mention that the effects overlap."
+   },
+   {
+    "id": "c2",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Finds that the January move slowed only tempdb, while the new array is otherwise faster.",
+    "full": "States both halves. Data-file reads got quicker (about 6.4 ms to 3.8 ms). tempdb went from local NVMe drives to the slow Capacity tier (volume DWTMP01), and writes went from about 0.9 ms to about 14.6 ms. Shows the effect on sort-heavy jobs, chiefly M_DEMAND_SIGNAL: tempdb wait rose from about 2 to about 30 minutes a night. So Jerry and Ravi are each partly right. Recommends approving CR-0415.",
+    "partial": "Blames tempdb's move and approves CR-0415 but does not recognise that the rest of the storage improved, or gives no before-and-after figures."
+   },
+   {
+    "id": "c3",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Finds that nightly jobs re-read everything since 1 January because no later month boundary exists.",
+    "full": "Links three facts: the last pfEventMonth boundary is 2026-01-01 (partition_inventory); A_ITEM_DAY and A_FILL_RATE read the whole open partition (warehouse_procs); and their run times fell back on 1 December and 1 January but not on 1 February. A_ITEM_DAY was 41 min on 30 Jan, 42 on 1 Feb and 57 on 13 Feb, against about 9 at earlier month starts. Says it grows every night until fixed, and treats CR-0418 as essential although its requester marks it Low with no batch benefit.",
+    "partial": "Sees that the partition is missing or that these jobs keep growing and approves CR-0418, but does not explain the link, or treats it as a fixed cost and not a growing one."
+   },
+   {
+    "id": "c4",
+    "points": 6,
+    "kind": "craft",
+    "test": "Savings come from re-running the schedule with changed job times, after proving it reproduces actual nights.",
+    "full": "A script or workbook replays the scheduler's rules (4 slots, priorities, predecessors, release times) for each night. It is checked against the real log: an exact or near-exact match to actual P_BUYDESK finishes (within a minute or two on nearly all nights). Single changes and combinations are then replayed.",
+    "partial": "Uses a critical path (the chain of jobs that sets the finish) including waiting for slots, but with no replay or no check against actual nights. Nothing if job savings are simply subtracted from the finish time."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Puts CR-0418 in the 22 February window and explains why 8 March will not do.",
+    "full": "CR-0418 goes on 22 Feb and CR-0415 on 8 Mar. Reason: clocks go forward at 02:00 on 8 Mar, so that window has five real hours, and work must end by 05:30, leaving 4.5. The rebuild grows with rows: about 4 h on 22 Feb (accept 3 h 45 to 4 h 15) and about 5 h 5 min on 8 Mar (accept 4 h 50 to 5 h 20). Full points also for a lighter method put in on 22 Feb, such as adding a 1 March boundary while no later rows exist, if it explains why the long rebuild is then not needed and why it must be done before March rows arrive.",
+    "partial": "Puts CR-0418 first on 22 Feb for another sound reason (it grows nightly, or the freeze follows) without noticing the lost hour; or notices the lost hour but uses the 3 h 25 min estimate without updating it. Nothing if CR-0418 goes on 8 March or later as a full rebuild."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Changes CR-0421: fleet jobs get lower priority instead of waiting for P_BUYDESK.",
+    "full": "Shows that holding the fleet jobs until P_BUYDESK finishes breaks the 05:00 P_DISPATCH commitment: on 1-13 Feb, dispatch would finish at about 05:35 and miss on all 12 nights. Even with the other fixes in, it would miss on about 4 of the 12 and on many June nights. Setting the four fleet jobs' priority number above 50 (or raising the Buy Desk chain) gives the same or better Buy Desk gain, with dispatch done by about 04:05. Can be done from Friday 20 Feb.",
+    "partial": "Notices the conflict with 05:00 but only declines the request or asks for a later dispatch time; or lowers priority without checking the dispatch finish."
+   },
+   {
+    "id": "c7",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Declines CR-0416 (8 slots) using the December trial in the logs.",
+    "full": "Finds that the 15-17 December trial at 6 slots made jobs run slower (about 35-45% longer for the same volume) and that P_BUYDESK finished at 05:02, 04:42 and 04:30, all late. Concludes that more slots would make the finish later, not earlier (replay: roughly 35-40 minutes later).",
+    "partial": "Declines more slots on general grounds such as processor or memory contention without using the trial results."
+   },
+   {
+    "id": "c8",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Shows that CR-0419 and CR-0422 gain Buy Desk almost nothing, and declines both for this purpose.",
+    "full": "CR-0419: A_INV_SNAPSHOT is the longest job but nothing Buy Desk needs waits for it. Replay gain is about 0-2 minutes, for 56 hours when only 40 are available before the freeze. CR-0422: sources close at 22:30 and the order file comes after that, so a 21:45 start gains nothing.",
+    "partial": "Only one of the two is declined with the right reason, or both are declined with a reason for only one."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Approves CR-0423 as needed for June although it gains almost nothing today.",
+    "full": "Shows that A_PRICE_WATERFALL is off the critical chain now (gain about 1 minute alone on 1-13 Feb) but becomes the limit once the other three changes are in (gain about 15-30 minutes). Schedules it before June in a Wednesday release: by 11 March within the 40 hours, or in April or May.",
+    "partial": "Approves it with a sensible date but does not show that its value depends on the other changes; or sees the shift but defers it without saying June will be missed. Nothing if it is declined as having no effect."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Says no to the $186,400 quote, with a fair account of what it would and would not do.",
+    "full": "A plain no, with at least three of these: the quote leaves out DWTMP01, the slow tempdb volume; alone it would gain about 17 minutes in February (accept 12-22), not 35-45; it does not stop the nightly growth, so mornings are still missed from March; after the free fixes it gains about 15 minutes, about what CR-0423 gives for 34 hours; with five weeks' delivery and the freeze it cannot go in before 12 April.",
+    "partial": "A plain no with one or two of these points, or a claim that it would make no difference at all."
+   },
+   {
+    "id": "c11",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Forecasts late mornings month by month to 30 June, with and without the plan.",
+    "full": "Do nothing: practically every morning late from March to June (accept 98 to 104 of about 104), with the typical June finish around 07:00 (accept 06:30-07:40). With CR-0418, CR-0415 and fleet priority only: March and April 0-1 late a month, May 1-3, June about 8 (accept 5-11), so June fails 95%. Adding CR-0423: June about 1-3 late. Names the dates or the pattern: Friday and Saturday mornings in June (Thursday and Friday batches) and 10 June. Uses the volume forecast. Notes that only one late morning is allowed in a 26-morning month.",
+    "partial": "Do-nothing and with-plan forecasts are both given by month and the direction is right, but June's risk under the plan is missed or counts fall outside the ranges. A quarter of the points if one case only."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Spots the monthly late order file and warns that no listed change cures it.",
+    "full": "Sees that on 11 Nov, 9 Dec, 13 Jan and 10 Feb the order file arrived about two hours late (after 00:20) because the order system restarts for monthly updates on the second Tuesday. Projects it forward (10 Mar, 14 Apr, 12 May, 9 Jun), expects late mornings on at least 13 May and 10 June, and asks for the restart to be moved or the export protected.",
+    "partial": "Notices one or more late-file nights or blames 10 Feb on the order file, but does not see the monthly pattern or carry it forward."
+   },
+   {
+    "id": "c13",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Corrects the belief that everything was fine before 10 January.",
+    "full": "Says P_BUYDESK was late on 11 of 60 nights before the move (batch dates 2 Nov to 9 Jan): 3 in the slot trial, 1 with a late order file, the other 7 on busy nights. Since 11 Jan it has been late on 17 of 30. Accept a count one either side.",
+    "partial": "Gives the late count before and after but does not explain the earlier ones or remark on Russell's claim."
+   },
+   {
+    "id": "c14",
+    "points": 7,
+    "kind": "craft",
+    "test": "The memo can go to the CIO and board as it stands.",
+    "full": "Three pages at most. The answer and the Arroyo decision come first. All eight requests have a verdict, and the approved ones have a date and order. Technical causes are put in plain words, estimates are marked as estimates, and memo figures match the workbook. Scripts run on the supplied files and give the same figures.",
+    "partial": "The content is sound but the reader must hunt for a decision, jargon is left unexplained, or a few figures differ between memo and workbook."
+   }
+  ],
+  "fatal": [
+   "Recommends signing the $186,400 Arroyo quote as the fix for the late mornings.",
+   "Recommends a plan that leaves out the missing month boundaries (CR-0418) or any equivalent fix, so that the report gets later every night.",
+   "Gives no finish-time or late-morning figures that can be traced to the supplied logs."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 27.4,
+  "turns": 47,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 34,
+  "minutes_left": 36,
+  "time_saved_percent": 98.2,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 36,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 25,
+  "mistakes_that_matter": 6,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 34,
+   "why": "Reconciling logs, finding the causes (tempdb, unsplit partition, fleet jobs), building and validating a scheduler replay, attributing minutes, forecasting nights to June 30, testing eight changes against board rules, then the memo, workbook and rerunnable scripts."
+  },
+  {
+   "hours": 32,
+   "why": "Reconciling logs and papers, building and calibrating a scheduler replay model, attributing minutes to each cause, testing eight requests against board rules, forecasting nights to June, then workbook, rerunnable scripts and a three-page plain-language memo."
+  },
+  {
+   "hours": 40,
+   "why": "Reconciling logs, finding tempdb, partition and fleet-job causes, building and validating a scheduler replay, attributing minutes, testing eight changes against window and freeze rules, forecasting nightly through June, then memo, workbook and rerunnable scripts."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran run_all.py on the supplied inputs. It completed in about 2.5 minutes, and the workbook it built matches the submitted one cell for cell (0 differences). No error values in the workbook.",
+    "Scheduler replay: 3,872 job starts on 90 nights, 0 differ from the log. The claim holds.",
+    "Cause shares (+26.8, +18.6, +17.2, +4.5, -18.1 = +49.0; 04:09 against 03:20) reproduce and add up.",
+    "Recomputed the storage move as one item. Its net effect depends on the counting method: +0.5, +7.0 or -10.1 minutes.",
+    "Late mornings from the log: November 4/24, December 7/27, January 7/27, February 10 to date. The November, December and February counts in the memo are right. January's is not given.",
+    "CR-0418 window test: 238 minutes against 330 usable on February 22, and 304 against 270 on March 8 (clock change). Correct, and no later window fits.",
+    "Change-board rules (Sunday windows, one change per window, freeze, 40 developer hours, Wednesday releases, Arroyo lead time to April 12): the plan complies.",
+    "Do-nothing and plan forecasts by month (126 and 18 of 128) reproduce. Patch-night dates April 14, May 12 and June 9 are correct.",
+    "tempdb waits (1.8 to 28.6 minutes), file statistics (0.5 to 9.3 ms and 0.9 to 14.7 ms) and partition counts (-13 and -7 rows) check against the inputs.",
+    "Checked the memo's statements on rows read and code changes against warehouse_procs.sql and the change log. Two are wrong.",
+    "Looked at all three memo pages. They are legible, within three pages, and the chart matches the table."
+   ],
+   "mistakes": [
+    {
+     "where": "Buy_Desk_memo.docx, section 1, 'For Ravi' bullet (also workbook sheet 'Boundary proof', headed 'What the open-month jobs read each night')",
+     "what": "The memo says A_ITEM_DAY 'read 525,945 rows when February needed 169,995'. Those are the summary rows the job wrote, not the rows it read. It read the whole last partition of FACT_LINE_EVENT, about 93.7 million rows, when February needed about 30.3 million.",
+     "evidence": "525,945 is rows_processed for NA010 on 2026-02-13. In warehouse_procs.sql that figure is @@ROWCOUNT taken after the MERGE into AGG_ITEM_DAY, so it counts aggregated item/location/day rows written. The SELECT scans the full open partition. partition_inventory.csv shows 93,666,627 rows there, and February's share is 1,513,738 order lines x 20 = 30,274,760. The memo's next sentence gives the 93.7 million, so the bullet contradicts itself. This is the proof offered to Ravi, who wrote the procedure and will see the error.",
+     "matters": true
+    },
+    {
+     "where": "Buy_Desk_memo.docx, section 1, 'For Ravi' bullet, first sentence",
+     "what": "'The build code did not change' is false. Release 26.02 on January 28 changed A_FILL_RATE, one of the two open-month build jobs the memo blames. Release 26.01 on January 14 changed P_SALES. The memo should have said the code did change and shown that the change did not cause the delay.",
+     "evidence": "production_change_log.csv: 2026-01-28, CHG-26-0031, 'Release 26.02: fill-rate rounding', Ravi Valdez; and 2026-01-14, CHG-26-0016, 'Release 26.01: label changes in P_SALES'. The header of usp_A_FILL_RATE in warehouse_procs.sql reads '2026-01-28 RV 26.02 fill rate rounds to one decimal'. Margaret asked for proof both men must accept. This repeats Ravi's claim when the log contradicts it, and Jerry can use that.",
+     "matters": true
+    },
+    {
+     "where": "Buy_Desk_memo.docx, section 1, 'For Jerry' bullet: 'Scratch loss and data-file gain cancel to within 0.5 minutes'",
+     "what": "This is stated as a plain fact but is true only under the averaging (Shapley) method. On the memo's other two methods the storage move does not cancel out. Undoing both storage changes would have made the ten mornings about 7 minutes earlier. In calendar order the move as a whole made them about 10 minutes earlier.",
+     "evidence": "I reran night() from 02_causes.py on the ten nights. Removing tempdb and data files together moves the average finish from 04:09 to 04:02, or 7.0 minutes. Adding only those two to the no-causes case gives -10.1 minutes, which matches the workbook's calendar-order columns (tempdb +7.0, data files -17.1). The memo warns that the truck and scratch shares change with method, but not that the net verdict on the storage move changes size and sign. That verdict is the point Jerry and Ravi are arguing over.",
+     "matters": true
+    },
+    {
+     "where": "Buy_Desk_memo.docx, section 2, CR-0423 row: 'Without it, June has a 6% chance of meeting 95%'",
+     "what": "The memo switches measure here without saying so. Section 3 counts misses from the central forecast. On that same count, June misses one morning and meets 95% with or without CR-0423. The 6% comes from a separate random simulation. The board is asked to spend 34 of its 40 developer hours without being told that the central forecast shows no morning saved.",
+     "evidence": "Workbook 'Plan tests': 'Plan' and 'Plan without CR-0423' both show 8 late in total and 1 in June (June 10), with identical date lists. The 6.2% is in the simulation column of the same row. A footnote on 'Forecast by month' says 'the memo quotes the central forecast', which is not so for this figure.",
+     "matters": true
+    },
+    {
+     "where": "Buy_Desk_memo.docx, section 1 (causes table and the paragraph on earlier misses)",
+     "what": "Margaret asked why the report has been late 'since January'. The memo gives misses for November, December and February but leaves out January, and it splits the delay only for February 4 to 14. January missed 7 of 27 mornings. All but one came after the truck jobs went in on January 19. The memo should state this.",
+     "evidence": "job_run_history.csv shows P_BUYDESK after 03:45 on batch nights January 13, 19, 21, 22, 23, 29 and 30. The workbook has it ('Forecast by month', January 2026: 27 mornings, 7 late; 'Causes by night' row 9: truck jobs +28.1 minutes for January 19 to 30). None of it reaches the memo, which is the document being forwarded to the board.",
+     "matters": true
+    },
+    {
+     "where": "Buy_Desk_memo.docx, section 1: 'Undoing the January changes and nothing more would still miss seven mornings in June'",
+     "what": "The seven comes from undoing only the three harmful changes while keeping the faster data disks, which the memo's own table lists as a January 10 change. Undoing all the January changes would miss about 18 mornings in June.",
+     "evidence": "In 03_forecast.py the 'undo January' case sets gap=False, temp='old' and fleet=False, but run() always uses the 'new' data-read rate. The workbook row is labelled '(tempdb, boundaries, fleet jobs)'; the memo drops that limit. Rerunning the case with the old data-read rate gives 18 late mornings in June and 34 in total, against 7 and 9.",
+     "matters": false
+    },
+    {
+     "where": "Buy_Desk_memo.docx, section 3: 'Two mornings are close: February 21 ... and March 11'",
+     "what": "February 16 is closer to the line than either and is not mentioned. It is counted as a definite miss in both cases, although the forecast gives it more than a one-in-three chance of being on time.",
+     "evidence": "forecast.csv puts the February 16 morning at 03:47, about 2.5 minutes over. chance_late.csv gives it a 63.4% chance of being late. February 21 is 3.6 minutes inside the limit (44.6%) and March 11 is 5.9 minutes inside (35.2%).",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran run_all.py on the 12 inputs: it completed in about 2 min 15 s, and every cell of the delivered workbook matched the regenerated one (0 differences, no error cells).",
+    "Scheduler replay: 3,872 job starts on 90 nights, 0 differ from the log. The rules match runbook section 3.",
+    "Late mornings counted from the log: Nov 4/24, Dec 7/27, Jan 7/27, Feb 10/12. The Nov, Dec and Feb figures in the memo are right. January's figure is not in the memo.",
+    "Cause shares on the ten February mornings: they add to 49.0, and the undone-alone and calendar-order splits reproduce.",
+    "tempdb and data-file evidence: M_DEMAND_SIGNAL waits 1.8 min before and 28.6 min after, 85 GB in both periods; data-file wait per GB is down 40%. Correct.",
+    "Partition check: last boundary is 2026-01-01, with 93,666,627 rows in the last partition, 13 short of expected. Correct.",
+    "A_ITEM_DAY row figures checked against warehouse_procs.sql: the memo treats rows written as rows read.",
+    "Change dates against board rules, windows, freeze, developer hours and the March 8 clock change: all valid. Rebuild of 238 min fits February 22; 304 min does not fit the 270 min on March 8.",
+    "Arroyo quote: DWTMP01 is not covered, earliest install is April 12, and five of the ten mornings would still be late. The 'no' is supported.",
+    "Buy Desk chain is 25 jobs; P_DISPATCH finishes by 01:19 under the plan and misses all ten mornings with CR-0421 as written. Correct.",
+    "Forecast month counts and named late mornings (126 of 128 and 18 of 128) reproduce.",
+    "Re-ran the 'undo January' case with the boundary gap left in and with the data files put back on the old disks: the memo's description of this case is wrong.",
+    "Memo is three pages. The page images show no overlaps or unreadable parts."
+   ],
+   "mistakes": [
+    {
+     "where": "Buy_Desk_memo.docx, section 1, 'For Ravi' bullet; also Buy_Desk_figures.xlsx, 'Boundary proof' (title 'What the open-month jobs read each night', A_ITEM_DAY rows column)",
+     "what": "The memo says that on February 13 A_ITEM_DAY 'read 525,945 rows when February needed 169,995'. Those are rows written to the summary table, not rows read. The job read the whole last partition, about 93.7 million line-event rows, when February needed about 30.3 million.",
+     "evidence": "In warehouse_procs.sql, usp_A_ITEM_DAY logs @@ROWCOUNT straight after the MERGE into AGG_ITEM_DAY, so rows_processed = 525,945 is the merged output. Its source query scans the whole FACT_LINE_EVENT partition. partition_inventory.csv shows 93,666,627 rows there, and the perf log shows 165.3 GB read that night. The workbook's own expected February row count is 30,274,760. The memo's next sentence gives 93.7 million rows for the same partition, which contradicts '525,945 read'. This is the proof Ravi is told to check by hand, and he wrote the procedure.",
+     "matters": true
+    },
+    {
+     "where": "Buy_Desk_memo.docx, section 1, paragraph beginning 'We were fine before January 10'; also Buy_Desk_figures.xlsx, 'Plan tests' row 17 and 'Memo figures' row 54",
+     "what": "The memo says 'Undoing the January changes and nothing more would still miss seven mornings in June.' The run behind the seven does not do that. It also fixes the month boundaries (CR-0418) and keeps the January move of the data files to faster disks. Undoing only the January changes would miss every June morning.",
+     "evidence": "In 03_forecast.py, settings_case('undo January') sets gap=False, temp='old', fleet=False, with the comment 'boundaries in place', and run() always uses the 'new' data-file read rate. I re-ran it with the boundary gap left in: 26 of 26 June mornings are late, whether the data files stay on the new disks or go back to the old ones. With boundaries fixed but the data files also put back, 18 June mornings are late. Seven appears only with the CR-0418 fix in and the fast disks kept.",
+     "matters": true
+    },
+    {
+     "where": "Buy_Desk_memo.docx, section 1 (cause table and the paragraph on earlier misses)",
+     "what": "Margaret asked why P_BUYDESK has been late 'since January' and how many minutes belong to each cause. The memo splits only the ten February mornings. It gives the November and December misses but never says that 7 of 27 January mornings were also missed, or that the cause was different then. January should have been stated.",
+     "evidence": "The log shows late finishes on the mornings of Jan 14, 20, 22, 23, 24, 30 and 31. The workbook has this ('Forecast by month' row 8: 7 of 27; 'Causes by night' row 9, January 19 to 30: fleet jobs +28.1, tempdb +12.0, data files -18.8, month boundaries 0). None of it is in the memo, which is to be forwarded to Josiah and the board as it stands. Its readers would not learn that the lateness began in January, before the boundary problem existed.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "The procedure logs @@ROWCOUNT after the MERGE, so 525,945 is summary rows written. The scan covered 93.7 million rows; February needed about 30.3 million."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Change log and procedure header both show release 26.02 changed A_FILL_RATE on January 28. The change is harmless, but the flat statement is false."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Rerun: undoing both storage moves gains 7.0 minutes; calendar order gives −10.1. The 0.5-minute cancellation holds only under the averaging method, and the memo does not say so."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Workbook shows identical late dates with and without CR-0423, one in June. The 6% comes from the random simulation, and the memo does not say so."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Log shows 7 of 27 January mornings late. The workbook has the count and a January split; the memo has neither, though the request asked 'since January'."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "The code keeps the fast data disks in this case. Rerun with the old disks too: 18 June misses, not seven."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Forecast puts February 16 at 2.5 minutes over with a 63% chance of being late, closer than either morning named. Minor."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as the first report: rows_processed counts merged summary rows, not rows read. The workbook sheet uses the same figures under a 'read' title."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "The code sets gap=False, so the boundary fix is included. Rerun with the boundary gap left in: all 26 June mornings are late."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Memo gives November, December and February misses only. January's 7 of 27, mostly after the truck jobs went in, appears only in the workbook."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "differs, and the work is right",
+    "why": "Only eight slots differs: 148 minutes later, against about 39. Six slots already measured 84 later, so 39 looks too low."
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The proof for Ravi says the nightly job read 525,945 rows when February needed 169,995. Those are summary rows it wrote. It actually read about 93.7 million rows when February needed about 30.3 million.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The memo says undoing only the January changes would still miss seven June mornings. That run also fixes the month boundaries and keeps the faster disks. Without the boundary fix, all 26 June mornings are late.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Margaret asked why the report has been late since January. The memo skips January: 7 of 27 mornings were missed, six of them after the truck jobs arrived. That count and its cause split sit only in the workbook.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The memo tells Ravi the build code did not change. The change log shows his January 28 release altered one of the two jobs blamed. It should say the code changed but did not cause the delay.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The memo tells Jerry the storage move's harm and benefit cancel to within 0.5 minutes. That holds only under one counting method. Undoing both moves would save 7 minutes; counting in calendar order, the move helped by 10.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The memo says June has a 6% chance of meeting the target without the price-job rewrite. That comes from a separate random simulation, which it does not say. Its main forecast shows one June miss with or without the rewrite.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The memo names February 21 and March 11 as the two close mornings. February 16 is closer, forecast only 2.5 minutes over the limit with a 63% chance of being late, yet it is listed as a plain miss.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The diagnosis, decisions, dates and monthly forecast are sound, and the scripts reproduce them. But several proof statements in the memo are wrong or unqualified, and January's late mornings are left out, so it needs correcting before it goes to the board."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It replays every logged night exactly, splits the delay by cause, and turns that into a dated plan that fits every board rule.",
+   "weakness": "Some proof lines aimed at Ravi and Jerry are misworded or wrong, and January's late mornings are left out of the memo.",
+   "grade": 5,
+   "why": "All three questions get firm, checkable answers, and the scripts rerun to the same numbers. It spots the one workable repair date and rightly rejects the quote. The wording errors need correcting but change no decision."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "about the same",
+   "strength": "It replays every logged job start exactly, splits the delay by cause in minutes, and turns that into firm, dated decisions on all eight requests.",
+   "weakness": "Some proof lines aimed at Ravi and Jerry are misstated, such as rows written given as rows read, and January's late mornings are left out.",
+   "grade": 5,
+   "why": "All three questions get clear, checkable answers, the scripts run and reproduce the numbers, and the one critical repair date is caught. The misstatements weaken some arguments but do not change any decision or the forecast."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It replays every logged job start exactly, then uses that replay to split the delay, test all eight requests and date a workable plan.",
+   "weakness": "Several proof lines aimed at Jerry and Ravi are misstated, including the rows read and \"code did not change\", which gives them something to dispute.",
+   "grade": 5,
+   "why": "It answers all three questions with checkable figures, catches the one workable repair date and rightly refuses the $186,400 quote. Some supporting statements are wrong or loosely worded, but none changes a decision. Most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the claim that the build code did not change: one blamed job was altered on January 28, but that rounding change did not cause the delay.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the row counts in Ravi's proof: the job read about 93.7 million rows when February needed 30.3 million; the figures shown are rows written.",
+     "minutes": 10
+    },
+    {
+     "what": "Add a sentence or two on January, from the workbook: seven of 27 mornings missed, six after the truck jobs arrived, and the minutes due to each cause.",
+     "minutes": 12
+    },
+    {
+     "what": "Reword the claim about undoing only the January changes: the seven June misses also assume the month boundaries are fixed; otherwise every June morning is late.",
+     "minutes": 5
+    }
+   ],
+   "why": "The decisions, dates and forecast hold up, and the scripts reproduce the figures. But a few sentences in the proof are wrong, and Jerry or Ravi could use them to reject it at the board.",
+   "reading": 25
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the proof aimed at Ravi: the quoted 525,945 and 169,995 are summary rows written, not rows read. Give the real read counts, and fix the workbook labels.",
+     "minutes": 12
+    },
+    {
+     "what": "Add a short statement of January's missed mornings, 7 of 27, and what caused them, because Margaret asked about lateness since January. The figures are in the workbook.",
+     "minutes": 12
+    },
+    {
+     "what": "Correct the claim that undoing January's changes leaves seven late June mornings; that test also fixed the month boundaries. Without that fix, all 26 are late.",
+     "minutes": 8
+    },
+    {
+     "what": "Replace \"the build code did not change\" with wording that admits the January 28 release and says it did not cause the delay.",
+     "minutes": 4
+    }
+   ],
+   "why": "The causes, decisions, dates and forecast hold up and answer the request. But the memo goes straight to a disputed board meeting, and a few wrong statements in its proof would give Jerry or Ravi an easy opening.",
+   "reading": 20
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the proof for Ravi: 525,945 and 169,995 are rows written, not read. Use about 93.7 million read against 30.3 million needed, in memo, workbook and script labels.",
+     "minutes": 15
+    },
+    {
+     "what": "Add January to the memo's explanation: 7 of 27 mornings missed, six after the truck jobs arrived, with the minutes by cause already in the workbook.",
+     "minutes": 15
+    },
+    {
+     "what": "Reword the claim to Ravi that the build code did not change: his January 28 release altered one blamed job, but did not cause the delay.",
+     "minutes": 5
+    }
+   ],
+   "why": "The causes, eight decisions, dates and forecast hold up and can go to the board. But the proof aimed at Ravi contains two statements he can disprove, and the memo skips January, which Margaret asked about.",
+   "reading": 25
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop data warehouse process models, including sourcing, loading, transformation, and extraction.\n- Verify the structure, accuracy, or quality of warehouse data.\n- Map data between source systems, data warehouses, and data marts.\n- Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.\n- Design and implement warehouse database structures.\n- Develop or maintain standards, such as organization, structure, or nomenclature, for the design of data warehouse elements, such as data architectures, models, tools, and databases.\n- Write new programs or modify existing programs to meet customer requirements, using current programming languages and technologies.\n- Design, implement, or operate comprehensive data warehouse systems to balance optimization of data access with batch loading and resource utilization factors, according to customer requirements.\n- Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.\n- Create or implement metadata processes and frameworks.\n- Review designs, codes, test plans, or documentation to ensure quality.\n- Create plans, test files, and scripts for data warehouse testing, ranging from unit to integration testing.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Los Angeles, CA. When: February 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: exacting.\n- Names for anyone who appears: Josiah Owens, Margaret Fields, Russell Lee, Jerry Boudreaux, Ravi Valdez, Tariq Murray, Diana Esposito, Alice Montgomery, Monique Vargas. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Margaret Fields, Director of Enterprise Data\n**Date:** Monday, February 16, 2026, 1:52 PM\n**Subject:** FW: Buy Desk late again, tenth morning running\n**Attachments:** 12 files\n\nRussell's note is below. Jerry says the storage is fine and the warehouse code is the problem. Ravi says the code has not changed and the storage has. I have read both arguments and neither comes with a number I can check.\n\nI want this settled before the change board on Thursday. Work from the attached logs and papers. I need three things answered:\n\n1. Why P_BUYDESK has been finishing late since January, and how many minutes of the finish time belong to each cause. Make the proof strong enough that Jerry and Ravi both have to accept it.\n2. What we do with each of the eight change requests: approve, change or decline. For the ones we do, give me the order and the dates. Include a plain yes or no on the $186,400 Arroyo quote. Josiah has to sign or let it lapse by the 27th.\n3. Whether we will meet the 03:45 commitment each month through June 30, both if we do nothing and if we follow your plan. Say how many mornings we would miss and which ones.\n\nSend me by end of day Wednesday:\n\n- A memo to me, Word, three pages at most. I will forward it to Josiah and the board as it stands, so write it for people who do not read query plans.\n- An Excel workbook with the night-by-night figures behind every number in the memo.\n- The scripts you used, in whatever languages you like, so that Ravi can run them against the same files and get your numbers.\n\nDo not give me ranges where you can give me a figure, and where you are estimating, say so. The requesters' savings are their own claims. I want yours.\n\nMargaret\n\n---\n\n**From:** Russell Lee, VP Purchasing\n**Sent:** Saturday, February 14, 2026, 5:20 AM\n**To:** Margaret Fields\n**Subject:** Buy Desk late again, tenth morning running\n\nMargaret,\n\n04:12 today. 04:25 yesterday. On Wednesday it was 04:45 and my produce buyers went to the market with the day before's numbers. We were fine before the storage went in on January 10. Since then I have been told it is being looked at.\n\nI have put in two requests of my own: start the batch earlier, and get the truck data out of the way until we are done. Either somebody fixes this or I go back to spreadsheets.\n\nRussell\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/arroyo_quote_ADS-26-0317.pdf",
+   "bytes": 2823,
+   "sha256": "6cd697e6cca5bb1068389bcc4a090444e54947f4fb144175759d6d4ad7ba3719"
+  },
+  {
+   "file": "inputs/change_requests.xlsx",
+   "bytes": 8909,
+   "sha256": "063b7ce229d6ca262f61284c90f65ad3de97ce21ae76afca9f56ec20160b530b"
+  },
+  {
+   "file": "inputs/file_io_weekly.csv",
+   "bytes": 11882,
+   "sha256": "574566bf1dfbaa4e7409089f9f0b93834ceab53c64bfb87320d6a208a6df8376"
+  },
+  {
+   "file": "inputs/job_run_history.csv",
+   "bytes": 459003,
+   "sha256": "1713a8883ada300359af983e4c207fae01f79085dc5a868d6e12c497c8e8c013"
+  },
+  {
+   "file": "inputs/nightly_runbook.docx",
+   "bytes": 39155,
+   "sha256": "db8249f973648642d68974734edb52299aed20e3019368252f39869153b57291"
+  },
+  {
+   "file": "inputs/order_volume_forecast.xlsx",
+   "bytes": 6914,
+   "sha256": "a0de49513692acbab8cbaa763a60c36b4d061d35a98d9cfc69b4480be535e74e"
+  },
+  {
+   "file": "inputs/partition_inventory.csv",
+   "bytes": 7885,
+   "sha256": "1a76204dab868634fb00b16dac828ecb3c1a8627a9b0a5fa3f5ac7b1cebd13ab"
+  },
+  {
+   "file": "inputs/perf_by_job_night.csv",
+   "bytes": 370303,
+   "sha256": "0090259d85eaacb56975747bade6b2c8f898f898c419242e1f8b5402ac2c6f8e"
+  },
+  {
+   "file": "inputs/production_change_log.csv",
+   "bytes": 2052,
+   "sha256": "101bdc211a882508d2e74ecdb9d3317c2a0f6d476d89082f4f2acee08a4c5810"
+  },
+  {
+   "file": "inputs/scheduler_jobs.json",
+   "bytes": 9892,
+   "sha256": "27d268be33695a3b5e3e5f528896a450ef2f41f677a3d43729f7ca308b2070cf"
+  },
+  {
+   "file": "inputs/storage_review_2026-02-11.pdf",
+   "bytes": 51041,
+   "sha256": "fb561547ae0ef138660a455b42e7076c8222f612e60524ae2ef2b459d51cdf20"
+  },
+  {
+   "file": "inputs/warehouse_procs.sql",
+   "bytes": 7944,
+   "sha256": "e60ff9c351ed1c5d2369b2d8de9d1fcd98c6e75cc171c82e68a74c5ed399ee18"
+  },
+  {
+   "file": "output/Buy_Desk_figures.xlsx",
+   "bytes": 108664,
+   "sha256": "57f3746e5cc637abaac7758ef4100532bea852998b8e6b6199a27e00befca8da"
+  },
+  {
+   "file": "output/Buy_Desk_memo.docx",
+   "bytes": 121841,
+   "sha256": "6589edcfc151360ee45ed91c2b55752d7ca804cc32e83c04f5dbebf774be2df7"
+  },
+  {
+   "file": "output/scripts/01_validate.py",
+   "bytes": 7092,
+   "sha256": "07f280342be599e0a15d9bc019b5f3cbaaffbbca091de1c4bc73511c8d8ca60d"
+  },
+  {
+   "file": "output/scripts/02_causes.py",
+   "bytes": 7445,
+   "sha256": "f488b0a3c9bae1dc66bc734d9a30fc752a5864dc73cbe28bce3152f89d8dc8af"
+  },
+  {
+   "file": "output/scripts/03_forecast.py",
+   "bytes": 10130,
+   "sha256": "725861d3948aeeceaa4114d0363f05bb838d1d3e131e2d44ad71a3aa8f09144e"
+  },
+  {
+   "file": "output/scripts/04_workbook.py",
+   "bytes": 41965,
+   "sha256": "397e3a0d8ec552dc7bbc15a8c12d3e139c1a6f40450ae4cc0b856f217f4aba05"
+  },
+  {
+   "file": "output/scripts/05_chart.py",
+   "bytes": 2070,
+   "sha256": "e7186c95afbecf601a1c0ac3b47b9d13c9bd78cd9dda92cd40ee4f581d4ce366"
+  },
+  {
+   "file": "output/scripts/common.py",
+   "bytes": 7725,
+   "sha256": "c6b4dc4cb49a6d737b04cdc09a81b1b744037ee6e2b4671e5010f358b5d5d915"
+  },
+  {
+   "file": "output/scripts/README.md",
+   "bytes": 2577,
+   "sha256": "7a68424345c42f251284fc23269ef75ecb9bc338ffbd52d754edc409c85f0692"
+  },
+  {
+   "file": "output/scripts/run_all.py",
+   "bytes": 555,
+   "sha256": "b3fb41d79019335bd02765813e1ed8a97234f48d7ece671c8ad6e7d08c04c5df"
+  }
+ ]
+}

@@ -1,0 +1,69 @@
+sheet: B-D1
+status: DEPLOYED
+release: Rostrum 4.6.1
+title: The edge’s timer runs out, and one bid is decided twice (lot 209)
+brief: As it happened on June 11, from the rehearsal log and the Exchange’s trace. The limit enquiry took 2.19 s; the edge waits 2 s. The other timers on the path are on B-D2.
+sidew: 222
+life: BID | Exchange bidder | 88-4471 | person | 1
+life: EX | Northway Exchange | | ext | .9
+life: EDGE | edge | nginx, the public address | proc | 1.05
+life: GW2 | gateway-2 | | proc | .85
+life: GW1 | gateway-1 | | proc | .8
+life: RED | redis | queue, and kept answers | proc | 1.0
+life: ENG | engine | one bid at a time | proc | 1
+life: PG | postgres | the permanent record | db | 1.15
+life: REL | relay | sends events to the Exchange | proc | 1.15
+--- body
+note: PG | Lot 209 is open at $1,100. Leader: paddle 117 [[w=150]]
+BID ->> EX: bids $1,200
+EX -> EDGE: NX-7E4713, $1,200 [[t=14:02:41.104]]
+timer: ex | EX | Exchange 2,500 ms
+EDGE -> GW2: copy 1 [[t=41.144]]
+timer: ed | EDGE | edge 2,000 ms
+GW2 -> RED: queue copy 1; wait up to 3,000 ms [[t=41.149; w=190]]
+RED --> ENG: copy 1 [[t=41.151]]
+ENG -> EX: GET limit for 88-4471. The queue stands still behind it [[t=41.152; id=lim; cr=CR-1]]
+timer: li | ENG | engine 2,500 ms [[dx=9]]
+stop: ed | runs out [[say=l]]
+EDGE -> GW1: copy 2. The edge takes the silence for a stuck gateway, drops the first connection and asks the other gateway [[t=43.145; cr=CR-2; id=copy2; w=300]]
+GW1 -> RED: has this bid_ref been answered? No: copy 1 is undecided. Queue copy 2 [[t=43.151; id=look; w=330]]
+EX --> ENG: limit $5,000, after 2,192 ms [[t=43.344]]
+stop: li
+ENG -> PG: copy 1: lock and read. $1,100; next figure $1,200. Good [[t=43.347; w=240]]
+ENG -> PG: write NX-7E4713; it leads at $1,200; commit [[t=43.356; w=210; id=write]]
+commit: PG | NX-7E4713 accepted, $1,200
+ENG ->> REL: lot.price $1,200, leader NX-7E4713 [[w=200; id=pub]]
+RED --> ENG: copy 2 [[t=43.361]]
+ENG ->> GW2: copy 1: accepted
+GW2 -->x EDGE: accepted. Nobody is listening [[t=43.362; id=lost; w=120]]
+ENG -> PG: copy 2: lock and read. $1,200; next figure $1,300 [[t=43.365; w=240; id=second]]
+note: ENG | The bid is measured against itself and refused: below_minimum [[cr=CR-2; w=165; id=self]]
+ENG ->> GW1: copy 2: rejected [[t=43.367]]
+GW1 -> RED: keep “rejected” as the answer for this bid_ref. It replaces “accepted” [[t=43.371; w=330]]
+REL -> EX: seq 18: $1,200, leader NX-7E4713  [[t=43.398; id=ev; w=360]]
+GW1 --> EDGE: 200 rejected, below_minimum [[w=150]]
+EDGE --> EX: 200 rejected, below_minimum [[t=43.412; id=rej; w=160]]
+stop: ex
+EX ->> BID: refused; bid $1,300 if you wish
+BID ->> EX: bids $1,300, against own bid [[t=48.870]]
+ref: EX..REL | as A-D1: NX-7E474A, $1,300, accepted at 48.927. Sold to it at $1,300 at 14:03:02.0
+--- side
+# What happens
+One request became two. The edge gave up on the first gateway after 2 seconds and sent the bid to the second, not knowing that the first copy was still in hand. The engine accepted copy 1, then refused copy 2 because $1,200 was already bid, by the same bid.
+Only the refusal reached the Exchange. The bidder was told “refused” while the Gallery’s record had the bid leading.
+# What it cost the bidder
+! The bidder was invited to bid $1,300 and did, against the same bidder’s own $1,200. No one else bid after $1,200. On the bids made, lot 209 should have gone to 88-4471 at $1,200, not $1,300.
+# Guaranteed
+Nothing that protects the bidder here. The check for a repeated bid_ref (#look) finds only bids already **answered**, not bids in hand.
+# Only happens to be so
+That the copy accepted was the one whose answer was lost. Whenever the edge’s timer runs out on a bid that is then accepted, the same follows.
+# How long each party waits
+The edge 2,000 ms per gateway, two gateways: up to 4,000 ms, longer than the Exchange’s 2,500. The answer took 2,308 ms, 192 ms inside the limit.
+# Departures from the rules
+- CR-2 One bid_ref, two dispositions: accepted in the record and in event 18, rejected in the answer. (nginx.conf 51–53; gateway.js 128–145)
+- CR-1 Met this time. One slower enquiry would break it.
+# Evidence
+Rehearsal log 14:02:41.145 to 43.441. Exchange trace: NX-7E4713 “rejected: below_minimum”, 2,308 ms; seq 18 “leader_ref on file as rejected”.
+--- foot
+At 14:02:43.5 | $1,200. Leader NX-7E4713. NX-7E4713 accepted. | $1,200. Leader NX-7E4713. NX-7E4713 **rejected**. | It was accepted and led, and the bidder was told that it was refused.
+At the hammer, 14:03:02.0 | Sold, $1,300. Leader NX-7E474A. Both bids accepted. | Sold, $1,300. Leader NX-7E474A, accepted. NX-7E4713 rejected. | The bidder bought at $1,300. On the bids made, $1,200 was enough.

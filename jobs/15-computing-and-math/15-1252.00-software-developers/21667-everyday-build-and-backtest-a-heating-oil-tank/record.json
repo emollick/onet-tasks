@@ -1,0 +1,1054 @@
+{
+ "onet_task_id": 21667,
+ "level": "everyday",
+ "job": {
+  "code": "15-1252.00",
+  "title": "Software Developers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Design, develop and modify software systems, using scientific analysis and mathematical models to predict and measure outcomes and consequences of design.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build and backtest a heating-oil tank forecast",
+  "summary": "Write a Python module that learns how fast each customer's oil tank empties, then replay past deliveries to show stops saved and run-outs risked.",
+  "employer": "Harborton Fuel & Heating, Portland, OR",
+  "deliverable": "Zip with Python module, unit tests, backtest script, two CSVs and a pull request description",
+  "author_estimate_hours": 9.0,
+  "answers": [
+   "Scored 2025-26 intervals (automatic tanks including closed ones, full fill to full fill with P tickets rolled in, top-offs under 20% of fill_gal skipped): 1,040 intervals, about 174,875 gallons burned. Tuning seasons: 1,190 (2023-24) and 1,097 (2024-25).",
+   "Current method on 2025-26, from current_forecast.gallons_used over the same intervals: error 16.6%, over-predicting by 6.7% overall.",
+   "Current method outcomes on 2025-26 at r = 0.40: 1 modeled run-out (1.0 per 1,000), about 1,053 stops, average drop about 166 gallons. Actual R tickets that season on automatic tanks: 2. Tuning seasons: 3 and 5 modeled against 5 and 7 actual.",
+   "v2 error on 2025-26 with a two-rate fit shrunk toward a prior built from the typed K: about 7.3 to 7.8% across reasonable settings, so the 10% target is met. One average K per tank with no base rate gives about 17.7%, so the base rate matters.",
+   "Reserve chosen on 2023-25: about 27% is the lowest fleet-wide share within 5 run-outs per 1,000 for the reference fit; 27 to 32% is a sensible range depending on the fit and the margin left.",
+   "v2 outcomes on 2025-26: at r = 0.27 about 814 stops, 2 modeled run-outs (1.9 per 1,000), average drop about 215 gallons; at r = 0.30 about 849 stops, 2 run-outs, 206 gallons. That is roughly 19 to 23% fewer stops than the current method.",
+   "Due list covers 279 active automatic tanks as of 2026-10-18. The current method shows 4 already at or below reserve, 21 due by Oct 25 and 46 due by Nov 1; v2 shows about 4 to 6 due by Oct 25 and 8 to 14 by Nov 1 at a 27 to 30% reserve."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 12.3,
+  "turns": 26,
+  "tries": 1,
+  "internet_blocked": false
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 20,
+  "minutes_left": 30,
+  "time_saved_percent": 97.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 40,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 24,
+   "why": "Cleaning and understanding fill data, designing a per-tank fit with sparse histories and changing houses, building a leak-free replay backtest, tuning reserve and decay, reaching error/run-out targets, then tests, CSVs and a plain-language PR."
+  },
+  {
+   "hours": 18,
+   "why": "Exploring messy fill data, designing and tuning a sparse-data per-tank model with drift handling and reserve choice, building a leak-free backtest against the current method, then tests, two CSVs and a plain-language PR description."
+  },
+  {
+   "hours": 20,
+   "why": "Exploring ticket data and its oddities, designing a sparse-data per-tank fit with shrinkage and drift handling, building a leak-free backtest, tuning reserve against run-out limit, then tests, due list, checks and PR write-up."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran all 33 tests on Python 3.13 and on 3.11.18 with numpy: all pass on both",
+    "Re-ran backtest.py --tune on the inputs: every headline figure in PR.md and message.md reproduces (1,053/817 stops, 1/2 run-outs, 16.6%/7.4% error); both CSVs are byte-identical, also on 3.11",
+    "Recomputed forecast error directly from backtest_fills.csv: 16.6% and 7.4%, correct",
+    "Read the replay for leakage, season rule, top-off skip, closed accounts, will-call exclusion and the run-out, drop and stops formulas: all follow the design note",
+    "Checked the due list: 279 active automatic tanks, sorted by v2 due date, as of 2026-10-18, required columns present",
+    "Checked the zip against the folder: identical, all six files present",
+    "Checked run-dry facts in fills.csv: T1232 seven times, 15 of 16 R tickets on typed K 7.0, 49 tanks at 7.0: correct",
+    "Changed RESERVE to 0.30 (also 0.25, 0.27, 0.28) and re-ran the tests: one test fails each time",
+    "Re-ran the 'house cuts its burn 35%' case with other typed K values, and looked at real tanks with noted furnace or heat pump changes: the 12% figure does not hold generally",
+    "Compared current due, v2 due and v2 run-dry dates for the 11 tanks flagged as sooner: only T1232 would run dry before its board date"
+   ],
+   "mistakes": [
+    {
+     "where": "test_tank_forecast.py, test_exactly_at_the_reserve_is_due_that_day; PR.md 'Late trucks' ('It is one number, `RESERVE`'); message.md ('It is one number to change')",
+     "what": "The work offers Lawrence a 30% reserve as the fallback if trucks run late, and says it takes changing one number. Making that change breaks the test suite, because this test hardcodes the 26% answer (74 days) instead of deriving it from v2.RESERVE. The test has to be edited too, or should not depend on the shipped value.",
+     "evidence": "With RESERVE = 0.30 in tank_forecast.py, pytest gives '1 failed, 32 passed'. The test expects START + 74 days ('100 - 74 = 26') and gets 2023-09-09, which is 70 days. It also fails at 0.25, 0.27 and 0.28.",
+     "matters": true
+    },
+    {
+     "where": "PR.md, 'Before switching over', Late trucks bullet",
+     "what": "The bullet says that with trucks as early and late as they really ran, 'v2 still has 2 run-outs', but gives no figure for the current method. The current method has 0 in that case, so the realistic cost is 2 extra run-outs, not the 1 in the headline. Lawrence asked how many run-outs the change costs him. The comparison is given only for the 5-days-late case.",
+     "evidence": "backtest.py section 5, row 'as they really were': current 0, v2 2, v2 at 30% 1. PR.md reports only the v2 figure.",
+     "matters": false
+    },
+    {
+     "where": "message.md, 'These tanks shouldn't wait for the merge ... Nine others'; PR.md 'Eleven tanks need a truck sooner than the board says'",
+     "what": "The urgency is overstated for most of the nine. Three differ from the board by a single day, and two of those are not due until December 30 and January 26. By the new forecast's own figures, only T1232 would run dry before its board date, so the others are not tanks that cannot wait.",
+     "evidence": "due_list.csv, v2 against current: T2243 Nov 4 / Nov 5, T1259 Dec 30 / Dec 31, T1754 Jan 26 / Jan 27. backtest.py section 8 run-dry dates are all after the board date except T1232 (board Dec 1, dry Nov 27). For example, T1754 runs dry Feb 28 and T1907 runs dry Jan 20 against a board date of Jan 5.",
+     "matters": false
+    },
+    {
+     "where": "PR.md, 'Old fills fade quickly'; test_new_furnace_is_picked_up_within_three_fills",
+     "what": "The claim that a house cutting its burn by 35% is forecast within 12% after three fills rests on one favourable made-up case. In that case the typed K (4.65) gives a starting rate exactly equal to the house's old rate. With other typed Ks the same test house misses 12%, and real changed tanks adapt more slowly.",
+     "evidence": "Same test with another typed K, error after three fills: K 4.65 +9.6%, 5.5 +12.5%, 6.0 +14%, 7.1 +17%, 8.0 +19%. Real tank T3007 (heat pump 1/25): after three post-change fills, the next two forecasts were 19% and 18% too high (130 against 108.8 gal, 125 against 106.3 gal).",
+     "matters": false
+    },
+    {
+     "where": "tank_forecast.py module docstring ('backtest.py prints the evidence for them')",
+     "what": "This is not true for most of the constants. backtest.py tests only RESERVE, RESERVE_NEW, RATE_DRIFT, NOISE_SHARE, NOISE_GAL, NOISE_MILD and RATE_SD. Nothing shows where the starting-point and hot-water constants came from, so a maintainer cannot re-derive them.",
+     "evidence": "Searching backtest.py for K_TO_RATE, SIZE_RATE, SIZE_POWER, BASE_START, BASE_SD, BASE_DRIFT, RATE_SD_PLACEHOLDER, MILD_HDD and MIN_RATE_SHARE finds nothing. The --tune output has no lines for them.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran the 33 tests on Python 3.13 and also on 3.11: all pass on both.",
+    "Re-ran backtest.py --tune on the four data files: due_list.csv and backtest_fills.csv came back byte-identical. The zip matches the unzipped folder.",
+    "Checked every figure in the PR.md headline table (1,053/817 stops, 464/356 winter, 166/214 gallons, 1/2 run-outs, 16.6%/7.4% error) against the run: all match.",
+    "Checked the replay against the design note (automatic tanks only, closed accounts included, season by closing fill, top-offs under 20% skipped, prediction from the opening date, outcome formulas): correct. 1,049 intervals less 9 top-offs gives 1,040.",
+    "Checked estimate(): signature, four old keys plus two new ones, day convention, partials and first-day-at-or-below-reserve rule all follow the note.",
+    "Checked due_list.csv: 279 rows for 279 active automatic tanks, sorted by v2 due date, as of 2026-10-18.",
+    "Checked the tank stories (T2050, T1232, T2511, T1732, T2328, T1578), the 15 of 16 run-outs on K 7.0, and the 49 tanks with K 7.0: figures match the data.",
+    "Confirmed that load_weather crashes when the newest weather day is blank, as PR.md says.",
+    "Compared the board date with v2's own run-dry date for the 11 'sooner' tanks: only T1232 runs dry before its board date.",
+    "Split the 'first interval' evidence for the 40% new-tank reserve by season: all 13 run-outs are in 2022-23.",
+    "Looked at current against v2 in the real-truck-timing scenario: current 0, v2 2. PR.md gives only the v2 figure."
+   ],
+   "mistakes": [
+    {
+     "where": "message.md, \"These tanks shouldn't wait for the merge\" (T2050 and \"Nine others\"); PR.md, \"Eleven tanks need a truck sooner than the board says\"",
+     "what": "The work tells Carol and Lawrence that eleven tanks need a truck before the board date and should not wait for the merge. Only T1232 is at risk. For the other ten, the board's date already falls before the day v2 itself expects the tank to run dry. Several differ by a single day, and some are not due until late December or January. The right advice is to pull T1232 forward and leave the rest on their board dates.",
+     "evidence": "Section 8 of backtest.py prints v2's run-dry date for each tank. Board date against v2 run-dry date: T2050 Nov 3 / Nov 20; T4516 Oct 27 / Nov 24; T1067 Oct 27 / Nov 10; T2112 Nov 5 / Nov 17; T2243 Nov 5 / Nov 21; T4262 Nov 30 / Dec 7; T4066 Nov 26 / Dec 6; T1259 Dec 31 / Jan 22; T1907 Jan 5 / Jan 20; T1754 Jan 27 / Feb 28. Only T1232 is the wrong way round (Dec 1 / Nov 27). In due_list.csv, T1259 moves from Dec 31 to Dec 30, T1754 from Jan 27 to Jan 26, and T2243 from Nov 5 to Nov 4. Lawrence is a driver short and is asking for stops back, so this would send him on rush stops he does not need.",
+     "matters": true
+    },
+    {
+     "where": "PR.md, \"Before switching over\", Late trucks bullet",
+     "what": "It says that with trucks as early and late as they really ran, \"v2 still has 2 run-outs\", but leaves out the current method's result in the same scenario, which is 0. On real truck timing the cost is 2 extra run-outs, not the 1 extra in the headline. The current figure is given for the 5-days-late case but not for this one. The scenario also fails to reproduce last season's 2 real run-outs, so it is weak reassurance.",
+     "evidence": "The backtest.py section 5 row \"as they really were\" reads: current 0, v2 2, v2 at 30% 1. The two tanks that really ran dry in 2025-26 (T1232 on 2026-03-09 and T4262 on 2026-04-16) score 0.940 and 0.939 for the current method in this scenario, under the 0.95 run-out line. Lawrence asked specifically how many run-outs the change costs him.",
+     "matters": false
+    },
+    {
+     "where": "message.md, \"I set it up on the two earlier seasons only, as her note asks\"; PR.md, \"New tanks stay at 40%\" bullet",
+     "what": "This is not true of the new-tank reserve. Its evidence comes from 2022-23, the season Rachel's note sets aside as warm-up, not from the two tuning seasons. Most of those \"first intervals\" are also just the first interval in the data for long-standing accounts, not brand-new tanks.",
+     "evidence": "Splitting the 268 first intervals by season gives 254 in 2022-23, 10 in 2023-24 and 4 in 2024-25. All 13 run-outs at 26% are in 2022-23. The two tuning seasons together have 14 first intervals and 0 run-outs at 26%. The design note says: \"2022-23 is warm-up. Tune on 2023-24 and 2024-25.\"",
+     "matters": false
+    },
+    {
+     "where": "tank_forecast.py, module docstring: \"The constants below were set on fills closed before July 1, 2025. backtest.py prints the evidence for them.\"",
+     "what": "backtest.py prints evidence for only some of the constants. The starting-point values have none, so a reviewer cannot see or rebuild where they came from.",
+     "evidence": "tune() varies only RATE_DRIFT, NOISE_SHARE, NOISE_GAL, NOISE_MILD and RATE_SD, and the report section covers the reserves. Nothing fits, varies or prints support for K_TO_RATE (0.93/0.74), SIZE_RATE (0.139/0.132), SIZE_POWER, BASE_START (0.70), BASE_SD, BASE_DRIFT, RATE_SD_PLACEHOLDER or MILD_HDD.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Set RESERVE to 0.30 and ran the tests: 1 failed, 32 passed. The test hardcodes 74 days, which only fits 26%."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Backtest section 5, real truck timing: current 0, v2 2. PR.md gives only v2's 2, though Lawrence asked what the change costs."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Three of the nine move by one day, two of them not due until Dec 30 and Jan 26. Only T1232 runs dry before its board date."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "K 4.65 starts exactly at the old rate. Other typed Ks miss by 12.5% to 19%; real tank T3007 was still 18-19% high."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "backtest.py never varies or prints support for the starting-rate, hot-water, base-drift or mild-day constants, though the docstring says it does."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Section 8 confirms it: ten of the eleven board dates fall before v2's own run-dry date. Only T1232 is the wrong way round."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same omission as report 2, confirmed: current has 0 on real timing. T1232 and T4262 do score 0.940 and 0.939, just under the line."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "First intervals split 254, 10 and 4 by season. All 13 run-outs at 26% are in 2022-23, the warm-up year, not the tuning seasons."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Same as report 5. The tune step varies five settings and the report covers reserves; the starting-point constants have no printed evidence."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "differs, and the work is right",
+    "why": "With this fit, 25% already passes both tuning seasons; 26% adds a point of margin."
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The description says the new method has 2 run-outs with trucks as early and late as they really ran, but omits that the current method has 0. The realistic cost is 2 extra run-outs, not the 1 in the headline.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The message says eleven tanks shouldn't wait for the merge. By the new forecast's own figures, only T1232 would run dry before its board date. Three others move by a single day, two of them not due until late December or January.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Switching to the suggested 30% reserve is described as changing one number. Doing that makes one of the 33 tests fail, because the test has the 26% answer typed in. The test must be changed too.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The claim that a changed house is forecast within 12% after three fills rests on one favourable made-up case. Other starting values miss by up to 19%, and a real heat-pump house was still forecast 18-19% too high.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "The message says the forecast was set up on the two earlier seasons only. The evidence for keeping new tanks at 40% comes almost entirely from 2022-23, the warm-up year: 254 of 268 cases and all 13 run-outs.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The code's notes say the backtest prints the evidence for its built-in settings. It prints nothing for several, including the starting burn rates and hot-water use, so a later maintainer cannot see where they came from.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The forecast works, its headline figures reproduce exactly, and it meets both targets with 22% fewer stops. But the description understates the run-out cost under real truck timing, overstates how urgent most of the eleven flagged tanks are, and the suggested 30% setting breaks a test."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "A working forecast that cuts stops 22% within the agreed run-out limit, with a backtest that rebuilds the headline figures and both CSVs exactly.",
+   "weakness": "It understates the realistic run-out cost by omitting the current method's zero, and overstates how urgently eleven tanks need a truck.",
+   "grade": 5,
+   "why": "I reran everything: the tests pass and the headline numbers and both data files reproduce. It meets the design targets and warns about late trucks. The flaws are in a few explanatory claims, not in the forecast itself."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The forecast beats both targets, and one script reproduces the headline stops, run-outs and error from the raw data files.",
+   "weakness": "It leaves out that the current method has no run-outs under real truck timing, and it overstates how urgent the eleven tanks are.",
+   "grade": 5,
+   "why": "All six files arrived and work, the headline figures reproduce, and it spotted the placeholder 7.0 values and tested late trucks. The slips affect some wording and one test, not the forecast or the main decision."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "The backtest rebuilds the headline exactly: 22% fewer stops, error cut from 16.6% to 7.4%, and run-outs well inside the agreed limit.",
+   "weakness": "It understates the run-out cost with real truck timing and overstates the urgency of the eleven tanks flagged to Carol.",
+   "grade": 5,
+   "why": "Everything requested is there, runs, and meets the design targets, with honest warnings about late trucks and weak spots. The errors are in a few side claims and do not change the decision to switch."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "Rerunning it reproduced the headline figures and both data files exactly, and all 33 tests passed. It meets the design targets, and merging switches nothing on. The wording gaps are small and would not change Lawrence's decision.",
+   "reading": 40
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I reran it: all 33 tests pass, and both data files and the headline figures come out the same. It meets both targets and discloses the late-truck risk. The remaining slips are small wording gaps that wouldn't change the decision.",
+   "reading": 40
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "Every requested file is there, the tests pass on the required Python version, and rerunning the backtest reproduces the results. It meets the accuracy and run-out targets. The wording slips would not change the decision to merge or switch.",
+   "reading": 35
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "State in the description's late-trucks note, beside the headline, and in the message that with real truck timing the current method has 0 run-outs and the new one 2.",
+     "minutes": 12
+    },
+    {
+     "mistake": 2,
+     "what": "Rewrite the urgent-tanks passage in the message and description: only T1232 needs a truck before the switch; the other ten come due sooner but won't run dry first.",
+     "minutes": 15
+    },
+    {
+     "mistake": 3,
+     "what": "Make the test work out its expected date from the reserve setting instead of a typed-in 26%, rerun the tests at 26% and 30%, and rebuild the zip.",
+     "minutes": 10
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "State beside the headline and late-trucks note, and in the message, that with real truck timing the current method has 0 run-outs and the new one 2, then re-zip.",
+     "minutes": 12
+    },
+    {
+     "mistake": 2,
+     "what": "Rewrite the early-delivery advice in the message and description: only T1232 is urgent, and the other ten are merely due sooner, with their dates and expected run-dry dates.",
+     "minutes": 12
+    },
+    {
+     "mistake": 3,
+     "what": "Make the failing test work out its expected day from the reserve setting instead of a typed 74 days, then run all tests at 26% and 30%.",
+     "minutes": 6
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "State in the description's headline and late-trucks note, and in the message, that with real truck timing run-outs go from 0 to 2, so the switch costs two extra.",
+     "minutes": 12
+    },
+    {
+     "mistake": 2,
+     "what": "Rewrite the message and matching description note so only T1232 is urgent, T2050 is due now but not about to run dry, and the other nine are merely due sooner.",
+     "minutes": 10
+    },
+    {
+     "mistake": 3,
+     "what": "Make the test work out its expected day from the reserve setting instead of a typed-in 26%, run all tests at 26% and 30%, and rebuild the zip.",
+     "minutes": 6
+    }
+   ]
+  }
+ ],
+ "judges_from_other_companies": [
+  {
+   "judge": "DeepSeek V4.1 Flash",
+   "company": "DeepSeek",
+   "list_of_mistakes": "its own",
+   "hours_from_scratch": 26,
+   "left": "some work",
+   "minutes_left": 20,
+   "todo": [
+    {
+     "what": "Make backtest.py create the --out folder, so the documented command does not crash after printing the report without writing either CSV.",
+     "minutes": 5
+    },
+    {
+     "what": "Make the tank_forecast docstring's claim true: either add the missing starting-point, base-rate and placeholder constants to the --tune sweep, or cut the sentence.",
+     "minutes": 15
+    }
+   ],
+   "why": "The module, tests, backtest and both CSVs are correct: every number in the description reproduces from the four data files, and the delivered CSVs match a fresh run. Only the output-folder crash and an overstated docstring need a few minutes.",
+   "minutes_to_read": 40,
+   "saw_the_covering_note": false,
+   "mistakes_that_matter": 1,
+   "grade": 4,
+   "strength": "Every headline number reproduces exactly, tests pass, and the PR answers Lawrence's stops-versus-run-outs question with honest trade-offs.",
+   "weakness": "The documented --out command crashes on a new folder, so a reviewer following the PR cannot regenerate the two CSVs.",
+   "why_this_grade": "Complete and reproducible with a clear, honest PR; the one real defect is a missing folder creation, so the documented regeneration command dies after printing the report."
+  },
+  {
+   "judge": "Muse Ember",
+   "company": "Meta",
+   "list_of_mistakes": "its own",
+   "hours_from_scratch": 48,
+   "left": "some work",
+   "minutes_left": 45,
+   "todo": [
+    {
+     "what": "Fix the backtest so its new-tank check counts only the 2023-25 tuning seasons, not the 2022-23 warm-up, and rerun it.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the PR to say only 14 tuning-season first intervals had no run-outs at either reserve, and the 254 warm-up cases were pre-existing tanks.",
+     "minutes": 10
+    },
+    {
+     "what": "Decide again whether brand-new tanks keep the 40% reserve on the corrected evidence, rerun tests and backtest, update any changed figures, and rezip the delivery.",
+     "minutes": 20
+    }
+   ],
+   "why": "The forecast module, tests and headline savings reproduce correctly, but the safety case for new tanks uses 254 warm-up intervals for old tanks as if they were new, so it cannot be relied on until corrected.",
+   "minutes_to_read": 30,
+   "saw_the_covering_note": false,
+   "mistakes_that_matter": 1,
+   "grade": 4,
+   "strength": "Thorough, reproducible module, tests and backtest; headline savings and run-outs verified exactly.",
+   "weakness": "New-tank 40% rule rests on 268 intervals mostly warm-up, not the 14 tuning intervals claimed.",
+   "why_this_grade": "Usable, safe and well-documented overall, but safety case for new tanks misstates its evidence, so PR needs correction before merging."
+  },
+  {
+   "judge": "DeepSeek V4.1 Flash",
+   "company": "DeepSeek",
+   "list_of_mistakes": "from the graders whose answers count",
+   "hours_from_scratch": 26,
+   "left": "some work",
+   "minutes_left": 75,
+   "todo": [
+    {
+     "what": "Correct PR.md and the message: with trucks as they actually ran, current has 0 run-outs and new has 2 — two extra, not one; at 30% one extra.",
+     "minutes": 10
+    },
+    {
+     "what": "Rewrite the 'eleven tanks' warning: only T1232 needs a truck before the merge; the others are 1–16 days early, and two are not due until late December or January.",
+     "minutes": 15
+    },
+    {
+     "what": "Say that choosing the 30% reserve also means editing the test that has 26% typed in, or make that test read the reserve from the module.",
+     "minutes": 5
+    },
+    {
+     "what": "Rebuild the 40% new-tank evidence on the tuning seasons only (14 first intervals, no run-outs at 26%); say 40% rests on the 2022-23 warm-up year.",
+     "minutes": 20
+    },
+    {
+     "what": "Replace the 'within 12% after three fills' claim with the measured range: 18–19% from a placeholder K, over 20% at higher K, 18% on a real heat-pump house.",
+     "minutes": 5
+    },
+    {
+     "what": "Make the backtest print tuning evidence for the starting burn rates, tank-size scaling, hot-water base and rate drift, or list which constants are judgement calls.",
+     "minutes": 20
+    }
+   ],
+   "why": "The module, tests and backtest work and most numbers check out, but two figures in the description misstate what Lawrence pays in run-outs and urgency, and three evidence claims need correcting.",
+   "minutes_to_read": 15,
+   "saw_the_covering_note": true
+  },
+  {
+   "judge": "Muse Ember",
+   "company": "Meta",
+   "list_of_mistakes": "from the graders whose answers count",
+   "hours_from_scratch": 48,
+   "left": "some work",
+   "minutes_left": 140,
+   "todo": [
+    {
+     "what": "Correct headline, late-trucks section and message table to show realistic lateness costs 2 extra run-outs (v2 2, current 0), not 1.",
+     "minutes": 25
+    },
+    {
+     "what": "Demote eleven-tank urgency list so only T1232 is flagged as running dry before its board date; note others are merely earlier by days.",
+     "minutes": 25
+    },
+    {
+     "what": "Fix exactly-at-reserve test to derive expected day from RESERVE and remove 'one number' wording in PR and message, then rerun tests.",
+     "minutes": 20
+    },
+    {
+     "what": "Qualify three-fill 12% house-change claim as one synthetic case, noting other starting values and real heat-pump tanks miss by more.",
+     "minutes": 20
+    },
+    {
+     "what": "Disclose that 40% new-tank evidence is 254 of 268 cases and all 13 run-outs from 2022-23 warm-up, not tuning seasons, in PR and message.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct backtest evidence claim and add output or source for starting burn rates and hot-water constants missing from tune section.",
+     "minutes": 30
+    }
+   ],
+   "why": "Forecast code, tests and headline backtest numbers reproduce, but decision and dispatch claims misstate run-out cost, urgency, reserve change and evidence, so those must be corrected before Lawrence and Carol act.",
+   "minutes_to_read": 40,
+   "saw_the_covering_note": true
+  },
+  {
+   "judge": "GPT-6.2 Sol",
+   "company": "OpenAI",
+   "list_of_mistakes": "from the first graders",
+   "hours_from_scratch": 28,
+   "left": "some work",
+   "minutes_left": 230,
+   "todo": [
+    {
+     "what": "Extend the delay backtest to both colder seasons and replace the 30% fallback with a reserve that meets the run-out limit, reporting the stops it saves.",
+     "minutes": 65
+    },
+    {
+     "what": "Show that historical delivery timing models zero run-outs for the current method versus two for v2, and distinguish that estimate from the on-time headline and actual tickets.",
+     "minutes": 10
+    },
+    {
+     "what": "Prevent a run-dry ticket from lowering either burn rate, as promised, and add a regression test for the case where one rate rises and the other falls.",
+     "minutes": 35
+    },
+    {
+     "what": "Replace the three-fill recovery claim with results from several starting conditions and the recorded heat-pump cases, and rename the test to describe what it actually checks.",
+     "minutes": 35
+    },
+    {
+     "what": "Show tuning-season evidence for the starting burn and hot-water settings in the backtest, and label any remaining untested constants as assumptions rather than fitted values.",
+     "minutes": 55
+    },
+    {
+     "what": "Make the reserve-boundary test use the configured reserve and verify that it passes at both the default and fallback settings.",
+     "minutes": 15
+    },
+    {
+     "what": "Rerun the backtest and tests, refresh the PR numbers and both CSVs, and rebuild the ZIP with the final code and settings.",
+     "minutes": 15
+    }
+   ],
+   "why": "The on-time results and both CSVs reproduce, but I would not switch dispatch on this evidence: the recommended fallback exceeds the run-out limit in 2024–25 when trucks are five days late.",
+   "minutes_to_read": 45,
+   "saw_the_covering_note": false
+  }
+ ],
+ "reports_ruled_on": [
+  {
+   "reported_by": "an inspector of this study",
+   "company": "",
+   "said_to_matter": false,
+   "where": "tank_forecast.py, module docstring",
+   "what": "It says the constants below were set on fills closed before July 1, 2025 and 'backtest.py prints the evidence for them'. The backtest prints evidence for only some of them.",
+   "evidence": "tune() varies only RATE_DRIFT, NOISE_SHARE, NOISE_GAL, NOISE_MILD and RATE_SD, and section 3 covers the two reserves. Nothing is printed for K_TO_RATE, SIZE_RATE, SIZE_POWER, BASE_START, RATE_SD_PLACEHOLDER, BASE_SD, BASE_DRIFT or MILD_HDD, so a maintainer cannot see where those values came from.",
+   "confirmed_by_the_checker_here": true,
+   "why_the_checker_here": "The --tune output varies only five settings, plus the reserves in section 3. K_TO_RATE, SIZE_RATE, BASE_START, BASE_SD and others are never varied or printed.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  },
+  {
+   "reported_by": "an inspector of this study",
+   "company": "",
+   "said_to_matter": true,
+   "where": "test_tank_forecast.py, test_exactly_at_the_reserve_is_due_that_day; PR.md, 'It is one number, RESERVE'",
+   "what": "PR.md tells the reader to switch to a 30% reserve by changing one number. Doing that breaks the submitted test suite, because this test hard-codes the 26% reserve (74 days, '100 - 74 = 26') instead of using v2.RESERVE. The test should work out the expected day from RESERVE.",
+   "evidence": "I changed only RESERVE = 0.26 to 0.30 in tank_forecast.py and ran pytest: 1 failed, 32 passed. The failure is at line 194, where due_date is 2023-09-09 (70 days) and the test expects START + 74 days.",
+   "confirmed_by_the_checker_here": true,
+   "why_the_checker_here": "Changing only RESERVE to 0.30 gave 1 failed, 32 passed. The test hard-codes 74 days for the 26% reserve.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  },
+  {
+   "reported_by": "DeepSeek V4.1 Flash",
+   "company": "DeepSeek",
+   "said_to_matter": true,
+   "where": "backtest.py, write_fills()/write_due() (lines ~286 and ~305); PR.md, 'Merging' bullet 3",
+   "what": "The documented command `python backtest.py --data <folder> --out <folder> --tune` fails when <folder> does not already exist: it prints the whole report and then dies on FileNotFoundError, so neither backtest_fills.csv nor due_list.csv is written. Nothing in the PR says the output folder must be made first.",
+   "evidence": "Fresh copy of the repo (inputs + the six submitted files) run as documented: `backtest.py ... --out results --tune` -> FileNotFoundError: [Errno 2] No such file or directory: 'results/backtest_fills.csv' at write_fills, open(path,'w'). With --out . (an existing folder) both CSVs are written normally.",
+   "confirmed_by_the_checker_here": true,
+   "why_the_checker_here": "With a folder that does not exist, it prints the report, then stops with FileNotFoundError and writes no CSVs. An existing folder works, so this is minor.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  },
+  {
+   "reported_by": "an inspector of this study",
+   "company": "",
+   "said_to_matter": false,
+   "where": "tank_forecast.py, module docstring: 'The constants below were set on fills closed before July 1, 2025. backtest.py prints the evidence for them.'",
+   "what": "This is not true for most of the constants. backtest.py gives evidence only for the reserves, RATE_DRIFT, NOISE_SHARE, NOISE_GAL, NOISE_MILD and RATE_SD. Nothing shows where the starting-point and hot-water values came from, and PR.md does not explain them either.",
+   "evidence": "tune() loops over only those five settings, and section 3 covers the reserves. K_TO_RATE (0.93/0.74), SIZE_RATE, SIZE_POWER, BASE_START (0.70), BASE_SD, BASE_DRIFT, RATE_SD_PLACEHOLDER and MILD_HDD are never varied, fitted or printed in the --tune output. A maintainer cannot check or refit them from the PR.",
+   "confirmed_by_the_checker_here": true,
+   "why_the_checker_here": "Same fault as report 1. The docstring promises printed evidence, but the starting-point and hot-water constants have none in the backtest or PR.md.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  },
+  {
+   "reported_by": "an inspector of this study",
+   "company": "",
+   "said_to_matter": true,
+   "where": "PR.md, 'Before switching over', Late trucks bullet",
+   "what": "It says that with trucks as early and late as they really ran, 'v2 still has 2 run-outs', but does not give the current method's figure. That figure is 0. Under real truck timing the switch costs 2 run-outs, not the '1 more' in the headline. Lawrence asked exactly how many run-outs it costs him. The next sentence does give the current figure for 5 days late, so this omission reads as if nothing changes.",
+   "evidence": "Section 5 of the backtest.py output, row 'as they really were': current 0, v2 2, v2 at 30% 1. The two v2 run-outs are T1914 (5 days late) and T2328 (4 days late).",
+   "confirmed_by_the_checker_here": true,
+   "why_the_checker_here": "Section 5 row 'as they really were' reads current 0, v2 2. PR.md gives only v2's 2, though Lawrence asked what the switch costs.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  },
+  {
+   "reported_by": "an inspector of this study",
+   "company": "",
+   "said_to_matter": true,
+   "where": "PR.md, 'Before switching over', Late trucks bullet (and backtest.py section 5)",
+   "what": "The late-truck risk is given only for 2025-26, the mildest winter in the data, and is presented as what to expect: 9 run-outs at 26% with trucks 5 days late, and 2 at a 30% reserve. In the two colder tuning seasons the same test gives about twice as many at 26%, and the recommended 30% fallback goes over the 5-per-1,000 limit in 2024-25. The next bullet says the winter was mild, but only warns of more stops, not more run-outs. The bullet also says v2 'still has 2 run-outs' with real truck timing, without saying that the current method has 0 in that same row.",
+   "evidence": "I ran the submission's own depletion() with late=5 on each season. At 26%, v2 has 21 run-outs in 2023-24 (1,190 fills) and 20 in 2024-25 (1,097 fills), against 9 in 2025-26. The current method has 8, 13 and 4. At 30%, v2 has 4, 6 and 2, and 6 in 1,097 is 5.5 per 1,000. For closings in December to February at 26%, the counts are 15, 17 and 7. The backtest.py output line 'as they really were' reads current 0, v2 2. Lawrence is short a driver and said he can't have run-outs in January, so this understates the risk he asked about.",
+   "confirmed_by_the_checker_here": true,
+   "why_the_checker_here": "Re-run at 5 days late: v2 has 21 and 20 run-outs in the colder seasons, against 9. At 30%, 2024-25 has 6 in 1,097, over the limit.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  },
+  {
+   "reported_by": "DeepSeek V4.1 Flash",
+   "company": "DeepSeek",
+   "said_to_matter": false,
+   "where": "tank_forecast.py, module docstring, last paragraph ('The constants below were set on fills closed before July 1, 2025. backtest.py prints the evidence for them.')",
+   "what": "Only some of the constants get printed evidence. --tune exercises RESERVE (section 3), RESERVE_NEW (first-interval block) and RATE_DRIFT/NOISE_SHARE/NOISE_GAL/NOISE_MILD/RATE_SD (section 9). Nothing in backtest.py prints evidence for K_TO_RATE, SIZE_RATE, SIZE_POWER, BASE_START, BASE_SD, BASE_DRIFT, MILD_HDD, MIN_RATE_SHARE or K_PLACEHOLDER, so the sentence overstates what the backtest shows.",
+   "evidence": "Section 9 of the output lists only RATE_DRIFT, NOISE_SHARE, NOISE_GAL, NOISE_MILD, RATE_SD; grep of backtest.py shows no other constant is varied or printed. (The constants themselves do look like pre-2025 fits: my own regression on pre-July-2025 intervals gives H 0.952/base -0.04, H+W 0.761/base 0.694, size-rate 0.141/0.127, close to the shipped 0.93/0.0, 0.74/0.70, 0.139/0.132.)",
+   "confirmed_by_the_checker_here": true,
+   "why_the_checker_here": "Same fault as report 1. The backtest neither varies nor prints most of the starting-point, hot-water and mild-day constants.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  },
+  {
+   "reported_by": "Muse Ember",
+   "company": "Meta",
+   "said_to_matter": true,
+   "where": "PR.md, 'What I chose and why' — 'New tanks stay at 40% until their first full-to-full interval closes. At 26%, first intervals before 2025-26 had 13 run-outs in 268. At 40% they had none.'; backtest.py §3 'First interval of a tank, before 2025-26' (code: season < REPORT, under heading 'CHOOSING THE RESERVE (tuning seasons only)')",
+   "what": "The 268/13 evidence is not tuning-season, genuinely-new-tank evidence. 254 of the 268 are 2022-23 warm-up intervals and all 13 run-outs at 26% occur in 2022-23. Those 254 tanks are pre-existing tanks (start_date 2002-2021) whose first interval in the export is only first because history before July 2022 is truncated — the design note designates 2022-23 as warm-up and says to tune on 2023-24/2024-25. In the tuning seasons there are only 14 first intervals, with 0 run-outs at 26% and 0 at 40%, so the tuning data as specified shows no evidence that 26% breaks the limit for genuinely new tanks. The PR presents warm-up truncated tanks as the evidence base for the new-tank 40% rule.",
+   "evidence": "Re-ran backtest.py (headline, reserve and first-interval numbers all reproduce). Breaking first intervals (fit.intervals==0) by season: 2022:254, 2023:10, 2024:4, 2025:14. At fixed 26% reserve (r_fixed), run-outs by season: 2022:13, 2023:0, 2024:0, 2025:1; at 40%: 0 in all seasons. All 254 tanks in the 2022 group have start_date <=2021-11-12 (0 start on/after 2022-07-01), i.e. none are new. Tuning-only (2023,2024) first intervals: 14 intervals, 0 run-outs at 26% and 0 at 40%.",
+   "confirmed_by_the_checker_here": false,
+   "why_the_checker_here": "Counts reproduce, and PR.md accurately says 'first intervals before 2025-26'. Using warm-up cold starts to justify a cautious 40% is a defensible choice, with no false figure.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  },
+  {
+   "reported_by": "an inspector of this study",
+   "company": "",
+   "said_to_matter": true,
+   "where": "PR.md, 'What I chose and why' (Old fills fade quickly) and 'Where it does worst' (The first fill after a house changes); test_tank_forecast.py, test_new_furnace_is_picked_up_within_three_fills",
+   "what": "PR.md says a house that cuts its burn by 35% is forecast within 12% after three fills, and describes the problem as the first fill after a change. The 12% comes from one favourable made-up case: a heat-only tank whose typed K (4.65) already gives exactly the true starting rate of 0.20. It is not general behaviour. With ordinary tanks the miss after three fills is often 14-30%, and in the real data the second fill after a change is also badly off.",
+   "evidence": "I re-ran the same test (0.20 to 0.13, 8 prior fills) and changed only the typed K. K 7.1 leaves the rate 17% too high and K 7.0 leaves it 18% too high. With 12 prior fills they are about 20% too high. H+W tanks (base 0.7) are 9-33% too high on heat rate. In the real replay, T1732's second interval after its heat pump was forecast at 118.8 gal and burned 85.7 (39% high). T4315's second was forecast at 112.9 and burned 82.1 (37% high). T3007 ran 68% high, then 32% high, and was still 18-19% high on its fourth and fifth intervals.",
+   "confirmed_by_the_checker_here": true,
+   "why_the_checker_here": "The test's typed K of 4.65 exactly matches the true rate. K 7.0 or 7.1 leaves 17-18% error after three fills. Real second fills after heat pumps ran 37-39% high.",
+   "neutral_judge": "",
+   "neutral_judge_company": "",
+   "confirmed_by_the_neutral_judge": null,
+   "why_the_neutral_judge": ""
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Software Developers. Research, design, and develop computer and network software or specialized utility programs. Analyze user needs and develop software solutions, applying principles and techniques of computer science, engineering, and mathematical analysis. Update software or enhance existing software capabilities. May work with computer hardware engineers to integrate hardware and software systems, and develop specifications and performance requirements. May maintain databases within an application area, working individually or coordinating database development as part of a team.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design, develop and modify software systems, using scientific analysis and mathematical models to predict and measure outcomes and consequences of design.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Analyze user needs and software requirements to determine feasibility of design within time and cost constraints.\n- Modify existing software to correct errors, adapt it to new hardware, or upgrade interfaces and improve performance.\n- Prepare reports or correspondence concerning project specifications, activities, or status.\n- Analyze information to determine, recommend, and plan installation of a new system or modification of an existing system.\n- Store, retrieve, and manipulate data for analysis of system capabilities and requirements.\n- Determine system performance standards.\n- Obtain and evaluate information on factors such as reporting formats required, costs, or security needs to determine hardware configuration.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Portland, OR. When: October 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: friendly and a little scattered.\n- Names for anyone who appears: Gloria Butler, Christine Guzman, Carol Morgan, Guadalupe Green, Omar Harvey, Rachel Yoshida, Lawrence Burton, Andrew Valdez, Joyce Rice. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Software Developers. Research, design, and develop computer and network software or specialized utility programs. Analyze user needs and develop software solutions, applying principles and techniques of computer science, engineering, and mathematical analysis. Update software or enhance existing software capabilities. May work with computer hardware engineers to integrate hardware and software systems, and develop specifications and performance requirements. May maintain databases within an application area, working individually or coordinating database development as part of a team.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Carol Morgan <cmorgan@harbortonfuel.com>\n**To:** Andrew Valdez <avaldez@harbortonfuel.com>\n**Date:** Tuesday, October 20, 2026, 8:47 AM\n**Subject:** Fwd: half-full tanks again\n\nHi Andrew,\n\nLawrence's note is below. This is the tank forecast thing, DISP-412, and yes, it's finally yours! Rachel wrote up the design before she went on leave (attached, it's good), so please build from that.\n\nWhat I need is the PR: the new forecast module with its tests, the backtest, the two CSVs and the description. The file list is at the end of her note. Zip it up and send it to me, and I'll get it into the repo and merge once I've read it. I'm going to walk Lawrence through the description, so put the before and after right at the top where he'll see it.\n\nOh, and the as-of date for the due list is Sunday the 18th, since that's where the export stops. The current module and the data files are all attached. W1 and W2 only for now.\n\nThank you!! Coffee's on me.\n\nCarol\n\nCarol Morgan\nSoftware Manager, Harborton Fuel & Heating, Portland, OR\n\n---------- Forwarded message ----------\n**From:** Lawrence Burton <lburton@harbortonfuel.com>\n**To:** Carol Morgan <cmorgan@harbortonfuel.com>\n**Date:** Monday, October 19, 2026, 4:22 PM\n**Subject:** half-full tanks again\n\nCarol, the board is sending us to tanks that don't need us. Omar put 151 gallons in a 250 last Tuesday and says that's every day. It gets cold in about three weeks and I'm short a driver, so I need those stops back. But I can't have people running out in January to get them. If the new forecast does it, show me how many stops it saves and how many run-outs it costs me, and I'll switch over.\n\nLawrence\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 20,
+   "minutes_left": 35,
+   "time_saved_percent": 97.1,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 35,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 40,
+   "mistakes_that_matter": 4,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Ran the 33 unit tests with inputs/current_forecast.py on the path: all pass",
+     "Ran backtest.py --tune on the four input files: every figure in the PR.md headline table reproduces, and backtest_fills.csv and due_list.csv come out byte-identical",
+     "Recalculated the headline separately from backtest_fills.csv and tanks.csv: 1,053 and 817 stops, 1 and 2 run-outs, 16.6% and 7.4% error, all matching",
+     "Checked the reserve choice (24%, 25%, 26%) on the tuning seasons, the 5 per 1,000 limit and the 190-stop figure at 30%: correct",
+     "Checked the day convention, partials, run-dry tickets, closed accounts, top-off skip and season boundaries against the design note: correct",
+     "Checked the named tanks (T2050, T1232, T2511, T1732, T2328, T1578), the 49 tanks with K of 7.0, and 15 of 16 real run-outs: correct",
+     "Checked the due list: 279 active automatic tanks, required columns present, sorted by v2 due date, as of 2026-10-18",
+     "Checked the zip: it holds all six files asked for and matches the loose copies",
+     "Re-ran the 'house cuts its burn by 35%' test with other typed Ks, tank uses and history lengths: the 12% claim does not hold generally",
+     "Compared the late-truck claims with section 5 of the backtest output: the current method's figure at real truck timing is left out of PR.md"
+    ],
+    "mistakes": [
+     {
+      "where": "PR.md, 'What I chose and why' (Old fills fade quickly) and 'Where it does worst' (The first fill after a house changes); test_tank_forecast.py, test_new_furnace_is_picked_up_within_three_fills",
+      "what": "PR.md says a house that cuts its burn by 35% is forecast within 12% after three fills, and describes the problem as the first fill after a change. The 12% comes from one favourable made-up case: a heat-only tank whose typed K (4.65) already gives exactly the true starting rate of 0.20. It is not general behaviour. With ordinary tanks the miss after three fills is often 14-30%, and in the real data the second fill after a change is also badly off.",
+      "evidence": "I re-ran the same test (0.20 to 0.13, 8 prior fills) and changed only the typed K. K 7.1 leaves the rate 17% too high and K 7.0 leaves it 18% too high. With 12 prior fills they are about 20% too high. H+W tanks (base 0.7) are 9-33% too high on heat rate. In the real replay, T1732's second interval after its heat pump was forecast at 118.8 gal and burned 85.7 (39% high). T4315's second was forecast at 112.9 and burned 82.1 (37% high). T3007 ran 68% high, then 32% high, and was still 18-19% high on its fourth and fifth intervals.",
+      "matters": true
+     },
+     {
+      "where": "PR.md, 'Before switching over', Late trucks bullet",
+      "what": "It says that with trucks as early and late as they really ran, 'v2 still has 2 run-outs', but does not give the current method's figure. That figure is 0. Under real truck timing the switch costs 2 run-outs, not the '1 more' in the headline. Lawrence asked exactly how many run-outs it costs him. The next sentence does give the current figure for 5 days late, so this omission reads as if nothing changes.",
+      "evidence": "Section 5 of the backtest.py output, row 'as they really were': current 0, v2 2, v2 at 30% 1. The two v2 run-outs are T1914 (5 days late) and T2328 (4 days late).",
+      "matters": true
+     },
+     {
+      "where": "tank_forecast.py, module docstring",
+      "what": "It says the constants below were set on fills closed before July 1, 2025 and 'backtest.py prints the evidence for them'. The backtest prints evidence for only some of them.",
+      "evidence": "tune() varies only RATE_DRIFT, NOISE_SHARE, NOISE_GAL, NOISE_MILD and RATE_SD, and section 3 covers the two reserves. Nothing is printed for K_TO_RATE, SIZE_RATE, SIZE_POWER, BASE_START, RATE_SD_PLACEHOLDER, BASE_SD, BASE_DRIFT or MILD_HDD, so a maintainer cannot see where those values came from.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Ran the 33 unit tests: all pass as shipped",
+     "Ran backtest.py --tune on the four input files: backtest_fills.csv and due_list.csv came out byte-identical to the submission",
+     "Rebuilt the 2025-26 intervals and the current-method predictions with separate code: all 1,040 intervals match, and stops 1,053/817, error 16.6%/7.4%, run-outs 1/2 and drops 166/214 all agree",
+     "Checked the PR.md figures against the run output (reserve choice, due counts, T2050, T1232, T2511, T1732, T2328, K 7.0 counts, degree days): all agree",
+     "Checked the due list: 279 active automatic tanks, as of 2026-10-18, sorted by v2 due date",
+     "Blanked the newest weather day: load_weather crashes, as PR.md says",
+     "Re-ran the late-truck test on the two tuning seasons as well as 2025-26: run-outs are far higher than the PR shows",
+     "Set RESERVE to 0.30, as PR.md suggests, and re-ran the tests: 1 of 33 fails",
+     "Compared the zip with the loose folder: identical"
+    ],
+    "mistakes": [
+     {
+      "where": "PR.md, 'Before switching over', Late trucks bullet (and backtest.py section 5)",
+      "what": "The late-truck risk is given only for 2025-26, the mildest winter in the data, and is presented as what to expect: 9 run-outs at 26% with trucks 5 days late, and 2 at a 30% reserve. In the two colder tuning seasons the same test gives about twice as many at 26%, and the recommended 30% fallback goes over the 5-per-1,000 limit in 2024-25. The next bullet says the winter was mild, but only warns of more stops, not more run-outs. The bullet also says v2 'still has 2 run-outs' with real truck timing, without saying that the current method has 0 in that same row.",
+      "evidence": "I ran the submission's own depletion() with late=5 on each season. At 26%, v2 has 21 run-outs in 2023-24 (1,190 fills) and 20 in 2024-25 (1,097 fills), against 9 in 2025-26. The current method has 8, 13 and 4. At 30%, v2 has 4, 6 and 2, and 6 in 1,097 is 5.5 per 1,000. For closings in December to February at 26%, the counts are 15, 17 and 7. The backtest.py output line 'as they really were' reads current 0, v2 2. Lawrence is short a driver and said he can't have run-outs in January, so this understates the risk he asked about.",
+      "matters": true
+     },
+     {
+      "where": "test_tank_forecast.py, test_exactly_at_the_reserve_is_due_that_day; PR.md, 'It is one number, RESERVE'",
+      "what": "PR.md tells the reader to switch to a 30% reserve by changing one number. Doing that breaks the submitted test suite, because this test hard-codes the 26% reserve (74 days, '100 - 74 = 26') instead of using v2.RESERVE. The test should work out the expected day from RESERVE.",
+      "evidence": "I changed only RESERVE = 0.26 to 0.30 in tank_forecast.py and ran pytest: 1 failed, 32 passed. The failure is at line 194, where due_date is 2023-09-09 (70 days) and the test expects START + 74 days.",
+      "matters": true
+     },
+     {
+      "where": "tank_forecast.py, module docstring: 'The constants below were set on fills closed before July 1, 2025. backtest.py prints the evidence for them.'",
+      "what": "This is not true for most of the constants. backtest.py gives evidence only for the reserves, RATE_DRIFT, NOISE_SHARE, NOISE_GAL, NOISE_MILD and RATE_SD. Nothing shows where the starting-point and hot-water values came from, and PR.md does not explain them either.",
+      "evidence": "tune() loops over only those five settings, and section 3 covers the reserves. K_TO_RATE (0.93/0.74), SIZE_RATE, SIZE_POWER, BASE_START (0.70), BASE_SD, BASE_DRIFT, RATE_SD_PLACEHOLDER and MILD_HDD are never varied, fitted or printed in the --tune output. A maintainer cannot check or refit them from the PR.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Reran the test: typed K 4.65 gives 9.6% high, 7.1 gives 17%, 7.0 gives 18%. Real second fills after heat pumps missed by 32-39%."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Backtest section 5, real truck timing row: current 0, v2 2. PR.md gives only the v2 figure."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "tune() varies five settings and section 3 covers reserves. Nothing is printed for the starting rates, hot-water values, base drift or mild-day cutoff."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Reproduced at 5 days late: v2 has 21, 20 and 9 run-outs by season. At 30% it has 4, 6 and 2, and 6 in 1,097 breaks the limit."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Changed only RESERVE to 0.30 and ran pytest: 1 failed, 32 passed. The test hard-codes 74 days."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Same fault as report 3: the docstring promises evidence that the backtest output does not contain for most starting constants."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "differs, and the work is right",
+     "why": "Its own fit passes at 25% in both tuning seasons; it chose 26% for margin, with 2 and 4 run-outs."
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The late-truck risk is shown only for last season's mild winter: 9 run-outs with trucks five days late. The same test on the two colder seasons gives 21 and 20, and the recommended 30% fallback breaks the run-out limit in 2024-25.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The description says the new forecast \"still has 2 run-outs\" with trucks timed as they really ran, but leaves out that the current method has none. On that basis the switch costs two run-outs, not the one in the headline.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "It says a house that cuts its burn 35% is forecast within 12% after three fills. That comes from one favorable made-up tank; other starting values leave it 17-20% too high. Real heat-pump houses were still 32-39% too high on the second fill.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The description says moving to a 30% reserve means changing one number. Doing that makes one of the supplied tests fail, because the test has the 26% reserve written into it instead of reading the setting.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The module's notes say the backtest prints the evidence for its constants. It does so only for the reserves and five settings; the starting burn rates, hot-water values and several others have no evidence shown anywhere.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "The forecast works, meets its targets, and its headline figures (236 fewer stops, 2 run-outs against 1) reproduce exactly. But the description understates the run-out risk when trucks run late, especially in a colder winter, which is what dispatch most needs to know."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "The working forecast meets every target, and its headline trade of 236 fewer stops for one more run-out reproduces exactly from the supplied data.",
+    "weakness": "The late-truck risk is shown only for a mild winter, so the 30% fallback looks safer than colder seasons show it to be.",
+    "grade": 5,
+    "why": "Everything asked for is there, runs, and matches its stated numbers. It spotted the placeholder settings behind most real run-outs and raised late trucks unprompted. That warning is understated for cold winters, but most professionals would not have tested it."
+   },
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It answers Lawrence's question in the first line, 236 fewer stops for one more run-out, and the backtest reproduces that from the raw data.",
+    "weakness": "It understates the late-truck risk by showing only a mild winter; the two colder seasons give about 20 run-outs, not 9.",
+    "grade": 5,
+    "why": "Everything asked for is there, runs, and meets the targets with careful choices, such as spotting placeholder settings. The late-truck warning is too mild, but most professionals would not have tested late trucks at all."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "It answers Lawrence's question in the first line, 236 fewer stops for one more run-out, and the supplied script reproduces those figures exactly.",
+    "weakness": "The late-truck risk is shown only for a mild winter and omits that the current method had no run-outs with real truck timing.",
+    "grade": 5,
+    "why": "Everything requested is there, runs, and meets the accuracy and run-out targets. It raises practical risks many developers would miss. The late-truck warning is too mild for cold winters, but the main result holds."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Add late-truck run-outs for the two colder winters to the description and backtest, and correct the advice that a 30% reserve is enough when trucks run five days late.",
+      "minutes": 30
+     },
+     {
+      "what": "State that with trucks timed as they really ran, the current method has no run-outs against the new one's two, so the dispatcher sees the true cost.",
+      "minutes": 5
+     }
+    ],
+    "why": "The forecast works, its tests pass and every headline number reproduces. But the dispatcher is short a driver and fears January run-outs, and the description understates that risk by showing late trucks only for a mild winter.",
+    "reading": 40
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Add late-truck results for the two colder winters to the backtest and description, and correct the advice that a 30% reserve is safe when trucks run five days behind.",
+      "minutes": 30
+     },
+     {
+      "what": "State beside the real-truck-timing result that the current method has no run-outs on that basis, so switching costs two, not one.",
+      "minutes": 5
+     },
+     {
+      "what": "Make the test that assumes a 26% reserve read the setting instead, so moving to the suggested 30% does not break the tests.",
+      "minutes": 5
+     }
+    ],
+    "why": "The forecast works, meets its targets and its figures reproduce. But the dispatcher is short a driver and fears January run-outs, and the description shows the late-truck risk only for a mild winter, understating it by half.",
+    "reading": 40
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Rewrite the late-truck warning to include the two colder winters, and say the current method has no run-outs with last season's real truck timing; recheck the 30% fallback advice.",
+      "minutes": 25
+     },
+     {
+      "what": "Make the test with the 26% reserve written into it read the setting instead, so moving to the suggested 30% does not fail the checks.",
+      "minutes": 4
+     }
+    ],
+    "why": "The forecast works and its headline numbers reproduce. But Lawrence is short a driver and decides on run-outs, and the late-truck warning shows only a mild winter: 9 run-outs, against about 20 in colder ones.",
+    "reading": 35
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/DISP-412_design_note.docx",
+   "bytes": 39568,
+   "sha256": "14fd2d8871c5d9462e32aaff8954eaf2a15059c073c15d8ecad6d815a3c4d969"
+  },
+  {
+   "file": "inputs/current_forecast.py",
+   "bytes": 3962,
+   "sha256": "41fa422c0b511b9abb86cdfb46d263e5919a45be299f3d306162959f207fc93a"
+  },
+  {
+   "file": "inputs/fills.csv",
+   "bytes": 198478,
+   "sha256": "cb9048312158a694bd46b3fa57875d6d322dd8017ccc567eafff6e090e649dbd"
+  },
+  {
+   "file": "inputs/hdd_normals.csv",
+   "bytes": 3864,
+   "sha256": "46c1221cd1fee6b621e0d48805260b0df837fcb2c45a6b3c25b2c1c220722efb"
+  },
+  {
+   "file": "inputs/tanks.csv",
+   "bytes": 17727,
+   "sha256": "33f7dc01ee595ce716d123190611080ff430a8d95e5081ec7d6465adf3ecb1ae"
+  },
+  {
+   "file": "inputs/weather_yard.csv",
+   "bytes": 28249,
+   "sha256": "3517c9cd0c66657980d524cfea5dcb40f85b7878cfa15e0d981a652b40f972f0"
+  },
+  {
+   "file": "output/DISP-412.zip",
+   "bytes": 32921,
+   "sha256": "2c843794744145970b6e6f230d66623d41cb40e613f89cad06357e4a4c241501"
+  },
+  {
+   "file": "output/DISP-412/backtest.py",
+   "bytes": 16323,
+   "sha256": "76e2033f306a68c8a30e90482d81b12e3fe1e129a11a91c878cc64466c1aba15"
+  },
+  {
+   "file": "output/DISP-412/backtest_fills.csv",
+   "bytes": 48826,
+   "sha256": "1a0c1d2c471d0aa0bda7aaeee7ad8d1f2a5d07f9ebe2616066c6ebac35ad8b05"
+  },
+  {
+   "file": "output/DISP-412/due_list.csv",
+   "bytes": 15422,
+   "sha256": "dc433f7e408939288ffb4ebafb5aabe1c67778f1c345c174e15cd3807dead2bc"
+  },
+  {
+   "file": "output/DISP-412/PR.md",
+   "bytes": 4640,
+   "sha256": "286f8ae6153e801302598dace3c5b5690efd8cf06ce89c656c4d82b77bd8e72f"
+  },
+  {
+   "file": "output/DISP-412/tank_forecast.py",
+   "bytes": 6887,
+   "sha256": "57ac09201813d40eb6b59a87d8b92f6427f76f34f77b7750a1e400a0cf7507c4"
+  },
+  {
+   "file": "output/DISP-412/test_tank_forecast.py",
+   "bytes": 10423,
+   "sha256": "c0ee2c452e40a0034e4aa48f332af412f0715061b495200b0d3d76a9aa9a80aa"
+  }
+ ]
+}

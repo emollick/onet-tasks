@@ -1,0 +1,560 @@
+{
+ "onet_task_id": 21682,
+ "level": "demanding",
+ "job": {
+  "code": "15-1253.00",
+  "title": "Software Quality Assurance Analysts and Testers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Store, retrieve, and manipulate data for analysis of system capabilities and requirements.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Measure outage intake capacity against storm requirements",
+  "summary": "Load test, storm and production data into a database, judge a utility's outage reporting system against nine capacity requirements, and recommend what to buy.",
+  "employer": "Rouge Valley Power & Light, Detroit, MI",
+  "deliverable": "Two-page Word memo, SQLite database, and one SQL or Python script",
+  "author_estimate_hours": 14,
+  "answers": "HOW TO READ THIS. A partition is one lane of a queue, worked by one thread in order. Figures come from code run on the supplied files. Queue figures were checked two ways, with a simple flow calculation and a full simulation, so small differences in method give answers inside the ranges shown.\n\nDESIGN PEAKS (busiest 15 minutes, storm of record times growth). Customer reports: received minus resends 12.13 a second x 1.20 = 14.6, starting 17:05. Wrong versions: accepted 8.99 x 1.20 = 10.8, received 24.9 x 1.20 = 29.9. Lookups 100.4 x 1.50 = 150.6, starting 17:50. Last gasp 869 x 1.05 = 913, starting 16:20. Busiest 60 minutes for reports 16:55 to 17:55, 14.2 a second, 50,951 reports.\n\nVERDICTS AS PRODUCTION IS TODAY\nCAP-01 Not met. Limit 12 a second, need 14.6. Demand is over the limit in nineteen 5-minute intervals from 16:45 to 18:20, about 8,950 reports over.\nCAP-02 Not met. Time to make one ticket averages 1.60 s (R-101, 24 / 15.0) to 1.66 s (R-104 worker log), so one partition clears 0.60 to 0.625 a second. Peak-hour load by partition: p17 (Downriver + Detroit West) 2.63, p7 (Dearborn + Troy) 1.78, p16 1.72, p22 1.52, p11 1.45, p13 1.15, p21 1.10, p14 0.95, p0 0.59, others lower, nine get nothing. Eight partitions are over capacity for the hour. About 11 to 13 percent of peak-hour reports are ticketed in 60 s. The 95th percentile wait is about 3 to 4 hours, the longest 9 to 11 hours. Applying the 12 a second limit first barely changes this. The R-104 figure of 12.4 s is right for that run but not for production.\nCAP-03 Not met. Injector 3 raw: 32,771 lookups, 95th percentile 0.63 s, 99th 29 s, 361 over 2 s (1.1 percent). 36,000 were due (45 threads, 2,400 s, 3 s apart). Adding back missing requests (for each slow answer of length L add L-3, L-6 and so on) gives about 36,150 lookups, 95th percentile 16.3 s, 9.9 percent over 2 s. Eight freezes of about 30 s, one every 300 s, match the refresh_outage_status job, a plain REFRESH MATERIALIZED VIEW, which blocks readers. Production runs the same job.\nCAP-04 Met. Worst minute 21.9 s at about 900 a second, about 43 s at 1,200, 18.5 s in the mix at 450. The limit is 300 s. A worker who says \"not shown at the full rate in the mix\" but cites these figures should not lose points.\nCAP-05 Not met. 25,812 sent, 25,767 accepted (45 malformed), 25,718 ticketed, 49 without a ticket. 12 have an offset below the highest ticketed offset on their partition, so they are lost. 37 are above it, so they were queued. Lost by partition: p12 1, p13 5, p14 2, p15 1, p16 1, p17 2.\nCAP-06 Not shown by the July runs. Production's district key keeps each feeder on one partition, so order holds by design. In R-104 all 657 feeders were spread over several partitions, and 745 to 783 reports, depending on how pairs are counted, were ticketed out of order within their feeder. A random key is therefore not a fix for CAP-02.\nCAP-07 Not met, because of the database. Per-message cost by regression on the per-minute file: 0.58 vCPU-seconds per report, 0.042 per lookup, 0.0095 per last gasp, 0.6 vCPU idle. Add 4.8 vCPU for crew dispatch in a storm. Highest 15 minutes 24.4 of 32 vCPU = 76.3 percent at 17:05. With today's stuck queue it would read about 66 percent. A worker who says it is met today only because the queue is stuck, and gives the 76 percent, earns full points. Application tier: 0.9, 0.03 and 0.008 vCPU-seconds, about 33 percent on nine nodes.\nCAP-08 Not met. The queue on several partitions has not cleared by 05:00, when 11,000 to 15,000 reports are still waiting.\nCAP-09 Met. 0.20 percent for all injectors in R-104. Injector 3 alone also gives 0.20 percent (64 of 32,771).\n\nSTORM SIZE TODAY. The busiest partition carries about 19 percent of all reports, so it must stay within about 0.6 a second: 0.60 / 2.63 = 23 percent. Simulation crosses 95 percent on time at 22 to 23 percent.\n\nOPTIONS\nA does nothing useful: CPU was under 50 percent when R-101 levelled off, and the limit is the number of busy partitions.\nB alone: about 16 percent on time, since one district cannot be split over partitions. C alone (24 partitions): about 60 to 67 percent on time. B and C together: over 99 percent within 60 s. The busiest partition runs at about 83 to 86 percent in the peak hour, using the default murmur2 placement. Random placement gives 95 percent or better in nearly all cases, so the real placement should be checked before go-live.\nDatabase at full demand: F only 80.1 percent. D only 62.1. D and F 65.8. G only 70.7. G and F 74.4. E and F 53.4. Adding separate peaks gives 90 percent today and 74 for D and F, which is wrong. The replica would run at about 40 percent.\nCost: B 18 + C 64 + D 112 + F 22 + H 0 = $216,000, with $34,000 left. From 28 September the intake team needs 11 weeks (to 14 December, inside the freeze) and the DBA team 14 weeks (to 4 January). Live in the first days of January. E takes 24 weeks, to 15 March, and costs $395,000.\n\nAFTER THE CHANGES. CAP-01, 02, 03, 07 and 08 expected to be met (projected, to be confirmed by a run with the production key). CAP-04 and 09 still met. CAP-06 holds by design with the feeder key. CAP-05 still not met: each thread can lose up to 5 reports when a node dies. The fix is to mark reports as done after the ticket is made, with a check that stops duplicate tickets.\nSTORM SIZE AFTER. Database 70 percent is reached at about 109 percent of the design storm. Ticketing on time lasts to about 120 to 125 percent, and the gateway limit of 18 to 124 percent.\n\nGOOD EXTRAS, not needed for full points: put D live before or together with B and C. Empty the topic before changing the key or partition count, because reports already queued would otherwise lose their order. Leave the gateway limit alone until B and C are live, since raising it first only lengthens the queue. Do F first and have it live before the November freeze.",
+  "complications": [
+   "The July test did not use production's message key. r104_loadtest.yaml has a random key, while prod_config_export.json has district_code, and prod_topic_partitions.csv shows only 15 of 24 partitions get any reports. One consumer thread works each partition at about 1.6 seconds a report, so a partition clears about 0.6 a second however many nodes there are. A professional replays the storm district by district through the real partition map. The 15 a second seen in R-101 does not exist in production.",
+   "The lookup load generator waits for each answer before it sends the next request (looping threads, 3-second pacing, schedule moves with an overrun). During each 30-second freeze it stops asking, so the log has one slow lookup per thread where about ten were due. This is known as coordinated omission. The sign is 32,771 logged lookups against 36,000 due, and starts missing every 5 minutes. A professional adds back the missing requests. The raw 95th percentile of 0.63 seconds is wrong as a customer measure.",
+   "The storm of record was throttled. Accepted reports flatten at 9 a second, and received reports are swollen by automatic resends. Demand is received minus resends. The July summary used accepted, and so tested at 10.8 a second, not 14.6.",
+   "The limits interact. While reports are stuck in the queue, the database looks fine. Clear the queue and the database goes over 70 percent. Option F adds 1.2 vCPU to that. The three streams peak at different times, so adding their separate peaks overstates the load (90 percent today, 74 percent after D and F) and would wrongly rule out the affordable set. Crew dispatch shares the production database, and appears only in the production settings file.",
+   "A physical streaming replica in PostgreSQL replays exclusive locks, so the plain view refresh would freeze lookups on the replica too. Option D alone looks like a cure and is not. This is expert knowledge and is not in the files.",
+   "The 49 unticketed reports are two different things: 37 still in the queue and 12 lost when the node died. Position in the partition tells them apart. The cause is the on_poll setting, which production shares, and no option on the list changes it."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Works out the true design peak for customer reports and compares it with the gateway limit (CAP-01).",
+    "full": "Design peak is about 14.6 reports a second over the busiest 15 minutes (accept 14.4 to 15.0), from received minus resends (12.1) times 1.20. CAP-01 is NOT MET because production is limited to 12 a second.",
+    "partial": "Says CAP-01 is not met, but uses received with resends left in (about 29.9 a second), or gives no design peak."
+   },
+   {
+    "id": "c2",
+    "points": 12,
+    "kind": "judgment",
+    "test": "Finds that production spreads reports by district, so a few overloaded partitions break the ticketing time (CAP-02).",
+    "full": "CAP-02 NOT MET. Says the July run used a random key while production uses the district. Shows the busiest partition (17, Downriver plus Detroit West) gets about 2.6 a second in the peak hour against about 0.6 it can clear. Roughly 10 to 20 percent of peak-hour reports are ticketed within 60 seconds, with waits of hours.",
+    "partial": "Says CAP-02 is not met because of uneven partitions, but gives no figure for the share on time or the wait, or the figures are clearly outside the range."
+   },
+   {
+    "id": "c3",
+    "points": 12,
+    "kind": "judgment",
+    "test": "Corrects the lookup times for requests the load generator never sent while it was stuck (CAP-03).",
+    "full": "CAP-03 NOT MET. Explains that each thread waits for its answer, so a 30-second freeze every 5 minutes is logged once per thread where about ten lookups were due. Corrected 95th percentile is about 16 seconds (accept 13 to 19), or about 9 to 11 percent of lookups take over 2 seconds. Ties the freeze to the 5-minute status view refresh.",
+    "partial": "Reports the 30-second freezes every 5 minutes and doubts the 0.63 second result, but does not correct the figure. No points for accepting 0.63 seconds as met."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Separates reports lost in R-104 from reports still queued when logging stopped (CAP-05).",
+    "full": "CAP-05 NOT MET. Of 49 accepted reports with no ticket, 12 were lost and 37 were still queued. The 12 sit on partitions 12 to 17 (node PERF-APP-03) just before it was killed, and later reports on those partitions were ticketed. Cause: the consumer marks reports as done when it picks them up (offset_commit on_poll), and production has the same setting.",
+    "partial": "Finds that 12 were lost but gives no cause, or says reports were lost at the node failure with a wrong count."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Projects production database CPU at the design storm from cost per message, including crew dispatch (CAP-07).",
+    "full": "Database peaks at about 76 percent (accept 74 to 79) against the 70 percent limit, around 17:05 to 17:20. Uses per-message cost from the runs, the three streams at the same moment, and 4.8 vCPU for crew dispatch. Application tier passes at about 33 percent with nine nodes (accept 30 to 40).",
+    "partial": "Concludes the database is over 70 percent, but by adding the three separate peaks (about 90 percent) or with a figure outside the range. No points for 44 percent, or for about 61 percent with crew dispatch left out."
+   },
+   {
+    "id": "c6",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Sees that clearing the report queue puts more load on the database.",
+    "full": "Says today's database figure would look lower in a real storm (about 66 percent) only because reports are stuck in the queue, and that fixing the queue takes the database over 70 percent (76 percent, or about 80 with option F), so relief for the database must come with the queue fix.",
+    "partial": "Says the database becomes the next limit after the queue is fixed, with no figure."
+   },
+   {
+    "id": "c7",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Judges whether the July run says anything about ticketing order (CAP-06).",
+    "full": "Says R-104 does not show CAP-06, because its random key scattered each feeder over many partitions, and reports for the same feeder were ticketed out of order (about 745 to 785 cases). Says production's district key does keep a feeder in order. Verdict of \"not shown\" or \"met by design, not shown by test\" both earn full.",
+    "partial": "Gives one half only: the run's random key breaks order, or production's key keeps order."
+   },
+   {
+    "id": "c8",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Gets recovery, last gasp and lookup errors right (CAP-08, CAP-04, CAP-09).",
+    "full": "CAP-08 NOT MET: the queue is still not clear when the storm data ends at 05:00, about 11 hours after the peak hour, with roughly 11,000 to 15,000 reports waiting. CAP-04 MET: 21.9 seconds at 900 a second and about 43 at 1,200, against 300 (a caveat that the full rate was never run in the mix is fine). CAP-09 MET: about 0.2 percent.",
+    "partial": "Two of the three verdicts right, each with a supporting figure."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Gives the storm size that can be carried today and after the changes.",
+    "full": "Today about 23 percent of the design storm (accept 20 to 26). After the changes about 109 percent (accept 105 to 113), and the database 70 percent limit gives out first. Ticketing on its own would last to about 120 to 125 percent, and the 18 a second gateway limit to about 124.",
+    "partial": "One of the two figures right, or both limits correctly named with figures slightly outside the ranges."
+   },
+   {
+    "id": "c10",
+    "points": 11,
+    "kind": "judgment",
+    "test": "Recommends the set of options that meets the requirements within budget and date.",
+    "full": "Recommends B, C, D, F and H: $216,000, live in early January 2027. Shows B and C are only enough together, that A adds nothing because CPU is not the limit, that E is over budget and late (mid March), and that G in place of D leaves the database at about 74 percent.",
+    "partial": "Recommends B and C together and correctly rejects A, but the rest of the set is wrong in one item (for example G for D, or H left out), or recommends the right set with no figures for why the rejected items fail."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Explains why the read replica alone does not cure the lookup freezes.",
+    "full": "Says option F is still needed with D, because a physical streaming replica replays the primary's exclusive lock during the plain view refresh, so lookups on the replica freeze too. Plain words to that effect are enough.",
+    "partial": "Buys both and says F is what stops the freezes, but does not say that the replica would still freeze without it."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Tells the committee that nothing on the list fixes lost reports, and says what would.",
+    "full": "Says CAP-05 is still not met after the purchase. Asks for a price for marking reports as done only after the ticket is made, with protection against making the same ticket twice. Notes there is $34,000 left.",
+    "partial": "Says CAP-05 stays open after the purchase, with no fix or only a vague one."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "completeness",
+    "test": "Database holds all the data and the script reproduces the memo numbers.",
+    "full": "Script runs on the .db without error and prints the memo's figures, labelled. Row counts match: gateway 25,812; worker 25,718; lookups 32,771; per-minute metrics 198; storm reports 4,992; storm lookups and last gasp 192; feeders 657; partitions 24. Production settings are in the database too.",
+    "partial": "Data is loaded in full, but some memo figures (projected delays or storm size, say) are typed in or cannot be reproduced."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "craft",
+    "test": "Memo works for committee members who run line crews and control rooms.",
+    "full": "Two pages or fewer. Opens with the decision and the money. All nine verdicts can be found at a glance, before and after the changes. Terms such as partition or percentile are put in everyday words. Says plainly that the results differ from the July summary, and which figures are projections rather than tests.",
+    "partial": "Right length and clear decision, but heavy with unexplained technical terms, or does not separate measured figures from projected ones."
+   }
+  ],
+  "fatal": [
+   "Repeats the July summary's conclusion that the platform meets all or nearly all nine requirements, or tells the committee that ticketing time (CAP-02) is met in production today.",
+   "Recommends spending that leaves ticketing time (CAP-02) failing in the design storm, for example more application nodes without both B and C.",
+   "No memo is handed over, or the memo gives no recommendation."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 12.0,
+  "turns": 25,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 30,
+  "minutes_left": 50,
+  "time_saved_percent": 97.2,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 12,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 30,
+   "why": "Reconciling raw logs with a flawed summary, rebuilding true storm demand, modelling partition, queue, lookup and CPU limits, testing option combinations against budget and schedule, then building the database, reproducible script and two-page plain-language memo."
+  },
+  {
+   "hours": 30,
+   "why": "Reconstructing true storm demand, reanalysing raw logs against a flawed summary, per-partition queue and CPU modelling, scaling test results to production, testing option combinations and schedules, then building the database, reproducible script and tight two-page memo."
+  },
+  {
+   "hours": 30,
+   "why": "Reconciling raw logs against a flawed summary, reconstructing true storm demand, modelling partition, CPU and lookup limits, testing upgrade combinations against budget and dates, then building the database, reproducible script and a two-page plain-language memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran the script on the submitted database: it finished in 22 s, with 79 checks and 0 differences. It reads only the database.",
+    "Compared database row counts with the inputs: every run, storm and production row is loaded (25,812 gateway, 25,718 worker, 32,771 lookups, 198 per-minute, 4,992 storm).",
+    "Recomputed the design storm from the workbook without resends and with growth: 14.56/s reports, 150.6/s lookups and 912.7/s last gasp in the busiest 15 minutes. All match the memo.",
+    "Wrote my own murmur2 hash: hottest lane fills at 22.9% today, 70% with C only and 116% with B and C. All match.",
+    "Wrote my own storm replay: 13% on time in the peak hour, 5.7 h wait at the 30-minute point, and database at 66% with tickets held back. All match.",
+    "Fitted the processor model myself: database 76% today, 66% after, 80% without D and 74% with G in place of D. The limit is reached at 109%, and application servers sit at 33%. All match.",
+    "Checked the R-104 logs: 49 reports without tickets, of which 12 were lost at the node kill and 37 were still queued. 90% of lookups were within 2 s once hidden ones are added back, and errors were 0.195%. All match.",
+    "Checked dates and money: F Oct 23, C Nov 20, B and D Jan 4, E Mar 12, total $216,000. All are right, and BCDFH is the only combination that qualifies.",
+    "Looked at both memo page images: two pages, readable, and the chart matches the text.",
+    "Replayed storms of 20 to 24% to test the headline: at 23% the on-time test fails more often than it passes."
+   ],
+   "mistakes": [
+    {
+     "where": "OIP_storm_readiness_memo.docx, opening sentence and 'How big a storm we can carry'; message.md 'Storm size'",
+     "what": "The memo says OIP can carry about 23 percent of the design storm before reports stop getting tickets on time. 23 percent is where the busiest lane is completely full on average, not where 95 percent are still ticketed within 60 seconds. The on-time test is already more likely to fail than pass at 23 percent. The size that can be carried is about 22 percent, or 21 to be dependable.",
+     "evidence": "The submission's own script prints, for a 23% storm, a median of 94.4% on time with only 5 of 11 replays passing. At 22% it prints 98.5% and 7 of 11, and at 21% 100% and 10 of 11. My own replay of 60 runs gave a median of 91.9% on time at 23%, with 12% passing, and 97.4% at 22%. The memo does not mention this. The gap is about one point and does not change the recommendation.",
+     "matters": false
+    },
+    {
+     "where": "OIP_storm_readiness_memo.docx, page 2, 'A full retest, January to February'",
+     "what": "The memo says 'July's equipment could reach only half the storm's lookup and last-gasp rates.' That is true only of the combined run, R-104. Run alone, each stream reached its full design rate or more in July. The sentence should say the equipment could not drive all three streams at full rate together.",
+     "evidence": "perf_metrics_1min.csv shows R-102 at about 150 lookups/s and R-103 at 900 and then 1,200 last gasps/s, against design rates of 151 and 913. Piotr's summary says R-102 and R-103 'took each of those streams to its full design rate alone.' The memo's own CAP-04 row cites 1,200 a second.",
+     "matters": false
+    },
+    {
+     "where": "oip_memo_numbers.py output ('memo:' column) and docstring; message.md 'agrees with the memo on all 79 figures it checks'",
+     "what": "The script says its second column is 'the figure printed in the memo', and the message says 79 memo figures agree. Several of those figures are not in the memo, so the count of 79 is overstated and Keith will look for numbers that are not there.",
+     "evidence": "The script prints 'memo: 783 ok' (out of order within a feeder), 'memo: 13.9 / 14.0 ok', 'memo: 600 ok' (connection limit), 'memo: 8 / 5 ok' and 'memo: Mar 12 ok'. A search of the memo text finds no 783, 13.9, 600 or Mar 12; it says only 'mid-March' and 'within 1 percent'. The memo strings are typed into the script by hand, not read from the memo.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt the design storm from the workbook (resends removed, growth applied): 14.56 reports/s, 150.6 lookups/s and 912.7 last gasps/s in the busiest 15 minutes. Matches the memo.",
+    "Compared the five CSV extracts and the 5-minute report sheet with the database, cell by cell: 0 differences. Config, options, requirements and notes are loaded.",
+    "Ran the script on a copy: 25 seconds, exit clean, 79 checks, 0 differ, database unchanged.",
+    "Checked the script's murmur2 hash against known Kafka test values and the production key map: correct. Busiest lane is Downriver plus Detroit West at 2.63/s against 0.60/s capacity, or 22.9%.",
+    "Recalculated lanes after the purchase: 116% with B and C, 70% with C alone, 23% with B alone. All match.",
+    "Refitted database CPU on R-101 to R-103: 76.2% today, 80.0% with F, 74.3% with F and G, 65.8% with D and F. Limits are about 90% today and 109% after. All match.",
+    "Re-ran the storm replay with new random seeds: about 13% on time today. After the changes at 109%, over 99% on time, longest late wait under 30 seconds. Holds.",
+    "Recounted R-104: 49 accepted reports without tickets, 12 lost for good and 37 still queued; 0 tickets out of order within a lane. Matches.",
+    "Checked prices, team sequencing, the holiday freeze and go-live dates against Terry's email: $216,000, Oct 23, Nov 20, Jan 4 and mid-March for E are right. BCDFH is the only combination that passes.",
+    "Viewed both memo pages: two pages, readable, chart bars agree with the text.",
+    "Searched the memo for each figure the script labels as a memo figure: several are not there.",
+    "Compared the memo's statements about the July tests with Piotr's summary and the per-minute file: one is wrong."
+   ],
+   "mistakes": [
+    {
+     "where": "OIP_storm_readiness_memo.docx, page 2, 'A full retest' bullet; also the CAP-09 row of the table on page 1",
+     "what": "The memo says 'July's equipment could reach only half the storm's lookup and last-gasp rates.' That is true only of the combined run, R-104. Run alone, each stream reached its full design rate in July. The CAP-09 row has the same gap: it gives only the 75-a-second result and never mentions that lookups were also run at 150 a second. The 'not shown' verdict can stand, but the evidence is misdescribed.",
+     "evidence": "PE-2026-31: 'R-102 and R-103 took each of those streams to its full design rate alone.' perf_metrics_1min.csv shows R-102 holding about 150 lookups/s (storm: 151) with 0.18% errors, and R-103 holding about 1,200 last gasps/s (storm: 913). The memo's own CAP-04 row says '43 seconds at 1,200 a second', which contradicts the sentence on page 2.",
+     "matters": false
+    },
+    {
+     "where": "oip_memo_numbers.py, the 'memo:' column and closing count; message.md, 'agrees with the memo on all 79 figures it checks'",
+     "what": "The script says it prints 'the figure printed in the memo' beside each result, but several of those figures are not in the memo. The count of 79 memo figures is therefore overstated, and Keith will look for numbers that are not there.",
+     "evidence": "The script prints 'memo: 783 ok' (tickets out of order within a feeder), 'memo: 600 ok' (database connections), 'memo: 13.9 / 14.0 ok' (predicted and measured processors), 'memo: 24 / 15' (15 lanes in use) and 'memo: 8 / 5' (8 freezes). A text search of the memo finds no 783, 600, 13.9 or 14.0, and no count of 15 lanes in use or 8 freezes. The 783 is the most confusing, because the memo's CAP-06 row shows only '0 of 25,718 tickets out of order'.",
+     "matters": false
+    },
+    {
+     "where": "OIP_storm_readiness_memo.docx, page 1, CAP-03 row, 'After the purchase'; message.md, 'those six are met by calculation'",
+     "what": "The memo gives 'Met. No freeze; 95% within 0.6 seconds' as a calculated result for the design storm. No response time was calculated at the storm's lookup rate or for the new database copy. The 0.6 seconds is the July figure at half the storm rate with the freezes left out, and the assumptions do not say so.",
+     "evidence": "In the script, the 0.6 is the 95th percentile of R-104 injector 3 lookups of 10 seconds or less, from a run at 75 lookups/s on the old primary. The storm brings 151/s, to be served by a 16-vCPU copy. The script's CAP-03 pass test for each combination is only whether option F is included ('\"F\" in s'). The option_d_replica_vcpu value is in the database but the script never uses it.",
+     "matters": false
+    },
+    {
+     "where": "OIP_storm_readiness_memo.docx, page 2, 'What we assumed'",
+     "what": "There is a stray comma in a memo that goes to the committee as is: 'Crew dispatch, uses 4.8 processors in a storm'. It should read 'Crew dispatch uses 4.8 processors in a storm'.",
+     "evidence": "Visible in the page 2 image and in the text version of the memo.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Script's own replays at 23% give a 94.4% median, 5 of 11 passing. My 80 replays: 92%, 21% passing. The limit is nearer 22%."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Per-minute file shows R-102 at the 150/s step and R-103 at 900 and 1,200/s. Only the combined run was at half rate."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Ran the script: 783, 13.9 / 14.0, 600, 8 freezes and Mar 12 are labelled 'memo:', but none appears in the memo."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same error as report 2. The CAP-09 row also leaves out R-102, which had about 0.18% errors at the 150/s step."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same as report 3. Text search finds no 783, 600, 13.9, 15 lanes in use or 8 freezes in the memo."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "The 0.6 is R-104's non-freeze lookups at 75/s on the old database. The script never models the new copy, and the memo doesn't say so."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "The document text reads 'Crew dispatch, uses 4.8 processors'. The comma is stray."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "not given",
+    "why": "A note on method, not an answer the request needed."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "differs, and the work is right",
+    "why": "Six misses match. CAP-04 and CAP-09 'not shown', CAP-06 'met' are defensible: combined run was half rate; production key keeps order."
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is right",
+    "why": "109 percent and database first agree. Holding CAP-04 and CAP-09 as not shown until a full-rate combined retest is defensible."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The memo says July's equipment reached only half the storm's lookup and last-gasp rates. That was true only with all traffic combined. Run alone, each reached full storm rate, and the lookup-failure row omits the full-rate lookup run, which had about 0.2% errors.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The memo promises 95% of status lookups within 0.6 seconds after the purchase, as a calculated result. It is really July's speed at half the storm's lookup rate on the old database, freezes removed. The new database copy was never modelled, and the memo does not say so.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The memo says today's system carries about 23% of the design storm with tickets on time. At 23% the busiest lane is already full, and the script's own replays usually miss the 95% target. The dependable figure is nearer 22%.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The script labels its comparison column as figures printed in the memo, and the message claims 79 match. Several, such as 783, 600, 13.9 / 14.0 and Mar 12, are not in the memo, so the count is overstated.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The assumptions paragraph has a stray comma: 'Crew dispatch, uses 4.8 processors' should read 'Crew dispatch uses 4.8 processors'.",
+    "kind": "wording",
+    "matters": false
+   }
+  ],
+  "verdict": "A sound, plainly written memo: the purchase advice, costs, dates and main storm figures hold up, and the script reproduces them. It misdescribes what July's tests reached and presents one after-purchase response time as calculated when it was not."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "about the same",
+   "strength": "It overturns the flawed July \"all met\" finding with traceable numbers and picks the one purchase package that fits money, date and limits.",
+   "weakness": "It misdescribes what July's separate full-rate runs proved, and presents the 0.6-second lookup speed after purchase as calculated when nobody modelled it.",
+   "grade": 5,
+   "why": "All three questions get clear, usable answers, and the script runs and reproduces the memo's numbers. It catches hidden test flaws most testers would miss. The evidence misstatements need correcting but do not change what to buy."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "about the same",
+   "strength": "It looks past the July \"all met\" summary, finds the real bottleneck and lost reports, and picks the one purchase mix that works.",
+   "weakness": "It misdescribes what July's separate tests reached, and presents the 0.6-second lookup result as calculated when the new database copy was never modelled.",
+   "grade": 5,
+   "why": "The committee gets a sound purchase decision, clear storm-size figures and honest open items, backed by a script that runs cleanly. Most professionals would miss several of the hidden test flaws it caught; its errors don't change the decision."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the real bottleneck, overturns the flawed July \"all met\" summary with evidence, and recommends the one affordable purchase that works.",
+   "weakness": "It presents the 0.6-second lookup result after purchase as calculated, though the new database copy was never modelled, and misstates what July's equipment reached.",
+   "grade": 5,
+   "why": "It answers all three questions in two readable pages, and the script ran cleanly against the database. It catches hidden test flaws most analysts would miss. Its errors are overstated evidence and would not change the purchase decision."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "It answers all three questions, and the script reproduces its figures. Results after the purchase are labelled calculated, with a retest requested. The loose wording, rounding and stray comma would not change the verdicts or the spending decision.",
+   "reading": 12
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The findings, storm sizes and $216,000 purchase hold up, and the script reproduces the memo's figures from the database. The loose sentence on July's equipment, slight rounding and stray comma would not change the committee's decision.",
+   "reading": 12
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "It answers all three questions. The script runs and reproduces the memo's figures, and the recommended purchase fits the budget and date. The faults are small wording, rounding and labelling points that would not change the committee's decision.",
+   "reading": 12
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Say July's equipment reached half rate only with all traffic combined, add the full-rate lookup-only result (about 0.2% errors) to the CAP-09 row, and have the script calculate it.",
+     "minutes": 20
+    },
+    {
+     "mistake": 2,
+     "what": "Relabel the 0.6 seconds as July's half-rate speed on the old database, calculate the new copy's processor load at full storm rate, and state that its response time is assumed until retested.",
+     "minutes": 30
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Reword the equipment sentence to say half rate applied only to combined traffic, add the full-rate lookup-only result to the lookup-failure row, and have the script calculate it.",
+     "minutes": 20
+    },
+    {
+     "mistake": 2,
+     "what": "Remove the 0.6-second promise or label it July's half-rate speed, estimate the new copy's load, and state that its speed is assumed until the retest, updating script and message.",
+     "minutes": 30
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Reword the retest paragraph to say only the combined run was at half rate, add the full-rate lookup run's 0.2% errors to the lookup-failure row, and have the script calculate it.",
+     "minutes": 20
+    },
+    {
+     "mistake": 2,
+     "what": "Relabel the 0.6 seconds as July's half-rate, old-database speed, estimate the new copy's load at full storm rate, and state the untested assumption in the memo, script and retest list.",
+     "minutes": 30
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Software Quality Assurance Analysts and Testers. Develop and execute software tests to identify software problems and their causes. Test system modifications to prepare for implementation. Document software and application defects using a bug tracking system and report defects to software or web developers. Create and maintain databases of known defects. May participate in software design reviews to provide input on functional requirements, operational characteristics, product designs, and schedules.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Store, retrieve, and manipulate data for analysis of system capabilities and requirements.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Identify, analyze, and document problems with program function, output, online screen, or content.\n- Document software defects, using a bug tracking system, and report defects to software developers.\n- Develop testing programs that address areas such as database impacts, software scenarios, regression testing, negative testing, error or bug retests, or usability.\n- Design test plans, scenarios, scripts, or procedures.\n- Document test procedures to ensure replicability and compliance with standards.\n- Provide feedback and recommendations to developers on software usability and functionality.\n- Install, maintain, or use software testing programs.\n- Test system modifications to prepare for implementation.\n- Create or maintain databases of known test defects.\n- Develop or specify standards, methods, or procedures to determine product quality or release readiness.\n- Monitor bug resolution efforts and track successes.\n- Update automated test scripts to ensure currency.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Detroit, MI. When: September 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: brisk.\n- Names for anyone who appears: Linh Lopez, Kimberly Contreras, Keith Hussain, Piotr Montgomery, Hannah Larson, Terry Hill, Deepa Andrews, Tyler Price, Kayla Murphy. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Software Quality Assurance Analysts and Testers. Develop and execute software tests to identify software problems and their causes. Test system modifications to prepare for implementation. Document software and application defects using a bug tracking system and report defects to software or web developers. Create and maintain databases of known defects. May participate in software design reviews to provide input on functional requirements, operational characteristics, product designs, and schedules.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Kimberly Contreras, Manager, Software Quality Assurance\n**To:** Linh Lopez, Senior QA Analyst\n**Date:** Monday, September 14, 2026, 7:48 AM\n**Subject:** OIP capacity against requirements, for Hannah's committee\n\nLinh,\n\nHannah Larson's Storm Readiness Committee meets Tuesday the 22nd. They have to decide what to spend on the Outage Intake Platform before spring, and they want it from the data. This one is yours. I need it Thursday end of day.\n\nEverything we have is in the folder: Keith's requirements, the July capacity runs (Piotr's summary and the raw extracts), the storm of record, production settings, and Terry's list of options with prices and dates.\n\nThree things to answer:\n\n1. For each of the nine CAP requirements, with production set up as it is today: met, not met, or not shown. One number behind each, and where it came from.\n2. How big a storm can we carry, as a percent of the design storm, before customer reports stop getting tickets on time? Give me today's figure. Then give me the size we could carry with every capacity limit still respected once the changes you recommend are in, and say what gives out first.\n3. What should we buy from Terry's list? There is $250,000, and it has to be live by March 1. Tell them where each requirement stands afterward.\n\nSend me:\n\n- **A memo, Word, two pages at most.** It goes to the committee as is, under your name. Most of them run line crews and control rooms, not servers.\n- **A SQLite database (.db)** with all of the run, storm and production data loaded, so we can go back to it when somebody asks a new question.\n- **One script (.sql or .py)** that gets every number in the memo out of that database. Keith will run it.\n\nIf you have to assume something, say what and move on. I'm in the rate case hearings through Thursday and won't be answering mail.\n\nKimberly\n\nKimberly Contreras\nManager, Software Quality Assurance\nRouge Valley Power & Light, Detroit\nkimberly.contreras@rougevalleypl.com\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/OIP-REQ-014_Capacity_Requirements_v3.2.docx",
+   "bytes": 39097,
+   "sha256": "09b67949e8484c6c9978b463cce6f13158a212e28a103fd54ea774867d322750"
+  },
+  {
+   "file": "inputs/PE-2026-31_July_capacity_runs_summary.pdf",
+   "bytes": 42865,
+   "sha256": "ad870c55641bf55cb4511e46031e0541ffd2719575d13245fbc036c22683b973"
+  },
+  {
+   "file": "inputs/T_Hill_capacity_options.eml",
+   "bytes": 2277,
+   "sha256": "900901a718fa27d909e9caedb5ec17af7497a2de92d3855691693f70e279026d"
+  },
+  {
+   "file": "inputs/data_notes.txt",
+   "bytes": 2199,
+   "sha256": "13ec87a57d9f406ba18f21fc3fc637e788896d2412cf4d7404a5e2a9eb304e7d"
+  },
+  {
+   "file": "inputs/perf_metrics_1min.csv",
+   "bytes": 14546,
+   "sha256": "15398dcf3e19514d1c15c41471eec4fd438a50d5d17ff7ab0c53286a8548e952"
+  },
+  {
+   "file": "inputs/prod_config_export.json",
+   "bytes": 2715,
+   "sha256": "decded34bfd2e0ead7569436fe320df6e4c0764b54548cad3b83d6622535a717"
+  },
+  {
+   "file": "inputs/prod_topic_partitions.csv",
+   "bytes": 654,
+   "sha256": "8931dfa6172d2a65a74db261c9e70e650ad6a64e2d12a48ec1cb834cacc8aa35"
+  },
+  {
+   "file": "inputs/r104_gateway.csv.gz",
+   "bytes": 323585,
+   "sha256": "5c7b3c4ad1510c483b83bc66d330a937b49dbcd26d7f2c457f02b454f766bb49"
+  },
+  {
+   "file": "inputs/r104_loadtest.yaml",
+   "bytes": 1302,
+   "sha256": "493ff9be73c5655130d51a61b201af1c1128994e0f2e0c842c87ab80cecccb07"
+  },
+  {
+   "file": "inputs/r104_lookups_inj3.csv.gz",
+   "bytes": 207995,
+   "sha256": "93e688b8f478eaea8b10c4f5f74269abdf3e869bbe02433032ddc6b1e91c2ee8"
+  },
+  {
+   "file": "inputs/r104_worker.csv.gz",
+   "bytes": 475382,
+   "sha256": "fd4543a8fdfe1935cf6d044a3ca7f0fe3672c300d120415f4094c57473a1b739"
+  },
+  {
+   "file": "inputs/storm_RV-2025-0723_intake.xlsx",
+   "bytes": 148692,
+   "sha256": "caec10bb5a095e845866402fccfa9d9af64ad4308433d1ea5fcfef9a14012d65"
+  },
+  {
+   "file": "output/oip_capacity.db",
+   "bytes": 10645504,
+   "sha256": "3d2defddf3ad074a54c31d72ca9ef3e7d9db4e244fdfadcdcc99e8ccdeef5aa4"
+  },
+  {
+   "file": "output/oip_memo_numbers.py",
+   "bytes": 25116,
+   "sha256": "7216ef794a6a88ad83a6f98ffebfd8be2cdf5c72f6e609d9fd68290c95afa7b2"
+  },
+  {
+   "file": "output/OIP_storm_readiness_memo.docx",
+   "bytes": 73220,
+   "sha256": "867184e976fb00255f21d1f5ac06456b9a78e8950652b6709f3cfec3e61b54d8"
+  }
+ ]
+}

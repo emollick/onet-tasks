@@ -1,0 +1,91 @@
+sheet: A-D1
+status: DEPLOYED
+release: Rostrum 4.6.1
+title: An Exchange bid is received, decided and published
+brief: The figures are those of lot 208 on June 11: bid NX-7E42A9 at $600, over $550 in the room. The frame for bids of $1,000 and more did not run for that bid and is drawn from the code.
+sidew: 208
+life: BID | Exchange bidder | | person | 1
+life: EX | Northway Exchange | | ext | .9
+life: EDGE | edge | nginx, the public address | proc | 1.1
+life: GW | gateway-1 | or gateway-2, in turn | proc | .95
+life: RED | redis | queue and feed | proc | 1.15
+life: ENG | engine | decides bids, one at a time | proc | .95
+life: PG | postgres | the permanent record | db | 1.15
+life: REL | relay | sends events to the Exchange | proc | 1.15
+life: CON | console | on the podium computer | proc | .95
+life: AUC | Auctioneer | reads the clerk’s screen | person | .9
+life: WEB | Website bidders | browsers | person | .9
+--- body
+BID ->> EX: bids $600 on lot 208
+EX -> EDGE: POST /connect/v2/bids: NX-7E42A9, $600
+timer: ex | EX | Exchange waits 2,500 ms
+EDGE -> GW: the same request
+timer: ed | EDGE | edge waits 2,000 ms
+GW -> PG: is this bidder approved for the sale? [[at=a]]
+PG --> GW: yes (if not: rejected, unknown_bidder) [[at=b]]
+GW -> RED: add the bid to the queue [[id=queue]]
+GW -> RED: wait for the decision
+timer: gw | GW | gateway 3,000 ms
+RED --> ENG: next bid in the queue [[id=take]]
+opt: the bid is $1,000 or more, and no limit for this bidder has been fetched in the last 15 minutes
+ENG -> EX: GET limit for this bidder. Until it answers, no other bid on any lot is decided [[cr=CR-1,CR-9; id=limit]]
+timer: lim | ENG | 2,500 ms [[dx=9]]
+EX --> ENG: limit (median 310 ms, 99th percentile 2,300 ms). None, or 503: the bid is rejected, limit_unavailable [[id=limans]]
+stop: lim
+end
+ENG -> PG: lock the lot and read it [[id=lock]]
+PG --> ENG: open, $550; next figure $600
+alt: lot is open, and the bid is at least the next figure
+ENG -> PG: write the bid; NX-7E42A9 leads at $600; commit [[id=write; w=180]]
+commit: PG | NX-7E42A9 accepted at $600
+ENG ->> RED: publish lot.price $600; stored nowhere [[cr=CR-7; id=pub; w=200]]
+par:
+RED ->> REL: lot.price
+REL -> EX: POST event, next seq from the relay’s own memory [[cr=CR-6; id=event; w=220]]
+timer: rel | REL | 1,500 ms [[dx=9]]
+EX --> REL: 200 received
+stop: rel
+and:
+RED ->> CON: lot.price
+CON ->> AUC: blue line: $600. He calls it and asks $650 [[w=130]]
+and:
+RED ->> GW: lot.price (both gateways)
+GW ->> WEB: $600, next figure $650, over the live socket
+and:
+ENG ->> RED: decision: accepted
+RED --> GW: accepted [[id=ans]]
+stop: gw
+GW -> RED: keep this answer 600 s, for a repeat [[id=keep; w=160]]
+GW --> EDGE: 200 accepted
+stop: ed
+EDGE --> EX: 200 accepted
+stop: ex
+EX ->> BID: accepted [[id=told]]
+end
+else: otherwise: lot not open (lot_closed), or bid below the next figure (below_minimum)
+ENG ->> RED: rejected, with the reason. Nothing is written to postgres or published [[w=250]]
+ref: BID..RED | answered as in messages #ans to #told, but “rejected”. The bidder is told at once and invited to bid the asking price
+end
+--- side
+# What happens
+The Exchange’s request passes through two processes to a queue. The engine takes bids from the queue one by one, checks each against the lot, and writes an accepted bid to the permanent record. Only then is anyone told.
+# Guaranteed
+- “Accepted” is sent only after the commit. No road leads to it that does not pass the PERMANENT mark. (engine.js 102, 114)
+- While the engine holds the lot (message #lock), no other process can change that lot until the commit.
+# Only happens to be so
+- The event (#event) and the answer (#told) are sent by different processes and race. On June 11 the event reached the Exchange from 1 ms after to 4 ms before the answer on every bid answered first time.
+- The room, the website and the relay hear of the bid only if each is listening at that instant.
+- Two internet bids are decided in the order they join the queue, which is not always the order they arrived.
+# How long each party waits
+Exchange 2,500 ms, then sends again (B-D2). Edge 2,000 ms, then tries the other gateway (B-D1). Gateway 3,000 ms. Engine 2,500 ms for a limit. Relay 1,500 ms, three attempts (E-D1).
+# Departures from the rules
+- CR-1 Met while limits are held. A limit enquiry, for this bidder or for one ahead in the queue, can use up the 2,500 ms.
+- CR-9 A bid in time can wait here until after the hammer and be refused. It happened on lot 211: sheet D-D1.
+- CR-7 A message published while the relay is down is lost: E-D2.
+- CR-6 The count is in memory and starts again from 1 at a restart: E-D2.
+# Not checked
+Bids under $1,000 are not checked against the limit. This is by configuration (LIMIT_THRESHOLD) and will not change.
+--- foot
+Accepted | $600. Leader NX-7E42A9. NX-7E42A9 accepted. | $600. Leader NX-7E42A9. NX-7E42A9 accepted. | It is made and recorded, and leads the lot until a higher bid, or a room bid of the same amount (C-D1), displaces it.
+Rejected: below_minimum, lot_closed or unknown_bidder | $550. Leader paddle 128. The refusal is in the log only, not in the record. | $550. Leader saleroom. NX-7E42A9 rejected, with the reason. | It is refused for good. The bidder is told at once and may bid again under a new reference.
+Rejected: over_limit or limit_unavailable (bids of $1,000 and more) | The lot as it was before. No entry for the bid. | The lot as it was before. The bid_ref rejected, with the reason. | It is refused for good. With limit_unavailable, only because the limit did not come back in 2,500 ms; the bid was never compared with the lot.

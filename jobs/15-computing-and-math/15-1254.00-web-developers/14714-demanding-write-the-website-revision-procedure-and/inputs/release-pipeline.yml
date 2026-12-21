@@ -1,0 +1,51 @@
+# release-pipeline.yml   www-site
+# What happens when a release or a content publish runs.  Last edited 2026-03-18 K. Duncan
+
+code_release:
+  source_branch: main             # builds everything that is in main at the moment it starts
+  steps:
+    - build                       # ~9 min
+    - migrate_content_model       # applies content-model/*.json to the CMS: add, rename, drop fields
+    - deploy                      # swaps the running version
+    - reset_branch:
+        branch: production
+        to: main
+        force: true               # production always equals what was just deployed
+    - purge: on_release
+  needs_a_code_release:
+    - templates, components, scripts, styles
+    - "/shared/*"
+    - redirects.json
+    - robots.txt
+    - content-model/*.json
+  edge_config: edge-cache.yaml and security headers are applied by Platform in the same slot
+
+rollback:
+  command: "make rollback"        # puts the previous build back, ~7 min
+  restores: [build]
+  # not touched: CMS content, content model, edge config
+
+hotfix:
+  branch_from: production
+  deploy_from: production
+  # goes out on its own, any time
+
+content_publish:
+  in_cms:
+    - page text and images on existing templates
+    - alerts and notices
+    - PDFs under /tariffs and /downloads (same name overwrites; new name adds)
+    - tables under /data
+  then: purge on_content_publish
+  visible_at_edge: about 1 min after publish for purged paths
+
+scheduler:
+  cron: "*/15 * * * *"            # picks up anything whose publishAt has passed
+  timezone: UTC
+  field: publishAt                # ISO 8601. An offset is honored. No offset = UTC. Date only = 00:00
+  server_log_timezone: UTC
+  # entries already queued still fire during the month-end freeze
+
+staging:
+  url: https://staging.quindarofreight.com
+  access: web team and Platform sign-in only

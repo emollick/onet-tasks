@@ -1,0 +1,919 @@
+{
+ "onet_task_id": 1309,
+ "level": "demanding",
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Review procedures in database management system manuals to make changes to database.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Plan the fix for exhausted trip numbers",
+  "summary": "Prepare the change plan, database scripts and a plain-English client note for widening a toll system's trip numbers before they run out.",
+  "employer": "Corvane Mobility Services, Austin, TX",
+  "deliverable": "Word change plan, numbered SQL scripts and a one-page Word note to the client",
+  "author_estimate_hours": 16,
+  "answers": "The rebuild, both swaps, the feed failures (binary mode, partition names, range) and the error messages quoted were run on PostgreSQL 16 with the supplied schemas and a live feed.\n\nDATES. Trip counter 2,091,884,316 on 12 Oct; 55.6 million left. Last 28 days average 1.135 million numbers a day. At that rate to 13 Nov, then x1.35: runs out about 26 Nov. Without the 35% rise: 30 Nov. Using the 13-month average: 4-10 Dec. Using posted rows (25.8 million in September): about 16 Dec, which is Priya's error. Invoice lines 2,041,377,905; 106.1 million left; about 10 Jan with the rise, 30 Jan without.\n\nSPACE ON tollprod. 2,500 GB volume, 888 GB free, 15% reserve 375 GB, usable 513 GB. New toll.trip 438 GB leaves 75 GB (about 61 GB by 25 Oct after growth of 1.1 GB a day). New invoice_line 306 GB; both together 744 GB do not fit. audit.trip_change needs 121 GB while it is rewritten, so it cannot run on 25 Oct while both copies of toll.trip are on disk; it fits on 8 Nov. After the old trip table is dropped, about 480 GB is usable, and about 175 GB after the invoice_line copy. /pgarch and /pgwal may not hold data files. The extra 800 GB (17 Nov) is too late.\n\nTIMES (rehearsed, then +25%). Trip rebuild 22.7 h -> 28.4 h (copy 16.1, indexes 4.2, vacuum 1.6, checks 0.7). Invoice_line rebuild 18.6 h -> 23.2 h. Small tables in minutes: away_trip 84, trip_change 61, trip_adjustment 19, statement_batch 16, line_credit 11, dispute_item 6, violation_case 5; 202 in all, 253 with margin, so one window is not enough. Swaps about 2 min each. Reporting: trip 15.2 h -> 19.0 h, invoice_line 11.0 h -> 13.8 h, the rest 1.9 h -> 2.4 h; backlog clears at about 15 minutes for each hour stopped.\n\nREFERENCE TIMETABLE. Tue 20 Oct noon package in. Thu 22 Oct CAB. Fri 23 Oct 00:00: binary mode off; trip copy built and kept in step by a trigger, done about 04:30 Sat. Sat 24 Oct about 05:00: feed stopped, reporting widens toll.trip (19 h, about 70 GB backlog), caught up Sunday morning. Sun 25 Oct 01:00: swap toll.trip, functions and views, away_trip, trip_adjustment, dispute_item, violation_case (15+145+15 = 175 min). Sun 06:00 full backup, restore check Tue 27 Oct 18:00; foreign keys validated online (about 2 h for invoice_line). From Wed 28 Oct: release signed, old trip table dropped, invoice_line rebuilt, avoiding 31 Oct-1 Nov. Sat 7 Nov 00:00: feed stopped, reporting widens invoice_line and the rest (16.2 h, about 60 GB, 4 h catch-up). Sun 8 Nov: swap invoice_line, trip_change, line_credit, statement_batch (142 min). 8 Nov is the last open window before both the freeze and the ceiling, so the plan should say there is no spare night and ask for a standby arrangement (for example an exception for 15 Nov or an emergency slot). Tiny tables (outbound_watermark, trip_stage) and the type trip_ack go in either window, with the functions that use them.\n\nJOBS to hold or move: billing-run, interop-sender (02:30), trip-partition (02:15 on 25 Oct), trip-stage-clear, plaza-month-refresh. A missed interop file may go the next night (spec section 2). Holding jobs is good practice but not separately scored.\n\nACCEPTABLE ALTERNATIVES. (a) invoice_line first on 25 Oct and trip second on 8 Nov: space works (306 GB, release, then 438 GB; trip_change then belongs on 25 Oct and away_trip on 8 Nov). It leaves the riskier table to the last night, which should be said. (b) A shadow column for one of the big tables if time, bloat and the touch/audit triggers on toll.trip are handled: a plain batch UPDATE would restamp last_modified and write an audit row for every trip. (c) Tagging bulk writes with a replication origin and origin = none on the subscription, with reporting filled locally. (d) Raising max_slot_wal_keep_size under manual 8.4, if /pgwal keeps 100 GB free. Reporting all in one weekend on 7-8 Nov would hold about 265 GB including the window's own writes, over the limit, and would miss 20:00 Sunday. (e) Reporting may be widened before or after tollprod as long as binary mode is off and it is done before the first number above 2,147,483,647; after that the feed stops with 'out of range for type integer'. (f) A changed order of the small tables is fine if minutes and space fit.\n\nSQL POINTS A MARKER CAN LOOK FOR. ALTER TABLE on one partition alone fails ('cannot alter inherited column'). ALTER TYPE fails while any view uses the column. CREATE TABLE ... LIKE does not copy triggers, grants, owner, foreign keys or fillfactor/autovacuum settings. A counter can be owned only by a table with the same owner, so the copy must belong to tollprod_owner. Adding a foreign key NOT VALID on the partitioned trip table itself fails, so its keys to lane and account are best added while the copy is empty and the rows loaded with session_replication_role = replica. A foreign key between a 4-byte and an 8-byte column works, so parent and child need not change on the same night. CREATE OR REPLACE with a bigint argument creates a second function beside the old one. These support the criteria above and are not extra requirements.\n\nTRADE-OFFS TO STATE TO PRIYA. Not one night but two; a short pause each night that drivers do not see (plazas hold trips for 6 hours); reporting behind on 24-25 Oct and 7-8 Nov only; existing trip numbers unchanged. Needed from BCMA: written agreement to early release, the Sabine Pass profile request through the Hub (20 working days; asked for by about 26 Oct it finishes around 23 Nov), and support for moving the billing-run fix. Anna must be told by Fri 6 Nov to get it into release 26.11 on 11 Nov; release 26.12 is 6 Jan, after the ceiling.",
+  "complications": [
+   "Date. Priya counts posted trips (about 26 million a month) and gets mid-December. The counter also loses a number each time a lane re-sends a trip, because post_trip uses INSERT ... ON CONFLICT DO NOTHING (tollprod schema). Re-sends jumped after the 17 August firmware (email thread), and traffic rises 35% on 14 November (calendar). A professional works from sequence_samples and gets about 26 November.",
+   "Second ceiling. sequence_samples shows the invoice line counter at 2,041,377,905, also 4 bytes. Nobody mentions it. It runs out about 10 January. A professional widens it while the 1.4 billion-row table is being rewritten anyway (manual 7.5).",
+   "Space, retention and dates collide. Both copies do not fit (settings file, rehearsal log), the manual keeps an old copy 14 days, new storage arrives 17 November, and only 25 October and 8 November are open. Something has to give. The sound answer is early release of the first old copy on the manual's four conditions, with the client's agreement.",
+   "The reporting feed. The subscription is in binary mode, which needs identical types on both sides (one clause near the end of the tollrpt schema, plus PostgreSQL knowledge). The publication follows the old table after a rename, and partition names must match. Stopping the feed makes tollprod hold WAL, limited to 200 GB by manual 8.3, so reporting's conversion cannot overlap a rebuild that writes 455 GB or 318 GB.",
+   "Hidden 4-byte holders: a domain type, an array, a composite type, differently named columns, a one-row-per-partner control table, function variables, a view cast and a two-integer advisory lock. Most fail only on the day the limit is crossed.",
+   "The easy way out. Samuel's empty block of about 330 million numbers looks like a one-line reprieve and the client likes it. The interop spec and the build_outbound function together make it wrong."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "The plan gives the correct date when trip numbers run out, with working.",
+    "full": "States that the counter reaches 2,147,483,647 in late November 2026 (any date or range inside 21-30 November; best answer about 26 November, Thanksgiving). Working uses the counter itself (last_value 2,091,884,316 on 12 October, recent burn about 1.13 million a day since mid-August) and the 35% traffic rise from 14 November. Tells Priya it is earlier than her mid-December estimate.",
+    "partial": "Uses the counter and lands between 1 and 12 December because it used a 12-month average rate or missed the 35% rise; or has the right date with no correction to Priya."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "judgment",
+    "test": "The plan finds the second counter, invoice line numbers, and fixes it in the same rebuild.",
+    "full": "States that billing.invoice_line.invoice_line_id is also a 4-byte number that runs out soon after (between late December 2026 and early February 2027; best about 10 January) and widens it, with its counter, in the same rewrite of invoice_line as trip_id. Also widens billing.line_credit.invoice_line_id and billing.dispute_item.source_line.",
+    "partial": "Widens invoice_line_id in the same pass but gives no date or misses line_credit/source_line; or flags the problem with a date but leaves the fix for a later change."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "completeness",
+    "test": "The less obvious places that store a trip number are all found and widened.",
+    "full": "At least 7 of these 8 are listed and changed in the SQL: interop.away_trip.home_ref; interop.outbound_watermark.last_trip_id; billing.dispute_item.source_txn; enforcement.violation_case.lead_trip (hidden behind the type toll.trip_key); billing.statement_batch.trip_list (a list column, integer[]); roadside.trip_stage.posted_trip_id; the composite type interop.trip_ack (home_trip_no); rpt.trip_flag.trip_id in the reporting database. The plain ones (trip, invoice_line, trip_adjustment, audit.trip_change) earn nothing by themselves.",
+    "partial": "4 to 6 of the 8."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Stored functions and views that hold the number in 4 bytes are correctly replaced in the SQL.",
+    "full": "SQL (1) drops and recreates, rather than only CREATE OR REPLACE, functions whose argument or return type changes, and restores their EXECUTE grants; (2) changes internal variables, including v_trip_id in toll.post_trip and v_last/v_hi in interop.build_outbound; (3) rewrites toll.lock_trip, because pg_advisory_xact_lock(integer, bigint) does not exist (for example one bigint key or hashed key); (4) removes the ::integer cast in interop.v_outbound_trip.",
+    "partial": "Any two or three of the four. None if post_trip still holds or returns the trip number as integer."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "judgment",
+    "test": "The method for each table is chosen on the rehearsal figures, not asserted.",
+    "full": "Rebuild-and-swap for toll.trip and billing.invoice_line, smaller tables altered in place. Shows why the others fail for the big two: in-place ALTER was stopped after 4h05m with 30 of 96 partitions done, against a 4-hour window; the shadow column is held to 6.2 million rows an hour by the reporting feed, so about 479 hours (20 days) for both, 25 days with the 25% margin, against about 16 days from 23 October to 8 November. A different mix is fine if its figures fit the dates and space.",
+    "partial": "Right methods, but only one alternative is ruled out with figures; or figures given without the 25% margin or the reporting-feed limit."
+   },
+   {
+    "id": "c6",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "The timetable uses only the two open windows and each fits 180 minutes.",
+    "full": "Online work starts no earlier than Fri 23 October. Locking work is split between Sun 25 October and Sun 8 November only; 18 October, 1 November, 15 November and 20 November-4 January are not used. Each window is shown at 180 minutes or less including 25% margin and 30 minutes of start/finish time. away_trip (84 min) and trip_change (61 min) are not in the same window (with margin they come to 211 min). Reference split: 175 min on 25 October, 142 min on 8 November.",
+    "partial": "Correct two Sundays and start date, but window minutes are missing, exceed 180, or leave out the margin or the 30 minutes."
+   },
+   {
+    "id": "c7",
+    "points": 9,
+    "kind": "judgment",
+    "test": "The plan solves the disk shortage and is honest about what the old copy is worth.",
+    "full": "Shows both new copies cannot coexist: 888 GB free less the 375 GB reserve leaves 513 GB; 438 + 306 = 744 GB. Concludes the first old copy must go before the second rebuild, earlier than 14 days, meeting all four manual 5.2 conditions (backup checked by Tue 27 October, foreign keys validated, BCMA's written agreement, Rebecca's signature). Says an old copy is only a way back if it is kept in step after the swap, and that there is no way back once a number passes 2,147,483,647.",
+    "partial": "Space conflict and early release handled with figures, but backout treats the idle old copy as a full fallback or omits the point of no return; or the reverse."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "The plan deals with the reporting feed's binary mode before column types differ.",
+    "full": "Notices the subscription sub_rpt is created with binary = true, under which both sides must have the same column type, and switches it off (ALTER SUBSCRIPTION sub_rpt SET (binary = false)) before the first column is widened on either database. May turn it back on once both sides match. The step is in the SQL and placed first in the order.",
+    "partial": "Binary mode is identified as a risk but the step is missing from the SQL or comes after the first type change; or both sides are altered together with the feed drained and stopped, without naming the reason."
+   },
+   {
+    "id": "c9",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "The swap keeps the reporting feed attached to the new tables.",
+    "full": "In the swap transaction the SQL both (1) removes the old table from publication pub_rpt and adds the new one, since a publication follows the table and not its name, and (2) gives the 96 new partitions the original names (trip_y2026m10 and so on), because the feed sends changes under partition names; or sets publish_via_partition_root = true and refreshes the subscription to suit. If a shadow column is used instead: feed drained and the rename made on both sides together.",
+    "partial": "Only one of the two is handled."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Reporting's own conversion is scheduled so the feed is not lost and hours are respected.",
+    "full": "Reporting tables are widened with the feed stopped only in agreed weekend hours (24-25 October, 7-8 November), never during a bulk rebuild on tollprod, caught up by Sunday 20:00. Work is split over the two weekends, or another arrangement is shown to fit: all at once is about 35 hours plus 9 to catch up. Backlog at the worst point is calculated and under 200 GB (about 60-70 GB for either half, at 88 GB a day, plus window work if it overlaps).",
+    "partial": "Agreed weekends used, but the backlog is not calculated, or catch-up time is left out, or both big tables are put in one weekend."
+   },
+   {
+    "id": "c11",
+    "points": 8,
+    "kind": "completeness",
+    "test": "The SQL moves everything attached to the old tables, including the number counters.",
+    "full": "All five present: (1) counters made bigint and re-owned by the new column before the old table is dropped, with no DROP ... CASCADE; (2) foreign keys from invoice_line and trip_adjustment re-pointed at the new trip table as NOT VALID, then validated online; (3) all triggers recreated; (4) table grants, including column-level ones, recreated; (5) every dependent view and the materialized view toll.mv_plaza_month rebuilt, as they otherwise stay tied to the old table.",
+    "partial": "Three or four of the five."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "judgment",
+    "test": "The idea of reusing the skipped 2021 number block is turned down for the right reason.",
+    "full": "Rejects it both as the fix and as plan B, because lower numbers break interop: the Hub rejects a whole file that starts below the last accepted number (R14, spec 5.2) and interop.build_outbound picks only trips above its last number, so new trips would never be sent. Tells Priya simply why not.",
+    "partial": "Rejects it with a weaker reason (only delays the problem, untidy, risk of confusion), or keeps it as an emergency fallback while stating the interop damage."
+   },
+   {
+    "id": "c13",
+    "points": 6,
+    "kind": "completeness",
+    "test": "Priya's one-page note covers the outside actions and the bad news in plain English.",
+    "full": "One page, no unexplained technical terms, with all of: the real late-November date; two nights, 25 October and 8 November, and why not one; reporting behind on the stated weekends; her written agreement to the early release of the old copy; Sabine Pass Causeway Authority cannot accept the longer numbers until its profile changes, which takes 20 working days, so it must be requested at once. The note or plan also pulls the billing-run fix from release 26.12 (6 January) into 26.11 (11 November).",
+    "partial": "Clear one-page note, but one or two of these are missing."
+   },
+   {
+    "id": "c14",
+    "points": 3,
+    "kind": "accuracy",
+    "test": "Services that keep connections open are restarted after the column types change.",
+    "full": "The steps restart or recycle the long-lived connection pools (such as lane-gateway, trip-api, billing-run) inside the window after each swap, because prepared statements built on the old column type fail with 'cached plan must not change result type'.",
+    "partial": "Services are stopped and restarted around the swap, with no reason given."
+   }
+  ],
+  "fatal": [
+   "Changes, renumbers or makes negative any existing trip number, or points the counter back to the 2021 gap as the solution.",
+   "Leaves toll.trip, its counter or toll.post_trip at 4 bytes after the last step, so posting still stops in late November.",
+   "Runs a rewrite of toll.trip or billing.invoice_line that locks the live table for many hours on production.",
+   "Schedules the final cutover after the numbers run out, or inside the holiday freeze."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 44.6,
+  "turns": 72,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 50,
+  "minutes_left": 165,
+  "time_saved_percent": 94.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 165,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 80,
+  "mistakes_that_matter": 8,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 56,
+   "why": "Tracing trip and invoice-line numbers through two schemas; fitting copies, disk, WAL and windows before the freeze; writing and testing restartable SQL for partitioned, replicated tables with backouts; then the full change plan and plain-English note."
+  },
+  {
+   "hours": 50,
+   "why": "Tracing trip and invoice-line dependencies through two large schemas, fitting staged windows around disk, WAL, freeze and reporting limits, writing and scratch-testing restartable migration and backout SQL, then the full change plan and plain-English note."
+  },
+  {
+   "hours": 50,
+   "why": "Tracing integer dependencies across two schemas, projecting exhaustion dates, fitting rebuilds to windows, disk, WAL and freeze limits; then writing and testing restartable swap, sync, replication and backout scripts, plus the full Word plan and plain-English note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed run-out dates day by day from the sequence samples: trips 25 Nov 2026 (29 Nov without Segment 4), invoice lines 9 Jan 2027 (29 Jan). Matches the plan and note.",
+    "Recomputed copy, index, vacuum, validate and window times from the rehearsal log plus 25 percent: all match, with windows of 169 and 156 minutes.",
+    "Recomputed disk peaks, WAL backlog and reporting catch-up: consistent with the inputs and manual limits.",
+    "Checked windows, freeze, month end, CAB, release and hub dates against the calendar, emails and file spec: correct.",
+    "Loaded both 12 Oct layouts on two PostgreSQL 16.15 servers with about 100,000 trips, a live feed, and posting and billing traffic. Ran scripts 01 to 29 in order: all completed without error.",
+    "Moved both counters past 2,147,483,647: posting and billing carried on, and tollprod and tollrpt matched by count and hash.",
+    "Compared schema dumps before and after: only the intended type changes, grants kept.",
+    "Ran render_batch, open_case, build_outbound, apply_acks and credit_line in the state between the two windows: all work.",
+    "Ran backout 91 with traffic, then script 12, then retried 06 and 08 to 14: data and reporting matched. Script 12 logged the wrong summary.",
+    "Ran backout 93 after window 2: data matched, but its DELETE always scans both full invoice_line tables.",
+    "Ran backout 92, then script 16 again: script 16 fails and nothing in the package clears the leftovers.",
+    "Cancelled script 20 part way, then ran script 21 as the plan says: the feed restarts but all three rpt views are gone.",
+    "Ran script 94, then 24: works.",
+    "Checked the plan's latest start, cancel time and planned duration for script 07 against each other: they conflict.",
+    "Viewed the note and plan pages 1 and 5 as images: readable, and the note fits one page."
+   ],
+   "mistakes": [
+    {
+     "where": "CHG0051877_Change_Plan.docx, section 4 timetable (Sat 24 Oct row), section 5 step 7, section 9; sql/07 header",
+     "what": "The stop rules for the weekend 1 reporting rebuild contradict each other. Script 07 may start as late as Sat 18:30, but must be cancelled if still running at Sun 11:30. A run started at the permitted latest time and going exactly to plan would be cancelled. The latest start that fits an 11:30 cancel is about 16:05. The cancel time needs to depend on the start time, or the latest start must move earlier.",
+     "evidence": "Planned time is 19 h 25 min. 18:30 Saturday plus 19:25 is 13:55 Sunday, which is after 11:30. Section 9 relies on this slack: 'Script 07 can start up to 10 hours later than planned' to absorb slow CONCURRENTLY index builds. Section 6 has no fallback for a cancelled 07. By the plan's own figures both reporting rebuilds need 46 h 42 min against 44 h in one weekend, so tollrpt's toll.trip would still be 4-byte as 25 Nov approaches.",
+     "matters": true
+    },
+    {
+     "where": "sql/93_backout_line_swap.sql header and DELETE statement; Change plan section 6, row 'Window 2, after the swap (23 to 25)'",
+     "what": "The plan and script say the in-window backout of invoice_line takes 'about 3 minutes'. It will take roughly 40 minutes or more. The slow search for deleted lines always runs, not only after the applications are back.",
+     "evidence": "The script runs 'DELETE FROM chg_old.invoice_line o WHERE NOT EXISTS (SELECT 1 FROM billing.invoice_line n ...)' with no condition around it. EXPLAIN on my test build shows a Hash Anti Join with sequential scans of both tables, which are 1.42 billion rows each in production. The script's own header puts this step at 'about 40 minutes', but only for the later case. Someone who trusts 3 minutes could start the backout too late to finish by 05:00.",
+     "matters": true
+    },
+    {
+     "where": "sql/20_tollrpt_line_and_rest_widen.sql with sql/21; Change plan section 5 step 20 and section 6 row 'tollrpt (7, 20)'",
+     "what": "The plan says that if script 20 is still running at Sun 09:30, cancel it and run 21. Doing that leaves rpt.v_dispute_rate, rpt.v_leakage and rpt.v_trip_detail missing. Script 20 drops them in autocommit at the start and recreates them only at the end. Script 21 does not restore them, and the plan does not warn of it.",
+     "evidence": "I cancelled script 20 during the invoice_line ALTER and then ran 21. The feed restarted, but pg_views showed no views in schema rpt. 'select * from rpt.v_leakage' as rpt_board failed with 'relation \"rpt.v_leakage\" does not exist'. Analysts and the board would lose these reports just before the Segment 4 opening weekend.",
+     "matters": true
+    },
+    {
+     "where": "Change plan section 6, 'More time is needed'",
+     "what": "The plan says changing post_trip to stop repeats using numbers 'moves 25 November to about 1 December', and that it would go in 'only with the reserve window'. The reserve window is 22 November. Installed then, it moves the run-out only to about 26 November, a gain of about one day.",
+     "evidence": "I projected from the sequence samples with use cut from 1,135,000 to 930,000 a day. Starting 22 Nov gives 26 Nov, starting 8 Nov gives 29 Nov, and only a start around 22 to 25 Oct gives about 1 to 2 Dec. The board would think it had nearly a week of slack that does not exist.",
+     "matters": true
+    },
+    {
+     "where": "sql/92_backout_line_before_swap.sql; Change plan section 6, row 'Copying invoice_line (16 to 22)'",
+     "what": "The backout of the invoice_line copy is incomplete. Script 92 says the disabled trigger and empty copy 'are dropped in the next window', but no script does that. The trip side has 90b for this. After 92 the copy cannot be restarted from the package, and the plan does not say so.",
+     "evidence": "I ran 92 and then 16 again. Script 16 stopped with 'relation \"invoice_line\" already exists', and trg_zz_mirror was still on billing.invoice_line, disabled. No 92b exists in sql/. Script 29 also refuses while chg_new is not empty.",
+     "matters": true
+    },
+    {
+     "where": "Change plan section 9, 'Before CAB: run scripts 01 to 14 on tollstg'; repeated in message.md",
+     "what": "The plan calls for a full rehearsal of scripts 01 to 14 on tollstg without noting that the staging volume is smaller than production. Script 10 rewrites away_trip while both copies of toll.trip are on disk, and staging does not appear to have room for that.",
+     "evidence": "The rehearsal log, RUN 5, says 'staging volume is 2,000 GB, smaller than production', and the run failed with 'No space left on device' while the old toll.trip was still there. The plan's own figure for this moment is 2,100 GB used. The log's away_trip timing (RUN 7) came only after the old toll.trip had been dropped.",
+     "matters": true
+    },
+    {
+     "where": "sql/12_tollprod_w1_resume.sql and sql/26_tollprod_w2_resume.sql, used after backouts 91 and 93",
+     "what": "Both backouts tell the DBA to run the normal resume script next. That script always writes a success message to ops.change_log, so after a backout the log says the swap was done when it was undone.",
+     "evidence": "After 08, 91 and 12, ops.change_log read 'Window 1 done: toll.trip swapped.' although the original table was back. After 22, 93 and 26 it read 'Window 2 done: every column is widened.' although invoice_line was 4-byte again.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recomputed the run-out dates from sequence_samples: trips 25 Nov 2026, invoice lines 9 Jan 2027, about 1,135,474 and 969,592 a day. All match the plan.",
+    "Recomputed planned times from the rehearsal log plus 25 percent, plus disk peaks and reporting backlog. The tables agree.",
+    "Loaded both 12 Oct schemas on two PostgreSQL 16.15 servers with made-up data, a live feed, and posting and billing running. Scripts 01-14 and 15-28 ran in order without error (29 not run). Row counts matched on both sides.",
+    "Compared schema dumps before and after. Only the intended type changes and the January 2027 partition differ; owners, grants, indexes and triggers are kept.",
+    "Ran script 10 with its clock check forced past 02:00, then script 11 as instructed: script 11 fails.",
+    "Cancelled script 20 during the invoice_line rewrite, then ran 21 as the plan says: the feed restarts but all three rpt views are gone.",
+    "Ran backouts 91 and 93 (then swapped again), 92 and fallback 94. 91, 93 and 94 work. After 92, script 16 cannot be run again.",
+    "Sent a trip number of 3,000,000,000 to a reporting column still at 4 bytes: the apply worker stops with 'out of range for type integer'.",
+    "Modelled the 'look before taking a number' idea from different start dates.",
+    "Checked calendar, hub spec, code scan and email facts (20 working days, profile B, release dates, freeze). They are right in the plan, note and message.",
+    "Looked at page images of the note and plan pages 1-9: readable, and the note fits one page."
+   ],
+   "mistakes": [
+    {
+     "where": "sql/11_tollprod_w1_check.sql (types check), with sql/10 stop rule and plan section 5 steps 10-11 and section 6 'away_trip misses window 1'",
+     "what": "The planned fallback for a late window 1 leads to a full backout. If interop.away_trip has not started by 02:00, script 10 stops itself and says to go on to script 11 and use the section 6 fallback. Script 11 insists that interop.away_trip.home_ref is already bigint, so it must fail. The plan and script 11 then say any failure means script 91, which undoes a good toll.trip swap. Script 11 should allow away_trip to be still 4-byte on this path.",
+     "evidence": "I ran script 10 with the clock check forced past 02:00. It stopped with 'after 02:00, too late to start away_trip'. Script 11 then failed with 'still 4-byte: interop.away_trip.home_ref'. Its header says 'All checks must pass before script 12. If not, script 91.' Step 11 says 'Any failure: script 91 before 05:00'.",
+     "matters": true
+    },
+    {
+     "where": "Plan section 5 step 20 and section 6 'tollrpt (7, 20)' row; sql/20_tollrpt_line_and_rest_widen.sql",
+     "what": "The plan says that if script 20 is cancelled, 'the statement in hand undoes itself' and you run 21. Script 20 drops rpt.v_dispute_rate, rpt.v_leakage and rpt.v_trip_detail in their own committed statement at the start, and re-creates them only at the very end. Cancelling and running 21 leaves analysts and the board without these views. Nothing in the plan or script 21 puts them back or warns of it.",
+     "evidence": "I cancelled script 20 during the billing.invoice_line ALTER and then ran script 21. The feed came back, but '\\dv rpt.*' returned 'Did not find any relation'.",
+     "matters": true
+    },
+    {
+     "where": "Plan section 4 timetable (Sat 24 Oct row), section 5 step 7, section 9 'Indexes built with CONCURRENTLY'",
+     "what": "The limits for script 07 contradict each other. The plan allows a start as late as Sat 18:30 and says a 10-hour slip is absorbed. It also says to cancel if 07 is still running at Sun 11:30. A run started at 18:30 with the planned 19 h 25 min ends about 13:55 Sunday, so a run exactly on plan would be cancelled. The 11:30 limit only fits the 08:30 start; the cancel time has to move with the start.",
+     "evidence": "18:30 + 19:25 = 13:55 Sunday. Adding about 6 h 04 min of catch-up gives 19:59, which is how 18:30 was derived. For an 08:30 start, the 20:00 deadline gives about 11:30. Step 7 reads: 'Not started by Sat 18:30, or running at Sun 11:30: cancel, then 13'.",
+     "matters": true
+    },
+    {
+     "where": "Plan section 9 'Before CAB: run scripts 01 to 14 on tollstg'",
+     "what": "The full-size rehearsal promised to CAB will not fit on the staging server. Scripts 01-14 keep the old and new toll.trip on disk while script 10 rewrites away_trip, because the old copy only goes at script 15. The staging volume is 2,000 GB, not 2,500 GB. The plan does not mention this, although it relies on this run to prove the window 1 timing.",
+     "evidence": "Rehearsal log, run 5: with the old toll.trip still on disk it hit 'No space left on device' and 'staging volume is 2,000 GB, smaller than production'. The tollprod relations in the sizes file add up to about 1,575 GB. Adding 443 GB for the new toll.trip and 31 GB for away_trip gives about 2,049 GB.",
+     "matters": true
+    },
+    {
+     "where": "Plan section 6 'If something does not fit', and the 'tollrpt (7, 20)' backout row",
+     "what": "There is no recovery plan if the reporting work in script 07 or 20 is cancelled, though the plan sets cancel times for both. It only says to restart the feed and marks 'no way back' as 'Not needed'. The reporting column would still be 4 bytes, and no later date is given to widen it before numbers pass the ceiling about 25 November. The feed would then stop and tollprod would pile up WAL towards the slot limit.",
+     "evidence": "Section 6 covers away_trip, audit.trip_change, a lost window 1, a lost window 2 and needing more time, but nothing for tollrpt. In my test, a trip number of 3,000,000,000 sent to a reporting column not yet widened stopped the apply worker: 'value \"3000000000\" is out of range for type integer'.",
+     "matters": true
+    },
+    {
+     "where": "Plan section 6, 'More time is needed'",
+     "what": "The plan says making post_trip look before taking a number 'moves 25 November to about 1 December', but that it 'would go in only with the reserve window', which is 22 November. Put in on 22 November it gains only about a day, to 26 or 27 November. About 1 December is only reached if it goes in on 25 October, or on 8 November on the most favourable assumption. CAB would think it has nearly a week in hand when it does not.",
+     "evidence": "Day-by-day model from the sequence samples with the 35 percent rise. About 5.6 million numbers are left on the morning of 22 November. At the pre-firmware rate of about 925,000 a day plus 35 percent, they run out on 26-27 November. The same model started on 25 October gives 1-2 December.",
+     "matters": true
+    },
+    {
+     "where": "sql/92_backout_line_before_swap.sql; plan section 6 'Copying invoice_line (16 to 22)'",
+     "what": "The backout for the invoice_line copy is incomplete. Script 92 leaves a disabled trigger, the empty chg_new.invoice_line, chg_ctl.line_deleted and the progress row, and says they 'are dropped in the next window'. No script does this; the trip side has 90b. After using 92 the copy cannot be restarted from script 16 without SQL that is not in the package.",
+     "evidence": "I ran 92 and then 16. Script 16 failed with 'relation \"invoice_line\" already exists'. The sql folder has 90b for toll.trip and no matching script for invoice_line.",
+     "matters": true
+    },
+    {
+     "where": "Plan section 4, 'Scheduled jobs'",
+     "what": "The interop-receiver job is left out. Manual 4.5 says jobs that fall inside a window or compete with the change must be listed with what is done about each. This job updates interop.away_trip, which is rewritten in window 1, and its login is locked out in both windows.",
+     "evidence": "Calendar, Scheduled jobs: 'interop-receiver | tollprod | daily | every 2 hours from 05:15 | interop.apply_acks'. Read round the clock, that includes 01:15 and 03:15. The plan's table lists interop-sender but not interop-receiver.",
+     "matters": false
+    },
+    {
+     "where": "sql/11_tollprod_w1_check.sql, header comment",
+     "what": "The header says the test posting 'uses up one number'. It uses two, because the simulated repeat also takes a number.",
+     "evidence": "The counter went from 2,091,884,316 to 2,091,884,318 after one successful run of script 11.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "18:30 plus 19 h 25 min is 13:55 Sunday, past the 11:30 cancel time. Section 9 relies on that late start."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "The DELETE is unconditional. A test plan shows full scans of both tables, and the script's own header puts this search at 40 minutes."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Script 20 drops three views in their own committed statement and recreates them only at the end. Script 21 never restores them."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "My day-by-day projection: fix in on 22 November gives 26 November. About 1 December needs a start around 23 to 25 October."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Script 92 promises a later clean-up that no script performs. Script 16's plain CREATE TABLE would then fail. The trip side has 90b."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Production tables total 1,575 GB; adding 443 and 31 gives about 2,049 GB. The log says staging holds 2,000 GB and ran out."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Scripts 12 and 26 write fixed success text to ops.change_log, and the backout headers tell the DBA to run them."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Script 10 sends a late night to script 11, which rejects a 4-byte away_trip.home_ref. Plan and header then order script 91."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Same fault as report 3: the view drop commits at once, and script 21 only restarts the feed."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Same fault as report 1: the 11:30 cancel time suits only the 08:30 start, not the permitted 18:30 start."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "Same fault as report 6: the old trip table stays until script 15, so away_trip's rewrite will not fit on 2,000 GB."
+   },
+   {
+    "n": 12,
+    "real": true,
+    "why": "Section 6 gives fallbacks for tollprod only. A cancelled reporting rebuild gets no new date, though the feed fails once numbers pass the limit."
+   },
+   {
+    "n": 13,
+    "real": true,
+    "why": "Same fault as report 4: my projection from 22 November gives 26 November, not about 1 December."
+   },
+   {
+    "n": 14,
+    "real": true,
+    "why": "Same fault as report 5: no script removes the disabled trigger, empty copy or progress row left by script 92."
+   },
+   {
+    "n": 15,
+    "real": false,
+    "why": "Calendar says daily, every 2 hours from 05:15, which is after the window closes. A 01:15 or 03:15 run is an assumption."
+   },
+   {
+    "n": 16,
+    "real": true,
+    "why": "Script 11 calls post_trip twice, and the repeat also draws a number before being discarded. Harmless comment slip."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "not given",
+    "why": "These are optional alternatives; the work took the main route and did not need them."
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "If the first night runs late, the plan says to skip one table and carry on to the checks. The check script fails unless that table is done, and any failure means undoing the whole night's good work.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The plan says undoing the second night's main swap takes about 3 minutes. The script always compares two 1.4-billion-row tables, which its own notes put at about 40 minutes, so staff could start too late.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The first reporting rebuild may start as late as 18:30 Saturday but must be cancelled if still running at 11:30 Sunday. It takes over 19 hours, so a late start running exactly to plan would be cancelled.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "If the second reporting rebuild is cancelled as the plan instructs, three report views used by analysts and the board stay deleted. The restart script does not restore them and nothing warns of it.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The plan sets times to cancel the reporting rebuilds but gives no later date to finish them. Left undone, reporting stops receiving data when trip numbers pass the limit around November 25.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The plan says a stopgap to save numbers moves the deadline from November 25 to about December 1. Installed on November 22, the only date it allows, it gains about one day.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The plan promises a full rehearsal on the test server before the board meets. That server has 2,000 GB and the run needs about 2,050 GB, so it would run out of space; the plan does not say so.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The script that abandons the invoice-line copy says its leftovers are removed in the next window, but no script does that. The copy then cannot be restarted from the package as supplied.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "After either night is undone, the instructions run the normal restart script, which records in the change log that the swap succeeded. The log should say it was backed out.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "A comment in the first night's check script says its test uses up one trip number. It uses two, because the simulated repeat also takes one.",
+    "kind": "wording",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough package: the November 25 deadline, the two-night plan, the disk-space figures and the plain-English note all hold up. The weak part is what happens when something goes wrong: several cancel, undo and fallback instructions fail or are mistimed and need fixing before approval."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the true deadline, November 25, and fits a complete two-night fix for both databases within the disk, time and reporting limits.",
+   "weakness": "Several fallback paths fail or mislead when a night runs late, including a check that forces undoing good work and an understated undo time.",
+   "grade": 5,
+   "why": "The main route is sound, was tested at small scale, and catches traps most professionals would miss. The faults sit in the \"if it runs late\" instructions and can be fixed before the first night."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the true November 25 deadline and gives a workable two-night plan with tested scripts covering both databases.",
+   "weakness": "Several fallback paths break down: late-running steps, cancelled reporting rebuilds, undo timing, and a full rehearsal that will not fit on the test server.",
+   "grade": 5,
+   "why": "The main route is sound, tested at small scale and catches traps most professionals would miss. The confirmed mistakes sit mostly in what happens if things go wrong, and can be fixed before the board meets."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the true November 25 deadline and builds a workable two-night plan around disk, reporting, freeze and partner limits, with scripts run on test databases.",
+   "weakness": "Several fallback paths fail or mislead when a night runs late, notably the first-night check that forces undoing good work and the understated second-night backout time.",
+   "grade": 5,
+   "why": "The main route works, catches traps most professionals would miss, and gives Priya a clear one-page note. The faults sit mostly in the \"if it goes wrong\" paths and can be fixed before the board meets."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Let the first night's check script accept the one table the plan allows staff to skip, so a late night does not force undoing good work, then test it.",
+     "minutes": 25
+    },
+    {
+     "what": "Make the second night's undo script skip its 40-minute comparison while systems are still stopped, or state the true time and an earlier decision point.",
+     "minutes": 30
+    },
+    {
+     "what": "Make the restart after a cancelled second reporting rebuild put back the three deleted report views, and mention this in the plan's steps.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the first reporting rebuild's latest start, about 16:00 Saturday rather than 18:30, everywhere it appears, including the claim of ten hours' slack.",
+     "minutes": 15
+    },
+    {
+     "what": "Add a dated fallback for finishing either reporting rebuild if it is cancelled, agreed with the reporting lead, before trip numbers pass the limit around November 25.",
+     "minutes": 30
+    },
+    {
+     "what": "Rework the promised test-server rehearsal so it fits the 2,000 GB disk, and say in the plan what will be removed or left out.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the claim that the stopgap buys until December 1; installed on November 22 it gains only about a day.",
+     "minutes": 10
+    },
+    {
+     "what": "Write and test the missing script that clears away an abandoned invoice-line copy, so that copying can be started again, and list it in the undo table.",
+     "minutes": 20
+    }
+   ],
+   "why": "The approach, dates, main scripts and client note are sound and were tested at small scale. But several instructions for a late or failed night would mislead staff or break reports, and need correcting before the board relies on them.",
+   "reading": 90
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the first night's check script and plan step so skipping the one slow table, as the plan allows, no longer fails the checks and forces undoing the night's work.",
+     "minutes": 20
+    },
+    {
+     "what": "Fix the second night's undo: drop the 40-minute table comparison when it is not needed, or correct the stated 3 minutes and set an earlier decision time.",
+     "minutes": 25
+    },
+    {
+     "what": "Make the second reporting rebuild safe to cancel: have the script put back the three report views it removed, and say so in the cancel instructions.",
+     "minutes": 20
+    },
+    {
+     "what": "Rework the test-server rehearsal so it fits 2,000 GB, for example by freeing space or splitting the run, and tell the board what it will and will not prove.",
+     "minutes": 30
+    },
+    {
+     "what": "Add a fallback date and steps for finishing either reporting rebuild if it is cancelled, before trip numbers pass the limit around November 25.",
+     "minutes": 25
+    },
+    {
+     "what": "Reset the first reporting rebuild's latest start and cancel times so they agree with its 19-hour run, in the plan and script, rechecking the backlog and Sunday 8 p.m. promise.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the claim that the number-saving stopgap buys until December 1; installed on November 22 it gains about one day, so the board should not rely on it.",
+     "minutes": 10
+    },
+    {
+     "what": "Write and test the missing clean-up script for an abandoned invoice-line copy, so the copy can be started again, and add it to the plan's undo table.",
+     "minutes": 20
+    }
+   ],
+   "why": "The main approach, dates and scripts are sound and were tried on small databases. But several instructions for when things go wrong would mislead staff overnight, and the promised rehearsal will not fit on the test server.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the first night's check script so it passes when the one table the plan allows to be skipped has been skipped, then test it.",
+     "minutes": 20
+    },
+    {
+     "what": "Make undoing the second night's swap skip the 40-minute comparison when nothing has changed, or state the true time and a latest decision time.",
+     "minutes": 25
+    },
+    {
+     "what": "Make the second reporting restart script put back the three report views if the rebuild was cancelled, and say so in the plan.",
+     "minutes": 20
+    },
+    {
+     "what": "Add dated fallback weekends for finishing either reporting rebuild if it is cancelled, before trip numbers pass the limit around November 25.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the first reporting rebuild's latest start and cancel times so a late start running to plan is not cancelled.",
+     "minutes": 10
+    },
+    {
+     "what": "Rework the test-server rehearsal so it fits in 2,000 GB, and state in the plan what is cleared or run separately.",
+     "minutes": 25
+    },
+    {
+     "what": "Write and test the missing script that clears away an abandoned invoice-line copy, and add it to the undo table.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the claim that the number-saving stopgap buys time until December 1; installed on November 22 it gains about one day.",
+     "minutes": 10
+    }
+   ],
+   "why": "The dates, method and main scripts are sound, and the note can go out. But several instructions for a late or failed night would mislead staff or undo good work, so those need fixing before the board.",
+   "reading": 80
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Review procedures in database management system manuals to make changes to database.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Specify users and user access levels for each segment of database.\n- Test changes to database applications or systems.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Select and enter codes to monitor database performance and to create production databases.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Austin, TX. When: October 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: laid-back.\n- Names for anyone who appears: Rebecca Schmidt, Priya Mendez, Christian Hayes, Lars Robertson, Anna Hall, Tuan Salazar, Svetlana Mitchell, Gerald Haddad, Samuel Espinoza. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Priya Mendez, Toll Systems Manager, Blackland Corridor Mobility Authority\n**To:** tuan.salazar@corvanemobility.com\n**Date:** Tuesday, October 13, 2026, 9:12 AM\n**Subject:** running out of trip numbers\n\nHi Tuan,\n\nRebecca tells me you're the one who's going to sort out our trip number thing. Thanks for taking it on!\n\nSo, as you probably know, trip numbers in tollprod are going to hit a ceiling. We post about 26 million trips a month, so by my napkin math that lands a week or so before Christmas. I'd really like it fixed for good before anyone's thinking about holidays.\n\nWhat I'm after is the full change package, the kind your manual asks for, ready for the October 22 change board. That means:\n\n- the change plan as a Word doc, covering tollprod and the reporting database\n- the SQL to go with it, as .sql files, numbered in the order they run\n- a one-page note to me, also in Word. Plain English please. I'll be forwarding it to my executive director, who doesn't know what a database is and shouldn't have to. Tell us what's happening, when, what we'll notice, and anything you need from us.\n\nA few wishes from our side. In a perfect world it's all done in one night, nobody notices, and reporting stays current the whole way through. Trips that already have a number have to keep it, since those are printed on statements and they're in front of judges. If you can't give me all of that, fine, just tell me what gives and why you picked it.\n\nSamuel also had an idea about going back and using up a block of numbers that got skipped in 2021. Sounded nice and easy to me! If that's the smarter way to go, or good to have as a plan B, go for it. Your call.\n\nRebecca's put everything in the change folder: the manual, both database layouts, sizes, Samuel's rehearsal log, the calendar, the interop file spec and an email thread with what the other teams said. She needs the package with Gerald by noon next Tuesday, the 20th.\n\nI'm around if you want to say hi, but honestly everything I know is in there.\n\nThanks a bunch,\nPriya\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Database_Platform_Manual_r9.pdf",
+   "bytes": 12484,
+   "sha256": "134630a113dc8e7e58833e65104e5c8416dfdb31aa4366789e3866081bedd4f8"
+  },
+  {
+   "file": "inputs/FW_BCMA_trip_number_ceiling.eml",
+   "bytes": 4282,
+   "sha256": "584fe909731c0c1ef8bda0b8715e1a34eb44644ea62fd6741e137735d8f3a2d4"
+  },
+  {
+   "file": "inputs/LSIH_Trip_File_Spec_v3.2.pdf",
+   "bytes": 7789,
+   "sha256": "82db67f008213fce04aa165bdf243fa87a83d1c50f47c4da46c3c83fee2acc50"
+  },
+  {
+   "file": "inputs/change_calendar_Q4_2026.xlsx",
+   "bytes": 9710,
+   "sha256": "9b2e003b9b2099c9cad0cd3c1f0352c293d6d201c50ec1d554cc116aece47e80"
+  },
+  {
+   "file": "inputs/rehearsal_tollstg_2026-10.log",
+   "bytes": 14748,
+   "sha256": "279365bf4488393c1c28baf5a0ec74f4a364f83d9f463532f17b110c9e5b9bcb"
+  },
+  {
+   "file": "inputs/relation_sizes_2026-10-12.csv",
+   "bytes": 22143,
+   "sha256": "cc6802ee3973f23ad603dbde053ee46aad20c3ad782d4d493ae8aef5d4a4a6ab"
+  },
+  {
+   "file": "inputs/sequence_samples_tollprod.csv",
+   "bytes": 871538,
+   "sha256": "a3faf60ab33e4e8348960520687732281ee76a12153d3de5502c433f48dbf877"
+  },
+  {
+   "file": "inputs/servers_and_settings_2026-10-12.txt",
+   "bytes": 3834,
+   "sha256": "7b3a0ea2a7a86d1bad8e204169f0c56d29eb0f349779715f1696aadd432610e5"
+  },
+  {
+   "file": "inputs/tollprod_schema_2026-10-12.sql",
+   "bytes": 458436,
+   "sha256": "6f98b3967d894baee634ac497ba64feb89af3ea491b95b2ce4934370f728b8a0"
+  },
+  {
+   "file": "inputs/tollrpt_schema_2026-10-12.sql",
+   "bytes": 195665,
+   "sha256": "d188e1b3435244228b1d60b08709a479b4303179824f1ac8cf5d39493f67d9d8"
+  },
+  {
+   "file": "inputs/trip_number_code_scan.csv",
+   "bytes": 2162,
+   "sha256": "dcee5db7a9a083250734fa3b884ae521d5f9715e3891c79e54d6e177046d0b3d"
+  },
+  {
+   "file": "output/CHG0051877_Change_Plan.docx",
+   "bytes": 144488,
+   "sha256": "3dbb4602e584762d1575ab51060d751fa1a7ab63e16630ff14606f44e89c2afd"
+  },
+  {
+   "file": "output/Note_to_Priya_Mendez.docx",
+   "bytes": 38978,
+   "sha256": "7ee8df698651fd5556d053a575ff04918588ce1289853bd34c6b72ef5538cf0c"
+  },
+  {
+   "file": "output/sql/01_tollprod_preflight.sql",
+   "bytes": 8116,
+   "sha256": "c5f5d4beee34bbe0c76ba4a3b2dc7ef9d2b11b1c92e395fd5aa02e45f37e2793"
+  },
+  {
+   "file": "output/sql/02_tollrpt_feed_to_text.sql",
+   "bytes": 1276,
+   "sha256": "8284a44e8ab9c118d0b659c5e860437dbe5bfc61dd014325f35e9eb52708f944"
+  },
+  {
+   "file": "output/sql/03_tollprod_trip_build_copy.sql",
+   "bytes": 9146,
+   "sha256": "20aac2f6923e7956f93f06dfdc304679fe5045bf45f9ee0ae05e8af16082d710"
+  },
+  {
+   "file": "output/sql/04_tollprod_trip_copy_rows.sql",
+   "bytes": 4038,
+   "sha256": "64328773001565a37cfafc26fdb019aa8e6be28b250120578f5803e0102fa2cb"
+  },
+  {
+   "file": "output/sql/05_tollprod_trip_indexes.sql",
+   "bytes": 2076,
+   "sha256": "65295424c2cb3980001ab479dd1a7749822ca35a666ea13c4f610e87c0584f71"
+  },
+  {
+   "file": "output/sql/06_tollprod_trip_vacuum_compare.sql",
+   "bytes": 3236,
+   "sha256": "00c4a16e9c93ffb3b2b95485d41a0ef5918cfe779923f9898954cefc4ce4087d"
+  },
+  {
+   "file": "output/sql/07_tollrpt_trip_widen.sql",
+   "bytes": 3858,
+   "sha256": "02fd8a99ff21f7f06f1ec35d09750a679289c35853421251a2d96292d2084c4c"
+  },
+  {
+   "file": "output/sql/08_tollprod_w1_stop_work.sql",
+   "bytes": 1679,
+   "sha256": "01491119cef566dfdec382f076888fd9805c675cef17d2ee28fa2c9417654be6"
+  },
+  {
+   "file": "output/sql/09_tollprod_w1_trip_swap.sql",
+   "bytes": 18355,
+   "sha256": "ac20bb5d8cc715e0350b8041886469dc5634dcf04a2b0bae9183da6ccba14e25"
+  },
+  {
+   "file": "output/sql/10_tollprod_w1_small_tables.sql",
+   "bytes": 2175,
+   "sha256": "9bd54dd7f644dab91edda9419e79b45acc191e3ac4bf6b1b8b9726a07ce40cf5"
+  },
+  {
+   "file": "output/sql/11_tollprod_w1_check.sql",
+   "bytes": 3991,
+   "sha256": "146c83b61c840c150a49c45ae1a06d016f2766c66717c9161f73a3c411d0c201"
+  },
+  {
+   "file": "output/sql/12_tollprod_w1_resume.sql",
+   "bytes": 978,
+   "sha256": "ed4200134075d5ba10fbbffd903c300261134114a20c18616df0792701b00819"
+  },
+  {
+   "file": "output/sql/13_tollrpt_feed_resume_w1.sql",
+   "bytes": 1096,
+   "sha256": "46e52c692ed6766f0e25e2cd12b78b62174d691f3cc805125964c90dab36370b"
+  },
+  {
+   "file": "output/sql/14_tollprod_w1_validate_keys.sql",
+   "bytes": 790,
+   "sha256": "39a53b93c35b4854cc6b158289d0d3a6258a9e5308578a738aae206446e1392b"
+  },
+  {
+   "file": "output/sql/15_tollprod_trip_release_old.sql",
+   "bytes": 2206,
+   "sha256": "5724481ecc5b0a13f52120a3fad759bed6906a00306b52ab4c79864d0a99680e"
+  },
+  {
+   "file": "output/sql/16_tollprod_line_build_copy.sql",
+   "bytes": 4140,
+   "sha256": "3b258ef2a24ff8a53037e6201fa6327bbd9d5b46363cb3715a5d59c30a6c5c8b"
+  },
+  {
+   "file": "output/sql/17_tollprod_line_copy_rows.sql",
+   "bytes": 3068,
+   "sha256": "07feaede525ba0f2bdc194244391406dfb52940ae71203d31962be2f36ab934e"
+  },
+  {
+   "file": "output/sql/18_tollprod_line_indexes.sql",
+   "bytes": 1433,
+   "sha256": "3d204c283746783744169b2017ab29fcfea417ae284b0b71001e336ca2a828b9"
+  },
+  {
+   "file": "output/sql/19_tollprod_line_vacuum_compare.sql",
+   "bytes": 2254,
+   "sha256": "ef189e4a4de72cfa273b4f291f22e9e375353fd029878cb26cfdc2a29c656239"
+  },
+  {
+   "file": "output/sql/20_tollrpt_line_and_rest_widen.sql",
+   "bytes": 5420,
+   "sha256": "ad8d15e60b9429352115ee0e382d87b18167e736a6d15fd151207a5852cae5b9"
+  },
+  {
+   "file": "output/sql/21_tollrpt_feed_resume_w2.sql",
+   "bytes": 716,
+   "sha256": "4a122835181d79813c5bea2d8a7ca71054b5d8d30c681b7ed3b9fd9ec9b744b6"
+  },
+  {
+   "file": "output/sql/22_tollprod_w2_stop_work.sql",
+   "bytes": 1678,
+   "sha256": "e7e43c980daba0ece877b65be00d692e60c5a70eb81379356d394b738ba7b13e"
+  },
+  {
+   "file": "output/sql/23_tollprod_w2_line_swap.sql",
+   "bytes": 4923,
+   "sha256": "975ef8030fdb448eaed8bf983d493583b4772ddd3d1d46224bd9e92da34e9a60"
+  },
+  {
+   "file": "output/sql/24_tollprod_w2_small_tables.sql",
+   "bytes": 4000,
+   "sha256": "6abbe814475cef45611bcbbdc7e1a59cb27fbd34a1a6b239a953bc022c41b9a7"
+  },
+  {
+   "file": "output/sql/25_tollprod_w2_check.sql",
+   "bytes": 5024,
+   "sha256": "5e7747026eb92064332dcc5c374f71dcf0b4813d9869c23dfabf54a149e0395d"
+  },
+  {
+   "file": "output/sql/26_tollprod_w2_resume.sql",
+   "bytes": 984,
+   "sha256": "cfcd5e2e55df112d39a060c264ae83d68817f725014dbfb63ac7a50617cba454"
+  },
+  {
+   "file": "output/sql/27_tollprod_w2_validate_keys.sql",
+   "bytes": 918,
+   "sha256": "10912f7c979fd8cf4aa90a35fba0acbde3ca1ca79aa038ea59a081648a99f07a"
+  },
+  {
+   "file": "output/sql/28_tollrpt_feed_to_binary.sql",
+   "bytes": 895,
+   "sha256": "55f57c9063716750381f90e8625d9b617d1b89aee932ba58420b6055bfa36bed"
+  },
+  {
+   "file": "output/sql/29_tollprod_line_release_old.sql",
+   "bytes": 1905,
+   "sha256": "b240c4ca9a20c3c3e03f67f980c2c5dd9d8f6ec41f1bf344b328310d020a6b78"
+  },
+  {
+   "file": "output/sql/90_backout_trip_before_swap.sql",
+   "bytes": 823,
+   "sha256": "0ca5d7e96d8e38d4659817a80522d0fc8a8969ea2acb239fde4f4290065e30fb"
+  },
+  {
+   "file": "output/sql/90b_backout_trip_clear_away.sql",
+   "bytes": 870,
+   "sha256": "92a8f6300367fe6f5e522aa4f4c7dde0133abf0d523e7b52a7d6b5c4c0a411f8"
+  },
+  {
+   "file": "output/sql/91_backout_trip_swap.sql",
+   "bytes": 9688,
+   "sha256": "bc734e95c717dbaa42b211fd1855e55368205870f7cf596d536fc858b08b2079"
+  },
+  {
+   "file": "output/sql/92_backout_line_before_swap.sql",
+   "bytes": 680,
+   "sha256": "5912247c24837a50943bc5855b69f6b696ab6e50bbcccc483ff6bfab2f9e7c7a"
+  },
+  {
+   "file": "output/sql/93_backout_line_swap.sql",
+   "bytes": 5374,
+   "sha256": "d01edf4fb537f57d10970cb79a6bfab3e5477dbfd925ce30eaf11abc82122a98"
+  },
+  {
+   "file": "output/sql/94_fallback_audit_set_aside.sql",
+   "bytes": 1700,
+   "sha256": "375b92b0dbd7df9331dc7c6189b761ef5e0e94171626f06b96ab159ddedf3444"
+  }
+ ]
+}

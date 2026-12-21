@@ -1,0 +1,259 @@
+#!/usr/sbin/nft -f
+#
+# edge1 full ruleset.  Replaces everything now loaded.  nftables 1.0.6, Debian 12.
+# Load in the Sunday 26 April 2026 window, step 5 of change-plan.docx.  Nothing to fill in.
+#
+#   check only:   nft -c -f edge1.nft
+#   load:         nft -f edge1.nft         (all or nothing, calls in progress stay up)
+#
+# How to read it
+#  - Nothing passes in, out or between segments unless a rule below says so.  Same rules on both WANs.
+#  - Replies are accepted by connection tracking.  The asking side is checked against the rules on
+#    EVERY packet, so a session that was open before the load and is not allowed stops at once.
+#  - Everything refused is logged with a prefix starting "nft-edge".  rsyslog sends those to LOG1.
+#  - IPv6 is off.  It is refused from inside, so PCs fall back to IPv4 without waiting.
+#  - "C 2.2" and so on is the Exhibit C paragraph the rule serves.
+
+flush ruleset
+
+# ---- our side -------------------------------------------------------------------------------------
+define WANS       = { "eno1", "eno2" }
+define WAN_IPS    = { 203.0.113.10, 198.51.100.34 }
+define PBX_VIP    = 10.40.30.10
+define PBX1       = 10.40.30.11
+define PBX2       = 10.40.30.12
+define MSGDESK    = 10.40.30.20
+define PAGEGW     = 10.40.30.25
+define NAS1       = 10.40.30.30
+define LOG1       = 10.40.30.40
+define JUMP1      = 10.40.99.10
+define SWITCH     = 10.40.99.2
+define ATA1       = 10.40.10.240
+define UPS1       = 10.40.60.10
+define FIREPANEL  = 10.40.60.20
+define DOORCTL    = 10.40.60.30
+define NVR1       = 10.40.60.40
+define TIMECLOCK  = 10.40.40.245
+define COPIER     = 10.40.40.250
+define PHONES     = { 10.40.10.50-10.40.10.199, 10.40.10.240, 10.40.10.241 }  # DHCP pool, ATA1, break room
+define AGENT_PCS  = 10.40.20.100-10.40.20.199
+define OFFICE_PCS = 10.40.40.100-10.40.40.199
+define GUESTS     = 10.40.70.20-10.40.70.200
+define REMOTE     = 10.40.80.101-10.40.80.112
+define VPN_ADMINS = { 10.40.80.5, 10.40.80.6 }      # Zachary, telecom
+define VPN_HARBOR = 10.40.80.20                     # Harbor Point.  Dead until Zachary adds their key to wg0
+
+# ---- outside --------------------------------------------------------------------------------------
+define SBCS       = { 192.0.2.10, 192.0.2.74 }                       # carrier signaling
+define MEDIA      = { 192.0.2.32/27, 192.0.2.96/27, 192.0.2.160/27 } # carrier audio.  .160/27 live 28 April
+define MCVHS_SFTP = { 203.0.113.130, 203.0.113.194 }                 # main, and their standby data center
+define RELAY      = 198.51.100.90                                    # our mail relay
+define SMS        = { 203.0.113.45, 203.0.113.46 }                   # secure text service
+define LICENSE    = 203.0.113.61                                     # CallScribe, 1st of month about 03:00
+define PAGE_SNPP  = { 198.51.100.140, 198.51.100.172 }               # paging carrier, first and standby
+define VAULT      = 203.0.113.80                                     # nightly backup
+define VAULT_ARC  = 203.0.113.88                                     # recordings archive, 1st of month 04:00
+define FIRE_RX    = { 198.51.100.210, 198.51.100.226 }               # central station, first and second
+define DOOR_CLOUD = 198.51.100.180
+define CLOCK_HOST = 203.0.113.101                                    # time clock vendor
+define DNS_UP     = { 9.9.9.9, 149.112.112.112 }
+define GW_PING    = { 203.0.113.9, 198.51.100.33, 9.9.9.9 }          # what wan-failover pings
+
+
+table inet filter {
+
+	# ---------------------------------------------------------------- to edge1 itself
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		iifname "lo" accept
+		ct direction reply ct state established accept
+		ct state related meta l4proto { icmp, ipv6-icmp } accept
+
+		# VPN listener, the one service open to any address (C 2.3)
+		iifname $WANS ip daddr $WAN_IPS udp dport 51820 accept
+
+		# DHCP, only on the four segments that use it
+		iifname "vl10" ip saddr { 0.0.0.0, 10.40.10.0/24 } ip daddr { 255.255.255.255, 10.40.10.1 } udp sport 68 udp dport 67 accept
+		iifname "vl20" ip saddr { 0.0.0.0, 10.40.20.0/24 } ip daddr { 255.255.255.255, 10.40.20.1 } udp sport 68 udp dport 67 accept
+		iifname "vl40" ip saddr { 0.0.0.0, 10.40.40.0/24 } ip daddr { 255.255.255.255, 10.40.40.1 } udp sport 68 udp dport 67 accept
+		iifname "vl70" ip saddr { 0.0.0.0, 10.40.70.0/24 } ip daddr { 255.255.255.255, 10.40.70.1 } udp sport 68 udp dport 67 accept
+
+		# DNS and time, each segment to its own gateway address
+		iifname "vl10" ip saddr 10.40.10.0/24 ip daddr 10.40.10.1 udp dport { 53, 123 } accept
+		iifname "vl20" ip saddr 10.40.20.0/24 ip daddr 10.40.20.1 udp dport { 53, 123 } accept
+		iifname "vl30" ip saddr 10.40.30.0/24 ip daddr 10.40.30.1 udp dport { 53, 123 } accept
+		iifname "vl40" ip saddr 10.40.40.0/24 ip daddr 10.40.40.1 udp dport { 53, 123 } accept
+		iifname "vl60" ip saddr 10.40.60.0/24 ip daddr 10.40.60.1 udp dport { 53, 123 } accept
+		iifname "vl70" ip saddr 10.40.70.0/24 ip daddr 10.40.70.1 udp dport { 53, 123 } accept
+		iifname "vl99" ip saddr 10.40.99.0/24 ip daddr 10.40.99.1 udp dport { 53, 123 } accept
+		iifname "wg0"  ip saddr 10.40.80.0/24 ip daddr 10.40.80.1 udp dport { 53, 123 } accept
+		iifname "vl10" ip saddr 10.40.10.0/24 ip daddr 10.40.10.1 tcp dport 53 accept
+		iifname "vl20" ip saddr 10.40.20.0/24 ip daddr 10.40.20.1 tcp dport 53 accept
+		iifname "vl30" ip saddr 10.40.30.0/24 ip daddr 10.40.30.1 tcp dport 53 accept
+		iifname "vl40" ip saddr 10.40.40.0/24 ip daddr 10.40.40.1 tcp dport 53 accept
+		iifname "vl60" ip saddr 10.40.60.0/24 ip daddr 10.40.60.1 tcp dport 53 accept
+		iifname "vl70" ip saddr 10.40.70.0/24 ip daddr 10.40.70.1 tcp dport 53 accept
+		iifname "vl99" ip saddr 10.40.99.0/24 ip daddr 10.40.99.1 tcp dport 53 accept
+		iifname "wg0"  ip saddr 10.40.80.0/24 ip daddr 10.40.80.1 tcp dport 53 accept
+
+		# Administration from JUMP1 only (C 3.1).  Metrics to LOG1.
+		iifname "vl99" ip saddr $JUMP1 ip daddr 10.40.99.1 tcp dport 22 accept
+		iifname "vl99" ip saddr $JUMP1 ip daddr 10.40.99.1 icmp type echo-request accept
+		iifname "vl30" ip saddr $LOG1  ip daddr 10.40.30.1 tcp dport 9100 accept
+
+		# IPv6 neighbor discovery on the LAN, only so the refusal in "forward" reaches the PC
+		iifname { "vl20", "vl30", "vl40" } icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+
+		limit rate 100/second burst 500 packets log prefix "nft-edge-in " level info
+		counter drop
+	}
+
+	# ---------------------------------------------------------------- through edge1
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+
+		ct direction reply ct state established accept
+		ct state related meta l4proto { icmp, ipv6-icmp } accept
+
+		# ==== in from the internet (addresses here are after the port forwards below) ====
+		# Carrier signaling, both SBCs
+		iifname $WANS oifname "vl30" ip saddr $SBCS ip daddr $PBX_VIP udp dport 5060 accept
+		# Carrier audio.  They may speak first and may change address mid-call, so this cannot rely on replies
+		iifname $WANS oifname "vl30" ip saddr $MEDIA ip daddr $PBX_VIP udp sport 20000-45000 udp dport 10000-14999 accept
+		# Mill Creek on-call schedule files (port 2022 outside)
+		iifname $WANS oifname "vl30" ip saddr $MCVHS_SFTP ip daddr $MSGDESK tcp dport 22 accept
+
+		# ==== out to the internet ====
+		# PBX to carrier
+		iifname "vl30" oifname $WANS ip saddr $PBX_VIP ip daddr $SBCS udp dport 5060 accept
+		iifname "vl30" oifname $WANS ip saddr $PBX_VIP ip daddr $MEDIA udp sport 10000-14999 udp dport 20000-45000 accept
+		# PBX pair to our own mail relay, for the notice notify911 sends.  Nothing used this in the two
+		# weeks of flows (no 911 call is known in them).  Take it out if Thursday's check shows no need.
+		iifname "vl30" oifname $WANS ip saddr { $PBX1, $PBX2 } ip daddr $RELAY tcp dport 587 accept
+		# CallScribe: mail, secure text, license
+		iifname "vl30" oifname $WANS ip saddr $MSGDESK ip daddr $RELAY tcp dport 587 accept
+		iifname "vl30" oifname $WANS ip saddr $MSGDESK ip daddr $SMS tcp dport 443 accept
+		iifname "vl30" oifname $WANS ip saddr $MSGDESK ip daddr $LICENSE tcp dport 443 accept
+		# Pages, first and standby
+		iifname "vl30" oifname $WANS ip saddr $PAGEGW ip daddr $PAGE_SNPP tcp dport 444 accept
+		# Backup and recordings archive
+		iifname "vl30" oifname $WANS ip saddr $NAS1 ip daddr $VAULT tcp dport 22 accept
+		iifname "vl30" oifname $WANS ip saddr $NAS1 ip daddr $VAULT_ARC tcp dport 443 accept
+		# LOG1 is the update server, so it may go to any address (C 2.2)
+		iifname "vl30" oifname $WANS ip saddr $LOG1 tcp dport { 80, 443 } accept
+		# Fire panel, both receivers.  The fire department is called after 5 minutes of silence.
+		iifname "vl60" oifname $WANS ip saddr $FIREPANEL ip daddr $FIRE_RX udp dport 3061 accept
+		# Door badge list
+		iifname "vl60" oifname $WANS ip saddr $DOORCTL ip daddr $DOOR_CLOUD tcp dport 8883 accept
+		# Copier scan to email.  Time clock to its vendor.
+		iifname "vl40" oifname $WANS ip saddr $COPIER ip daddr $RELAY tcp dport 587 accept
+		iifname "vl40" oifname $WANS ip saddr $TIMECLOCK ip daddr $CLOCK_HOST tcp dport 443 accept
+		# Web browsing, user and guest segments only (C 2.2).  Positions 14 to 22 are stopped at the switch.
+		iifname "vl20" oifname $WANS ip saddr $AGENT_PCS tcp dport { 80, 443 } accept
+		iifname "vl40" oifname $WANS ip saddr $OFFICE_PCS tcp dport { 80, 443 } accept
+		iifname "vl70" oifname $WANS ip saddr $GUESTS tcp dport { 80, 443 } accept
+
+		# ==== between our segments ====
+		# Phones and ATA to the PBX: signaling, audio, provisioning
+		iifname "vl10" oifname "vl30" ip saddr $PHONES ip daddr $PBX_VIP udp dport 5060 accept
+		iifname "vl10" oifname "vl30" ip saddr $PHONES ip daddr $PBX_VIP udp dport 10000-14999 accept
+		iifname "vl10" oifname "vl30" ip saddr $PHONES ip daddr $PBX_VIP tcp dport 443 accept
+		# PBX to phones.  Needed in its own right: wan-failover clears the 5060 entries, and after that the
+		# PBX speaks first.  Without the 5060 rules phones would not ring after a WAN change or a reboot.
+		iifname "vl30" oifname "vl10" ip saddr $PBX_VIP ip daddr $PHONES udp sport 5060 udp dport 1024-65535 accept
+		iifname "vl30" oifname "vl10" ip saddr $PBX_VIP ip daddr $PHONES udp sport 10000-14999 udp dport 11780-12780 accept
+		# Remote agents: softphone and CallScribe.  (Softphone ports are chosen by the laptop.)
+		iifname "wg0" oifname "vl30" ip saddr $REMOTE ip daddr $PBX_VIP udp dport 5060 accept
+		iifname "wg0" oifname "vl30" ip saddr $REMOTE ip daddr $PBX_VIP udp dport 10000-14999 accept
+		iifname "wg0" oifname "vl30" ip saddr $REMOTE ip daddr $MSGDESK tcp dport { 443, 8443 } accept
+		iifname "vl30" oifname "wg0" ip saddr $PBX_VIP ip daddr $REMOTE udp sport 5060 udp dport 1024-65535 accept
+		iifname "vl30" oifname "wg0" ip saddr $PBX_VIP ip daddr $REMOTE udp sport 10000-14999 udp dport 1024-65535 accept
+		# CallScribe from agent and office PCs
+		iifname "vl20" oifname "vl30" ip saddr $AGENT_PCS ip daddr $MSGDESK tcp dport { 443, 8443 } accept
+		iifname "vl40" oifname "vl30" ip saddr $OFFICE_PCS ip daddr $MSGDESK tcp dport 443 accept
+		# Office share on NAS1.  Cameras from the office manager's PC, OF-02, known by its network card.
+		iifname "vl40" oifname "vl30" ip saddr $OFFICE_PCS ip daddr $NAS1 tcp dport 445 accept
+		iifname "vl40" oifname "vl60" ether saddr 8c:ec:4b:24:e3:f7 ip saddr $OFFICE_PCS ip daddr $NVR1 tcp dport 443 accept
+		# LOG1: polls the UPS and switch (SNMPv3), fetches the switch config (SSH).  Logs and traps back to it.
+		iifname "vl30" oifname "vl60" ip saddr $LOG1 ip daddr $UPS1 udp dport 161 accept
+		iifname "vl30" oifname "vl99" ip saddr $LOG1 ip daddr $SWITCH udp dport 161 accept
+		iifname "vl30" oifname "vl99" ip saddr $LOG1 ip daddr $SWITCH tcp dport 22 accept
+		iifname "vl60" oifname "vl30" ip saddr $UPS1 ip daddr $LOG1 udp dport 162 accept
+		iifname "vl99" oifname "vl30" ip saddr $SWITCH ip daddr $LOG1 udp dport 514 accept
+		# Administration, from JUMP1 only (C 3.1)
+		iifname "vl99" oifname "vl30" ip saddr $JUMP1 ip daddr { $PBX1, $PBX2, $LOG1 } tcp dport 22 accept
+		iifname "vl99" oifname "vl30" ip saddr $JUMP1 ip daddr { $MSGDESK, $PAGEGW } tcp dport 3389 accept
+		iifname "vl99" oifname "vl30" ip saddr $JUMP1 ip daddr $NAS1 tcp dport 5001 accept
+		iifname "vl99" oifname "vl30" ip saddr $JUMP1 ip daddr $LOG1 tcp dport 3128 accept
+		iifname "vl99" oifname "vl60" ip saddr $JUMP1 ip daddr { $UPS1, $DOORCTL, $NVR1 } tcp dport 443 accept
+		iifname "vl99" oifname "vl10" ip saddr $JUMP1 ip daddr $ATA1 tcp dport 443 accept
+		# From outside, administration reaches JUMP1's MFA sign-in and nothing else (C 3.1)
+		iifname "wg0" oifname "vl99" ip saddr $VPN_ADMINS ip daddr $JUMP1 tcp dport 3389 accept
+		iifname "wg0" oifname "vl99" ip saddr $VPN_HARBOR ip daddr $JUMP1 tcp dport 3389 accept
+
+		# ==== everything else ====
+		limit rate 100/second burst 500 packets log prefix "nft-edge-fwd " level info
+		iifname { "vl20", "vl30", "vl40" } meta nfproto ipv6 counter reject with icmpv6 type admin-prohibited
+		counter drop
+	}
+
+	# ---------------------------------------------------------------- from edge1 itself
+	chain output {
+		type filter hook output priority filter; policy drop;
+
+		oifname "lo" accept
+		ct direction reply ct state established accept
+		ct state related meta l4proto { icmp, ipv6-icmp } accept
+
+		# The router's own DNS and time (C 2.2)
+		oifname $WANS ip daddr $DNS_UP udp dport 53 accept
+		oifname $WANS ip daddr $DNS_UP tcp dport 53 accept
+		oifname $WANS udp dport 123 accept
+		# wan-failover: the pings that decide, and the sign-in that tells the PBX its new address
+		oifname $WANS ip daddr $GW_PING icmp type echo-request accept
+		oifname "vl30" ip saddr 10.40.30.1 ip daddr $PBX_VIP tcp dport 22 accept
+		# DHCP answers (broadcast, so tracking does not see them as replies) and dnsmasq's address check
+		oifname { "vl10", "vl20", "vl40", "vl70" } udp sport 67 udp dport 68 accept
+		oifname { "vl10", "vl20", "vl40", "vl70" } icmp type echo-request accept
+		# Logs to LOG1 (C 2.5), updates through LOG1
+		oifname "vl30" ip saddr 10.40.30.1 ip daddr $LOG1 udp dport 514 accept
+		oifname "vl30" ip saddr 10.40.30.1 ip daddr $LOG1 tcp dport 3128 accept
+		# See "input"
+		oifname { "vl20", "vl30", "vl40" } icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+
+		limit rate 100/second burst 500 packets log prefix "nft-edge-out " level info
+		counter drop
+	}
+}
+
+
+# ---- WAN2 marks, unchanged: what comes in on WAN2 is answered on WAN2 --------------------------------
+table ip mangle {
+	chain prerouting {
+		type filter hook prerouting priority mangle; policy accept;
+		iifname "eno2" ct state new ct mark set 0x00000002
+		iifname "vl*" ct mark 0x00000002 meta mark set 0x00000002
+	}
+
+	chain output {
+		type route hook output priority mangle; policy accept;
+		ct mark 0x00000002 meta mark set 0x00000002
+	}
+}
+
+
+# ---- port forwards, now for named senders only.  2222 to pbx1 is gone. --------------------------------
+table ip nat {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		iifname $WANS ip saddr $SBCS udp dport 5060 dnat to 10.40.30.10
+		iifname $WANS ip saddr $MEDIA udp sport 20000-45000 udp dport 10000-14999 dnat to 10.40.30.10
+		iifname $WANS ip saddr $MCVHS_SFTP tcp dport 2022 dnat to 10.40.30.20:22
+	}
+
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+		oifname $WANS masquerade
+	}
+}

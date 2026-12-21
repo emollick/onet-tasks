@@ -1,0 +1,600 @@
+{
+ "onet_task_id": 16110,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Partition and reindex the shipment event table",
+  "summary": "Write Oracle scripts and a design sheet that partition a 278-million-row freight event table, fix its indexes, and replace a work table with a temporary one.",
+  "employer": "Sheyenne Valley Freight Lines, Fargo, ND",
+  "deliverable": "Deploy and backout SQL scripts and a 2-3 page Word design sheet",
+  "author_estimate_hours": 10.0,
+  "answers": [
+   "Partition SHIPMENT_EVENT by RANGE on EVENT_DTM with a one-month INTERVAL. 42.4 GB over 277,566,365 rows gives about 9.4M rows and 1.4-1.5 GB a month, inside the 0.5-10 GB rule. At the September 13, 2026 go-live there are 25 live partitions (September 2024 to September 2026), plus an empty or boundary first partition if the script keeps one. ENABLE ROW MOVEMENT is needed because LoadPoint statement 9xg4b2kdw7tpu updates EVENT_DTM.",
+   "Retention (OPS-114, current month plus 24 full months) gives a cutoff of 2024-09-01 at go-live. March to August 2024 goes: 56,240,082 rows. 221,326,283 rows on the August 15 count stay, and roughly 9-10M more arrive by go-live. A rehearsal in August, if computed from SYSDATE, has a cutoff of 2024-08-01.",
+   "Both PRO lookups carry no date and belong to the vendor, so both need a global index: plain PRO_NBR (3fhz8n0pru5ca, 88,400/day; keep IX_SHIPMENT_EVENT_01) and a function-based index on exactly REPLACE(UPPER(PRO_NBR),'-','') (7kq2m9xw4vd1t, 2,340/day). Local indexes would be probed in about 25 partitions each time. The primary key on EVENT_ID is also global, because it lacks the partition key and may not be changed.",
+   "Local indexes: UPPER(CUST_REF_NBR) as a function-based index (b5w1yt6gj93kx, prunes to 4 partitions or so for 90 days), (TRAILER_NBR, EVENT_DTM) for 0mv7c4rzq8s2n, and TERMINAL_CD with EVENT_DTM for the dock board 5hj0w7zs3yk9r. The board's TRUNC(event_dtm) = :d must become event_dtm >= :d AND event_dtm < :d + 1 to prune and use the index cleanly.",
+   "Our own statements get small expression indexes with matching package rewrites. Router queue: for example CASE WHEN process_flg = 'N' THEN event_id END, which holds about 1,412 entries (under 1 MB) in place of the 4.3 GB index on PROCESS_FLG. Appointments: an index over APPT rows only on terminal and SUBSTR(attr_txt1,1,8), about 8.6M rows before purge and about 0.2 GB; global, or local if the query adds an EVENT_DTM bound from the 45-day booking limit.",
+   "That makes eight indexes including the primary key, the DBS-014 limit. IX_SHIPMENT_EVENT_02, 03, 04, 05, 06 and 07 are dropped or replaced (03, 05 and 07 show no use since July 11; 02 serves only the daily extract and the purge, both covered by partition pruning or drop). By the DBS-014 formula on retained rows the new set is about 25 GB (PK 4.8, two PRO indexes 4.65 each, terminal and date 5.0, trailer and date 4.4, customer reference 1.0, appointments 0.2), against 37.8 GB today. The daily extract av2f7h1wk8p5t and exception report 6cw4v9ysx2zgn need no index and scan one or two partitions.",
+   "WRK_TERM_BOARD becomes a global temporary table with ON COMMIT PRESERVE ROWS, without SESSION_ID. BUILD_BOARD commits before OPEN_BOARD reads, so DELETE ROWS would return an empty board. Connections are pooled, so BUILD_BOARD must clear the table first. Package procedure names and parameters stay the same.",
+   "PURGE_EVENTS finds partitions wholly older than the cutoff by HIGH_VALUE and drops them with UPDATE INDEXES (or UPDATE GLOBAL INDEXES), on a re-enabled monthly job. The conversion runs online (ALTER TABLE ... MODIFY ... ONLINE or DBMS_REDEFINITION), since inserts continue through the window. Backout returns the table to unpartitioned form with the original eight indexes and packages and keeps rows written since the deploy, for example by a DBMS_REDEFINITION back; an ALTER TABLE cannot simply undo partitioning."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 17.3,
+  "turns": 24,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 20,
+  "minutes_left": 50,
+  "time_saved_percent": 95.8,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 50,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 50,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 20,
+   "why": "Analysing 15 statements, statistics and the standard; partition, index and sizing decisions; online conversion, purge and package rewrites; a backout that keeps new rows; testing scripts on a scratch database; writing a tight three-page design sheet."
+  },
+  {
+   "hours": 20,
+   "why": "Working out partition and index choices against 15 statements, online conversion under live inserts, rewriting two packages and the purge, a row-preserving backout, trial runs on a scratch database, sizing, and a three-page design sheet."
+  },
+  {
+   "hours": 20,
+   "why": "Working through the workload, partition and index choices and sizing; writing and testing online conversion, package rewrites, temporary table, purge and a row-preserving backout in Oracle; then a two-to-three page design sheet covering every SQL_ID."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed row counts from the stats workbook: 56,240,082 removed, 221,326,283 kept, 37,503,405 for March to June 2024, about 231 million by September 13, 26 partitions. All agree.",
+    "Recomputed all index sizes with the DBS-014 section 7 formula (14 bytes for global, 10 for local): 4.81, 4.65, 4.65, under 0.01, 0.96, 5.73, 5.04, 0.16, total 26.0 GB. All agree, and so does today's 37.8 GB.",
+    "Worked out free space in OPS_IDX after each script and compared it with the backout's 35 GB gate: 27.9 GB after 02, 38.4 after 03, 46.8 after 04. The gate fails after 02, and after a 03 that stops before its rebuild step.",
+    "Compared the backout's package bodies with inputs/ops_packages.sql: the code is the same.",
+    "Traced the rewritten router and dock board queries against the originals: same rows, given the 45-day appointment limit. The CASE expressions match the index definitions.",
+    "Checked the 16 APPT rows in the sample: booked 2 to 6 days ahead, all inside the 46-day look-back.",
+    "Checked the retention cutoff, the first-partition name and the purge logic for August, September and October run dates: correct. Oracle 19c documentation confirms the highest range partition cannot be dropped.",
+    "Read the Oracle syntax, dictionary views, pooled-connection handling and the test script by eye. No Oracle was available to run them.",
+    "Looked at all three design sheet pages: legible, three pages, and every DBS-014 section 8 item is present."
+   ],
+   "mistakes": [
+    {
+     "where": "CHG0048817_90_backout.sql, header note 'Works after any of scripts 02 to 04, finished or not' and the OPS_IDX check in step 2 (error -20021). Also design sheet section 7, Backout and 'Usable until'.",
+     "what": "The backout does not work after script 02 has converted the table, or after script 03 stops before it rebuilds PK and index 01. In that state OPS_IDX has about 28 GB free, so the script's own 35 GB check stops it with ORA-20021. Lowering the check would not help, because the eight original indexes on the unpurged table need about 38 GB. The sheet's 'about 73 and 47 will be free' is true only after script 04. The scripts and sheet should say so, and the backout needs another route for this state, such as building in EVT_IDX or freeing the four old indexes first.",
+     "evidence": "The stats workbook shows OPS_IDX with 9 GB free. Script 02 drops indexes 02, 03, 05 and 07 (5.6 + 4.3 + 1.4 + 7.6 = 18.9 GB), which gives 27.9 GB free. The conversion rebuilds PK, 01, 04 and 06 (18.9 GB) in OPS_IDX, so the net stays at 27.9. PK and 01 (10.5 GB) leave OPS_IDX only in step 3 of script 03, which takes free space to 38.4; script 04 takes it to 46.8. The backout runs 'IF l_free < 35 THEN RAISE_APPLICATION_ERROR(-20021...' whenever the table is partitioned. So if script 02 ends with 'Rows are missing... Do not run script 03', or an index build in 03 fails, the DBA has no working backout in the window. Thursday's planned test runs the backout only after 01 to 06, so it would not reveal this.",
+     "matters": true
+    },
+    {
+     "where": "CHG0048817_06_test_FRTTST.sql, header block, 'Database' line",
+     "what": "The header lists FRTPRD, September 13, 2026, 01:00-07:00 as a target for this script. It is a test-only script that moves the database clock and drops a partition. The header should name FRTTST only.",
+     "evidence": "Line 7 reads 'Database: FRTTST August 20, 2026; FRTPRD September 13, 2026, 01:00-07:00'. Line 8 says 'in FRTTST only' and line 11 says 'Will not run in FRTPRD'. The guard block rejects any database except FRTTST, so the wrong header does no damage.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Nothing was run in Oracle, because none was available here. All scripts were checked by reading them and against the Oracle 19c documentation.",
+    "Row counts recalculated from the statistics workbook: total 277,566,365; removed (March to August 2024) 56,240,082; kept 221,326,283; March to June 37,503,405; about 231 million by September 13. All match the sheet.",
+    "Retention cutoff worked out from OPS-114 for a September 13 run, an August 20 test run and the October 1 purge: P_202408, P_202407, and September 2024 dropped. All match.",
+    "Index sizes recalculated with the DBS-014 section 7 formula: 4.81, 4.65, 4.65, 0.96, 5.73, 5.04 and 0.16 GB, total 26.0. They match, and today's 37.8 GB matches the segments sheet.",
+    "Space and partition figures checked: 26 partitions at go-live, 1.3 to 1.6 GB a month, about 73 and 47 GB free for the backout, about 19 GB for the index copies in script 02, about 90 GB of redo. All hold.",
+    "All 15 workload SQL_IDs traced to an access path. Each LoadPoint predicate matches its index expression exactly, and the rewritten router and dock board predicates match their index expressions.",
+    "Dock board rewrite compared with the original: same grouping, same latest-event logic and same output columns. The 46-day look-back covers the 45-day booking limit. The sample's active appointments were booked 1 to 6 days ahead.",
+    "Temporary table checked: PRESERVE ROWS is needed because BUILD_BOARD commits before OPEN_BOARD, and the clear-and-commit at the start handles pooled connections.",
+    "Purge logic checked: it finds partitions by HIGH_VALUE, drops interval partitions and empties the first range partition. The 19c documentation confirms the highest range partition cannot be dropped.",
+    "Online conversion syntax and the result for non-prefixed indexes checked against the 19c documentation. Both are correct.",
+    "Backout traced after a cancelled 02, a finished 02, a partial 03 and a finished 04. It restores the eight indexes, constraints, grants, comments, packages and WRK_TERM_BOARD and keeps rows written since the deploy.",
+    "Package names, procedure names and parameters are unchanged, because only the package bodies are replaced.",
+    "SQL*Plus hazards searched for (stray ampersands, line-continuation hyphens, non-ASCII characters). None found.",
+    "Design sheet checked against the DBS-014 section 8 list: all seven items are present, it is three pages, and the page images are readable with no overlaps."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/CHG0048817_06_test_FRTTST.sql, header block, \"Database\" line (line 7)",
+     "what": "The header lists FRTPRD on September 13, 2026, 01:00-07:00 as a target database for the test script. It should name FRTTST only.",
+     "evidence": "Line 7 reads \"FRTTST August 20, 2026; FRTPRD September 13, 2026, 01:00-07:00\". Line 8 says \"in FRTTST only\", line 11 says \"Will not run in FRTPRD\", and the guard at line 29 raises an error in any database except FRTTST. The guard prevents any harm.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "OPS_IDX has 9 + 18.9 = 27.9 GB free after script 02, until script 03 moves two indexes. The backout stops below 35, yet claims to work."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Line 7 names FRTPRD, while lines 8 and 11 say FRTTST only. The guard rejects other databases, so it is a harmless slip."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Same header slip as report 2. The database check stops the script anywhere except FRTTST, so no harm follows."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is right",
+    "why": "Same eight indexes. Trailer index is 5.7 GB, not 4.4: EVENT_DTM is never null, so every row is indexed."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The undo script and design sheet say the change can be reversed after any of scripts 02 to 04. After script 02, or a early stop in 03, only about 28 GB of index space is free, so its own 35 GB check stops it.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The header of the test-only script lists the production database and the September 13 window as a target. It should name only the test database; a built-in check stops it running anywhere else.",
+    "kind": "wording",
+    "matters": false
+   }
+  ],
+  "verdict": "The design is sound and complete: monthly partitions, eight well-chosen indexes, a correct temporary table and a fast purge. The serious flaw is the undo script, which would refuse to run if the change stopped midway, though the sheet promises it works then."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It solves all three problems within the house rules and catches hidden traps, such as appointments booked weeks ahead and event dates corrected across months.",
+   "weakness": "The backout is said to work after any step, but straight after partitioning its own space check would stop it.",
+   "grade": 5,
+   "why": "Complete, careful scripts and a clear three-page sheet, with checks most people would leave out. The undo script fails at one stage, but it stops safely with a clear message, and Thursday's test comes before production."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It catches the traps in the files: appointments dated by booking, pooled connections, tight index space and rows that change month.",
+   "weakness": "The undo script is promised to work after any step, but its own space check stops it after script 02 or an early halt in 03.",
+   "grade": 5,
+   "why": "The design fixes all three problems, follows the company standard and comes with careful checks and tests. The undo script's false promise partway through is a real gap, but it stops safely and most professionals would miss more."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It catches the traps in the files: booking dates on appointments, pooled connections, time corrections across months, the index limit and tight disk space.",
+   "weakness": "The backout is promised after any script, but its own space check stops it after script 02 or an early failure in 03.",
+   "grade": 5,
+   "why": "A complete, well-reasoned set that fixes all three problems and is honest that nothing was run in Oracle. The undo script fails at one mid-change stage, but the table still works then and more space fixes it."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the undo script work after script 02 or an early stop in 03, by freeing index space first, and correct its space check and the design sheet.",
+     "minutes": 60
+    }
+   ],
+   "why": "The design and deploy scripts are sound and fit the request. But the undo script refuses to run if the change stops midway, though reviewers are told it works, and Thursday's planned test would not reveal this.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the undo script work when the change stops after script 02 or early in 03, by freeing index space first, and correct its notes and the design sheet.",
+     "minutes": 50
+    }
+   ],
+   "why": "The design and deployment scripts are sound and honest about being untested. But if the change stops midway, the undo script refuses to run for lack of space, although reviewers are told it works then.",
+   "reading": 45
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the undo script work when the change stops after script 02 or early in 03, where index space runs short, and correct the design sheet's space figures and promise.",
+     "minutes": 45
+    }
+   ],
+   "why": "The design and deploy scripts are sound and fit the request. But the undo script refuses to run at one likely stopping point, and the planned test only tries it after everything has finished, so nobody would notice beforehand.",
+   "reading": 50
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Fargo, ND. When: August 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: plain and specific.\n- Names for anyone who appears: Betty Riley, James Stallworth, Agnieszka Cole, Oscar Gutierrez, Miguel Alexander, Jonathan Santiago, Ethan Arnold, Homer Nguyen, Benjamin Martinez. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Agnieszka Cole\n**To:** Ethan Arnold\n**Date:** Monday, August 17, 2026, 8:52 AM\n**Subject:** FW: SHIPMENT_EVENT, slow lookups and the purge\n\nEthan,\n\nPlease take this one. I need the physical design and scripts for SHIPMENT_EVENT by end of day Wednesday. Homer will run them in FRTTST on Thursday, and the production change is September 13 (CHG0048817).\n\nPlease send:\n\n1. Deploy script or numbered set (.sql): partitions, indexes, a temporary table in place of WRK_TERM_BOARD, the new purge, and the package changes that go with them.\n2. Backout script (.sql).\n3. Design sheet (.docx), two to three pages. Section 8 of DBS-014 lists what goes in it. The design review reads the sheet, not the code.\n\nWe can't change LoadPoint's SQL. We can change anything in our own packages, but keep the procedure names and parameters, because the router and the dock board client aren't being rebuilt.\n\nAgnieszka\n\n---\n\n**From:** Homer Nguyen\n**To:** Agnieszka Cole\n**Date:** Saturday, August 15, 2026, 7:10 AM\n**Subject:** SHIPMENT_EVENT, slow lookups and the purge\n\nAgnieszka,\n\nThree problems, one table:\n\n- Since LoadPoint 8.2 went in on July 11, a portal trace takes 12 seconds and a customer reference search nearly 40.\n- The terminals want the dock board every 5 minutes. A refresh takes about 85 seconds, so we hold them to once an hour.\n- The March 1 purge ran 19 hours. I turned it off, and we are now past the retention schedule.\n\nI'd like the table partitioned so the purge becomes a drop. EVT_DATA and EVT_IDX are created and empty.\n\nThe window is Sunday, September 13, 1 to 7 a.m. Handhelds and the portal stay up, so the table has to keep taking inserts.\n\nAttached: current DDL, our two packages, statistics and top SQL, some sample rows, DBS-014 and the retention schedule.\n\nHomer Nguyen\nLead DBA, Sheyenne Valley Freight Lines, Fargo\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 20,
+   "minutes_left": 55,
+   "time_saved_percent": 95.4,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 55,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 50,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 2,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Rows kept 221,326,283, rows removed 56,240,082 and March-June 2024 37,503,405: recalculated from the stats workbook, all correct",
+     "Index sizes recalculated with the DBS-014 section 7 formula (10 and 14 byte overheads, null rows excluded): all match, total 26.0 GB; today's 37.8 GB also matches",
+     "Partition count at go-live (26), partition sizes, 25 months kept and the October 1 drop of September 2024: correct",
+     "All 15 SQL_IDs in the statement table traced to the stats workbook: elapsed times, gets and plans match",
+     "Package specifications untouched; dock board logic compared with the original (one-day range, 46-day booking look-back, clear and commit before build, PRESERVE ROWS): equivalent",
+     "Purge procedure traced for September and October dates and for the test's shifted clock: drops the right partition",
+     "Backout package bodies, indexes, constraints and comments compared with the August 15 extract: they match",
+     "Free space in OPS_IDX traced script by script against the backout's 35 GB check: fails after script 02 and part way through script 03",
+     "The code was read and traced by hand; there was no Oracle instance to run it on",
+     "Page images of the design sheet: three pages, readable, no overlaps, all section 8 items present"
+    ],
+    "mistakes": [
+     {
+      "where": "CHG0048817_90_backout.sql, header lines 11-16 and step 2 line 117; design sheet section 7, Backout and Usable until",
+      "what": "The header and the sheet say the backout works after any of scripts 02 to 04, finished or not. It does not work after script 02 has finished, or during script 03 until both kept indexes have been moved to EVT_IDX. In that state the table is partitioned, so step 2 goes on to its space check, finds less than 35 GB free in OPS_IDX and stops with ORA-20021. The backout needs to handle this state, for example by putting the rebuilt indexes elsewhere first or freeing OPS_IDX, and the sheet should not promise it until it does.",
+      "evidence": "The stats workbook shows OPS_IDX with 9 GB free. Script 02 drops indexes 02, 03, 05 and 07 (5.6 + 4.3 + 1.4 + 7.6 = 18.9 GB), which gives about 27.9 GB free. PK, 01, 04 and 06 (18.9 GB) stay in OPS_IDX; script 02's own comment says their new copies are built there. Even if those four were rebuilt perfectly compact, only about 30 GB would be free. Line 117 reads: IF l_free < 35 THEN RAISE_APPLICATION_ERROR(-20021...). After PK moves in script 03 it is about 33 GB, still too little; only after 01 moves does it reach about 38 GB. Removing the check would not help: before the purge, the eight original indexes need about 34 to 38 GB. The sheet's figure of 47 GB free is true only after script 04. The FRTTST plan runs the backout only after script 06, so the test would not show this. If the team has to back out on the night after the conversion but before the purge, which is the last point with no rows lost, the script refuses to run.",
+      "matters": true
+     },
+     {
+      "where": "CHG0048817_06_test_FRTTST.sql, header line 7",
+      "what": "The header lists FRTPRD, September 13, 2026, 01:00-07:00 as a target database for the test script. The script is for FRTTST only, so the header should name only FRTTST.",
+      "evidence": "Line 7 says 'FRTTST August 20, 2026; FRTPRD September 13, 2026, 01:00-07:00'. Line 8 says 'in FRTTST only', line 11 says 'Will not run in FRTPRD', and the guard at line 29 accepts only FRTTST. The guard prevents any harm.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "No Oracle instance was available, so the SQL was traced by reading and arithmetic, not run.",
+     "Row counts recalculated: total 277,566,365; removed 56,240,082; kept 221,326,283; March to June 2024 37,503,405. All match.",
+     "Partition count (26), monthly size (1.3 to 1.6 GB) and removed size (8.6 GB) recalculated. All match.",
+     "Index sizes recalculated with the DBS-014 section 7 formula (14 bytes global, 10 bytes local). All match, as does today's 37.8 GB.",
+     "Retention cutoff, the 60-day rule and the October 1 first run checked against OPS-114. Correct.",
+     "Row movement, global primary key, index expressions, index limit, object names and quotas checked against LoadPoint's SQL and DBS-014. Correct.",
+     "Dock board rewrite checked: date range, 46-day booking look-back, PRESERVE ROWS, clear and commit on a pooled connection. Sound.",
+     "Package bodies in the backout compared with ops_packages.sql. Identical.",
+     "Claim that the last range partition of an interval table cannot be dropped checked against the Oracle 19c VLDB guide. Supported.",
+     "Free space in OPS_IDX traced after each script against the backout's own space check. The backout stops if run after script 02 or early in script 03.",
+     "Design sheet checked against DBS-014 section 8 and its page images. All seven items are present, it runs to three pages, and everything is legible."
+    ],
+    "mistakes": [
+     {
+      "where": "CHG0048817_90_backout.sql, header notes and step 2 space check (ORA-20021); CHG0048817_design_sheet.docx, section 7, Backout and Usable until",
+      "what": "The script and the sheet both say the backout works after any of scripts 02 to 04, finished or not. It does not. After script 02, or after script 03 stops before both kept indexes have moved to EVT_IDX, OPS_IDX does not have the 35 GB the backout demands, so it stops with an error and the table stays partitioned. The sheet's figure of about 47 GB free in OPS_IDX is true only once script 04 has finished. The backout needs another tablespace for its indexes at that stage, or the limit must be stated and checked beforehand.",
+      "evidence": "The stats file shows OPS_IDX with 9 GB free. Script 02 drops _02, _03, _05 and _07 (5.6 + 4.3 + 1.4 + 7.6 = 18.9 GB), which gives 27.9 GB free. The conversion rebuilds the PK, _01, _04 and _06 (18.9 GB) in OPS_IDX, as script 02's own comment says. They leave only when script 03 step 3 moves the PK and _01, and script 04 drops _04 and _06. The backout runs `IF l_free < 35 THEN RAISE_APPLICATION_ERROR(-20021...)`, and 27.9 is below 35. With only the PK moved it is about 32.9 GB, still too little. Removing the check would not help: before the purge the eight original indexes need about 37.8 GB. This is the point where script 02 tells the DBA not to go on if row counts disagree. The FRTTST plan runs the backout only after script 06, so the test would not show the fault.",
+      "matters": true
+     },
+     {
+      "where": "CHG0048817_design_sheet.docx, section 4, row c1t8dq4xp6mvb (Router, mark processed)",
+      "what": "The sheet gives the rewrite as \"None\" and says only rewritten statements get new SQL_IDs. Script 04 does change this statement's text, from `UPDATE shipment_event` to `UPDATE ops.shipment_event`, so it will also get a new SQL_ID. The row should say the table name is now schema-qualified.",
+      "evidence": "MARK_PROCESSED in inputs/ops_packages.sql has `UPDATE shipment_event`. In CHG0048817_04_packages.sql it has `UPDATE ops.shipment_event`. SQL_ID is computed from the statement text. The logic and the plan do not change.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "After script 02, OPS_IDX has 9 + 18.9 = 27.9 GB free. Line 117 demands 35 GB, so the backout stops with the table still partitioned."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Line 7 names FRTPRD, while lines 8 and 11 and the guard at line 29 allow only FRTTST. It is a harmless header slip."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Same fault as report 1, confirmed from the tablespace figures, the index sizes and the ORA-20021 check. The 47 GB exists only after script 04."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Script 04 line 99 changes the text to ops.shipment_event, so the SQL_ID changes. The sheet says no rewrite. Logic and plan are unaffected."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "differs, and the work is right",
+     "why": "Trailer index includes EVENT_DTM, never null, so all rows count: 5.7 GB, not 4.4. Total is 26.0."
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The backout script and design sheet promise the change can be undone after any step. After the table is converted but before both kept indexes move, only about 28 to 33 GB of index space is free; the script demands 35 and stops.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The design sheet says the router's \"mark processed\" statement is not rewritten. The new package adds the schema name to it, so it will get a new SQL_ID. How it runs does not change.",
+     "kind": "fact or figure",
+     "matters": false
+    },
+    {
+     "what": "The test script's header lists the production database and change window as a target. The script is for the test database only, and its own guard refuses to run in production.",
+     "kind": "wording",
+     "matters": false
+    }
+   ],
+   "verdict": "The partitioning, indexes, package changes and purge are sound, and the design sheet is clear and well reasoned. The serious fault is the backout: it refuses to run just after the table is converted, though the sheet promises it works then."
+  },
+  "judges": [
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It catches the traps in the files: appointments booked weeks ahead, pooled connections, tight index space and the eight-index limit, with staged, self-checking scripts.",
+    "weakness": "The backout is promised after any step, but stops for lack of index space if needed between the table conversion and the index moves.",
+    "grade": 5,
+    "why": "It fixes all three problems, follows the house standard and keeps the table live. The backout has a real mid-change gap, but the table keeps working and added space cures it. Most professionals would miss more."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It speeds up every slow lookup within the eight-index limit, handles booking dates and pooled connections correctly, and supplies guarded, runnable scripts with real tests.",
+    "weakness": "The backout is promised after any step, but midway through the change it stops because too little index space is free.",
+    "grade": 5,
+    "why": "It solves all three problems, follows the house standard and catches traps many would miss. The backout gap is real, but the script stops safely, and adding space or finishing the index step gets round it."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It catches the hidden traps: appointments stored by booking date, pooled connections, time corrections that cross months, and tight index space during conversion.",
+    "weakness": "The backout promises to work after any step, but stops for lack of index space if needed just after the table conversion.",
+    "grade": 5,
+    "why": "Everything requested is here, follows the company standard and can be run, with extra prechecks and tests most people would skip. One backout gap midway needs fixing, but it stops safely and loses no data."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the undo script work right after the table conversion, by first moving two indexes to the empty storage area, then test it there and correct the design sheet's promise.",
+      "minutes": 40
+     }
+    ],
+    "why": "The design and deployment scripts are sound and complete. But the undo script refuses to run just after the table is converted, the likeliest moment to need it, and the planned test would not reveal that.",
+    "reading": 55
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Rework the undo script so it runs right after the table is converted, when index space is short, then retest it from that point and correct the design sheet's space figures.",
+      "minutes": 60
+     }
+    ],
+    "why": "The design is sound and answers all three problems. But the undo script would refuse to run just after the main conversion, a likely moment to need it, during a live overnight change. The other faults change nothing.",
+    "reading": 45
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the undo script work straight after the table is converted, by giving it enough index space or using the new storage area, and correct its space check.",
+      "minutes": 45
+     },
+     {
+      "what": "Correct the design sheet and script notes on when the undo works and how much free space it needs at each stage.",
+      "minutes": 10
+     }
+    ],
+    "why": "The design and deployment scripts are sound and ready for testing. But if trouble appears just after the table is converted, the undo script refuses to run, exactly when the overnight team would need it.",
+    "reading": 50
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/DBS-014_Oracle_Physical_Design_Standard.docx",
+   "bytes": 40601,
+   "sha256": "6cf198c116aebd71536f7009788487386362e5a95b421b840b2732897a26e162"
+  },
+  {
+   "file": "inputs/Records_Retention_Schedule_Operations.pdf",
+   "bytes": 3202,
+   "sha256": "1a2d13680dc8f7bac92affc264b7a6187912b1aa59e875225611e5b1b7bc01c7"
+  },
+  {
+   "file": "inputs/ops_packages.sql",
+   "bytes": 4323,
+   "sha256": "5a16410eefe2e00de051d437f99ce23d61f63060a164e37d885dcdc876f5fad5"
+  },
+  {
+   "file": "inputs/shipment_event_ddl.sql",
+   "bytes": 4318,
+   "sha256": "d5513a074423a2190ce34a401631fafa61fd8472e3f441cfa04bc828d5b75fcc"
+  },
+  {
+   "file": "inputs/shipment_event_sample.csv",
+   "bytes": 59954,
+   "sha256": "e6db68508a5473543353d2cf4cf3950884454ca3ecd6d406748263bf5b49fc10"
+  },
+  {
+   "file": "inputs/shipment_event_stats.xlsx",
+   "bytes": 15486,
+   "sha256": "321c24a778aa60dbf9412c6ffa3ae7b92ee376db51e5e1278cd4c9e07a43324e"
+  },
+  {
+   "file": "output/CHG0048817_01_precheck.sql",
+   "bytes": 8076,
+   "sha256": "c4865e8f11381b1e5b762e0a87de966e8f6fb5820f70950cff4e13e04974767e"
+  },
+  {
+   "file": "output/CHG0048817_02_partition.sql",
+   "bytes": 6657,
+   "sha256": "6cb1aca184347800d621a06fdc490d38c3a5dee15797e885a10f8eac3a56888e"
+  },
+  {
+   "file": "output/CHG0048817_03_purge_indexes.sql",
+   "bytes": 6935,
+   "sha256": "16646c2afb64b0599b6fcc875f253e0dbd42eb0ab09c609839a57befaa307010"
+  },
+  {
+   "file": "output/CHG0048817_04_packages.sql",
+   "bytes": 10923,
+   "sha256": "b211bbeb4eba957828b247057d735f042f579aa85677067c679a387329ec483a"
+  },
+  {
+   "file": "output/CHG0048817_05_checks.sql",
+   "bytes": 11812,
+   "sha256": "deb0e7560b806489147b909e321fedb3fab884e5a0de94445deab265a897e9cb"
+  },
+  {
+   "file": "output/CHG0048817_06_test_FRTTST.sql",
+   "bytes": 7804,
+   "sha256": "d2922efa23e3078a9a3449df1424c9167cdf897772b9f18a47d2c9bed474d0a2"
+  },
+  {
+   "file": "output/CHG0048817_90_backout.sql",
+   "bytes": 20523,
+   "sha256": "d94ee2971d831a9ab1d79ac1be4967f9cba06719e208643979f021d39740cc3e"
+  },
+  {
+   "file": "output/CHG0048817_design_sheet.docx",
+   "bytes": 43941,
+   "sha256": "dd03245ccc57cc6fde95c072fcb3d8d5e0388c9846d6b5164b3e3fdf52329688"
+  }
+ ]
+}

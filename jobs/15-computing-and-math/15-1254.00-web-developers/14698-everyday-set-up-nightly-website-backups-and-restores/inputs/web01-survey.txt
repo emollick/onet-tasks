@@ -1,0 +1,139 @@
+web01 survey for Graciela / Jordan
+A. Collins, Mon Jan 12 2026. Run as root, trimmed a bit.
+
+root@web01:~# date; uname -sr; cat /etc/debian_version
+Mon Jan 12 15:04:21 UTC 2026
+Linux 6.1.0-41-amd64
+12.12
+
+root@web01:~# df -h / 
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        79G   32G   44G  42% /
+
+root@web01:~# du -sm /var/www/* /srv/orders-data /etc/apache2/sites-available
+1       /var/www/html
+11102   /var/www/normanskillfuel.com
+1890    /var/www/old-store
+416     /var/www/orders
+243     /var/www/sds.normanskillfuel.com
+9608    /srv/orders-data
+1       /etc/apache2/sites-available
+
+root@web01:~# du -m --max-depth=1 /var/www/normanskillfuel.com/wp-content
+1126    /var/www/normanskillfuel.com/wp-content/cache
+9       /var/www/normanskillfuel.com/wp-content/languages
+1       /var/www/normanskillfuel.com/wp-content/mu-plugins
+312     /var/www/normanskillfuel.com/wp-content/plugins
+47      /var/www/normanskillfuel.com/wp-content/themes
+3174    /var/www/normanskillfuel.com/wp-content/updraft
+1       /var/www/normanskillfuel.com/wp-content/upgrade
+6348    /var/www/normanskillfuel.com/wp-content/uploads
+11018   /var/www/normanskillfuel.com/wp-content
+
+root@web01:~# du -m --max-depth=1 /var/www/orders
+3       /var/www/orders/app
+1       /var/www/orders/bootstrap
+1       /var/www/orders/config
+1       /var/www/orders/database
+8       /var/www/orders/public
+4       /var/www/orders/resources
+1       /var/www/orders/routes
+301     /var/www/orders/storage
+96      /var/www/orders/vendor
+416     /var/www/orders
+
+root@web01:~# du -m --max-depth=1 /var/www/orders/storage
+1       /var/www/orders/storage/app
+60      /var/www/orders/storage/framework
+240     /var/www/orders/storage/logs
+301     /var/www/orders/storage
+
+root@web01:~# du -m --max-depth=1 /srv/orders-data
+88      /srv/orders-data/export
+1534    /srv/orders-data/gauge-photos
+7986    /srv/orders-data/tickets
+9608    /srv/orders-data
+
+root@web01:~# ls -la /var/www/orders/storage/app
+total 8
+drwxrwsr-x 2 webdeploy www-data 4096 Aug 23 18:10 .
+drwxrwsr-x 5 webdeploy www-data 4096 Aug 23 18:10 ..
+lrwxrwxrwx 1 webdeploy www-data   43 Aug 23 18:10 gauge-photos -> ../../../../../srv/orders-data/gauge-photos
+lrwxrwxrwx 1 webdeploy www-data   38 Aug 23 18:10 tickets -> ../../../../../srv/orders-data/tickets
+
+root@web01:~# ls -l /var/www/orders/.env /var/www/normanskillfuel.com/wp-config.php
+-rw-r----- 1 webdeploy www-data 3318 Nov 18 19:22 /var/www/normanskillfuel.com/wp-config.php
+-rw-r----- 1 webdeploy www-data 1147 Nov 18 19:31 /var/www/orders/.env
+
+root@web01:~# id webbackup; id webdeploy; id www-data
+uid=1002(webbackup) gid=1002(webbackup) groups=1002(webbackup),33(www-data)
+uid=1001(webdeploy) gid=1001(webdeploy) groups=1001(webdeploy),33(www-data)
+uid=33(www-data) gid=33(www-data) groups=33(www-data)
+
+root@web01:~# sudo -l -U webdeploy | tail -3
+User webdeploy may run the following commands on web01:
+    (root) NOPASSWD: /usr/bin/rsync
+    (root) NOPASSWD: /usr/bin/systemctl reload php8.2-fpm
+
+root@web01:~# rsync --version | head -1; mariadb-dump --version; php -v | head -1; wp --version --allow-root
+rsync  version 3.2.7  protocol version 31
+mariadb-dump from 10.11.14-MariaDB, client 10.19 for debian-linux-gnu (x86_64)
+PHP 8.2.29 (cli) (built: Jul  3 2025 16:07:44) (NTS)
+WP-CLI 2.12.0
+
+root@web01:~# mariadb -t -e "SELECT table_schema AS db, engine, COUNT(*) AS tables, ROUND(SUM(data_length+index_length)/1048576) AS mb FROM information_schema.tables WHERE table_schema LIKE 'nf\_%' AND table_type='BASE TABLE' GROUP BY 1,2"
++-----------+--------+--------+------+
+| db        | engine | tables | mb   |
++-----------+--------+--------+------+
+| nf_orders | InnoDB |     23 | 1312 |
+| nf_wp     | InnoDB |     31 |  408 |
++-----------+--------+--------+------+
+
+root@web01:~# mariadb -t -e "SELECT trigger_schema, trigger_name, definer FROM information_schema.triggers; SELECT table_schema, table_name, definer FROM information_schema.views WHERE table_schema LIKE 'nf\_%'; SELECT COUNT(*) AS routines FROM information_schema.routines WHERE routine_schema LIKE 'nf\_%'; SELECT COUNT(*) AS events FROM information_schema.events"
++----------------+-------------------------+---------------------+
+| trigger_schema | trigger_name            | definer             |
++----------------+-------------------------+---------------------+
+| nf_orders      | delivery_orders_touched | webdeploy@localhost |
++----------------+-------------------------+---------------------+
++--------------+---------------+---------------------+
+| table_schema | table_name    | definer             |
++--------------+---------------+---------------------+
+| nf_orders    | v_open_orders | webdeploy@localhost |
++--------------+---------------+---------------------+
++----------+
+| routines |
++----------+
+|        0 |
++----------+
++--------+
+| events |
++--------+
+|      0 |
++--------+
+
+root@web01:~# mariadb -e "SHOW GRANTS FOR webbackup@localhost; SHOW GRANTS FOR webdeploy@localhost" | sed 's/IDENTIFIED BY PASSWORD .*/IDENTIFIED BY PASSWORD .../'
+Grants for webbackup@localhost
+GRANT USAGE ON *.* TO `webbackup`@`localhost` IDENTIFIED BY PASSWORD ...
+GRANT SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER ON `nf_wp`.* TO `webbackup`@`localhost`
+GRANT SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER ON `nf_orders`.* TO `webbackup`@`localhost`
+Grants for webdeploy@localhost
+GRANT USAGE ON *.* TO `webdeploy`@`localhost` IDENTIFIED BY PASSWORD ...
+GRANT ALL PRIVILEGES ON `nf_wp`.* TO `webdeploy`@`localhost`
+GRANT ALL PRIVILEGES ON `nf_orders`.* TO `webdeploy`@`localhost`
+
+# tried a dump by hand as webbackup, no errors. nf_wp took 9 sec, nf_orders 41 sec
+webbackup@web01:~$ ls -l --block-size=M /tmp/*.sql.gz
+-rw-r--r-- 1 webbackup webbackup 214M Jan 12 15:22 /tmp/nf_orders.sql.gz
+-rw-r--r-- 1 webbackup webbackup  68M Jan 12 15:20 /tmp/nf_wp.sql.gz
+webbackup@web01:~$ rm /tmp/*.sql.gz
+
+root@web01:~# crontab -l -u www-data
+# server is UTC
+*/10 * * * * cd /var/www/normanskillfuel.com && wp cron event run --due-now --quiet
+# dispatch export, 2am Eastern (3am in summer)
+0 7 * * * cd /var/www/orders && php artisan dispatch:export >> storage/logs/export.log 2>&1
+
+root@web01:~# a2query -s
+orders.normanskillfuel.com (enabled by site administrator)
+sds.normanskillfuel.com (enabled by site administrator)
+www.normanskillfuel.com (enabled by site administrator)

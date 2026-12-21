@@ -1,0 +1,78 @@
+sheet: D-P1
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: Fair warning, hammer and result, with Exchange bids on their way
+brief: Lot 211 again, with three bids about the hammer: NX-1, received 10 ms before it; NX-2, sent before it but received 30 ms after; NX-3, sent before it and lost on the line. Times are from the hammer (H), all on the office server’s clock.
+sidew: 250
+life: BID | Exchange bidders | | person | .9
+life: EX | Northway Exchange | | ext | 1
+life: GW | gateway-1 | through the edge | proc | .95
+life: ENG | engine | woken through redis | proc | .95
+life: PG | postgres | the permanent record | db | 1.2
+life: CON | console | on the podium computer | proc | 1.1
+life: CLK | Clerk | | person | .75
+life: AUC | Auctioneer | | person | .75
+life: BRD | SOLD board | | proc | .7
+life: REL | relay | | proc | .9
+--- body
+AUC ->> CLK: gives fair warning
+CLK -> CON: FAIR WARNING. Room and website only: the Exchange stays open to the hammer, as paragraph 7 promises [[t=H − 3 s; w=250; id=fw]]
+EX -> GW: NX-1, $2,500 [[t=H − 0.01 s]]
+GW -> PG: enter NX-1: received H − 0.01
+EX -> GW: NX-2, $2,750: on its way
+EX ->x GW: NX-3, $2,750: lost on the line
+AUC -> CON: hammer [[t=H; id=ham]]
+CON -> PG: record the hammer at H, by the server’s clock; commit [[id=hcom; w=170]]
+timer: set | CON | settling time, 600 ms [[dx=9]]
+timer: brd | BRD | board within 1,000 ms [[dx=9]]
+timer: res | REL | result within 5,000 ms of the hammer [[dx=9]]
+ENG -> PG: NX-1 was received before H: decided on its merits; leads at $2,500; event n; commit [[t=H + 0.02; w=250; id=nx1]]
+commit: PG | NX-1 accepted, $2,500 [[side=l]]
+GW -> PG: enter NX-2: received H + 0.03 [[t=H + 0.03; gap=.5]]
+REL -> EX: seq n: lot.price, $2,500, NX-1 leads
+ENG -> PG: NX-2 was received after H: “rejected, lot_closed”; commit [[w=230; id=nx2]]
+GW --> EX: NX-1 accepted; NX-2 rejected: lot_closed [[w=180]]
+stop: set
+CON -> PG: decide any bid received before H and still undecided; fix the result; event n+1, lot.closing; commit [[t=H + 0.60; w=250; id=settle]]
+commit: PG | Result of lot 211: NX-1, $2,500 [[side=l]]
+CON ->> BRD: SOLD, $2,500, internet [[t=H + 0.62; w=130]]
+stop: brd
+REL -> EX: seq n+1: lot.closing [[t=H + 0.65; id=closing]]
+EX --> REL: 200: intake closed; in_flight: NX-3 (median 120 ms, 1,000 ms at most) [[w=290; id=inf]]
+loop: for every bid_ref in in_flight
+REL -> PG: read its decision. If it was never received, enter it as “rejected, lot_closed”. Event: bid.disposition; commit [[w=290; id=disp]]
+REL -> EX: bid.disposition: NX-3 rejected, lot_closed
+EX --> REL: 200 received
+end
+REL -> PG: every bid listed is settled: lot sold; event lot.sold; commit [[w=230; id=sold]]
+REL -> EX: lot.sold, $2,500, NX-1 [[t=about H + 1 s; id=ls]]
+stop: res
+EX ->> BID: NX-1 bought; NX-2 and NX-3 too late
+opt: NX-3 is sent again, 2,500 ms after the first time
+EX -> GW: NX-3: already in the register
+GW --> EX: 200 rejected: lot_closed, the same answer
+end
+--- side
+# What happens
+The hammer fixes one moment, H. A bid received before H is decided on its merits, even if the decision comes after it. A bid received after H is refused. Nothing else matters: not when it was sent, and not how long we took.
+# Why 600 ms
+A bid that reached the edge just before H is in the register within 500 ms even if one gateway is stuck (B-P1). So after 600 ms no bid in time is still to come, unless both gateways have failed, and the board can light inside the Gallery’s one second. The room never waits for the Exchange.
+# Why lot.closing at the hammer
+The rule allows it at fair warning. A third of the last bids come after fair warning, and the Terms keep the bidding open to the hammer, so we choose the hammer. It leaves 0.6 s after H, once the late decisions are made, because a lot.price sent after it would open the intake again.
+# Guaranteed
+- Every bid received before H and registered is decided before the board lights. (changes 5, 6)
+- lot.sold is written only when each bid in in_flight has its final disposition with the Exchange.
+- Once lit, the board is not changed by the system.
+# Two limits, stated openly
+- A bid in time, of $1,000 or more, from a bidder for whom the Exchange has given no limit is refused 600 ms after H: limit_unavailable.
+- If both gateways fail at once, a bid in time may not be registered by H + 600 ms. It is refused, the internet desk is alerted, and the auctioneer may reopen the lot (D-P2).
+# How long each party waits
+Board: 0.6 s. Exchange’s result: about 1 s; under 2.5 s if it takes its full 1,000 ms over lot.closing.
+# If the podium computer fails in those 600 ms
+The relay completes the settlement by the same procedure.
+# Changes on this sheet
+1 register. 2 limits. 3 one locked step. 4 ledger. 5 nested time limits. 6 closing. 8 one clock.
+--- foot
+NX-1, received before the hammer | Sold, $2,500. Leader NX-1. NX-1 accepted. | Sold, $2,500. Leader NX-1. NX-1 accepted. | It was made in time, is decided on its merits, and buys the lot. (NX-7E4B90, also in time, was refused on June 11.)
+NX-2, received after the hammer | Sold, $2,500. Leader NX-1. NX-2 rejected: lot_closed. | Sold, $2,500. Leader NX-1. NX-2 rejected: lot_closed. | It was made after the sale was complete (Terms, 9). The bidder is told at once.
+NX-3, never received | Sold, $2,500. Leader NX-1. NX-3 rejected: lot_closed. | Sold, $2,500. Leader NX-1. NX-3 rejected: lot_closed (by event). | It was never made, since it never arrived (Terms, 9). The bidder has a definite answer in about 1 s.

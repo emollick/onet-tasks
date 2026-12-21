@@ -1,0 +1,1187 @@
+!============================================================================
+! 5. GSO-FW1   Cisco FPR-1120, ASA 9.20(4)10
+!============================================================================
+! PART A is done before July 26. PART B is done in the window, AFTER 4_GSO-CORE1.txt.
+! PART C is the tidy-up on Thursday July 30. PART D is spare blocks, used only if told to.
+!
+! HOW TO USE THIS FILE
+! Work from JB-ADM (10.20.90.10). Paste ONE block at a time, from PASTE to END.
+! Never paste the whole file: the back-out blocks are in here too.
+! Lines that start with ! are notes and are harmless if pasted.
+! Do the CHECK before moving on. If a check fails and is not fixed in 10 minutes,
+! paste that step's back-out and ring Nancy.
+!
+! YOU FILL IN (passwords only, nothing else):
+!   <VENDOR-RADIUS-SECRET>  same value you put on GSO-DUO in file 2
+!   <LABELPRO-PASSWORD>     new password for Labelpro
+!   <TRIAD1-PASSWORD> to <TRIAD4-PASSWORD>   one for each Triad technician
+! Keep these out of email. Read them to the person by phone.
+
+!============================================================================
+! PART A   BEFORE JULY 26
+!============================================================================
+
+! A0  BACKUP AND "BEFORE" PICTURE   (first thing, 5 minutes, no effect on traffic)
+! >>>>>>>> PASTE
+terminal pager 0
+copy /noconfirm running-config disk0:/gso-fw1-before-july26.cfg
+copy /noconfirm running-config startup-config
+show running-config all sysopt
+show arp
+show vpn-sessiondb l2l
+show conn count
+! <<<<<<<< END
+
+! CHECK
+! Log the session to a file on JB-ADM and keep it.
+! "show running-config all sysopt" should include the line:  sysopt connection permit-vpn
+! That line is why none of the Triad, Mebane or VPN rules has ever had a hit. Anything
+! coming out of a tunnel skips the rule list. Step B3 turns it off.
+! Also copy disk0:/gso-fw1-before-july26.cfg to GSO-FS1 in a folder only you can open:
+! unlike "show run", that copy has the tunnel keys in clear.
+
+! --------------------------------------------------------------------------
+! A1  CLOSE THE DOORS THAT FACE THE INTERNET   (as soon as Nancy says yes)
+! --------------------------------------------------------------------------
+! Closes from the internet: remote desktop, remote management and the admin page on EDI1,
+! the camera recorder, and SSH and ASDM on this firewall. Orders, portal and mail carry on.
+! The line "gt 1023" is what really lets all of that in to EDI1. Deleting the remote desktop
+! line on its own would change nothing.
+!
+! BEFORE YOU PASTE: Tuan must have his VPN login working, because his remote desktop from
+! home stops here and goes over the VPN instead. Juan's phone app for the cameras stops.
+! You can no longer manage this firewall from outside the building.
+! >>>>>>>> PASTE
+configure terminal
+access-list outside_in line 9 extended permit tcp any host 172.20.10.15 range 50000 50100
+no access-list outside_in extended permit tcp any host 172.20.10.15 gt 1023
+no access-list outside_in extended permit tcp any host 172.20.10.15 eq 3389
+no access-list outside_in extended permit tcp any host 10.20.20.46 eq 8000
+no access-list outside_in extended permit tcp any host 10.20.20.46 eq rtsp
+object network NAT-NVR1
+no nat (inside,outside) static 203.0.113.21
+exit
+object network HOST-EDI1
+host 172.20.10.15
+exit
+nat (dmz,outside) source static HOST-EDI1 HOST-EDI1 destination static NET-RA-STAFF NET-RA-STAFF no-proxy-arp route-lookup
+no ssh 0.0.0.0 0.0.0.0 outside
+no http 0.0.0.0 0.0.0.0 outside
+end
+clear conn address 172.20.10.15 port 3389
+clear conn address 172.20.10.15 port 5985
+clear conn address 172.20.10.15 port 8443
+clear conn address 10.20.20.46
+! <<<<<<<< END
+
+! The new "nat" line is needed so Tuan's VPN session can reach EDI1 by its inside address.
+! ERP2 may lose the EDI admin page for a second; it can simply be reopened.
+! CHECK
+show access-list outside_in | include 172.20.10.15
+show running-config ssh
+show running-config http
+show conn address 172.20.10.15
+
+! Expect: hits climbing on "ftp", on "range 50000 50100" and, from today, on "4080".
+! ssh and http list 10.20.90.0 only.
+! From a laptop on a phone hotspot (not the building wifi), all of these must fail:
+!    Test-NetConnection 203.0.113.15 -Port 3389      Test-NetConnection 203.0.113.15 -Port 5985
+!    Test-NetConnection 203.0.113.15 -Port 8443      Test-NetConnection 203.0.113.21 -Port 8000
+!    Test-NetConnection 203.0.113.2  -Port 22        Test-NetConnection 203.0.113.2  -Port 8443
+! Tuan: new FTPS and AS2 orders within 30 minutes; remote desktop to 172.20.10.15 over VPN.
+!
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+no access-list outside_in extended permit tcp any host 172.20.10.15 range 50000 50100
+access-list outside_in line 9 extended permit tcp any host 172.20.10.15 range 1024 3388
+access-list outside_in line 10 extended permit tcp any host 172.20.10.15 range 3390 5984
+access-list outside_in line 11 extended permit tcp any host 172.20.10.15 range 5986 8442
+access-list outside_in line 12 extended permit tcp any host 172.20.10.15 range 8444 65535
+end
+! <<<<<<<< END
+
+! That back-out widens the order ports again in case a partner uses one we have not seen. It does
+! NOT reopen remote desktop, remote management or the admin page. There is no reason to.
+! Then save:
+! >>>>>>>> PASTE
+write memory
+! <<<<<<<< END
+
+! --------------------------------------------------------------------------
+! A2  THE BOX AT 10.20.80.77   (do this the same day as A1)
+! --------------------------------------------------------------------------
+! It is not on the inventory. It has held an outbound VPN to 198.51.100.212 (UDP 1194) since at
+! least May 24 and moved 3.15 GB in 45 days. It is probably the remote access Halvorsen set up
+! for the mixers, but nobody has confirmed that. Find it first:
+! >>>>>>>> PASTE
+show arp | include 10.20.80.77
+show conn address 10.20.80.77
+! <<<<<<<< END
+
+! Take the MAC address from the first line to GSO-CORE1:   show mac address-table address xxxx.xxxx.xxxx
+! Then the same command on the IDF switch it points to. That gives Kwame the port and cabinet.
+! Also compare the whole "show arp" list for "ot" and "refrig" with the inventory, for any others.
+! Kwame rings Halvorsen. If they do not say "yes, that is ours" the same day, block it at once:
+! >>>>>>>> PASTE
+configure terminal
+access-list ot_in line 1 extended deny ip host 10.20.80.77 any log
+end
+clear conn address 10.20.80.77
+! <<<<<<<< END
+
+! CHECK: "show conn address 10.20.80.77" is empty. Mixers keep running; only the remote link stops.
+! If it is Halvorsen's it can stay until July 26, when the new rules stop it anyway.
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+no access-list ot_in extended deny ip host 10.20.80.77 any log
+end
+! <<<<<<<< END
+
+! --------------------------------------------------------------------------
+! A3  REHEARSE THE STAND-IN ADDRESS   (Sunday July 19 with Kwame, or any day, 10 minutes)
+! --------------------------------------------------------------------------
+! The three oven PLCs use 10.20.80.2 (the core switch) as their way out and cannot be changed
+! before September 5. In the window the switch gives that address up and this firewall answers
+! for it. This tries the same trick on a spare address. Do NOT use .2 here: the switch still has it.
+! First make sure .254 and .199 are free:  ping 10.20.80.254   and   ping 10.20.80.199   (no reply).
+! >>>>>>>> PASTE
+configure terminal
+arp ot 10.20.80.254 0200.0a14.50fe alias
+end
+! <<<<<<<< END
+
+! CHECK
+! Kwame plugs a laptop into a plant floor port: address 10.20.80.199, mask 255.255.255.0,
+! gateway 10.20.80.254. From it:
+!    ping 10.20.20.11        replies
+!    arp -a                  .254 shows the same hardware address as 10.20.80.1
+! If either fails, stop here. Use PLAN B at the end of 4_GSO-CORE1.txt on the 26th and tell Nancy:
+! Nicole's answer to statement 2 is then "No" for the ovens until Labor Day.
+! Either way, remove the rehearsal line:
+! >>>>>>>> PASTE
+configure terminal
+no arp ot 10.20.80.254 0200.0a14.50fe alias
+end
+! <<<<<<<< END
+
+! --------------------------------------------------------------------------
+! A4  VENDOR VPN WITH DUO   (after file 2 is done, by Wednesday July 22)
+! --------------------------------------------------------------------------
+! Labelpro and each Triad technician get their own login, their own password and a Duo prompt.
+! The old erpconsult login goes: the contract ended in March, and a vendor login reached ERP1 on
+! April 14. A login that is not set up for a named vendor is refused.
+! >>>>>>>> PASTE
+configure terminal
+clear configure username erpconsult
+aaa-server DUO-VENDOR protocol radius
+exit
+aaa-server DUO-VENDOR (inside) host 10.20.20.15
+key <VENDOR-RADIUS-SECRET>
+timeout 60
+authentication-port 18120
+exit
+ip local pool POOL-LABELPRO 10.20.201.65-10.20.201.70 mask 255.255.255.0
+ip local pool POOL-TRIAD 10.20.201.73-10.20.201.78 mask 255.255.255.0
+access-list SPLIT-LABELPRO standard permit host 10.20.20.36
+access-list SPLIT-TRIAD standard permit host 10.20.81.10
+access-list SPLIT-TRIAD standard permit host 10.20.81.11
+access-list SPLIT-TRIAD standard permit host 10.20.81.12
+group-policy GP-NOACCESS internal
+group-policy GP-NOACCESS attributes
+vpn-simultaneous-logins 0
+exit
+group-policy GP-LABELPRO internal
+group-policy GP-LABELPRO attributes
+vpn-simultaneous-logins 1
+vpn-idle-timeout 60
+vpn-tunnel-protocol ssl-client
+split-tunnel-policy tunnelspecified
+split-tunnel-network-list value SPLIT-LABELPRO
+address-pools value POOL-LABELPRO
+exit
+group-policy GP-TRIAD-RA internal
+group-policy GP-TRIAD-RA attributes
+vpn-simultaneous-logins 1
+vpn-idle-timeout 60
+vpn-tunnel-protocol ssl-client
+split-tunnel-policy tunnelspecified
+split-tunnel-network-list value SPLIT-TRIAD
+address-pools value POOL-TRIAD
+exit
+username labelpro password <LABELPRO-PASSWORD> privilege 0
+username labelpro attributes
+vpn-group-policy GP-LABELPRO
+service-type remote-access
+exit
+username triad1 password <TRIAD1-PASSWORD> privilege 0
+username triad1 attributes
+vpn-group-policy GP-TRIAD-RA
+service-type remote-access
+exit
+username triad2 password <TRIAD2-PASSWORD> privilege 0
+username triad2 attributes
+vpn-group-policy GP-TRIAD-RA
+service-type remote-access
+exit
+username triad3 password <TRIAD3-PASSWORD> privilege 0
+username triad3 attributes
+vpn-group-policy GP-TRIAD-RA
+service-type remote-access
+exit
+username triad4 password <TRIAD4-PASSWORD> privilege 0
+username triad4 attributes
+vpn-group-policy GP-TRIAD-RA
+service-type remote-access
+exit
+tunnel-group TG-VENDOR general-attributes
+default-group-policy GP-NOACCESS
+secondary-authentication-server-group DUO-VENDOR use-primary-username
+exit
+end
+! <<<<<<<< END
+
+! Write down which person is triad1, triad2, triad3 and triad4. One person, one login, no sharing.
+! CHECK
+test aaa-server authentication DUO-VENDOR host 10.20.20.15 username triad1 password push
+
+! Expect: that technician's phone rings with a Duo prompt, and the firewall says "Successful".
+! Then have them DENY a second one: the firewall must say "Rejected".
+! Then a real login for Labelpro and all four Triad technicians: vpn.reedyforkbaking.com, group
+! RFB-Vendor, own password, then "push" in the second password box.
+!    show vpn-sessiondb anyconnect    Labelpro gets 10.20.201.65-70, Triad gets 10.20.201.73-78
+! Labelpro opens MES1. Triad opens the refrigeration screen and both PLCs in Studio.
+! Until July 26 these logins can still see more than that, exactly as vendor logins can today.
+! The limit to named machines starts with step B3.
+!
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+tunnel-group TG-VENDOR general-attributes
+no secondary-authentication-server-group
+default-group-policy GP-VENDOR
+exit
+end
+! <<<<<<<< END
+
+! That takes vendors back to password only. Keep it short: it makes statement 1 a "No".
+! If all is well:
+! >>>>>>>> PASTE
+write memory
+! <<<<<<<< END
+
+! --------------------------------------------------------------------------
+! A5  LOAD THE NEW RULES, NOT YET SWITCHED ON   (by Thursday July 23, no effect on traffic)
+! --------------------------------------------------------------------------
+! The new rules go in as six new lists next to the old ones. Nothing uses them until Part B, where
+! each list is switched on with one line and switched back with one line.
+! A5.1  Groups
+! >>>>>>>> PASTE
+configure terminal
+object-group network OG-ENG-WS
+network-object host 10.20.50.20
+exit
+object-group network OG-PLC
+network-object host 10.20.80.37
+network-object host 10.20.80.38
+exit
+object-group network OG-LABEL
+network-object host 10.20.80.64
+network-object host 10.20.80.65
+network-object host 10.20.80.66
+network-object host 10.20.80.67
+exit
+object-group network OG-OT-WIN
+network-object host 10.20.80.46
+network-object host 10.20.80.47
+exit
+object-group network OG-PKG-PLC
+description Packaging PLCs, lines 1 to 4
+network-object host 10.20.80.35
+network-object host 10.20.80.36
+network-object host 10.20.80.37
+network-object host 10.20.80.38
+exit
+object-group network OG-METALDET
+description Metal detectors, lines 1 to 4
+network-object host 10.20.80.70
+network-object host 10.20.80.71
+network-object host 10.20.80.72
+network-object host 10.20.80.73
+exit
+object-group network OG-TEMPLOG
+description Proofer, oven exit and freezer exit loggers
+network-object host 10.20.80.91
+network-object host 10.20.80.92
+network-object host 10.20.80.93
+exit
+object-group network OG-SCADA
+description SCADA1 and SCADA2
+network-object host 10.20.80.10
+network-object host 10.20.80.11
+exit
+object-group network OG-REF-PLC
+description Refrigeration PLCs
+network-object host 10.20.81.11
+network-object host 10.20.81.12
+exit
+object-group network OG-DMZ-HOSTS
+description EDI1, PORTAL1, MXGW1
+network-object host 172.20.10.15
+network-object host 172.20.10.20
+network-object host 172.20.10.40
+exit
+object-group network OG-PLANT-PCS
+description Controls, jump host and maintenance PCs
+network-object host 10.20.50.11
+network-object host 10.20.50.12
+network-object host 10.20.50.13
+network-object host 10.20.50.14
+network-object host 10.20.50.20
+network-object host 10.20.50.31
+network-object host 10.20.50.32
+exit
+object-group network OG-SRV-WEB
+description Servers allowed out to secure web: DUO FS1 WSUS ERP1 ERP2 MES1 QA1 VEEAM PRT1 SCAN1
+network-object host 10.20.20.15
+network-object host 10.20.20.22
+network-object host 10.20.20.25
+network-object host 10.20.20.31
+network-object host 10.20.20.32
+network-object host 10.20.20.36
+network-object host 10.20.20.37
+network-object host 10.20.20.45
+network-object host 10.20.20.50
+network-object host 10.20.20.60
+exit
+object-group network OG-MEB-IT
+description Mebane office PCs, MEB-DC1, MEB-MNT1. Never 10.21.81.0
+network-object 10.21.10.0 255.255.255.0
+network-object host 10.21.20.11
+network-object host 10.21.50.11
+exit
+object-group network OG-INTERNAL
+description All private networks
+network-object 10.0.0.0 255.0.0.0
+network-object 172.16.0.0 255.240.0.0
+network-object 192.168.0.0 255.255.0.0
+exit
+object-group service OG-AD-TCP-2026 tcp
+description Domain sign-in, TCP
+port-object eq domain
+port-object eq 88
+port-object eq 135
+port-object eq ldap
+port-object eq 445
+port-object eq 464
+port-object eq 3268
+port-object range 49152 65535
+exit
+object-group service OG-AD-UDP-2026 udp
+description Domain sign-in and time, UDP
+port-object eq domain
+port-object eq 88
+port-object eq ntp
+port-object eq 389
+exit
+object-group service OG-VEEAM-IN tcp
+description Veeam to the SCADA servers
+port-object eq 445
+port-object eq 6160
+port-object eq 6162
+exit
+object-group service OG-ADMIN-TCP tcp
+description Server and device administration
+port-object eq ssh
+port-object eq https
+port-object eq 3389
+exit
+end
+! <<<<<<<< END
+
+! A5.2  OUT-2026: traffic coming from the internet and every VPN
+! >>>>>>>> PASTE
+configure terminal
+access-list OUT-2026 remark === Internet housekeeping ===
+access-list OUT-2026 remark O01 Jeremy B: Internet error messages coming back (packet too big, host unreachable)
+access-list OUT-2026 extended permit icmp any any unreachable
+access-list OUT-2026 remark O02 Jeremy B: Internet error messages coming back (traceroute)
+access-list OUT-2026 extended permit icmp any any time-exceeded
+access-list OUT-2026 remark === EDI server ===
+access-list OUT-2026 remark O03 Tuan G: FTPS order drops. Source left open: grocers move address without notice
+access-list OUT-2026 extended permit tcp any host 172.20.10.15 eq ftp
+access-list OUT-2026 remark O04 Tuan G: The data half of those FTPS order drops
+access-list OUT-2026 extended permit tcp any host 172.20.10.15 range 50000 50100
+access-list OUT-2026 remark O05 Tuan G: AS2 orders in from the three fixed partners
+access-list OUT-2026 extended permit tcp object-group OG-AS2-PARTNERS host 172.20.10.15 eq 4080
+access-list OUT-2026 remark === Customer portal and mail ===
+access-list OUT-2026 remark O06 Tuan G: Customers to the order portal
+access-list OUT-2026 extended permit tcp any host 172.20.10.20 eq https
+access-list OUT-2026 remark O07 Tuan G: Portal plain-web address, redirects to the secure one
+access-list OUT-2026 extended permit tcp any host 172.20.10.20 eq www
+access-list OUT-2026 remark O08 Jeremy B: Incoming mail, from the mail filtering service only
+access-list OUT-2026 extended permit tcp object-group OG-EOP host 172.20.10.40 eq smtp
+access-list OUT-2026 remark === Mebane (company site, over the site-to-site tunnel) ===
+access-list OUT-2026 remark O09 Jeremy B: Mebane domain controller to the Greensboro domain controllers
+access-list OUT-2026 extended permit ip host 10.21.20.11 object-group OG-DC
+access-list OUT-2026 remark O10 Jeremy B: Mebane office PCs to the file server
+access-list OUT-2026 extended permit tcp 10.21.10.0 255.255.255.0 host 10.20.20.22 eq 445
+access-list OUT-2026 remark O11 Jeremy B: Mebane office PCs to the print server
+access-list OUT-2026 extended permit tcp 10.21.10.0 255.255.255.0 host 10.20.20.50 eq 445
+access-list OUT-2026 remark O12 Tuan G: Mebane office PCs to ERP
+access-list OUT-2026 extended permit tcp 10.21.10.0 255.255.255.0 host 10.20.20.32 eq https
+access-list OUT-2026 remark O13 Tuan G: Mebane RF scanners to ERP
+access-list OUT-2026 extended permit tcp 10.21.60.0 255.255.255.0 host 10.20.20.32 eq https
+access-list OUT-2026 remark O14 Juan C: Mebane night maintenance PC to the refrigeration operator screen
+access-list OUT-2026 extended permit tcp host 10.21.50.11 host 10.20.81.10 eq 3389
+access-list OUT-2026 remark === Staff VPN (Duo) ===
+access-list OUT-2026 remark O15 Jeremy B: Staff VPN name lookups
+access-list OUT-2026 extended permit udp 10.20.200.0 255.255.255.0 object-group OG-DC eq domain
+access-list OUT-2026 remark O16 Jeremy B: Staff VPN name lookups, large answers
+access-list OUT-2026 extended permit tcp 10.20.200.0 255.255.255.0 object-group OG-DC eq domain
+access-list OUT-2026 remark O17 Jeremy B: Staff VPN to the file server
+access-list OUT-2026 extended permit tcp 10.20.200.0 255.255.255.0 host 10.20.20.22 eq 445
+access-list OUT-2026 remark O18 Tuan G: Staff VPN to ERP
+access-list OUT-2026 extended permit tcp 10.20.200.0 255.255.255.0 host 10.20.20.32 eq https
+access-list OUT-2026 remark O19 Kwame H: Controls staff at home to the jump host (second Duo prompt there)
+access-list OUT-2026 extended permit tcp 10.20.200.0 255.255.255.0 host 10.20.50.20 eq 3389
+access-list OUT-2026 remark O20 Tuan G: Tuan at home to the EDI server, over the VPN instead of the open internet
+access-list OUT-2026 extended permit tcp 10.20.200.0 255.255.255.0 host 172.20.10.15 eq 3389
+access-list OUT-2026 remark === Vendor VPN (Duo from this change on) ===
+access-list OUT-2026 remark O21 Tuan G: Labelpro to MES1 and nothing else
+access-list OUT-2026 extended permit tcp 10.20.201.64 255.255.255.248 host 10.20.20.36 eq 3389
+access-list OUT-2026 remark O22 Juan C: Triad technicians to the refrigeration operator screen
+access-list OUT-2026 extended permit tcp 10.20.201.72 255.255.255.248 host 10.20.81.10 eq 3389
+access-list OUT-2026 remark O23 Juan C: Triad technicians to the two refrigeration PLCs
+access-list OUT-2026 extended permit tcp 10.20.201.72 255.255.255.248 object-group OG-REF-PLC eq 44818
+access-list OUT-2026 remark === Everything else is refused and logged ===
+access-list OUT-2026 remark O24 Juan C: Nothing starts from the Triad network. Ammonia alarm goes the other way
+access-list OUT-2026 extended deny ip 192.168.44.0 255.255.255.0 any log
+access-list OUT-2026 remark O25 Jeremy B: Anything else from Mebane
+access-list OUT-2026 extended deny ip 10.21.0.0 255.255.0.0 any log
+access-list OUT-2026 remark O26 Jeremy B: Anything else from staff or vendor VPN
+access-list OUT-2026 extended deny ip 10.20.200.0 255.255.254.0 any log
+access-list OUT-2026 remark O27 Jeremy B: Anything else from the internet
+access-list OUT-2026 extended deny ip any any log
+end
+! <<<<<<<< END
+
+! A5.3  INS-2026: traffic coming from the office, servers and controls PCs
+! >>>>>>>> PASTE
+configure terminal
+access-list INS-2026 remark === Plant floor ===
+access-list INS-2026 remark I01 Kwame H: Historian polls all 13 floor PLCs (batch record)
+access-list INS-2026 extended permit tcp host 10.20.20.35 object-group OG-PLC eq 44818
+access-list INS-2026 remark I02 Kwame H: MES line counts from the four packaging PLCs
+access-list INS-2026 extended permit tcp host 10.20.20.36 object-group OG-PKG-PLC eq 44818
+access-list INS-2026 remark I03 Kwame H: MES prints to the eight label printers
+access-list INS-2026 extended permit tcp host 10.20.20.36 object-group OG-LABEL eq 9100
+access-list INS-2026 remark I04 Kwame H: Controls PCs and jump host: Studio to the floor PLCs
+access-list INS-2026 extended permit tcp object-group OG-ENG-WS object-group OG-PLC eq 44818
+access-list INS-2026 remark I05 Kwame H: Controls PCs and jump host: remote desktop to the Windows screens
+access-list INS-2026 extended permit tcp object-group OG-ENG-WS object-group OG-OT-WIN eq 3389
+access-list INS-2026 remark I06 Kwame H: Controls PCs and jump host: VNC to HMI-PKG3, the one that is not Windows
+access-list INS-2026 extended permit tcp object-group OG-ENG-WS host 10.20.80.45 eq 5900
+access-list INS-2026 remark I07 Keoni F: QA server reads the three temperature loggers (two are CCPs)
+access-list INS-2026 extended permit tcp host 10.20.20.37 object-group OG-TEMPLOG eq 502
+access-list INS-2026 remark I08 Keoni F: QA server pulls the metal detector reject logs, all four lines
+access-list INS-2026 extended permit tcp host 10.20.20.37 object-group OG-METALDET eq www
+access-list INS-2026 remark I09 Jeremy B: Nightly backup of SCADA1 and SCADA2
+access-list INS-2026 extended permit tcp host 10.20.20.45 object-group OG-SCADA object-group OG-VEEAM-IN
+access-list INS-2026 remark === Engine room ===
+access-list INS-2026 remark I10 Juan C: Historian reads the two refrigeration PLCs
+access-list INS-2026 extended permit tcp host 10.20.20.35 object-group OG-REF-PLC eq 44818
+access-list INS-2026 remark I11 Juan C: Maintenance office PCs to the refrigeration operator screen
+access-list INS-2026 extended permit tcp object-group OG-MAINT host 10.20.81.10 eq 3389
+access-list INS-2026 remark === Mebane ===
+access-list INS-2026 remark I12 Juan C: Historian reads the Mebane refrigeration PLC
+access-list INS-2026 extended permit tcp host 10.20.20.35 host 10.21.81.11 eq 44818
+access-list INS-2026 remark I13 Jeremy B: Greensboro domain controllers to the Mebane one
+access-list INS-2026 extended permit ip object-group OG-DC host 10.21.20.11
+access-list INS-2026 remark I14 Jeremy B: Jeremy manages the Mebane office PCs and server
+access-list INS-2026 extended permit tcp host 10.20.90.10 object-group OG-MEB-IT object-group OG-ADMIN-TCP
+access-list INS-2026 remark I15 Jeremy B: Monthly vulnerability scan of the Mebane office PCs and servers
+access-list INS-2026 extended permit ip host 10.20.20.60 object-group OG-MEB-IT
+access-list INS-2026 remark === DMZ ===
+access-list INS-2026 remark I16 Tuan G: Tuan at his desk to the EDI server
+access-list INS-2026 extended permit tcp host 10.20.10.77 host 172.20.10.15 eq 3389
+access-list INS-2026 remark I17 Tuan G: EDI admin page, from ERP2
+access-list INS-2026 extended permit tcp host 10.20.20.32 host 172.20.10.15 eq 8443
+access-list INS-2026 remark I18 Jeremy B: Jeremy manages the three DMZ servers
+access-list INS-2026 extended permit tcp host 10.20.90.10 object-group OG-DMZ-HOSTS object-group OG-ADMIN-TCP
+access-list INS-2026 remark I19 Jeremy B: Monthly vulnerability scan of the three DMZ servers
+access-list INS-2026 extended permit ip host 10.20.20.60 object-group OG-DMZ-HOSTS
+access-list INS-2026 remark I20 Jeremy B: The management network can ping anything, to fault-find
+access-list INS-2026 extended permit icmp 10.20.90.0 255.255.255.0 any
+access-list INS-2026 remark === Everything else internal is refused and logged ===
+access-list INS-2026 remark I21 Kwame H: The scanner never touches the plant floor or engine room (May 12 line 3 stop)
+access-list INS-2026 extended deny ip host 10.20.20.60 10.20.80.0 255.255.254.0 log
+access-list INS-2026 remark I22 Jeremy B: No other inside machine to the plant, engine room, DMZ, Mebane, guests or Triad
+access-list INS-2026 extended deny ip any object-group OG-INTERNAL log
+access-list INS-2026 remark === Out to the internet ===
+access-list INS-2026 remark I23 Jeremy B: Domain controllers: name lookups
+access-list INS-2026 extended permit udp object-group OG-DC any eq domain
+access-list INS-2026 remark I24 Jeremy B: Domain controllers: name lookups, large answers
+access-list INS-2026 extended permit tcp object-group OG-DC any eq domain
+access-list INS-2026 remark I25 Jeremy B: Domain controllers: time
+access-list INS-2026 extended permit udp object-group OG-DC any eq ntp
+access-list INS-2026 remark I26 Jeremy B: Outgoing mail from the mail relay
+access-list INS-2026 extended permit tcp host 10.20.20.40 object-group OG-EOP eq smtp
+access-list INS-2026 remark I27 Tuan G: Positive pay file to the bank
+access-list INS-2026 extended permit tcp host 10.20.20.31 host 192.0.2.66 eq ssh
+access-list INS-2026 remark I28 Jeremy B: Office PCs: secure web
+access-list INS-2026 extended permit tcp object-group OG-OFFICE any eq https
+access-list INS-2026 remark I29 Jeremy B: Office PCs: plain web
+access-list INS-2026 extended permit tcp object-group OG-OFFICE any eq www
+access-list INS-2026 remark I30 Jeremy B: Office PCs: secure web, newer form (HTTP/3)
+access-list INS-2026 extended permit udp object-group OG-OFFICE any eq 443
+access-list INS-2026 remark I31 Jeremy B: Office PCs: Teams calls
+access-list INS-2026 extended permit udp object-group OG-OFFICE any range 3478 3481
+access-list INS-2026 remark I32 Jeremy B: Office PCs: Zoom calls
+access-list INS-2026 extended permit udp object-group OG-OFFICE any range 8801 8810
+access-list INS-2026 remark I33 Jeremy B: Controls, maintenance and jump host PCs: secure web
+access-list INS-2026 extended permit tcp object-group OG-PLANT-PCS any eq https
+access-list INS-2026 remark I34 Jeremy B: Named servers: secure web, including the Duo server and scanner updates
+access-list INS-2026 extended permit tcp object-group OG-SRV-WEB any eq https
+access-list INS-2026 remark I35 Jeremy B: Admin PC: secure web
+access-list INS-2026 extended permit tcp host 10.20.90.10 any eq https
+access-list INS-2026 remark I36 Jeremy B: Desk phones: call setup
+access-list INS-2026 extended permit udp 10.20.30.0 255.255.255.0 host 192.0.2.200 eq sip
+access-list INS-2026 remark I37 Jeremy B: Desk phones: call audio
+access-list INS-2026 extended permit udp 10.20.30.0 255.255.255.0 host 192.0.2.200 range 16384 32767
+access-list INS-2026 remark I38 Jeremy B: Anything else from inside
+access-list INS-2026 extended deny ip any any log
+end
+! <<<<<<<< END
+
+! A5.4  DMZ-2026: traffic coming from the EDI, portal and mail gateway servers
+! >>>>>>>> PASTE
+configure terminal
+access-list DMZ-2026 remark === EDI server ===
+access-list DMZ-2026 remark D01 Tuan G: EDI to ERP1
+access-list DMZ-2026 extended permit tcp host 172.20.10.15 host 10.20.20.31 eq 8443
+access-list DMZ-2026 remark D02 Tuan G: EDI to SQL
+access-list DMZ-2026 extended permit tcp host 172.20.10.15 host 10.20.20.30 eq 1433
+access-list DMZ-2026 remark D03 Tuan G: ON HOLD. Archive copy. Remove when Tuan shows it lands in SharePoint
+access-list DMZ-2026 extended permit tcp host 172.20.10.15 host 10.20.20.22 eq 445
+access-list DMZ-2026 remark D04 Tuan G: AS2 orders out to the three partners
+access-list DMZ-2026 extended permit tcp host 172.20.10.15 object-group OG-AS2-PARTNERS eq 4080
+access-list DMZ-2026 remark D05 Jeremy B: Windows updates for the EDI server
+access-list DMZ-2026 extended permit tcp host 172.20.10.15 host 10.20.20.25 eq 8530
+access-list DMZ-2026 remark === Customer portal ===
+access-list DMZ-2026 remark D06 Tuan G: Portal to SQL
+access-list DMZ-2026 extended permit tcp host 172.20.10.20 host 10.20.20.30 eq 1433
+access-list DMZ-2026 remark D07 Tuan G: Portal sign-in checks (LDAPS)
+access-list DMZ-2026 extended permit tcp host 172.20.10.20 object-group OG-DC eq ldaps
+access-list DMZ-2026 remark === Mail gateway ===
+access-list DMZ-2026 remark D08 Jeremy B: Mail gateway to the internal mail relay
+access-list DMZ-2026 extended permit tcp host 172.20.10.40 host 10.20.20.40 eq smtp
+access-list DMZ-2026 remark D09 Jeremy B: Mail gateway to the filtering service
+access-list DMZ-2026 extended permit tcp host 172.20.10.40 object-group OG-EOP eq smtp
+access-list DMZ-2026 remark === All three DMZ servers ===
+access-list DMZ-2026 remark D10 Jeremy B: Name lookups
+access-list DMZ-2026 extended permit udp object-group OG-DMZ-HOSTS object-group OG-DC eq domain
+access-list DMZ-2026 remark D11 Jeremy B: Name lookups, large answers
+access-list DMZ-2026 extended permit tcp object-group OG-DMZ-HOSTS object-group OG-DC eq domain
+access-list DMZ-2026 remark D12 Jeremy B: Nothing else from the DMZ to any inside network
+access-list DMZ-2026 extended deny ip any object-group OG-INTERNAL log
+access-list DMZ-2026 remark D13 Jeremy B: Secure web out, for updates and cloud services
+access-list DMZ-2026 extended permit tcp object-group OG-DMZ-HOSTS any eq https
+access-list DMZ-2026 remark D14 Jeremy B: Anything else from the DMZ
+access-list DMZ-2026 extended deny ip any any log
+end
+! <<<<<<<< END
+
+! A5.5  OT-2026: traffic coming from the plant floor
+! >>>>>>>> PASTE
+configure terminal
+access-list OT-2026 remark === Windows machines on the plant floor ===
+access-list OT-2026 remark P01 Kwame H: Domain sign-in and lookups for the nine Windows machines
+access-list OT-2026 extended permit tcp object-group OG-OT-WIN object-group OG-DC object-group OG-AD-TCP-2026
+access-list OT-2026 remark P02 Kwame H: Domain sign-in, lookups and time for the same machines
+access-list OT-2026 extended permit udp object-group OG-OT-WIN object-group OG-DC object-group OG-AD-UDP-2026
+access-list OT-2026 remark P03 Jeremy B: Windows updates
+access-list OT-2026 extended permit tcp object-group OG-OT-WIN host 10.20.20.25 eq 8530
+access-list OT-2026 remark P04 Jeremy B: Endpoint protection check-in to its cloud service
+access-list OT-2026 extended permit tcp object-group OG-OT-WIN object-group OG-EDR-CLOUD eq https
+access-list OT-2026 remark === SCADA and batch ===
+access-list OT-2026 remark P05 Kwame H: SCADA writes to SQL
+access-list OT-2026 extended permit tcp object-group OG-SCADA host 10.20.20.30 eq 1433
+access-list OT-2026 remark P06 Kwame H: SCADA alarm emails
+access-list OT-2026 extended permit tcp object-group OG-SCADA host 10.20.20.40 eq smtp
+access-list OT-2026 remark P07 Jeremy B: SCADA backup data to the backup server
+access-list OT-2026 extended permit tcp object-group OG-SCADA host 10.20.20.45 range 2500 2510
+access-list OT-2026 remark P08 Kwame H: Batch controller pulls recipes from the file server
+access-list OT-2026 extended permit tcp host 10.20.80.30 host 10.20.20.22 eq 445
+access-list OT-2026 remark === Between plant floor and engine room, and QA ===
+access-list OT-2026 remark P09 Juan C: Freezer PLC tells the compressors how much suction it needs
+access-list OT-2026 extended permit tcp host 10.20.80.26 host 10.20.81.11 eq 44818
+access-list OT-2026 remark P10 Keoni F: Thermal validation dock to the QA server
+access-list OT-2026 extended permit tcp host 10.20.80.95 host 10.20.20.37 eq 8089
+access-list OT-2026 remark P11 Kwame H: Anything else from the plant floor, including the unlisted box at 10.20.80.77
+access-list OT-2026 extended deny ip any any log
+end
+! <<<<<<<< END
+
+! A5.6  REF-2026: traffic coming from the engine room
+! >>>>>>>> PASTE
+configure terminal
+access-list REF-2026 remark === Ammonia panel ===
+access-list REF-2026 remark E01 Juan C: Ammonia alarm to the Triad receiver. LIFE SAFETY
+access-list REF-2026 extended permit tcp host 10.20.81.20 host 192.168.44.30 eq 9443
+access-list REF-2026 remark E02 Juan C: Ammonia alarm, backup receiver over the internet. LIFE SAFETY
+access-list REF-2026 extended permit tcp host 10.20.81.20 host 192.0.2.77 eq 9443
+access-list REF-2026 remark E03 Juan C: Ammonia panel may ping its first receiver
+access-list REF-2026 extended permit icmp host 10.20.81.20 host 192.168.44.30 echo
+access-list REF-2026 remark E04 Juan C: Ammonia panel may ping its backup receiver
+access-list REF-2026 extended permit icmp host 10.20.81.20 host 192.0.2.77 echo
+access-list REF-2026 remark === Refrigeration operator screen ===
+access-list REF-2026 remark E05 Juan C: Refrigeration alarm emails
+access-list REF-2026 extended permit tcp host 10.20.81.10 host 10.20.20.40 eq smtp
+access-list REF-2026 remark E06 Juan C: Time for the operator screen
+access-list REF-2026 extended permit udp host 10.20.81.10 host 10.20.20.11 eq ntp
+access-list REF-2026 remark E07 Juan C: Anything else from the engine room
+access-list REF-2026 extended deny ip any any log
+end
+! <<<<<<<< END
+
+! A5.7  GST-2026: traffic coming from guest wifi
+! >>>>>>>> PASTE
+configure terminal
+access-list GST-2026 remark G01 Jeremy B: Guest wifi name lookups
+access-list GST-2026 extended permit udp 10.20.70.0 255.255.255.0 host 10.20.20.11 eq domain
+access-list GST-2026 remark G02 Jeremy B: Guests never reach any inside network
+access-list GST-2026 extended deny ip any object-group OG-INTERNAL log
+access-list GST-2026 remark G03 Jeremy B: Guests cannot send bulk mail from our address
+access-list GST-2026 extended deny tcp any any eq smtp log
+access-list GST-2026 remark G04 Jeremy B: Guest wifi to the internet
+access-list GST-2026 extended permit ip 10.20.70.0 255.255.255.0 any
+access-list GST-2026 remark G05 Jeremy B: Anything else on guest wifi
+access-list GST-2026 extended deny ip any any log
+end
+! <<<<<<<< END
+
+! CHECK
+show access-list | include elements
+! Expect these totals. A different number means a line was missed in the paste:
+!    OUT-2026   33 elements
+!    INS-2026   230 elements
+!    DMZ-2026   31 elements
+!    OT-2026   244 elements
+!    REF-2026   7 elements
+!    GST-2026   7 elements
+! Any line that came back with "ERROR" must be fixed before July 26.
+
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+clear configure access-list OUT-2026
+clear configure access-list INS-2026
+clear configure access-list DMZ-2026
+clear configure access-list OT-2026
+clear configure access-list REF-2026
+clear configure access-list GST-2026
+end
+! <<<<<<<< END
+
+! >>>>>>>> PASTE
+write memory
+! <<<<<<<< END
+
+!============================================================================
+! PART B   SUNDAY JULY 26, AFTER FILE 4 IS DONE
+!============================================================================
+! If Nancy chose to wait on A1 (internet doors): paste A1 now, before anything else. Part B needs it.
+! Nothing is saved until B8. If the power goes before then, both boxes come back as they were.
+! Do not reload this firewall in the window: it would cut the ammonia alarm for several minutes.
+
+! B1  ANSWER FOR THE OVENS' GATEWAY, AND HAND OUT THIN CLIENT ADDRESSES   (about 04:15)
+! --------------------------------------------------------------------------
+! Interface Vlan80 on GSO-CORE1 must already be shut (file 4). The short change to .2 and back makes
+! the firewall announce both addresses, so the oven PLCs learn the new path without being touched.
+! >>>>>>>> PASTE
+configure terminal
+interface Ethernet1/4.80
+ip address 10.20.80.2 255.255.255.0
+exit
+! <<<<<<<< END
+
+! Wait 10 seconds.
+! >>>>>>>> PASTE
+configure terminal
+interface Ethernet1/4.80
+ip address 10.20.80.1 255.255.255.0
+exit
+arp ot 10.20.80.2 0200.0a14.5002 alias
+dhcprelay enable ot
+dhcprelay setroute ot
+end
+! <<<<<<<< END
+
+! CHECK
+show running-config arp
+show running-config dhcprelay
+show interface ip brief | include 1/4.80
+ping 10.20.80.31
+
+! Then from JB-ADM, not from the firewall:   ping 10.20.80.31    ping 10.20.80.32    ping 10.20.80.33
+! All three ovens must answer. That proves they use the new path.
+! If an oven is silent: wait 5 minutes and try again. If still silent, and Kwame agrees, unplug that
+! oven's network cable AT THE SWITCH for 10 seconds. Nobody touches the PLC or its settings.
+! Kwame restarts one thin client: it must get an address and show gateway 10.20.80.1.
+!
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+no arp ot 10.20.80.2 0200.0a14.5002 alias
+no dhcprelay setroute ot
+no dhcprelay enable ot
+end
+! <<<<<<<< END
+
+! Then go to file 4 and bring Vlan80 back.
+!
+
+! B2  PLANT FLOOR AND INSIDE RULES ON, CHECK BYPASS OFF   (about 04:25)
+! --------------------------------------------------------------------------
+! The CHG-1187 exception let plant traffic through without being tracked. With the side road through
+! the core switch closed it is not needed. Clearing connections makes everything reconnect under the new rules.
+! Freezer demand to the compressors drops for a few seconds: tell Juan or whoever is in the engine room first.
+! >>>>>>>> PASTE
+configure terminal
+access-group INS-2026 in interface inside
+access-group OT-2026 in interface ot
+no service-policy PM-1187 interface ot
+no policy-map PM-1187
+no class-map CM-1187
+clear configure access-list CM-1187
+end
+clear conn address 10.20.80.0 netmask 255.255.255.0
+! <<<<<<<< END
+
+! CHECK
+show conn address 10.20.20.35
+show conn address 10.20.80.26
+show conn address 10.20.20.37
+show access-list INS-2026 | include 44818
+show access-list OT-2026 | include elements|deny
+
+! Expect, within 5 minutes:
+!    historian (10.20.20.35) connected to all 13: 10.20.80.21-26, .31-33, .35-38, plus .81.11 and .81.12
+!    freezer PLC 10.20.80.26 connected to 10.20.81.11 port 44818
+!    no line shows a lower-case "b" in its flags (b means traffic is still not being tracked)
+! Kwame checks at the screens:
+!    historian trends moving for every PLC          MES line counts and a test label on all 8 printers
+!    Studio and remote desktop from a controls PC   the same from the jump host GSO-ENGJ1
+!    VNC to HMI-PKG3                                SCADA1 schedule board, alarm test email
+!    SCADA1 clock right                             HMI-OVEN signs in; its protection agent checks in
+! QA1: three temperature loggers read at the next quarter hour.
+! If the historian does not reconnect by itself, Kwame restarts its collector service.
+!
+! STOP POINT 1 (about 04:55): all of the above, or back out B2, then B1, then file 4.
+!
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+access-group inside_in in interface inside
+access-group ot_in in interface ot
+access-list CM-1187 extended permit tcp 10.20.80.0 255.255.255.0 10.20.0.0 255.255.0.0
+access-list CM-1187 extended permit tcp 10.20.0.0 255.255.0.0 10.20.80.0 255.255.255.0
+class-map CM-1187
+match access-list CM-1187
+exit
+policy-map PM-1187
+class CM-1187
+set connection advanced-options tcp-state-bypass
+exit
+exit
+service-policy PM-1187 interface ot
+end
+clear conn address 10.20.80.0 netmask 255.255.255.0
+! <<<<<<<< END
+
+! B3  INTERNET AND VPN RULES ON, AND TUNNELS MUST OBEY THEM   (about 05:00)
+! --------------------------------------------------------------------------
+! Order matters: switch the new list on first, then make the tunnels obey it.
+! >>>>>>>> PASTE
+configure terminal
+access-group OUT-2026 in interface outside
+no sysopt connection permit-vpn
+end
+clear conn address 192.168.44.31-192.168.44.254
+clear conn address 10.20.200.0 netmask 255.255.254.0
+! <<<<<<<< END
+
+! The clear starts at .31 so it leaves the ammonia alarm receiver (192.168.44.30) alone.
+! CHECK
+show running-config all sysopt | include permit-vpn
+show vpn-sessiondb l2l
+show conn address 10.20.81.20
+packet-tracer input outside tcp 192.168.44.52 50001 10.20.80.10 3389 decrypted
+packet-tracer input outside tcp 192.168.44.118 50001 10.20.20.22 445 decrypted
+packet-tracer input outside tcp 10.21.50.11 50001 10.20.81.10 3389 decrypted
+packet-tracer input outside tcp 10.21.10.21 50001 10.20.20.32 443 decrypted
+
+! Expect: "no sysopt connection permit-vpn". Both tunnels (198.51.100.130 and 198.51.100.40) up.
+! The two 192.168.44.x tests end in "drop"; the two 10.21.x tests end in "allow".
+! Ring the Mebane night technician: he opens the refrigeration screen. Someone at Mebane opens ERP.
+! You: staff VPN from a phone hotspot, open ERP and the file server, remote desktop to GSO-ENGJ1.
+! Triad: one technician logs in on the VPN and opens the refrigeration screen.
+! Hits now appear on the Mebane, staff VPN and vendor lines of OUT-2026. They never did before.
+!
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+sysopt connection permit-vpn
+access-group outside_in in interface outside
+end
+! <<<<<<<< END
+
+! B4  DMZ RULES ON, TEST PORTAL ADDRESS REMOVED   (about 05:20)
+! --------------------------------------------------------------------------
+! >>>>>>>> PASTE
+configure terminal
+access-group DMZ-2026 in interface dmz
+object network NAT-PORTALT
+no nat (dmz,outside) static 203.0.113.22
+exit
+end
+! <<<<<<<< END
+
+! CHECK
+show access-list DMZ-2026 | include permit
+show access-list OUT-2026 | include 172.20.10
+
+! Expect hits climbing on EDI to ERP1 (8443), EDI to SQL and portal to SQL (1433), LDAPS (636), AS2 (4080) and mail (25).
+! Order portal: sign in from a phone. Send an email in and an email out. Tuan checks an order end to end.
+!
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+access-group dmz_in in interface dmz
+object network NAT-PORTALT
+nat (dmz,outside) static 203.0.113.22
+exit
+end
+! <<<<<<<< END
+
+! B5  ENGINE ROOM RULES ON, THEN TEST BOTH ALARM PATHS   (about 05:45)
+! --------------------------------------------------------------------------
+! LIFE SAFETY. The site must be ON TEST with the Triad desk. The first two hours run out at 06:00.
+! Ring at 05:40, have it extended by two hours, and only then start.
+! >>>>>>>> PASTE
+configure terminal
+access-group REF-2026 in interface refrig
+end
+! <<<<<<<< END
+
+! CHECK
+show access-list REF-2026
+show conn address 10.20.81.20
+
+! Juan (or Kwame) sends a test alarm from the panel. The desk confirms it on 192.168.44.30.
+! Next the backup path. It has not been used once since May 24, so nobody knows it works.
+! Block the first path for a few minutes:
+! >>>>>>>> PASTE
+configure terminal
+access-list REF-2026 line 1 extended deny tcp host 10.20.81.20 host 192.168.44.30 eq 9443 log
+end
+clear conn address 10.20.81.20
+! <<<<<<<< END
+
+! Send a second test alarm and wait up to 10 minutes.
+!    show conn address 10.20.81.20     must show 192.0.2.77 port 9443
+! The desk confirms it arrived on the backup. Then put the first path back AT ONCE:
+! >>>>>>>> PASTE
+configure terminal
+no access-list REF-2026 extended deny tcp host 10.20.81.20 host 192.168.44.30 eq 9443 log
+end
+clear conn address 10.20.81.20
+! <<<<<<<< END
+
+! CHECK: two check-ins on 192.168.44.30, five minutes apart, confirmed by the desk.
+! If the backup path does not work, that is an old fault, not this change. Leave the first path running,
+! tell Juan and Ben Elliott that morning, and do not let anyone call the backup "tested".
+! Also: the maintenance office opens the refrigeration screen; the screen sends an alarm email.
+!
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+access-group refrig_in in interface refrig
+end
+clear conn address 10.20.81.20
+! <<<<<<<< END
+
+! B6  GUEST WIFI RULES ON   (about 06:20)
+! --------------------------------------------------------------------------
+! >>>>>>>> PASTE
+configure terminal
+access-group GST-2026 in interface guest
+end
+! <<<<<<<< END
+
+! CHECK: a phone on guest wifi gets an address and opens a web page, and cannot open 10.20.20.32.
+! BACK OUT THIS STEP (only if the check fails)
+! >>>>>>>> PASTE
+configure terminal
+access-group guest_in in interface guest
+end
+! <<<<<<<< END
+
+! B7  FULL CHECK   (about 06:25)
+! --------------------------------------------------------------------------
+! Paste these one at a time. The last lines of each say "Action: allow" or "Action: drop".
+! Expect ALLOW
+!    historian to oven 2 PLC  (I01)
+packet-tracer input inside tcp 10.20.20.35 50001 10.20.80.32 44818
+!    MES to label printer 4A  (I03)
+packet-tracer input inside tcp 10.20.20.36 50001 10.20.80.66 9100
+!    QA1 to the line 3 metal detector  (I08)
+packet-tracer input inside tcp 10.20.20.37 50001 10.20.80.72 80
+!    QA1 to the oven exit logger  (I07)
+packet-tracer input inside tcp 10.20.20.37 50001 10.20.80.92 502
+!    jump host to line 3 bagger PLC  (I04)
+packet-tracer input inside tcp 10.20.50.20 50001 10.20.80.37 44818
+!    backup to SCADA2  (I09)
+packet-tracer input inside tcp 10.20.20.45 50001 10.20.80.11 6160
+!    bank file (next real one Monday about 5:30 pm)  (I27)
+packet-tracer input inside tcp 10.20.20.31 50001 192.0.2.66 22
+!    Duo server out to the internet  (I34)
+packet-tracer input inside tcp 10.20.20.15 50001 198.51.100.250 443
+!    thermal validation dock, needed the week of August 10  (P10)
+packet-tracer input ot tcp 10.20.80.95 50001 10.20.20.37 8089
+!    freezer demand to the compressors  (P09)
+packet-tracer input ot tcp 10.20.80.26 50001 10.20.81.11 44818
+!    standby SCADA alarm email  (P06)
+packet-tracer input ot tcp 10.20.80.11 50001 10.20.20.40 25
+!    ammonia alarm backup  (E02)
+packet-tracer input refrig tcp 10.20.81.20 50001 192.0.2.77 9443
+! Expect DROP
+!    office to SCADA1  (I22)
+packet-tracer input inside tcp 10.20.10.241 50001 10.20.80.10 3389
+!    office to line 2 PLC web page  (I22)
+packet-tracer input inside tcp 10.20.11.83 50001 10.20.80.36 80
+!    scanner to line 3 bagger PLC  (I21)
+packet-tracer input inside tcp 10.20.20.60 50001 10.20.80.37 44818
+!    any other office PC to EDI1  (I22)
+packet-tracer input inside tcp 10.20.10.50 50001 172.20.10.15 3389
+!    the unlisted box  (P11)
+packet-tracer input ot udp 10.20.80.77 50001 198.51.100.212 1194
+!    plant screen to the open internet  (P11)
+packet-tracer input ot tcp 10.20.80.41 50001 198.51.100.250 443
+!    EDI1 to a domain controller  (D12)
+packet-tracer input dmz tcp 172.20.10.15 50001 10.20.20.11 3389
+! Expect DROP
+!    internet to EDI1 remote desktop  (O27)
+packet-tracer input outside tcp 198.51.100.250 50001 203.0.113.15 3389
+! Expect ALLOW
+!    internet to EDI1 orders  (O03)
+packet-tracer input outside tcp 198.51.100.250 50001 203.0.113.15 21
+
+! From outside, on a phone hotspot. Only these may answer: .2 on 443, .15 on 21, .20 on 80 and 443.
+!    nmap -Pn -sT -p 21,22,25,80,443,554,990,3389,4080,5985,8000,8080,8443 203.0.113.0/27
+! From a front office PC, PowerShell. Every one must say TcpTestSucceeded : False
+!    Test-NetConnection 10.20.80.10 -Port 3389     Test-NetConnection 10.20.80.10 -Port 443
+!    Test-NetConnection 10.20.80.36 -Port 80       Test-NetConnection 10.20.80.45 -Port 5900
+!    Test-NetConnection 10.20.80.61 -Port 9100     Test-NetConnection 10.20.81.10 -Port 3389
+! Keep both screens as files. They are Nicole's evidence for statements 2 and 3.
+! On GSO-SYSLOG, look for anything refused that should not be:
+!    grep -E '106100.*(INS|OT|REF|DMZ|OUT)-2026 denied' <today's firewall log>
+!
+! STOP POINT 2 (07:00): Keoni checks her screens and pulls one reject log. Kwame confirms trends.
+! Last moment to START a full back-out is 07:10, so that orders flow and lines can start by 08:00.
+!
+! B8  SAVE   (after stop point 2)
+! --------------------------------------------------------------------------
+! >>>>>>>> PASTE
+write memory
+copy /noconfirm running-config disk0:/gso-fw1-after-july26.cfg
+! <<<<<<<< END
+
+! Save GSO-CORE1 as well (file 4). Last test alarm, then ring Triad and take the site OFF test.
+
+! FULL BACK-OUT   (both boxes, about 10 minutes)
+! --------------------------------------------------------------------------
+! Puts the old rules back. It does not reopen the internet doors closed in A1.
+! If the ammonia panel is healthy, leave REF-2026 on and skip the refrig line.
+! >>>>>>>> PASTE
+configure terminal
+sysopt connection permit-vpn
+access-group outside_in in interface outside
+access-group inside_in in interface inside
+access-group dmz_in in interface dmz
+access-group refrig_in in interface refrig
+access-group guest_in in interface guest
+access-group ot_in in interface ot
+access-list CM-1187 extended permit tcp 10.20.80.0 255.255.255.0 10.20.0.0 255.255.0.0
+access-list CM-1187 extended permit tcp 10.20.0.0 255.255.0.0 10.20.80.0 255.255.255.0
+class-map CM-1187
+match access-list CM-1187
+exit
+policy-map PM-1187
+class CM-1187
+set connection advanced-options tcp-state-bypass
+exit
+exit
+service-policy PM-1187 interface ot
+no arp ot 10.20.80.2 0200.0a14.5002 alias
+no dhcprelay setroute ot
+no dhcprelay enable ot
+end
+! <<<<<<<< END
+! Now file 4, back-out: bring Vlan80 back on GSO-CORE1. Then here:
+! >>>>>>>> PASTE
+clear conn address 10.20.80.0 netmask 255.255.255.0
+! <<<<<<<< END
+
+! Check the historian, the ammonia check-in and one order. Ring Nancy. Nicole's answers to 1, 2 and 5 are then "No".
+
+!============================================================================
+! PART C   THURSDAY JULY 30, TIDY UP
+!============================================================================
+! Four working days have passed on the new rules. The old lists are still in the box but switched off.
+! They have to be gone before Nicole can say unneeded rules "have been removed".
+! If anyone is still missing something, sort that first.
+! >>>>>>>> PASTE
+configure terminal
+clear configure access-list outside_in
+clear configure access-list inside_in
+clear configure access-list dmz_in
+clear configure access-list ot_in
+clear configure access-list refrig_in
+clear configure access-list guest_in
+no object network NAT-PORTALT
+no object network NAT-NVR1
+no object-group service OG-AD-TCP tcp
+clear configure group-policy GP-VENDOR
+no ip local pool POOL-VENDOR 10.20.201.10-10.20.201.50 mask 255.255.255.0
+no access-list SPLIT-GSO standard permit 10.21.0.0 255.255.0.0
+end
+! <<<<<<<< END
+
+! CHECK
+show running-config access-group
+show running-config access-list | include _in
+show running-config username
+show running-config object network
+
+! Expect: six access-group lines, all "-2026". No line with "_in". Users: jburns, nwhitfield, labelpro, triad1 to 4.
+! NOT touched on purpose: CRYPTO-MEBANE and CRYPTO-TRIAD. They have to match the other end exactly;
+! changing ours alone would drop the tunnel, and the ammonia alarm with it.
+! >>>>>>>> PASTE
+write memory
+copy /noconfirm running-config disk0:/gso-fw1-approved-july30.cfg
+! <<<<<<<< END
+
+! This last file is the approved copy. The monthly comparison is made against it.
+! If it goes wrong: the A0 backup has every removed line.
+
+! SEPTEMBER 5 TO 7, after Kessler has moved all three ovens to gateway 10.20.80.1
+! Restart any thin client not restarted since July. Then take the stand-in address away:
+! >>>>>>>> PASTE
+configure terminal
+no arp ot 10.20.80.2 0200.0a14.5002 alias
+end
+write memory
+! <<<<<<<< END
+
+! CHECK: historian still reads .31, .32 and .33. Back out: paste the "arp ot" line from B1.
+
+!============================================================================
+! PART D   SPARE BLOCKS. ONLY IF NANCY HAS SAID SO, EACH WITH AN END DATE
+!============================================================================
+! D1  QA office back on the SCADA1 web screens   (only if the historian viewer is not good enough)
+! Needs the six PCs to keep their addresses: see file 1, step 3.
+! >>>>>>>> PASTE
+configure terminal
+object-group network OG-TEMP-QA
+network-object host 10.20.10.52
+network-object host 10.20.10.57
+network-object host 10.20.10.63
+network-object host 10.20.10.88
+network-object host 10.20.10.104
+network-object host 10.20.10.131
+exit
+access-list INS-2026 line 1 extended permit tcp object-group OG-TEMP-QA host 10.20.80.10 eq https
+end
+! <<<<<<<< END
+
+! Remove:  no access-list INS-2026 extended permit tcp object-group OG-TEMP-QA host 10.20.80.10 eq https
+
+! D2  Two planners straight to SCADA1   (only if the jump host does not work for them)
+! >>>>>>>> PASTE
+configure terminal
+object-group network OG-TEMP-PLANNERS
+network-object host 10.20.11.46
+network-object host 10.20.11.71
+exit
+access-list INS-2026 line 1 extended permit tcp object-group OG-TEMP-PLANNERS host 10.20.80.10 eq 3389
+end
+! <<<<<<<< END
+
+! Remove:  no access-list INS-2026 extended permit tcp object-group OG-TEMP-PLANNERS host 10.20.80.10 eq 3389
+
+! D3  Outside mailboxes for the 19 office PCs   (only if Nancy decides they are for work)
+! >>>>>>>> PASTE
+configure terminal
+no access-list INS-2026 extended deny ip any any log
+access-list INS-2026 remark Nancy W: outside mailboxes (IMAP), approved
+access-list INS-2026 extended permit tcp object-group OG-OFFICE any eq 993
+access-list INS-2026 extended deny ip any any log
+end
+! <<<<<<<< END
+
+! D4  EDI archive copy stops   (when Tuan has shown July files in SharePoint and turned the nightly job off)
+! >>>>>>>> PASTE
+configure terminal
+no access-list DMZ-2026 extended permit tcp host 172.20.10.15 host 10.20.20.22 eq 445
+end
+! <<<<<<<< END
+
+! D5  Halvorsen remote support through our VPN   (when Kwame has a named person; enrol them in Duo first)
+! >>>>>>>> PASTE
+configure terminal
+ip local pool POOL-HALVORSEN 10.20.201.81-10.20.201.86 mask 255.255.255.0
+object-group network OG-MIX-PLC
+network-object host 10.20.80.21
+network-object host 10.20.80.22
+network-object host 10.20.80.23
+exit
+access-list SPLIT-HALVORSEN standard permit host 10.20.80.21
+access-list SPLIT-HALVORSEN standard permit host 10.20.80.22
+access-list SPLIT-HALVORSEN standard permit host 10.20.80.23
+group-policy GP-HALVORSEN internal
+group-policy GP-HALVORSEN attributes
+vpn-simultaneous-logins 1
+vpn-idle-timeout 60
+vpn-tunnel-protocol ssl-client
+split-tunnel-policy tunnelspecified
+split-tunnel-network-list value SPLIT-HALVORSEN
+address-pools value POOL-HALVORSEN
+exit
+username halvorsen1 password <HALVORSEN1-PASSWORD> privilege 0
+username halvorsen1 attributes
+vpn-group-policy GP-HALVORSEN
+service-type remote-access
+exit
+access-list OUT-2026 line 1 extended permit tcp 10.20.201.80 255.255.255.248 object-group OG-MIX-PLC eq 44818
+end
+! <<<<<<<< END
+
+! D6  Triad back in over the tunnel   (only if their VPN logins fail and the engine room needs them)
+! This makes statement 1 a "No" for as long as it is in.
+! >>>>>>>> PASTE
+configure terminal
+object-group network OG-TEMP-TRIAD
+network-object host 192.168.44.50
+network-object host 192.168.44.51
+network-object host 192.168.44.52
+network-object host 192.168.44.53
+exit
+access-list OUT-2026 line 1 extended permit tcp object-group OG-TEMP-TRIAD host 10.20.81.10 eq 3389
+access-list OUT-2026 line 2 extended permit tcp object-group OG-TEMP-TRIAD object-group OG-REF-PLC eq 44818
+end
+! <<<<<<<< END
+
+! Remove both lines the same way, with "no" in front and without "line 1" and "line 2".

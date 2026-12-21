@@ -1,0 +1,51 @@
+@startuml
+!include style.iuml
+title SEQ-04 Weigh-up, balance and ship
+'@ subtitle: A customer whose card was declined pays from the link. Then, however it was paid, Stripe confirms the balance.
+autonumber 21
+participant "Browser" as Browser
+participant "Portal API" as API
+participant "Postgres" as DB
+participant "Queue" as Queue
+participant "Stripe" as Stripe <<outside>>
+
+opt card was declined: customer opens the pay link in the email, signed in (SEQ-01)
+  activate Browser
+  Browser -> API : GET /api/orders/:id/balance
+  activate API
+  API -> DB : find this customer's order
+  DB -->> API : order or nothing
+  break no such order, or not balance_due (already paid, say)
+    API -->> Browser : 404, or 409 nothing_due
+  end
+  API -> Stripe : get the declined payment
+  Stripe -->> API : client secret
+  API -->> Browser : 200  { balanceCents, clientSecret }
+  deactivate API
+  Browser -> Stripe : show card form, then Pay: card details straight to Stripe, with the bank's 3-D Secure window if it wants one
+  alt card refused
+    Stripe -->> Browser : error
+    Browser -> Browser : show the error. Form stays up for another card
+  else card goes through
+    Stripe -->> Browser : ok
+    Browser -> Browser : show "confirming"
+    loop every 2 s for up to 1 min, until no longer balance_due (step 37)
+      Browser -> API : GET /api/orders/:id
+      activate API
+      API -->> Browser : order status, from Postgres
+      deactivate API
+    end
+    Browser -> Browser : show the order. After 1 min with no change, show "order pending" instead
+  end
+  deactivate Browser
+end
+||8||
+Stripe -> API : POST /api/webhooks/stripe  payment_intent.succeeded, kind balance
+activate API
+API -> DB : balance_paid, save payment id
+DB -->> API : ok
+API ->> Queue : release-job  { orderId }, goes on at sheet 3
+note right : Stripe can send this twice. The repeat\nchanges nothing and queues nothing.
+API -->> Stripe : 200. A bad signature gets 400 and nothing happens
+deactivate API
+@enduml

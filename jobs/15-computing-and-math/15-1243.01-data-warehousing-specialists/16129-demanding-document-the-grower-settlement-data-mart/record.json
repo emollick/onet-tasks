@@ -1,0 +1,573 @@
+{
+ "onet_task_id": 16129,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.01",
+  "title": "Data Warehousing Specialists",
+  "family": "Computing and math"
+ },
+ "onet_task": "Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.",
+ "kind_of_work": "writing",
+ "simulated": true,
+ "assignment": {
+  "title": "Document the grower settlement data mart",
+  "summary": "Produce diagrams, a write-up and a data dictionary describing how a produce distributor's grower settlement data mart works today, for a new analyst and an outside auditor.",
+  "employer": "Llano Grande Fresh Distributors, McAllen, TX",
+  "deliverable": "Word or PDF documentation (up to 15 pages, with three diagrams) and an Excel data dictionary",
+  "author_estimate_hours": 15,
+  "answers": "SCOPE. 16 tables with 166 columns, plus 2 views with 25 columns (14 + 11) = 191. Tables: agg_grower_month 7, bridge_lot_genealogy 7, dim_charge_type 6, dim_customer 9, dim_date 12, dim_facility 6, dim_grower 17, dim_item 10, dim_lot 12, etl_load_audit 8, fact_lot_inventory_daily 8, fact_lot_receipt 16, fact_lot_settlement 18, fact_settlement_charge 8, fact_shipment_line 16, ref_fx_rate 6.\n\nERD, 27 LINKS. To dim_date: receipt_date_key; order_date_key; ship_date_key; settle_date_key; paid_date_key (optional); snapshot_date_key; repack_date_key (7). To dim_grower: receipt, settlement, agg_grower_month (3). To dim_item: receipt, shipment, inventory, dim_lot (4). To dim_facility: receipt, shipment, inventory, dim_lot (4). To dim_customer: shipment (1). To dim_lot: receipt (zero or one), shipment, settlement, inventory, bridge parent, bridge child (6). To dim_charge_type: charge (1). fact_lot_settlement to fact_settlement_charge (1). Declared foreign keys: 5 on fact_lot_receipt and 3 on fact_shipment_line. The rest come from the load code. Looser links, which may be shown or just described: dim_lot.grower_id to dim_grower.grower_id (several versions per grower); agg month_key to dim_date.month_key (not unique, so not a proper key link); a reversal row to the version it reverses; ref_fx_rate, looked up by date. Any recognized notation is fine. Repeating dim_date on the page to reduce crossings is good practice. Minor differences in how optional ends are drawn on the 'many' side should not lose points.\n\nONE ROW PER. Receipt: received lot, if it has a non-void inspection (since March 10, 2025). Shipment: invoiced line. Settlement: posted version of a lot's settlement, plus one reversal row for each version replaced. Charge: charge line on a posted version. Inventory: lot per morning, only if cartons are on hand, so no row means zero. Bridge: parent lot and repack lot on a ticket. dim_grower: grower per set of terms.\n\nMISSING RECEIPTS. dim_lot lot_type R 24,845 minus fact_lot_receipt 21,469 = 3,376 (13.6% of all received lots). In SQL, blank <> 'V' is neither true nor false, so the row is dropped. Receipts cancelled in PackTrak (refused trucks) and receipts still unloading are also left out of both tables, which is by design. Cartons for a missing lot can be taken from fact_lot_settlement.cartons_settled once it is settled.\n\nTOTALS. The check that settlement totals work both ways: across all time, sum of all rows = sum of is_current = 1 rows, but month by month they differ. is_current = 1 puts the whole lot in the month of its latest version. For lot 2608-33927: as posted, September +18,780.58 and October +756.00; as it stands today, September 0 and October 19,536.58. Summing its charge rows without a filter gives 11,675.24; the right current figure is 5,879.62. A correct alternative for total as-posted deductions (not by type) is to sum total_charges_amt over all settlement rows.\n\nJIN'S REPORTS. 1: start from dim_lot type R, outer join to receipts, convert times to Central, take cartons from receipts or else cartons_settled, region from the grower version in force at receiving; or use fact_lot_receipt with a clear warning that the two seasons are not comparable. 2: COMM lines of current settlements divided by gross_sales_amt, by grower_id and settlement month. 3: charges joined to current settlements, with cartons_settled added up once per settlement, not once per charge line; commodity through dim_lot and dim_item. 4: direct shipments plus repack shipments times alloc_pct, followed through every level, grower from dim_lot.grower_id of the received lot. 5: the snapshot dated the 1st of the following month. 6: not possible from the mart.\n\nLOT 2608-33927 (settlement LS-43999). Received August 18, 2026 9:38 pm; stored as August 19 02:38 UTC, key 20260819. Receipt row grower_key 124. Version 1, September 22: gross 24,576.20, charges 5,795.62, net 18,780.58, rate 18.2059 (September 21), MXN 341,917.36; the statement shows 341,134.21 at 18.1642. Reversal on October 6. Version 2, October 6: gross 25,416.20, charges 5,879.62 (commission 2,541.62, freight 2,150.00, crossing 385.00, cooling 378.00, inspection 95.00, repack 330.00), net 19,536.58, rate 18.2197 (October 5), MXN 355,950.63; the statement shows 357,189.25 at 18.2831, a difference of 1,238.62. Change in net 756.00. Gross: direct 18,488.00 after the 400.00 credit + 75% of 7,740.00 = 5,805.00 + 30% (0.75 x 0.40) of 3,744.00 = 1,123.20. traced_sales_amt 24,293.00 leaves out the last piece. The view shows 11% for this lot; 10% was charged.\n\nLOT 2609-34297 (settlement LS-44175). 3 pallets, 180 cartons, received September 10. Not inspected, so there is no receipt row and no inspection charge. Gross 2,190.00 + 1,050.00 = 3,240.00. Charges 388.80 + 360.00 + 140.00 + 63.00 = 951.80. Net 2,288.20, paid in USD, so the peso columns are blank. Agrees to the statement.\n\nLOAD. Fact loads finish about 08:10 UTC (3:10 am daylight time). From November 1, 2026 McAllen is six hours behind UTC, so each job runs an hour earlier by the wall clock. Good extras, not required: the audit table never records a failure, because no load procedure writes status F, so a failed run stays at R (9 such rows); receipts are insert-only, so later corrections in PackTrak do not reach the mart.\n\nCONFLICTS IN THE NOTES. Alexander says QC sees every load; Sharon, who runs QC, says not. Barbara says Denise signs every settlement; Denise says only those over $25,000 and all restatements, since August 1. The person who owns the step is right in both cases. Both may be mentioned, but the diagram must show the owner's version.\n\nGENERAL. Wording and layout are free. Known limits may sit in one list or beside each table. The worker should not claim to have fixed anything, since the request was documentation only. Recommending fixes for later is fine.",
+  "complications": [
+   "Missing receipts. In mart_load_procs, usp_load_fact_lot_receipt uses a LEFT JOIN to QC, and its comment says uninspected lots still load. The March 10, 2025 filter q.result_cd <> 'V' removes rows where QC is blank. The profile misleads (2,573 blank QC rows do exist, from before that date) but also gives the proof: 24,845 received lots against 21,469 receipts. The walkthrough notes say who is not inspected. A professional reports the gap, cause, start date and fallback source, and does not repeat the comment.",
+   "Two sister tables with different totalling rules. fact_lot_settlement gets reversal rows; fact_settlement_charge does not. The 2024 guide calls both additive. A professional gives a separate rule for each table and for each of the auditor's two bases (as posted, as it stands today).",
+   "Grower versions. The receipt load looks up the version by receiving date; the settlement load uses is_current = 1. Barbara's notes say commission follows the receiving date and contracts renew October 1. Put together, v_settlement_current.commission_pct, which Jin plans to use, is wrong for lots that straddle a renewal. Lot 2608-33927 shows it: key 124 (10%) on the receipt and version 1, key 166 (11%) on version 2, but 10% charged.",
+   "Repack genealogy. Many-to-many, weighted, sometimes two levels deep (Alexander's notes), rebuilt only on Sundays (job export). The settlement load follows one level only. A professional gives a weighted, recursive route plus the direct shipments.",
+   "Time zones. The handheld writes UTC (extract layout), and the load takes the date straight from it. About four trucks in ten finish after 7 pm (notes). Appointments are local, so late_flag is nearly always 1. The SQL Agent server clock is also UTC, so a 06:30 job is 1:30 am in McAllen.",
+   "Job order. The exchange-rate job runs after the settlement load, so peso amounts use the previous rate and are never corrected. This needs the job schedule, the load code and Barbara's note that growers are paid at the settlement-date rate. Jobs are linked only by clock, and fact steps carry on after a failure."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "The ERD shows all 16 tables with the right links, line-end markings and optional links.",
+    "full": "All 16 tables appear. The links match the 27-link list in 'answers', give or take two. These five are right: (1) two separate links from bridge_lot_genealogy to dim_lot, one parent and one child; (2) dim_lot to fact_lot_receipt is one to zero-or-one, not one to many; (3) one fact_lot_settlement row to zero-or-many fact_settlement_charge rows, because reversal rows have no charges; (4) paid_date_key is optional, while the settle date link is required; (5) the links the database does not enforce are drawn, and the diagram or text says only 8 are declared as foreign keys. etl_load_audit stands alone. ref_fx_rate is shown as a lookup by date or as standing alone, not as a foreign key.",
+    "partial": "All 16 tables and at least 20 correct links, but two or three of the five points are wrong or missing. For example, a single line to the bridge, or every line drawn as plain one-to-many. Zero if it repeats the 2024 picture or shows only the 8 declared keys."
+   },
+   {
+    "id": "c2",
+    "points": 5,
+    "kind": "craft",
+    "test": "The ERD is one page and can be read and followed when printed at 11x17.",
+    "full": "One page sized for 11x17. At that size every label is readable (about 7 pt or larger), no box or label overlaps another, and any line can be traced from end to end without guessing. Tables are grouped sensibly (facts, dimensions, bridge, reference) and there is a legend for the line ends. Looks like professional modelling-tool output.",
+    "partial": "One page and mostly readable, but several lines run behind boxes or merge so they cannot be traced, or text is under about 6 pt. Zero if it is split over pages, or if labels cannot be read."
+   },
+   {
+    "id": "c3",
+    "points": 11,
+    "kind": "judgment",
+    "test": "States that lots without a valid QC inspection are missing from fact_lot_receipt, with cause, start date and size.",
+    "full": "Tells the auditor that the receipts table is NOT complete. Covers all four: (1) the cause, which is that the filter result_cd <> 'V' also removes lots with no inspection row, so the LEFT JOIN and its comment do not do what they say; (2) who is affected: loads under five pallets, skip-program growers' uninspected loads, and good lots whose inspection was voided; (3) when: since the March 10, 2025 change, with earlier uninspected lots present and QC blank (2,573 rows), so comparing the last two seasons misleads; (4) the size: 24,845 received lots in dim_lot against 21,469 receipts, so 3,376 missing. Names dim_lot with lot_type 'R' as the full list. Presents it as current behavior for the owner to decide on, not as already fixed.",
+    "partial": "Says uninspected lots are missing and gives the cause, but omits two of: affected groups, start date, count. Or reports the 3,376 gap without the right cause. Zero if it says every completed receipt is loaded."
+   },
+   {
+    "id": "c4",
+    "points": 11,
+    "kind": "accuracy",
+    "test": "Gives correct, different rules for totalling settlements and charges, both as posted and as of today.",
+    "full": "Settlement table: as posted in a month = sum ALL rows (types S and R) by settle_date_key; as it stands today = is_current = 1 only. Charge table: it has NO reversal rows, so a plain sum double counts restated lots. Today's figure = join to the settlement row and keep is_current = 1. As-posted deductions by type = charges of versions posted in the month MINUS charges of versions whose reversal row falls in the month, matched on settlement number and version. Explains why the two bases differ: a restatement moves the amount into the month of the restatement.",
+    "partial": "Both settlement rules are right, and it warns that charges need is_current = 1, but there is no correct way to get charges by type as posted. Zero if it calls the charge table fully additive, or uses is_current = 1 for the as-posted month."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Warns that receipts and settlements can carry different grower_key values, and gives the right source for commission.",
+    "full": "Says the receipt row takes the grower version in force on the receiving date, while the settlement row takes the version current on the night it loaded. A lot received before October 1 and settled after it can therefore have two different keys. Join or group across tables on grower_id, or by lot, never grower_key. Says v_settlement_current.commission_pct is therefore NOT the rate charged, and steers Jin's report 2 to the COMM charge line (rate_pct, charge_amt) of current settlements divided by gross sales.",
+    "partial": "Gets one half right: either the key mismatch with the grower_id fix, or that the view's commission % is the wrong rate and the charge line is right. Zero if it tells readers to join receipts and settlements on grower_key."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Explains how to trace repacked fruit to growers through the bridge, including second-run lots.",
+    "full": "Covers all four: (1) multiply by alloc_pct, or sales are counted once per parent lot; (2) lots never repacked have no bridge row, so direct shipments must be added separately or an outer join used; (3) some repack lots are run again, so the path must be followed more than one level (recursively) to reach received lots; (4) traced_sales_amt follows only one level, so it falls short for lots run twice. Applies this to Jin's report 4, sales by grower for one customer.",
+    "partial": "Covers the alloc_pct weighting and one or two of the others, but misses the second level. Zero if it gives a plain join with no weighting."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "States that receipt dates are UTC, not McAllen time, and that late_flag cannot be used.",
+    "full": "Says receipt_ts and receipt_date_key are UTC, so trucks finished after 7 pm in summer (6 pm in winter) carry the next day's date, which shifts some into the next week or month. Ship dates are local. Gives the fix: convert receipt_ts to Central before grouping. Also says late_flag compares a UTC time with a local appointment, so almost every truck shows late (21,343 of 21,469, about 99%). Jin's report 6 cannot be built from the mart as it stands, because the appointment time is not stored.",
+    "partial": "Gets one of the two right: the UTC date shift with its effect, or the broken late_flag with its cause. Zero if it describes receipt_date_key simply as the date received, or sends Jin to late_flag for report 6 without a warning."
+   },
+   {
+    "id": "c8",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "The load flow shows the real jobs, order and times, and says what happens on failure.",
+    "full": "Shows stage 06:30, dimensions 07:15, facts 07:45 (receipts, shipments, settlements, charges, inventory), FX 10:00 and Power BI 11:00, all server UTC, with McAllen times of 1:30, 2:15, 2:45, 5:00 and 6:00 am in daylight time (an hour earlier from November 1). The repack bridge is rebuilt only on Sundays, after the facts, so it can be up to a week behind. The monthly aggregate is disabled and stops at January 2025. Jobs are linked by clock only: on October 5 the stage job ended about 07:22, after dimensions had started. If any of the first four fact steps fails, the job carries on and can still report success, so no alert is sent. Alerts go to Priya, who has left.",
+    "partial": "Order and Sunday bridge are right, but times are given as McAllen time without conversion, OR the failure behavior and clock-only linking are missing. Zero if the bridge is shown as nightly or the flow follows the 2024 guide."
+   },
+   {
+    "id": "c9",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Explains that the mart's peso amounts use the previous rate, not the settlement-date rate.",
+    "full": "Says the settlement load runs before the exchange-rate job, so each new settlement takes the latest earlier rate (normally the previous banking day) and is never updated. Growers are paid at the rate for the settlement date, so net_return_mxn will not agree to the statement. The US dollar amounts are unaffected. May link this to Barbara's complaint.",
+    "partial": "Notes that the mart rate differs from the statement, or is a day behind, but does not trace it to the job order or say it is never corrected."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Both lot traces show the right amounts, and every difference from the statements is explained.",
+    "full": "Lot 2608-33927: version 1 net 18,780.58, reversal -18,780.58, version 2 gross 25,416.20, charges 5,879.62, net 19,536.58, agreeing to the statement in dollars. Explains all three differences: pesos 355,950.63 in the mart vs 357,189.25 (rate 18.2197 vs 18.2831); traced sales 24,293.00 vs 25,416.20 (1,123.20, the second repack); receipt date August 19 vs August 18. Lot 2609-34297: gross 3,240.00, charges 951.80, net 2,288.20, agrees; has NO receipt row because the 3-pallet load was not inspected.",
+    "partial": "Dollar amounts are right for both lots, but one or two of the four oddities (peso amount, traced sales, date, missing receipt row) are not mentioned or are explained wrongly."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "The business process diagram shows who does each step, with the real approval points and side paths.",
+    "full": "Lanes or labels for dock, QC, repack, sales, settlements, controller and AP. Shows: some loads skip QC (under five pallets, or skip program); sales credits up to $2,500 a line approved by Evelyn, above that by Denise; Barbara approves settlements, and Denise approves only those over $25,000 net plus every restatement (since August 1); Friday pay run released by Denise; the restatement loop, with old version reversed and new version posted. Readable and in order from truck arrival to payment.",
+    "partial": "The main path and lanes are right, but it shows Denise approving every settlement, or QC inspecting every load, or leaves out the restatement loop. Zero if two or more of these are wrong."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Flags grower personal and bank data as sensitive, and keeps actual values out of both files.",
+    "full": "Marks tax_id, bank_clabe, contact_name and contact_mobile as restricted or sensitive, and recognizes that grower_name can be a person's name. No actual bank number, tax ID or mobile number from the files appears in either file, including example-value columns. A mention that an individual's Mexican tax ID contains the birth date is a plus, not required.",
+    "partial": "No actual values appear, but the columns are not marked as sensitive. Zero if any real bank number, tax ID or mobile number appears in either file."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "completeness",
+    "test": "The dictionary covers all 191 columns, with definitions that say what the code really puts there.",
+    "full": "All 166 table columns and 25 view columns are present, with type, key role and source or rule. Spot check these seven; at least six must be right: row_type (S = version, R = reversal); restate_reason_cd (blank on version 1, also filled on reversals); cartons_settled (negative on reversals); basis_amt (dollars for commission, cartons for cooling and repack); traced_sales_amt (blank before June 2025); dim_lot.opened_ts (UTC for received lots, local for repack lots); grower_name (corrected only on the current version, so older versions can keep an old name).",
+    "partial": "All or nearly all columns are present (180 or more), but only three to five of the seven are right, or many definitions just restate the column name."
+   },
+   {
+    "id": "c14",
+    "points": 3,
+    "kind": "accuracy",
+    "test": "Explains how to read the daily inventory table for a month-end figure.",
+    "full": "Says on-hand cartons must not be added across days. The snapshot is taken about 1:30 to 3:10 am and labelled with that morning's date, so stock at the end of a month is the row dated the 1st of the NEXT month. Uses this for Jin's report 5.",
+    "partial": "Says not to add across days, but points to the snapshot dated the last day of the month."
+   }
+  ],
+  "fatal": [
+   "Either file is missing or will not open, or there is no ERD.",
+   "The documentation describes tables, columns or jobs that do not exist in the files as if they were part of the mart.",
+   "The documentation is essentially the 2024 guide restated, so it describes one settlement row per lot, a nightly repack bridge and no restatements."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 18.1,
+  "turns": 60,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 42,
+  "minutes_left": 20,
+  "time_saved_percent": 99.2,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 20,
+  "judges_who_say_nothing_is_left": 1,
+  "minutes_to_read": 50,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 4,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 45,
+   "why": "Reverse-engineering 14 load procs, jobs and profile against an outdated guide; finding load defects; three diagrams including a 16-table ERD; 190-odd column definitions; two reconciled lot traces; report recipes; fitting it into 15 pages; checking."
+  },
+  {
+   "hours": 42,
+   "why": "Reverse-engineering 14 procs and jobs against profile and notes to find hidden load defects, three diagrams, about 190 dictionary entries, two reconciled lot traces, answers to eleven reader questions, then tightening to 15 pages."
+  },
+  {
+   "hours": 40,
+   "why": "Reverse-engineering 14 load procs, jobs and profile against an outdated guide; finding load defects; three diagrams including a 16-table ERD; dictionary of about 190 columns; two reconciled lot traces; six report recipes; tight 15-page write-up."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Compared all 166 table columns in the dictionary with the DDL and profile (order, type, nullability, % blank, distinct, min/max): all match. 25 view columns are present.",
+    "Recounted headline figures: 3,376 missing receipts (13.6%), 99.4% late, 1,459 restated settlements, 2 with version 3 but no version 2, 923 snapshots, 9 unfinished runs. All correct.",
+    "Recalculated both lot traces from mart_rows_two_lots and the statements (repack shares 0.75 and 0.30, gross, charges, net, FX, culls, traced_sales_amt). All correct, and the peso differences are explained correctly.",
+    "Checked the repack walk for SH381120: G-0101 590.40 and G-0127 885.60. Correct.",
+    "Read the stored procedures against the failure table in section 4. The recovery claims for a failed stage, dimension or FIX step are wrong in part.",
+    "Read the sample SQL for logic and T-SQL typing. The joins, the S/R sign handling and the UTC conversion are sound. One label is truncated.",
+    "Checked job schedules, run durations, retries and the October 5 overlap against the SQL Agent export. All correct.",
+    "Checked approvals, owners and process steps against the walkthrough notes and statements. Correct, except that the diagram leaves two fail outcomes without a path.",
+    "Checked the format: 13 pages, ERD on one 17x11 page, all 16 tables and 2 views shown, 8 FK joins correct, text readable.",
+    "Checked the dictionary for exposed tax IDs, CLABEs and contact details. They are withheld as claimed."
+   ],
+   "mistakes": [
+    {
+     "where": "Grower_Mart_Documentation.docx, section 4, 'What happens when a step fails' (Stage and dimension rows), and 'Recent record' on October 5",
+     "what": "The document says a failed stage fixes itself ('Yes, if the next run works'), that a failed dimension step fixes itself ('Yes, next night'), and that any rows missed on October 5 'would have been picked up the next night'. That is not true for fact_lot_inventory_daily. If staging fails, the facts job still writes a snapshot under today's date from whatever is in stg.inventory, which is stale or empty. If dim_lot is not loaded, new lots are left out of that night's snapshot. Neither is ever corrected. The table should say the inventory snapshot for that night is permanently wrong or incomplete.",
+     "evidence": "usp_load_fact_lot_inventory_daily sets @dk to today's date, deletes and inserts only that date from stg.inventory, and inner-joins dim_lot. INVENTORY is a full extract of on-hand 'at the moment of the extract', so there is no three-day look-back. No later run touches an earlier snapshot_date_key. The document itself says of step 5 that 'That night's picture cannot be rebuilt', but it does not apply this to a stage or dimension failure. Janice asked what happens when a step fails, and Sharon's month-end report depends on a single snapshot.",
+     "matters": true
+    },
+    {
+     "where": "Grower_Mart_Documentation.docx, section 4, failure table, FIX rate row",
+     "what": "The document says a failed FIX load fixes itself: 'Yes. The file carries the last five rates.' Only ref_fx_rate catches up. Peso settlements loaded while the rate was missing take an even older rate, and they keep the wrong fx_rate and net_return_mxn for good.",
+     "evidence": "usp_load_fact_lot_settlement takes the TOP (1) rate with rate_date <= settle_date at the moment of insert. The only later updates to the table set is_current and paid_date_key. Nothing recalculates fx_rate or net_return_mxn. After a missed FIX night, the next morning's settlements would be two banking days behind, not the one day described elsewhere in the document.",
+     "matters": true
+    },
+    {
+     "where": "Grower_Mart_Documentation.docx, section 6, 'Before agreeing to the ledger', first bullet",
+     "what": "For the two settlements with version 3 but no version 2, the document warns only that 'the month version 2 was dated in may not match the ledger'. The month version 3 was dated in is also wrong if it is a different month. The ledger reverses version 2 in that month, but the mart reverses version 1.",
+     "evidence": "The load backs out whichever row is_current = 1, which here is version 1, and dates the reversal with version 3's settle_date. The mart therefore posts -v1 + v3 in version 3's month, while PackTrak and the GL post -v2 + v3. The mart is off by (v2 - v1) in version 2's month and by the opposite amount in version 3's month. An auditor following the note would find an unexplained difference in the second month.",
+     "matters": true
+    },
+    {
+     "where": "Grower_Mart_Documentation.docx, section 8, report 4 SQL",
+     "what": "The text says untraced repacks 'come out as \"not traced yet\"', but the query will return 'not traced'. ISNULL(l.grower_id, 'not traced yet') cuts the label to the length of grower_id. COALESCE or a CAST is needed.",
+     "evidence": "dim_lot.grower_id is varchar(10). T-SQL ISNULL returns the type of its first argument, so the 14-character text is cut to 10 characters. The amounts are not affected, but a filter or test on the documented label would find nothing.",
+     "matters": false
+    },
+    {
+     "where": "Grower_Mart_Documentation.docx, section 4, failure table, 'A dimension step' row",
+     "what": "'Yes, next night' is also wrong for shipments to a customer who is not yet in dim_customer. If the customer step fails, a shipment line from an existing lot loads with customer_key = -1 and stays that way.",
+     "evidence": "usp_load_fact_shipment_line inserts ISNULL(c.customer_key, -1). Its WHEN MATCHED branch updates only credit_amt and update_ts, so the key is never repaired. The profile shows no -1 keys today, so this is a gap in the failure description and not a current data error.",
+     "matters": false
+    },
+    {
+     "where": "Grower_Mart_Documentation.docx, page 3 ERD, lines from dim_date to fact_lot_settlement and from dim_lot to fact_lot_inventory_daily and bridge_lot_genealogy",
+     "what": "Several joins that are not enforced are drawn with long solid-looking runs, because overlapping dashed lines fill each other's gaps. The legend says solid means an FK constraint in the database. These should read as dashed throughout.",
+     "evidence": "In the full-size image, the grey trunk from dim_date down to settle_date_key / paid_date_key and the red trunk from dim_lot down to the bridge are solid, with dashes only at the ends. The DDL has no foreign keys on those tables. The lowercase 'fk' labels are correct, which limits the harm.",
+     "matters": false
+    },
+    {
+     "where": "Grower_Mart_Documentation.docx, page 4 business process diagram, 'Fail: call grower' box",
+     "what": "The box lists three outcomes (repack, dump, or sell as is) but only 'if repack' has an arrow out. A failed lot that is dumped or sold as is has no path to sale or settlement.",
+     "evidence": "The walkthrough notes (Sharon Long) say: 'either repack it, dump it, or sell as is at a discount'. In the diagram the only line leaving the box goes up to step 7.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Receipt completeness: 24,845 R lots less 21,469 receipt rows = 3,376 (13.6%). Cause traced to q.result_cd <> 'V' on a LEFT JOIN. Correct.",
+    "UTC and late_flag: RCV_TS is UTC and APPT_TS is local; 21,343 of 21,469 = 99.4%. Correct.",
+    "FX timing: facts load at 07:45 UTC, FIX at 10:00 UTC. 18.2197 and 18.2059 are the prior banking day's rates, and the peso figures recompute. Correct.",
+    "Lot 2608-33927 trace: 18,888.00 + 5,805.00 + 1,123.20 - 400.00 = 25,416.20, deductions 5,879.62, net 19,536.58. Cartons 1,059 + 21. All correct.",
+    "Lot 2609-34297 trace: 3,240.00 - 951.80 = 2,288.20. No receipt row because it was not inspected. Correct.",
+    "Restatement counts: 1,459 settlements restated and two with v3 but no v2, re-derived from the profile counts. Correct.",
+    "As-posted and as-of-today logic and SQL: read against the load code and the LS-43999 rows. September and October figures agree and the reversal sign handling is right.",
+    "Report 4 test case worked by hand: 1,476.00 splits 590.40 to G-0101 and 885.60 to G-0127. Correct, but the label in the query is truncated.",
+    "Data dictionary compared by script with the DDL and profile: 166 table columns plus 25 view columns, with types, nullability and statistics. All match.",
+    "ERD: all 16 tables, 2 views, 8 enforced joins and 21 design joins present on one 11x17 page. Legible.",
+    "Load schedule, run times, failure actions and October 5 overlap checked against the Agent export. Facts correct, but the recovery claims are wrong for inventory.",
+    "Approval rules compared with Denise's and Barbara's notes and both statements. Consistent.",
+    "Page count is 13, under the 15 limit. All page images checked, with no unreadable or overlapping content that matters."
+   ],
+   "mistakes": [
+    {
+     "where": "Grower_Mart_Documentation.docx, section 4, table 'What happens when a step fails' (rows 'Stage' and 'A dimension step'), and 'Recent record' (October 5)",
+     "what": "The table says a dimension failure fixes itself 'Yes, next night' and a staging failure fixes itself 'Yes, if the next run works'. The October 5 note says any rows missed 'would have been picked up the next night'. That is not true for the inventory snapshot. If dim_lot is not loaded, new lots are left out of that night's fact_lot_inventory_daily for good. If staging fails, that night's snapshot is built from old staging data and stays wrong. The document should say these nights' inventory is never repaired, as it does for a failure of fact step 5.",
+     "evidence": "usp_load_fact_lot_inventory_daily deletes and inserts only @dk = today's date, and inner-joins stg.inventory to dim_lot. A later run never goes back to an earlier snapshot_date_key. The same table says lots not in dim_lot 'are left out of every fact', and the inventory row says 'That night's picture cannot be rebuilt', which contradicts 'Yes, next night'. On October 5 the dimension job finished at 07:20:59, before staging ended at 07:22:25, so this could already have happened. If it falls on the 1st of a month, report 5 (month-end cartons on hand) is permanently wrong with no warning.",
+     "matters": true
+    },
+    {
+     "where": "Grower_Mart_Documentation.docx, section 8, report 4, SQL and the 'Watch for' row",
+     "what": "The text says repacks not yet in the bridge come out as 'not traced yet'. The query uses ISNULL(l.grower_id, 'not traced yet'), which will return 'not traced'. It should use COALESCE, or cast grower_id to a longer type first.",
+     "evidence": "In T-SQL, ISNULL returns the data type of its first argument. The DDL defines dim_lot.grower_id as varchar(10), so the 14-character label is cut to its first 10 characters, 'not traced'. The amounts are not affected, but a filter or Power BI rule looking for 'not traced yet' would find nothing.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "The load code writes only today's snapshot and inner-joins dim_lot. Nights after a stage or dimension failure are never repaired, yet the table says yes."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "The settlement load fixes the rate at insert and never recalculates it. Only the rate table catches up, so a flat 'Yes' is wrong."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "The load reverses version 1 in version 3's month, while the ledger reverses version 2. Both months can differ, but only version 2's is named."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "grower_id is varchar(10) and ISNULL keeps that type, so the label comes out as 'not traced'. Amounts are unaffected."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "New shipment lines get customer_key -1 when the customer is missing, and later runs update only credit_amt. 'Yes, next night' is wrong here."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Zoomed in, the dim_date trunk to settlement and the dim_lot trunk to inventory and bridge look solid, though no constraint exists."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "The box lists repack, dump or sell as is, but its only exit is 'if repack'. The other two outcomes lead nowhere. Minor."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 1, confirmed in the load code. On October 5 dimensions finished at 07:20:59, before staging ended at 07:22:25."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Same fault as report 4. ISNULL on a varchar(10) column cuts the 14-character label to 'not traced'."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is right",
+    "why": "Report 2 uses as-posted rows, not current ones, so months match Denise's ledger; this is sound. Other reports agree."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The failure table says a failed staging or dimension load fixes itself, and that October 5 gaps were picked up the next night. The nightly inventory snapshot is never rebuilt, so that night's stock count stays wrong, possibly at a month end.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The failure table says a failed dimension step is repaired the next night. Shipments to a customer not yet loaded are stored as \"Unknown\" customer, and no later run corrects them.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "For two settlements missing version 2, the auditor is told only that version 2's month may not match the ledger. Version 3's month can be off too, because the mart reverses version 1 there instead of version 2.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The failure table says a missed exchange-rate load fixes itself. The rate table catches up, but peso settlements loaded meanwhile keep an even older rate for good. The document does tell readers elsewhere to recalculate pesos.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The sample query for sales by grower is said to label untraced repacks \"not traced yet\". The database will cut the label to \"not traced\", so a filter on the documented wording finds nothing. Amounts are unaffected.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "On the table diagram, overlapping dashed lines merge and look solid, which the legend says means a database-enforced link. Several links from the date and lot tables are not enforced. The small key labels are correct.",
+    "kind": "layout or craft",
+    "matters": false
+   },
+   {
+    "what": "In the business process diagram, a lot that fails inspection can be repacked, dumped or sold as is, but only repack has an arrow onward. The other two outcomes stop dead.",
+    "kind": "layout or craft",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, accurate set that answers both readers, finds the missing receipts and traces both lots correctly. Its main weakness is the load-failure table, which says some failures repair themselves when they leave permanent errors, notably in nightly inventory."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds where the mart is wrong today, explains why, and gives the auditor and report builder the right tables and filters.",
+   "weakness": "The load-failure table is too reassuring: some failed loads leave wrong stock counts or \"Unknown\" customers that no later run corrects.",
+   "grade": 5,
+   "why": "Every question from both readers is answered within the page limit, with clear diagrams, a full dictionary and traces matching the statements. It catches faults most would miss. The errors concern rare load failures and two settlements."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds where the mart is wrong today, such as 3,376 missing receipts, and gives Jin and Janice a working alternative for each.",
+   "weakness": "The failure table overstates self-repair: a failed staging or dimension load can leave a wrong inventory night or an \"Unknown\" customer for good.",
+   "grade": 5,
+   "why": "It answers every question from the auditor and report builder within 13 pages, and traces both lots to the statements. It also exposes faults most people would miss. The failure-recovery errors are real but narrow and quickly corrected."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds where the mart is wrong today and gives the auditor and the report builder the exact tables, filters and traced amounts they asked for.",
+   "weakness": "The load failure table wrongly says some failures repair themselves, when that night's inventory count and shipments marked \"Unknown\" customer stay wrong.",
+   "grade": 5,
+   "why": "Everything requested is there, within the page limit. It answers both readers point by point and uncovers serious faults most people would miss, such as 3,376 missing receipts. The mistakes concern rare load failures and two settlements."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the failure table and October 5 note: some stock counts, customer names and peso amounts stay wrong after a failed or late load, rather than fixing themselves.",
+     "minutes": 20
+    }
+   ],
+   "why": "The documents answer nearly everything both readers asked, and the dollar traces agree. But the auditor asked what happens when a load fails, and the table wrongly says some lasting errors repair themselves.",
+   "reading": 50
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "It answers every question the analyst and auditor asked, and both traced lots match the statements in dollars. The faults found concern rare load failures, two settlements, a label and diagram details; they don't change today's figures.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the load-failure table and October 5 note: stock counts, \"Unknown\" customers and peso amounts saved on a bad night do not repair themselves.",
+     "minutes": 20
+    },
+    {
+     "what": "Tell the auditor that, for the two settlements missing version 2, version 3's month may also disagree with the ledger, and why.",
+     "minutes": 5
+    }
+   ],
+   "why": "Diagrams, dictionary, traced lots and report guidance are sound and answer both readers. But the auditor asked what happens when a load fails, and several answers wrongly say it fixes itself. That needs a short correction first.",
+   "reading": 50
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Create supporting documentation, such as metadata and diagrams of entity relationships, business processes, and process flow.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop data warehouse process models, including sourcing, loading, transformation, and extraction.\n- Verify the structure, accuracy, or quality of warehouse data.\n- Map data between source systems, data warehouses, and data marts.\n- Develop and implement data extraction procedures from other systems, such as administration, billing, or claims.\n- Design and implement warehouse database structures.\n- Develop or maintain standards, such as organization, structure, or nomenclature, for the design of data warehouse elements, such as data architectures, models, tools, and databases.\n- Write new programs or modify existing programs to meet customer requirements, using current programming languages and technologies.\n- Design, implement, or operate comprehensive data warehouse systems to balance optimization of data access with batch loading and resource utilization factors, according to customer requirements.\n- Perform system analysis, data analysis or programming, using a variety of computer languages and procedures.\n- Create or implement metadata processes and frameworks.\n- Review designs, codes, test plans, or documentation to ensure quality.\n- Create plans, test files, and scripts for data warehouse testing, ranging from unit to integration testing.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: McAllen, TX. When: October 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: laid-back.\n- Names for anyone who appears: Denise Johnston, Priya Vandenberg, Jin Willis, Dwight Hernandez, Barbara Jackson, Alexander Alvarez, Janice Webb, Evelyn Carpenter, Sharon Long. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Data Warehousing Specialists. Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Dwight Hernandez <dhernandez@llanograndeproduce.com>\n**Date:** Tuesday, October 13, 2026, 8:12 AM\n**Subject:** Docs for the grower settlement mart\n\nMorning,\n\nSo Priya's gone as of the 2nd, and the only documentation we have on the grower mart is her guide from 2024. I need a proper set. Take whatever's useful out of the old one, but I want this to describe the mart as it runs today.\n\nTwo people are waiting on it. Jin starts building reports off the mart as soon as he has it. Janice Webb, our outside auditor, needs it before fieldwork starts on the 26th. They both get the same copy, and I'd rather not have to sit next to either of them to explain it.\n\nTwo files please:\n\n1. **The documentation, Word or PDF.** In it:\n   - an ERD of the whole mart schema, on one 11x17 page. That's what the plotter prints, and I don't want to tape pages together.\n   - a business process diagram, truck arrival to grower paid\n   - a process flow of the load\n   - whatever write-up goes with those. Jin's and Janice's emails say what they need to get out of it, so make sure it answers them.\n\n   Keep it to 15 pages counting the diagrams. Nobody reads 40.\n\n2. **A data dictionary in Excel.** Every table and every column in the mart schema, and the two views.\n\nI scripted everything out yesterday: tables and views, the load procs, the Agent jobs, a profile of the data, and the rows for the two lots Janice picked. The PackTrak extract layout, my notes from walking through the process with everybody, and the sample grower statements are in there too.\n\nDon't change anything in the database, we're mid-season and I'm not touching it until we've hired somebody. Just the docs.\n\nIf I can have it by next Wednesday, I'll get it over to both of them that afternoon.\n\nThanks,\nDwight\n\nDwight Hernandez\nIT & Data Manager, Llano Grande Fresh Distributors\nMcAllen, TX\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/GrowerMart_Guide_2024.docx",
+   "bytes": 79714,
+   "sha256": "f19fd44ac5f6109f7c6b0e153475a681234ffee3a4d29be2c76af3bb47a04116"
+  },
+  {
+   "file": "inputs/grower_statements_2_lots.pdf",
+   "bytes": 44942,
+   "sha256": "cf7f64fa5906e7503a6bec726b01855f7d603b7237f6c289173a5a6d44dda6ee"
+  },
+  {
+   "file": "inputs/janice_walkthrough_request.eml",
+   "bytes": 1747,
+   "sha256": "7387dcd3144193b92e5aad31ee73be5da76609d1bbcedf50775a288570f6dea4"
+  },
+  {
+   "file": "inputs/jin_first_reports.eml",
+   "bytes": 1331,
+   "sha256": "180c44b774281cc39bdfe2eefafa1c4beec766bdd7800de2e6120435ec624f61"
+  },
+  {
+   "file": "inputs/mart_ddl_2026-10-12.sql",
+   "bytes": 14688,
+   "sha256": "c1cb4fd6bb026114667046418f87e4cf83c7dd44e337bb45b89ea627ded6a651"
+  },
+  {
+   "file": "inputs/mart_load_procs_2026-10-12.sql",
+   "bytes": 21650,
+   "sha256": "9c84d44f07a67e9430d0ca2aa93b41355044e155de7ca96ce5b0009a1d8d8e86"
+  },
+  {
+   "file": "inputs/mart_profile_2026-10-12.xlsx",
+   "bytes": 20776,
+   "sha256": "242bfcf3b3004a931d6c777c223f31a2597825b8f766ab4235b815ec53f1b2dd"
+  },
+  {
+   "file": "inputs/mart_rows_two_lots.xlsx",
+   "bytes": 20537,
+   "sha256": "92014ac896a472f41456c58432fd0b6c0eed2838343c40e9d3c64ad4ab3befc4"
+  },
+  {
+   "file": "inputs/packtrak_extract_layout.csv",
+   "bytes": 9356,
+   "sha256": "df9ba656e7932ec3cccff626acc14ebeec2bd039affe1d6a2d7ceca2b79b15a8"
+  },
+  {
+   "file": "inputs/sqlagent_jobs_2026-10-12.xlsx",
+   "bytes": 11277,
+   "sha256": "4e8f1e530f7729029fb36db646fe6474e1dd1a24e977b8fb871e784b2e9e95e5"
+  },
+  {
+   "file": "inputs/walkthrough_notes.docx",
+   "bytes": 39244,
+   "sha256": "100c9484a0be8aafaad5c78134e3a6db4537415ad9ba3aa1e95bdf7dcb225aa4"
+  },
+  {
+   "file": "output/Grower_Mart_Data_Dictionary.xlsx",
+   "bytes": 43232,
+   "sha256": "a89ddf2f357861deae8a89287632f07723d0ea78473940163f2e6089af3bb2d3"
+  },
+  {
+   "file": "output/Grower_Mart_Documentation.docx",
+   "bytes": 2563474,
+   "sha256": "70667bb4820e2c78c71ff343090f83511b813cecbac6dc05c2caca6614b92071"
+  }
+ ]
+}

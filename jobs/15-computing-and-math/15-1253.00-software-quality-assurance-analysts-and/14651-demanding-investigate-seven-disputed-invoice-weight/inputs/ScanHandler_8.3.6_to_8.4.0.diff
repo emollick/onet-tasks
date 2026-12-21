@@ -1,0 +1,62 @@
+diff --git a/scan/src/main/kotlin/com/dequindresystems/caseline/scan/ScanHandler.kt b/scan/src/main/kotlin/com/dequindresystems/caseline/scan/ScanHandler.kt
+index 41c9e07..b7d20aa 100644
+--- a/scan/src/main/kotlin/com/dequindresystems/caseline/scan/ScanHandler.kt
++++ b/scan/src/main/kotlin/com/dequindresystems/caseline/scan/ScanHandler.kt
+@@ -1,37 +1,53 @@
+ package com.dequindresystems.caseline.scan
+ 
+ import java.math.BigDecimal
+ import java.math.RoundingMode
+ 
+ class ScanHandler(
+     private val cfg: CustomerConfig,
+     private val items: ItemCache,
+     private val queue: PickQueue,
+     private val screen: PickScreen
+ ) {
++    private val LB_PER_KG = BigDecimal("2.20462")
++
+     fun onScan(raw: String, line: PickLine) {
+         val gtin = raw.removePrefix("]C1").substring(2, 16)
+         val item = items.byGtin(gtin) ?: return screen.unknownItem(gtin)
+ 
+-        val label = Gs1ParserV1.parse(raw)
+-        var lbs = label.netWeight
++        val label = try {
++            if (cfg.gs1Parser == "v1") Gs1ParserV1.parse(raw) else Gs1ParserV2.parse(raw)
++        } catch (e: Exception) {
++            Log.w(TAG, "label parse failed", e)
++            ParsedLabel.EMPTY
++        }
++
++        var lbs = label.netWeight
++        if (lbs != null && item.labelUom == "KG") {
++            lbs = lbs * LB_PER_KG
++        }
+         var source = WeightSource.BARCODE
+ 
+         if (lbs == null) {
+-            lbs = screen.promptWeight(item)          // "No weight on label - key weight"
+-            source = WeightSource.KEYED
++            if (cfg.confirmMissingWeight) {
++                lbs = screen.promptWeight(item)      // "No weight on label - key weight"
++                source = WeightSource.KEYED
++            } else {
++                lbs = item.nominalWeight
++                source = WeightSource.NOMINAL
++            }
+         }
+ 
+         queue.add(
+             Pick(
+                 line = line,
+                 raw = raw,
+                 weightLb = lbs.setScale(2, RoundingMode.HALF_UP),
+                 source = source,
+                 lot = label.lot,
+                 exp = label.exp
+             )
+         )
+         screen.pickAccepted(item, lbs)
+     }
+ }

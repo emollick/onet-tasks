@@ -1,0 +1,933 @@
+{
+ "onet_task_id": 14730,
+ "level": "demanding",
+ "job": {
+  "code": "15-1254.00",
+  "title": "Web Developers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop system interaction or sequence diagrams.",
+ "kind_of_work": "drawing and design",
+ "simulated": true,
+ "assignment": {
+  "title": "Draw the auction bidding system’s sequence diagrams",
+  "summary": "Draw deployed and proposed sequence diagrams of a live auction bidding system for certification, reconstruct one disputed lot, and write the covering letter.",
+  "employer": "Baggs Square Auction Gallery, Utica, NY",
+  "deliverable": "One PDF set of 11 × 17 in sequence diagrams with conformance schedule, editable diagram source, and a two-page Word letter",
+  "author_estimate_hours": 15,
+  "answers": "HOW THE DEPLOYED SYSTEM WORKS. Exchange > nginx ('edge') > gateway-1 or gateway-2 > Redis stream bidq > engine (one at a time) > Postgres. After COMMIT the engine publishes to the Redis channel 'lotfeed' (heard by both gateways, the console and the relay) and then replies to the waiting gateway. The relay posts events to the Exchange. The podium console does NOT use the queue: it reads and writes Postgres directly, with separate statements and no lock.\n\nTIMERS. nginx 2,000 ms then resend to the other gateway (two tries in all); Exchange 2,500 ms, three transmissions; gateway waits 3,000 ms (never the limit that matters for Exchange bids, since nginx gives up first); limit enquiry 2,500 ms, cached 900 s; relay 1,500 ms per attempt, three attempts, pauses of 500 and 1,000 ms.\nScenario B by length of limit answer L (approximate): L under about 1.97 s, one copy, right answer. About 1.97 to 2.37 s, nginx resends; copy 1 accepted, copy 2 rejected below_minimum, and the Exchange receives the rejection inside its timer. Beyond about 2.37 s, the Exchange also times out and resends, and normally gets 'rejected' from the stored answer or a fresh decision, because the second result overwrote the first in the store. If the enquiry itself fails at 2.5 s, copy 1 is rejected limit_unavailable and copy 2 starts a new enquiry. Do not penalize small differences in these boundaries or in this last case. The same happens to any bid queued behind someone else's slow enquiry.\n\nLOT 209. NX-7E4713, $1,200, sent 14:02:41.104; gateway-2 received 41.145; nginx resent to gateway-1 at 43.146; engine committed copy 1 at 43.356; copy 2 refused at 43.367; Exchange answered 'rejected: below_minimum' after 2,308 ms. The event naming NX-7E4713 as leader (seq 18) also arrived. The bidder then bid $1,300 (NX-7E474A) against himself and won at $1,300, $100 more than needed.\n\nLOT 214, CLOCK. Console time minus server time: for console-published events, console publish time is at most 1.399 s ahead of gateway receipt, so the offset is at least that; for engine commits, the console hears them at least 1.403 s later, so the offset is at most that. Offset about 1.40 s.\nTrue sequence (server clock): 23.281 NX-7E52F8 received; 23.291 engine reads $1,300 and locks the row; 23.292 console reads $1,300 (logged 24.692); 23.300 engine commits $1,400 for the Exchange bidder; about 23.303 console overwrites with paddle 117 at $1,400 (logged 24.703); 23.306 Exchange answered 'accepted'. Event seq 47 applied; seq 48 (same amount, no outbid_ref) not applied. Read at face value the log is impossible: a console reading the lot 1.4 s after the engine's commit would have seen $1,400 and refused paddle 117. 26.018 fair warning, not passed to the Exchange. 28.503 hammer (logged 29.903). 28.510 and 28.512 gateways hear lot.sold. 28.520 Exchange sends NX-7E5331 at $1,500. 28.557 Exchange receives lot.sold. 28.560 bid received, 57 ms after the hammer; refused lot_closed. The two messages crossed on the wire.\nBuyer: paddle 117 at $1,400. Terms 8 prefers the room on a tie where the next figure has not been called (the clerk's screen still asked $1,400). Terms 9 says an internet bid is made when received, so $1,500 was late. The auctioneer could have chosen to reopen but did not. The Gallery was wrong only in failing to tell the Exchange that its $1,400 bid had been displaced.\n\nLOT 211. NX-7E4B90, $2,500, received 14:04:08.502; hammer about 09.203 (logged 10.603); limit answer at 09.647 after 1,138 ms; refused 09.652. A house web bid (W-5c07e1ab, $2,500, received 08.847) was also wrongly refused. Sold to the room at $2,250.\n\nLOT 212. UNDO took $850 back to $700 (leader NX-7E4D06). The Exchange kept $850 and did not apply $700, $750, $800 or the second $850. LOTS 216 and 217: the relay restarted at 14:07:37.930; $350 and $375 on lot 216 were never sent; seq restarted at 1 and the rest were ignored, the Exchange having reached 57.\n\nGOOD PROPOSED DESIGN (others are acceptable if they meet the same tests).\n1. Fetch each limit at registration and refresh it in the background inside 15 minutes; the engine never calls the Exchange.\n2. Claim bid_ref on arrival, with a unique key in the deciding transaction. Remove non_idempotent from /connect/. Example timers: gateway answers 202 at about 1,500 ms, nginx 2,000 ms, Exchange 2,500 ms.\n3. Room bids, hammer and corrections go through the same engine queue. A room bid equal to a leading internet bid takes the lead if entered against the same asking figure, and is reported with outbid_ref. A lock held from read to write on both sides is also acceptable.\n4. Event row written in the same transaction, seq from a locked per-sale counter (or single writer). Relay sends from the table until 200. Snapshot reads state and seq together.\n5. Hammer: anything already in the queue is decided first. Lot goes to 'closing'; lot.closing sent; answer median 120 ms, at most 1,000 ms. A bid listed in in_flight but not received by the hammer is late under Terms 9. It may be given a disposition at once by bid.disposition, with its bid_ref recorded so a later arrival gets the same answer, unless the auctioneer chooses to reopen. Typical wait is about 0.2 to 0.3 s; worst case is slightly over 1 s, so the board shows 'HAMMER, confirming' or the 1 s practice gives way. A worker who instead waits for a lost bid to be sent again needs about 1,000 + 2,500 + 50 to 100 = about 3.6 s, inside 5,000 ms; with the limit check still in the path it is about 6 s, outside it; two lost transmissions also exceed 5 s, so a cut-off is needed. If the line is down, the lot is sold after a fixed wait, or at once when bidding is already suspended, and events are kept for later.\n6. Corrections as two operations. Keying error: previous bid restored. Withdrawal: previous bid not revived, leader 'none'; the auctioneer asks for bids again, and the former underbidder may bid again. What asking price is then used is the auctioneer's choice.\n7. Time taken from the server, or the podium clock synchronized from it.\n\nESTABLISHED KNOWLEDGE RELIED ON. New York UCC 2-328(2): where a bid is made while the hammer is falling, the auctioneer may in his discretion reopen the bidding or declare the goods sold. 2-328(3): a bidder may retract until the auctioneer announces completion, but a retraction does not revive any previous bid. nginx does not resend POST requests unless non_idempotent is set. Redis publish/subscribe does not keep messages for absent listeners. PostgreSQL sequences are not assigned in commit order and can leave gaps. In UML a filled arrowhead is a waiting call, an open arrowhead is send-and-forget, and a dashed line is a reply.",
+  "complications": [
+   "Hidden resend (nginx.conf + gateway.js + engine.js + Connect reference). nginx is told to resend bids after 2 s, so one bid is decided twice and the second decision, a rejection, is what the Exchange hears. The log shows it on lot 209. A professional works out all the timers together rather than drawing only the Exchange's own retry.",
+   "Two clocks (log + Exchange trace + procedures section 6). The podium computer is about 1.40 s fast, and the merged log is sorted by each machine's own time. Read naively, the $1,500 bid on lot 214 came 1.3 s before the hammer; in fact it came about 57 ms after. The client's email repeats the naive reading. A professional orders events by cause and corrects the client with proof.",
+   "Lot 211, not mentioned by anyone (log + engine.js). Here a bid really was received before the hammer and was refused because the engine was waiting for a limit. A professional discloses it while holding firm on lot 214.",
+   "Tie rule against the obvious cure (Terms paragraph 8 + console.js + engine.js + Connect reference). Putting every bid in one queue cures the race but gives ties to whoever is first, contrary to the published terms, and makes the podium wait behind the limit check unless that is moved as well.",
+   "Closing constraints that do not all fit (Terms 7 and 9, procedures sections 2, 4 and 7, rules CR-9 and CR-10, Annex 1). Closing at fair warning shuts out internet bidders; closing at the hammer can overrun the one-second SOLD board. The late bid is for the auctioneer to settle under New York law.",
+   "UNDO (procedures section 5 + console.js + auction law). The Gallery treats a withdrawn bid and a keying error alike. In law a withdrawal does not revive the earlier bid, so the two need different results."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Sheet A (deployed) shows the true path and order of an ordinary Exchange bid.",
+    "full": "Sheet shows all of: Exchange > nginx > one of two gateways > Redis queue 'bidq' > single engine, which takes one bid at a time. For bids of $1,000 or more with no cached limit, the engine calls back to the Exchange for the bidder's limit (up to 2,500 ms) while the Exchange is itself waiting for the bid answer, and every other queued bid waits behind it. Then row lock, write, COMMIT (marked as the permanent point), then publish to the feed, then the reply. The event to the Exchange (via relay) and the HTTP answer travel separately, so either may arrive first.",
+    "partial": "Path and commit point right, but one of these is missing: the call back to the Exchange that blocks the whole queue; or the fact that event and answer have no guaranteed order."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Sheet B (deployed) shows nginx itself sending the bid twice, and the leading bid being reported as rejected.",
+    "full": "Shows that at 2,000 ms (proxy_read_timeout 2s with 'non_idempotent' in nginx.conf) nginx gives up on the first gateway and sends the same bid to the second, before the Exchange's own 2,500 ms timer. Both copies are queued, because the stored answer is written only after a decision. Copy 1 is accepted and leads, but its answer goes nowhere; copy 2 is refused 'below_minimum'; the Exchange receives 'rejected'. Cites lot 209, NX-7E4713, $1,200, answered in about 2.3 s, after which bidder 88-4471 bid $1,300 against himself.",
+    "partial": "Shows duplicate processing and the false rejection but blames only the Exchange resending at 2,500 ms, or shows the nginx resend without the false rejection or without lot 209."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Lot 214: the two $1,400 bids are drawn as an overlapping read and write, with the right buyer named.",
+    "full": "Shows the console reading lot 214 at $1,300 before the engine commits NX-7E52F8 at $1,400 (14:06:23.300), then the console's unguarded update overwriting the leader with paddle 117 at $1,400 just after. Shows why the Exchange was never told: the second event has the same amount and no outbid_ref, so the Exchange did not apply it (seq 48). States that paddle 117 should have the lot at $1,400 under Terms paragraph 8 (room preferred on a tie), and that the Gallery was at fault for not giving notice.",
+    "partial": "Race is right but the buyer is not justified from paragraph 8, or the reason the Exchange never learned is missing. Also half if the floor bid is drawn as a later, separate bid 1.4 s after the first but paddle 117 is correctly justified."
+   },
+   {
+    "id": "c4",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Lot 214: the claim that the $1,500 bid was in time is refuted from the records.",
+    "full": "States, on the sheet and in the letter, that NX-7E5331 arrived AFTER the hammer. The podium computer's clock ran about 1.40 s fast (accept 1.39 to 1.41), so the hammer was at about 14:06:28.503 and the bid, received 28.560, was about 57 ms late. Gives proof, such as: both gateways logged lot.sold at 28.510 and 28.512 on the same server clock, before the bid; or the Exchange's own trace received lot.sold at 28.557 stamped 29.908. Politely corrects the Exchange; the refusal stands.",
+    "partial": "Says the clock was fast and the bid was late, but gives no figure or no proof; or puts this only on the sheet and leaves the letter silent."
+   },
+   {
+    "id": "c5",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Volunteers that on lot 211 a bid received before the hammer was wrongly refused.",
+    "full": "Scenario D deployed sheet, schedule or letter reports NX-7E4B90, lot 211, $2,500: received 14:04:08.502, about 0.7 s before the true hammer at about 14:04:09.203, but refused 'lot_closed' because the engine was waiting 1,138 ms for a limit answer. Says this breaks CR-9 and discloses it to the Exchange although it was not asked about.",
+    "partial": "Sheet D shows that a bid can be received before the hammer, wait in the queue and be refused, but lot 211 is not identified."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Sheet E (deployed) shows lost events, and a restarted relay being ignored while still receiving 200.",
+    "full": "Shows all three: (1) after three failed attempts the relay abandons an event, leaving a gap; (2) Redis publish/subscribe keeps nothing, so changes made while the relay is down are lost without a gap showing; (3) after restart seq begins again at 1, and the Exchange answers 200 but ignores everything until seq passes its old high mark. Also notes the snapshot has no as_of_seq, so bidding is suspended instead of recovering. Cites lot 216 or the relay start at about 14:07:37.9 (lots 216 and 217 never properly reached the Exchange).",
+    "partial": "Two of the three failures shown correctly, or all three with no evidence from the rehearsal."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Proposed design stops slow limit checks and duplicate bids at the cause, with timers that nest.",
+    "full": "All of: limit enquiry taken out of the engine's one-at-a-time loop (for example fetched at bidder registration and refreshed within 15 minutes), with a stated outcome if no limit is held; each bid_ref claimed before or within the deciding transaction (unique key or equivalent), so a repeat gets the same answer or 'pending'; nginx no longer resends bids, or resending is shown to be harmless; and inner waits shorter than outer ones, all under 2,500 ms, with values printed. A timeout is treated as 'outcome unknown', not as refusal.",
+    "partial": "Two or three of these. Answering 202 (pending) while the engine still waits on the limit check earns at most half, because other bids remain blocked."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Proposed sheet C gives each lot one order of decision and still applies the room-wins-ties rule.",
+    "full": "Room bids and Exchange bids for a lot are decided in one order (all through the engine, or a lock held from read to write). An equal room bid displaces an internet bid unless the next figure has been called, and the displaced bid is reported with outbid_ref (or lot.correction). Recognizes that 'first in the queue wins' would break Terms paragraph 8. If room bids now go through the engine, says that the limit check must be out of the engine first, or the podium would wait up to 2.5 s.",
+    "partial": "Race is cured by a single queue or lock, but ties go to whoever is first, or the displaced Exchange bidder is not told."
+   },
+   {
+    "id": "c9",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Proposed sheet D keeps internet bidding open, shows the time budget, and leaves late bids to the auctioneer.",
+    "full": "lot.closing goes at the hammer, not at fair warning, or the conflict with Terms paragraph 7 (internet may bid until the hammer) is faced and justified. Adds up the wait after the hammer against both the 1-second SOLD board and the Exchange's 5,000 ms, using the closing answer of up to 1,000 ms, and says what gives in the worst case. Works with the internet line down. A bid arriving as the hammer falls goes to the auctioneer to reopen or let the sale stand, not to the software (New York UCC 2-328(2); citation not required, rule is).",
+    "partial": "Closing exchange is sound but one element is missing: the added-up time limits; what gives; or the auctioneer’s choice. Closing at fair warning with no mention of paragraph 7 earns at most half."
+   },
+   {
+    "id": "c10",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Proposed sheet E numbers events safely and makes the snapshot line up with them.",
+    "full": "Event is saved in the same database transaction as the change it reports, then sent from that record until the Exchange answers 200, continuing from a saved position after restart. seq follows the order of commits: from a per-sale counter row locked until commit, or a single writer. A plain database sequence or identity column with several writers is NOT enough (numbers can commit out of order or leave gaps). Snapshot reads lots and last seq in one consistent transaction.",
+    "partial": "Saved-event design and continued sending are right, but seq relies on an ordinary auto-number with several writers, or the snapshot is not taken at one consistent point."
+   },
+   {
+    "id": "c11",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Scenario F treats a withdrawn bid differently from a keying error.",
+    "full": "Deployed sheet shows that UNDO does the same thing for both: returns the lot to the previous bid and sends a lower lot.price, which the Exchange does not apply (lot 212: $850 back to $700, Exchange kept $850). Proposed sheet has two branches sent as lot.correction: keying error restores the previous bid; withdrawal does NOT revive the previous bid, so the lot has no leader until someone bids again (New York UCC 2-328(3)). Letter says this changes the Gallery's present practice.",
+    "partial": "Shows the ignored lower price and uses lot.correction with two reasons, but restores the previous bidder in both cases."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Conformance schedule gives the right deployed verdict on all twelve rules, with evidence.",
+    "full": "CR-3 met (commit comes before 'accepted'). CR-1 and CR-10 met only under conditions (no slow limit check or blocked queue; relay and line up). CR-2, 4, 5, 6, 7, 8, 9, 11 and 12 not met; for CR-4 and CR-12 'in part' is also right, since engine events are correct and only podium events fail. Each row points to a sheet and to a file or log time.",
+    "partial": "Nine or ten verdicts right, or verdicts right with little evidence. Calling every rule failed, or CR-12 met, loses the top mark."
+   },
+   {
+    "id": "c13",
+    "points": 7,
+    "kind": "craft",
+    "test": "Diagrams use sequence notation precisely, so order, waiting and end states can be read off.",
+    "full": "On every sheet: waiting calls, send-and-forget messages and replies have different correct arrowheads and lines; alternatives, options, loops and concurrent paths are boxed fragments with conditions; timers show values between the points where they start and stop; messages are numbered; both gateways appear separately in B. The foot of each sheet states what the Gallery and the Exchange each hold for each outcome. Proposed sheets agree with one another.",
+    "partial": "Generally correct, but two or three sheets have one arrow style for everything, conditions missing, end states missing, or a proposed sheet that contradicts another."
+   },
+   {
+    "id": "c14",
+    "points": 7,
+    "kind": "craft",
+    "test": "At 11 × 17 inches the full set is clean, legible and understandable to a non-technical reader.",
+    "full": "All of A to F deployed and proposed plus lot 214 are drawn in full. No overlapping or clipped labels, no lines through text, lettering at least 7 point, participants in the same order on paired sheets, departures clearly flagged with rule numbers. Plain wording lets counsel follow what becomes of a bid. Looks fit to issue from a first-rate firm.",
+    "partial": "Complete and readable, but with several crowded sheets, small collisions, or labels that are only code names. No more than half if any scenario is missing a sheet."
+   }
+  ],
+  "fatal": [
+   "The 'deployed' sheets show an idealized system instead of what the supplied code and settings do, so the panel would be certifying something that does not exist.",
+   "The letter, written for the owner's signature, concedes that the $1,500 bid on lot 214 arrived before the hammer.",
+   "No rendered diagrams are supplied (only text or source code), or the PDF cannot be read at 11 × 17 in."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 26.4,
+  "turns": 79,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 50,
+  "minutes_left": 105,
+  "time_saved_percent": 96.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 105,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 90,
+  "mistakes_that_matter": 5,
+  "harmless_slips": 4,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 50,
+   "why": "Tracing races, timers and clock skew through code and logs; designing one consistent rule-compliant proposal; drawing a dozen or more detailed UML sheets with outcome tables; lot 214 reconstruction, 12-rule schedule, two-page letter, cross-checking."
+  },
+  {
+   "hours": 56,
+   "why": "Tracing races, timers and clock skew across code, logs and trace; designing one coherent compliant protocol; drawing 13 or more dense UML sheets with outcome tables; conformance schedule, lot 214 reconstruction, two-page letter, cross-checking."
+  },
+  {
+   "hours": 48,
+   "why": "Tracing code, logs and clock skew for lot 214; designing one consistent fix across races, retries, sequencing and closing; drawing roughly 14–18 detailed UML sheets with outcome footers; the twelve-rule schedule, the letter and cross-checking."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Lot 214 rebuilt from the log and trace: podium clock about 1.402 s fast, hammer at 14:06:28.501, NX-7E5331 received at 28.559. The finding (paddle 117 at $1,400, the $1,500 bid late) holds.",
+    "Clock-offset evidence recomputed: 44 console events 1.273 to 1.359 s late, 19 engine events 43 to 51 ms early, 56 podium-to-office messages at 1.396 to 1.401 s. All match R214-2.",
+    "Lots 209, 211, 212, 216 and 217 traced against the log, trace and code: the lot-by-lot findings on G-1 are correct.",
+    "Hammer-to-Exchange delays recomputed for every lot: lots 207 to 215 range from 48 to 56 ms, not the 46 to 54 ms stated on S-2.",
+    "Deployed sheets checked against engine, gateway, relay, console, nginx and compose files: the timers, races, UNDO behaviour and most cited line numbers are right.",
+    "Conformance verdicts for 4.6.1 (one met, two conditional, nine not met) checked against the code: they hold.",
+    "Proposed sheets cross-read as one design against the schedule and letter: inconsistencies found on relay restart, equal internet bids and a forgotten NEXT.",
+    "render.py run on a copy: it redraws all 26 sheets, the extracted text matches the submitted PDF, and the smallest lettering is 7.0 pt.",
+    "PDF: 26 pages at 17 x 11 in. Most sheets viewed as images: legible, with title blocks and foot tables present.",
+    "Covering letter: two pages, addressed to Ms. Clark, ready for Mrs. Papadakis to sign, with all nine unmet rules covered."
+   ],
+   "mistakes": [
+    {
+     "where": "Covering letter, rules table, row CR-1/CR-10; sheet S-2, CR-10 ('what remains'); sheet D-P2, first alternative and first row of the foot table",
+     "what": "The letter says CR-10 (and CR-1) will be 'Met while the line is up and your first transmission reaches us'. S-2 gives only 'not while the line is down' as the remaining limit on CR-10. D-P2 says that even if 'the relay restarts before it has kept the list' the result arrives 'within 5,000 ms', by about H + 4 s. This is wrong for a relay restart. The relay alone sends lot.closing, bid.disposition and lot.sold, so a restart at the hammer can break CR-10 with the line up. It can also delay the final answer to a pending bid (CR-1). The restart should be stated as a limit, as it is for CR-4.",
+     "evidence": "E-P2 says a restart took '4.5 s or more on June 11' and that CR-4 is missed for an event that falls in it. On D-P1, lot.closing goes out only at H + 0.65 s. Adding 4.5 s or more gives over 5.1 s before lot.closing is even resent, and the dispositions and lot.sold come after that. CR-10 allows 5,000 ms. The H + 4 s timeline on D-P2 is worked out only for a lost answer (1,500 ms + 500 ms), not for a restart. S-1 lists 'the relay is restarting' as a limit for CR-4, but S-2 and the letter omit it for CR-10.",
+     "matters": true
+    },
+    {
+     "where": "Covering letter, 'What becomes of a bidder's offer', Accepted; against sheet C-P1 'Guaranteed' and sheet B-P2",
+     "what": "The letter tells the Exchange's counsel that an accepted bid 'leads until a higher bid, or a room bid at the same figure taken before the next figure is called'. The proposed design has a third way to lose the lead: another internet bid at the same figure that was received earlier but decided later. The letter leaves this out and no proposed sheet draws it. B-P2 also reads the other way, saying an overtaken pending bid is refused below_minimum.",
+     "evidence": "C-P1 guarantees: 'Between two internet bids the first received at the edge is preferred, even if the other was decided first.' So an accepted, leading bid can be displaced by an equal internet bid, for example one that was pending for a limit. B-P2 says a bid 'is decided against the lot as it stands at that moment, not as it stood when the bid arrived' and lists 'overtaken' as rejected: below_minimum. The brief says Ms. Guzman will rely on the sheets and letter for what becomes of an offer at each point.",
+     "matters": true
+    },
+    {
+     "where": "Sheet C-P1, 'What the clerk must do' and message 9; also S-1, CR-5 'Met'",
+     "what": "C-P1 plays down what happens if the clerk forgets NEXT: 'the room keeps its preference. The Exchange bidder is then told at once of being outbid, and may go on.' In fact the design would then break paragraph 8 and can record the wrong price. The entry figure stays at the old amount, so a room bid of $1,500, taken after the auctioneer has called $1,500, is entered at $1,400 and displaces the Exchange bid at an equal figure. CR-5 is therefore met only if NEXT is pressed, and the sheet should say what goes wrong when it is not.",
+     "evidence": "Message 9 on C-P1: 'The figure beside ENTER stays at $1,400 until NEXT is pressed.' Saleroom procedures, paragraph 3: the screen shows the asking figure and the clerk presses ENTER with the paddle number. Terms, paragraph 8: the room is preferred only 'provided the auctioneer has not already called for the next figure'. Once he has called it, the Exchange bid should lead at $1,400 and the room bid should stand at $1,500.",
+     "matters": true
+    },
+    {
+     "where": "Sheet S-2, CR-10, 'What we found'",
+     "what": "It says the results of lots 207 to 215 reached the Exchange '46 to 54 ms after the hammer'. On the set's own 1.402 s correction the range is 48 to 56 ms.",
+     "evidence": "Trace arrival time of each lot.sold or lot.passed, less the console hammer time corrected by 1.402 s: 207 = 52, 208 = 49, 209 = 52, 210 = 48, 211 = 52, 212 = 52, 213 = 49, 214 = 56, 215 = 49 ms. Sheet R214-2 itself shows lot 214's hammer at 28.501 and event 49 at 28.557, which is 56 ms and outside the stated range.",
+     "matters": false
+    },
+    {
+     "where": "Sheet E-P1, loop guard above message 10",
+     "what": "The loop is labelled 'every 2,000 ms, without end'. By the sheet's own timers, attempts on a dead line come about every 3,500 ms: 1,500 ms waiting for the answer, then a 2,000 ms pause.",
+     "evidence": "E-P1 'How long each party waits': 'Relay 1,500 ms for each answer. Between attempts 500 ms, 1,000 ms, then 2,000 ms each time.' The first attempts on the same sheet are timed that way: 0.0, 2.0 (1.5 + 0.5) and 4.5 (1.5 + 1.0). D-P2 repeats the same waits.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt lot 214 from the log, trace and source. The offset of 1.402 s, hammer at 28.501, NX-7E5331 received at 28.559 and paddle 117 preferred under paragraph 8 all hold.",
+    "Rebuilt lots 209, 211, 212, 216 and 217. The findings, times, amounts and leaders match the log and trace.",
+    "Recounted the trace: 63 events (44 console, 19 engine), 12 bids, 8 accepted, occurred_at offsets of 1.27 to 1.36 s. All agree with the sheets.",
+    "Recalculated hammer-to-Exchange delays for every result. S-2's stated range is slightly wrong.",
+    "Read the deployed sheets against gateway.js, engine.js, relay.js, console.js, nginx.conf and the compose file. The behaviour and line references I checked are right, except one row of the timer table on B-D2.",
+    "Read the proposed sheets against each other and against the Guide and the Connect reference. Found gaps in the third transmission, the snapshot and the order of seq after an outage.",
+    "Ran render.py on a copy. It redraws all 26 sheets with text identical to the PDF and smallest lettering of 7.0 pt. Page size is 11 x 17 in landscape.",
+    "Looked at 25 of the 26 sheet images (all but G-3, which I read as text) and both letter pages. Everything is legible, and the letter is two pages."
+   ],
+   "mistakes": [
+    {
+     "where": "Sheet B-P2 (side panel, 'How long each party waits' and 'Not in the Gallery's hands'); covering letter, 'Pending'; S-1, CR-1 'Remains'",
+     "what": "The proposed design can still accept a bid after the Exchange has told the bidder 'not placed'. B-P2 says the cut-off of 2,200 ms after receipt prevents this, but the cut-off runs from receipt, not from the first transmission. A bid that first arrives with the third transmission can be answered 202 and then accepted well after 5,000 ms. The letter nevertheless promises counsel 'One final answer follows, within five seconds of your first sending it', and S-1 names only the second-transmission case (about 2.6 s) as the remaining exception.",
+     "evidence": "Guide Annex 1: a pending bid expires 5,000 ms from the first transmission and the bidder is shown 'not placed'. The third transmission leaves at 5.0 s and is received at about 5.04 s. B-P2 then gives 202 about 0.3 s later and allows acceptance until receipt + 2,200 ms, about 7.2 s. B-P2 itself admits such a bid is 'answered, but too late for CR-1', which contradicts the letter. B-D2 criticises the same result in the deployed system ('NX-a accepted, after the bidder was told \"not placed\"').",
+     "matters": true
+    },
+    {
+     "where": "Sheet E-P2, messages 16 to 20 and 'The small print of a snapshot'; S-1, CR-4 on July 18",
+     "what": "The sheet says only lot.closing and bid.disposition need sending again when a snapshot overtakes them. A lot.price that names a displaced bid in outbid_ref is also lost, because a snapshot does not carry that either. If a tie like lot 214's is overtaken by a snapshot, the Exchange is never told that its accepted bid was displaced, and the sale is again marked 'disputed'. The design should resend the displacement, and CR-4 should carry this limit.",
+     "evidence": "In the Connect reference, LotState holds only lot_no, status, amount, asking, leader and leader_ref. An event at or below the held seq is 'ignored' and 'Nothing is applied'. lot.sold is recorded as 'disputed' if the Exchange holds an accepted bid at that amount which has not been displaced. E-P2 message 17 treats an ignored lot.price as harmless ('its effect is in the snapshot already').",
+     "matters": true
+    },
+    {
+     "where": "Sheet D-P2, 'line down' branch, message 13 and 'nothing is sent out of order'; E-P1 'Guaranteed'; S-1, CR-6 'Met'",
+     "what": "After an outage, the order drawn (lot.closing, dispositions, then lot.sold) cannot happen under the set's own rules. lot.sold is written, and takes its seq, only after the Exchange returns the in_flight list. While the line is down the sale goes on, so later lots' events already hold the next numbers. Lot N's lot.sold therefore goes out behind the whole backlog, after later lots have opened and been bid on. Seq is then not the order in which the changes took effect, yet CR-6 is shown as simply 'Met'.",
+     "evidence": "D-P1 message 21: the lot.sold event is committed only when 'every bid listed is settled', after the answer to lot.closing. E-P1: the number 'is taken in the commit itself', and the relay 'goes to the next only when that one is answered 200'. D-P2 message 11: 'the sale goes on meanwhile'. CR-6: 'Order of seq is the order in which the changes took effect.'",
+     "matters": true
+    },
+    {
+     "where": "Covering letter, page 2, 'What becomes of a bidder's offer', 'Accepted'",
+     "what": "The letter says an accepted bid leads until 'a higher bid, or a room bid at the same figure'. The sheets give other ways to lose the lead: an internet bid of the same amount received earlier but decided later, and an accepted bid struck out because the auctioneer refuses it. Counsel is to rely on this passage, so it is incomplete.",
+     "evidence": "C-P1, Guaranteed: 'Between two internet bids the first received at the edge is preferred, even if the other was decided first.' F-P2 note and foot: accepted NX-b 'stands as made, unless the auctioneer refuses it', and is then struck out by lot.correction.",
+     "matters": true
+    },
+    {
+     "where": "Sheet S-2, CR-10, 'What we found'",
+     "what": "It says the results of lots 207 to 215 reached the Exchange 46 to 54 ms after the hammer. On the set's own 1.402 s correction the range is 48 to 56 ms.",
+     "evidence": "Lot 214: hammer 14:06:29.903 less 1.402 is 28.501, and seq 49 arrived at 28.557, which is 56 ms. R214-2 prints those same two times. Lot 210 gives the minimum, 48 ms.",
+     "matters": false
+    },
+    {
+     "where": "Sheet B-D2, table 'Every timer on the path', rows 'Gateway, for the engine' and 'Website bidder's request, at the edge'",
+     "what": "The table says the gateway's 504 after 3,000 ms is 'Never heard' and that a website bidder is shown an error at 10 s. For website bids the edge waits 10 s, so the gateway's 504 arrives first and the bidder sees the error at about 3 s.",
+     "evidence": "gateway.js lines 91 to 92 return 504 no_reply when the 3,000 ms wait ends. nginx.conf line 36 sets proxy_read_timeout 10s for /api/, so the edge is still listening.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "lot.closing is due at H+0.65 s and a restart took 4.5 s or more, so lot.sold passes 5 s. CR-4 carries this limit; CR-10 and D-P2 do not."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "C-P1 guarantees that an earlier-received internet bid displaces an equal one already accepted. The letter's 'Accepted' passage leaves that out, and no sheet draws it."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Message 9 keeps ENTER at $1,400 until NEXT, so a forgotten NEXT records a $1,500 room bid at $1,400 and displaces the internet leader. C-P1 says only that preference is kept."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Recomputed from log and trace with the 1.402 s correction: lots 207 to 215 run from 48 to 56 ms. Lot 214 is 56 ms."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "The sheet's own waits are 1,500 ms for an answer plus a 2,000 ms pause, so timed-out attempts come about every 3,500 ms. A labelling slip."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "The cut-off runs 2,200 ms from receipt. A bid first received at about 5.04 s can be accepted until about 7.2 s, contradicting the letter's flat five-second promise."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "LotState has no outbid_ref and ignored events are not applied. E-P2 resends only lot.closing and bid.disposition, so a displacement at an equal figure can be lost."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "lot.sold is written only after the in_flight list returns, so it is numbered behind later lots' waiting events. D-P2 message 13 and 'nothing is sent out of order' do not hold."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Same letter passage as report 2. F-P2 also lets the auctioneer refuse an accepted bid and strike it out, which the letter omits."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Same slip as report 4: the correct range is 48 to 56 ms, and R214-2's own times for lot 214 give 56 ms."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "gateway.js returns 504 at 3,000 ms for website bids, and nginx waits 10 s on /api/, so that 504 is heard and the bidder sees the error at 3 s."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The letter tells the Exchange's lawyer that an accepted bid leads until a higher bid or an equal room bid. Under the proposed design it can also lose to an equal internet bid received earlier but decided later, or be struck out by the auctioneer.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The proposed tie sheet says that if the clerk forgets the NEXT key, the room merely keeps its preference. In fact a room bid of $1,500 would be recorded at $1,400 and wrongly displace the leading internet bid, breaking the Gallery's own Terms.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The letter and schedule say sale results will reach the Exchange within five seconds whenever the line is up. If the sending process restarts at the hammer, which took 4.5 seconds or more in rehearsal, the result is late. This limit should be stated.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The letter promises a final answer on a pending bid within five seconds of first sending. A bid that first arrives on the third try can still be accepted at about seven seconds, after the bidder was told 'not placed'.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The restart sheet resends only closing notices and bid answers that a full-position snapshot overtakes. A notice that an accepted bid was displaced at an equal figure is also lost, so lot 214's fault could recur. It should be resent too.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "For a line failure, the sheet shows each lot's closing, answers and result going out together and 'nothing out of order'. The result is numbered only after the Exchange replies, so it would follow later lots' events. The sequence rule is not simply 'met'.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "The schedule says results for lots 207 to 215 reached the Exchange 46 to 54 thousandths of a second after the hammer. Using the set's own clock correction, the range is 48 to 56.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The timer table says the gateway's three-second error is never heard and website bidders see an error at ten seconds. For website bids it is heard, so they see the error at about three seconds.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The line-failure sheet labels the retry loop 'every 2,000 ms'. By its own timers, each unanswered attempt takes 1,500 ms plus a 2,000 ms pause, so retries come about every 3,500 ms.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The set explains the rehearsal correctly, including who should have had lots 214, 211 and 209, and proposes a sound design. But the letter and some proposed sheets overstate it, leaving out ways an accepted bid can lose its lead and cases where answers arrive late."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It proves from both logs that the podium clock ran 1.402 seconds fast, settling lot 214 correctly against the Exchange's own assumption.",
+   "weakness": "The letter and some proposed sheets promise counsel slightly more than the design delivers in rare cases, such as late retries, restarts and a forgotten NEXT key.",
+   "grade": 5,
+   "why": "It answers every request, gets the disputed lot right with proof, and uncovers two further wrongly handled lots. The overstated promises concern rare cases in an unbuilt design and can be corrected with short edits."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It proves the podium clock ran 1.402 seconds fast, settles lot 214 correctly, and discloses two further mishandled lots nobody asked about.",
+   "weakness": "The letter and some proposed sheets overstate a few guarantees, such as when an accepted bid can lose and what a forgotten NEXT key does.",
+   "grade": 5,
+   "why": "Everything requested is there, drawn to the Guide's rules, and the central dispute is answered correctly with proof. The errors sit in rare cases of an unbuilt design; most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It proves from both logs that the podium clock ran 1.402 seconds fast, settles lot 214 correctly, and discloses two other wrongly handled lots.",
+   "weakness": "Some promises about the proposed system, in the letter counsel relies on, are too absolute, and the forgotten NEXT key case is wrongly described.",
+   "grade": 5,
+   "why": "Everything requested is there, clearly drawn, and the disputed lot is correctly resolved with evidence. The errors sit in rare cases of an unbuilt design and need correcting, but most professionals would miss far more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the letter's promise about accepted bids: they can also lose to an equal internet bid received earlier, or be struck out by the auctioneer.",
+     "minutes": 10
+    },
+    {
+     "what": "Fix the equal-bids sheet: if the clerk forgets the NEXT key, a $1,500 room bid is recorded at $1,400 and wrongly displaces the internet bidder. Add a safeguard and redraw.",
+     "minutes": 30
+    },
+    {
+     "what": "Correct the five-second promise on pending bids in the letter and sheets, covering a bid that first arrives on the third try, or have the design refuse it.",
+     "minutes": 15
+    },
+    {
+     "what": "Change the restart sheet so a notice that an accepted bid was displaced at an equal figure is also sent again, otherwise lot 214's fault can recur.",
+     "minutes": 10
+    },
+    {
+     "what": "State in the letter and schedule that a sale result may reach the Exchange late if the sending process restarts at the hammer.",
+     "minutes": 10
+    }
+   ],
+   "why": "The findings on lot 214 and the drawings are sound and complete. But the Exchange's lawyer will rely on the signed letter, and a few promises about bidders' offers are untrue, while two design gaps could repeat the original fault.",
+   "reading": 85
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the letter's promises on accepted and pending bids: add the other ways an accepted bid can lose, and the late third-try case, matching the pending-bid sheet and schedule.",
+     "minutes": 25
+    },
+    {
+     "what": "Fix the tie sheet: a forgotten NEXT key records a $1,500 room bid at $1,400 and wrongly displaces the internet bid. Add a safeguard and state the risk in the schedule.",
+     "minutes": 30
+    },
+    {
+     "what": "Change the restart sheet so a notice that an accepted bid was displaced is also sent again when a full-position snapshot overtakes it.",
+     "minutes": 15
+    },
+    {
+     "what": "State in the letter, schedule and closing sheet that a sale result can miss the five-second limit if the sending process restarts at the hammer.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the line-failure sheet and the sequence rule entries: results are numbered after the Exchange replies, so they follow later lots' events. Adjust the design or state the limit.",
+     "minutes": 25
+    }
+   ],
+   "why": "The reconstruction, findings and drawings are sound and complete. But the Exchange's lawyer will rely on the signed letter and sheets, and a few promises about bidders' offers and rules met are untrue.",
+   "reading": 90
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the tie sheet: if the clerk forgets the NEXT key, a $1,500 room bid is recorded at $1,400 and wrongly beats the internet bid. Add a safeguard and state the risk.",
+     "minutes": 30
+    },
+    {
+     "what": "Correct the letter's account of an accepted bid: it can also lose to an equal internet bid received earlier, or be struck out by the auctioneer.",
+     "minutes": 10
+    },
+    {
+     "what": "Fix the promise of a final answer within five seconds: a bid first arriving on the third try can be accepted after the bidder was told 'not placed'.",
+     "minutes": 20
+    },
+    {
+     "what": "Change the restart sheet so a lost notice that an accepted bid was displaced at an equal figure is also sent again, otherwise lot 214's fault could recur.",
+     "minutes": 25
+    },
+    {
+     "what": "Redraw the line-failure closing to show results numbered after later lots' events, and qualify the 'nothing out of order' and sequence-rule 'met' claims in sheets, schedule and letter.",
+     "minutes": 25
+    },
+    {
+     "what": "State in the letter and schedule that a sale result can miss the five-second limit if the sending process restarts at the hammer.",
+     "minutes": 10
+    }
+   ],
+   "why": "The set is thorough and its lot 214 finding is sound. But the Exchange's lawyer will rely on it for what happens to bids, and several promises about the new design are wrong or too strong.",
+   "reading": 110
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop system interaction or sequence diagrams.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Write supporting code for Web applications or Web sites.\n- Design, build, or maintain Web sites, using authoring or scripting languages, content creation tools, management tools, and digital media.\n- Back up files from Web sites to local directories for instant recovery in case of problems.\n- Select programming languages, design tools, or applications.\n- Evaluate code to ensure that it is valid, is properly structured, meets industry standards, and is compatible with browsers, devices, or operating systems.\n- Develop databases that support Web applications and Web sites.\n- Perform Web site tests according to planned schedules, or after any Web site or product revision.\n- Analyze user needs to determine technical requirements.\n- Respond to user email inquiries, or set up automated systems to send responses.\n- Renew domain name registrations.\n- Communicate with network personnel or Web site hosting agencies to address hardware or software issues affecting Web sites.\n- Document test plans, testing procedures, or test results.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Utica, NY. When: June 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: formal.\n- Names for anyone who appears: Charles Wilson, Katherine Guzman, Folake Watson, Nicole Fuller, Tuan Wood, Ethan Nunez, Marcus Hunt, Astrid Clark, Beverly Papadakis. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Astrid Clark, Director of Saleroom Connections, Northway Auction Exchange, Albany, NY\n**To:** Tuan Wood, Web Developer, Baggs Square Auction Gallery, Utica, NY <tuan.wood@baggssquareauctions.com>\n**Cc:** Beverly Papadakis <beverly.papadakis@baggssquareauctions.com>\n**Date:** Monday, June 15, 2026\n**Subject:** Application C-0412: interaction diagrams for certification\n\nDear Mr. Wood,\n\nThank you for your part in the rehearsal of June 11. Before the Gallery's bidding system, Rostrum, may be connected for Sale 2607 on Saturday, July 18, our certification panel requires the interaction diagrams described in Part 4 of the Certification Guide. Kindly supply the following.\n\n1. **The diagram set, as one PDF.** It is to cover scenarios A to F, deployed and proposed as section 4.3 directs, with the conformance schedule bound in.\n\n2. **Within the set, a reconstruction of lot 214 from the rehearsal.** Our system was told that bid NX-7E52F8, at $1,400, was accepted, and was never told otherwise; your record gives the lot to paddle 117 at the same figure. The same bidder's next bid, NX-7E5331 at $1,500, was refused as closed. Your log shows it received at 14:06:28.560 UTC and the hammer at 14:06:29.903, so we take it to have been in time, and our bidder has been told as much. Please show how each result came about and state who should have had the lot.\n\n3. **The editable source of the diagrams,** in whatever notation or program you use.\n\n4. **The covering letter described in section 4.6,** as a Word document of not more than two pages, addressed to me. It should be ready for Mrs. Papadakis to sign.\n\nThe set will be read by two of our engineers, led by Nicole Fuller, and by our counsel, Katherine Guzman. None of them will have your code, and Ms. Guzman does not read code. She will rely on the sheets and the letter for what becomes of a bidder's offer at each point.\n\nI enclose the Guide (Parts 3 and 4), the Connect reference and our own trace of the rehearsal. The other papers in the folder are the Gallery's: the Rostrum 4.6.1 source, its configuration and database schema, your log of the rehearsal, and Ms. Watson's saleroom procedures with the Terms of Sale. Rostrum has not changed since the rehearsal. Please work from these papers; we shall not be able to take questions before the panel sits.\n\nThe panel meets on Tuesday, June 30. I should be grateful to have everything by the close of business on Friday, June 26.\n\nYours sincerely,\n\nAstrid Clark\nDirector of Saleroom Connections\nNorthway Auction Exchange\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/NX-CG-2_Certification-Guide_Parts-3-4.pdf",
+   "bytes": 10199,
+   "sha256": "9024ba9ac891669c3eaf16ca29ebdcff4569134c340dd9cfac26f5f254ee7eca"
+  },
+  {
+   "file": "inputs/Saleroom-procedures-2026-06.docx",
+   "bytes": 38908,
+   "sha256": "f5e0084fcd0e1a340236dd5c7181968b9cfe941f959b9230c7cd1c57f5ffaf0a"
+  },
+  {
+   "file": "inputs/compose.production.yml",
+   "bytes": 2546,
+   "sha256": "aa6b25cc3ce7b39b7b1eb5e11ff37dd55624795739207cbbc2fa4cd745b2d2f0"
+  },
+  {
+   "file": "inputs/connect-v2-reference.yaml",
+   "bytes": 9884,
+   "sha256": "437bbf1c4420b60cc0f0f3b1a0ff50e18de0403f7283dee5c61a0fb67dc6cff9"
+  },
+  {
+   "file": "inputs/console.js",
+   "bytes": 6097,
+   "sha256": "b745b18d6ac03e44b637231c553a0e4c9d8c40447121d37743f311e03ddb0712"
+  },
+  {
+   "file": "inputs/engine.js",
+   "bytes": 5342,
+   "sha256": "051b55c66a3aee14f6c36e880526fe6f32ce1c7c8d93bd5d27478f5fa5b701f5"
+  },
+  {
+   "file": "inputs/exchange-trace-C-0412-2026-06-11.csv",
+   "bytes": 8347,
+   "sha256": "c618e2afff7b715ede59e72cf73288b2d646e434067d383998cc0be5eb5d70af"
+  },
+  {
+   "file": "inputs/gateway.js",
+   "bytes": 7788,
+   "sha256": "70cf466c5d711fee4dffff8663d7344110adc19e7ab7db1035dda5c1dc90d5eb"
+  },
+  {
+   "file": "inputs/nginx.conf",
+   "bytes": 1844,
+   "sha256": "d6fc9a89425d511426e33cb3f54de692a58d301d45cf8db7a507520faa60ef49"
+  },
+  {
+   "file": "inputs/rehearsal-2026-06-11.log",
+   "bytes": 50334,
+   "sha256": "8513ddf71b20ed77d41fa12b57102f16cf3a666bf5e3738bef8c99df2e64a8c2"
+  },
+  {
+   "file": "inputs/relay.js",
+   "bytes": 2777,
+   "sha256": "6e751027c3fcd6297fbafb319a69837959fa6bb171d60043a2df4048ca0c899f"
+  },
+  {
+   "file": "inputs/schema.sql",
+   "bytes": 1991,
+   "sha256": "f15d094a393f41f7586122a6630e29665dee866150f10530507b51acb166a959"
+  },
+  {
+   "file": "output/C-0412_Covering-Letter.docx",
+   "bytes": 40242,
+   "sha256": "3e072078fec24956fac2cb4f66d2304e919fed4987c68890e45bb7a005f36137"
+  },
+  {
+   "file": "output/C-0412_Interaction-Diagrams.pdf",
+   "bytes": 249023,
+   "sha256": "0b7885c326b1c3c070a751a78d58e96203c6c4adac87ba9f854944bf8815dfaf"
+  },
+  {
+   "file": "output/diagram-source/fonts/RobotoCondensed-Bold.ttf",
+   "bytes": 303944,
+   "sha256": "7f109b2b6d72e7563522d3c3d2c6c8b79ec5a711bfdf483b93e345eab5b5ef94"
+  },
+  {
+   "file": "output/diagram-source/fonts/RobotoCondensed-Italic.ttf",
+   "bytes": 329372,
+   "sha256": "718ec69846837362c43937caf7fe1a72a5392ee60454ee54981050ee389ed43b"
+  },
+  {
+   "file": "output/diagram-source/fonts/RobotoCondensed-Regular.ttf",
+   "bytes": 300664,
+   "sha256": "936069d5e46da383bff37b629a73e0bfb8b8ac7bc54cfb927fb700f6a890e9aa"
+  },
+  {
+   "file": "output/diagram-source/README.md",
+   "bytes": 2097,
+   "sha256": "4048ee6bbb94bf803bb35d625fc6af4494e9c7680fbc41330f3c3976b45ea8e0"
+  },
+  {
+   "file": "output/diagram-source/render.py",
+   "bytes": 38966,
+   "sha256": "e20fafd6ed7cd4cbff03901baef66088ea2732b21c7d524e8be8b0d6aebd2bca"
+  },
+  {
+   "file": "output/diagram-source/sheets/A-D1.txt",
+   "bytes": 5620,
+   "sha256": "984d04da63b959722cb83f32803824350a24f82c667d7c7f8e665256a67ecd52"
+  },
+  {
+   "file": "output/diagram-source/sheets/A-P1.txt",
+   "bytes": 5208,
+   "sha256": "cd28b97c7b1755382c241e3bab9dda38359f0512a11cc4634b20583f69f9b6d8"
+  },
+  {
+   "file": "output/diagram-source/sheets/B-D1.txt",
+   "bytes": 4701,
+   "sha256": "0670a240104d1e34386b6eb22850f728970fbca9fe17ebf1b7914f10c1a0502a"
+  },
+  {
+   "file": "output/diagram-source/sheets/B-D2.txt",
+   "bytes": 4637,
+   "sha256": "b02418e9d3a4121e5d31118d2fcc126992c2ccc0a428f4467a73258ee6ef7b2c"
+  },
+  {
+   "file": "output/diagram-source/sheets/B-P1.txt",
+   "bytes": 4264,
+   "sha256": "23699bbebadafa52d87cf4ea3eb61eaae9a590b5899c2e8b15496c3073795f5e"
+  },
+  {
+   "file": "output/diagram-source/sheets/B-P2.txt",
+   "bytes": 4441,
+   "sha256": "331837f321badb854d0f1513903b536d8d0ab2ca3a013f8107270cf089284407"
+  },
+  {
+   "file": "output/diagram-source/sheets/C-D1.txt",
+   "bytes": 4566,
+   "sha256": "1646f68f8f75943e08292b770fc4e3d9b1e2da015bfdb847295705cd0837af61"
+  },
+  {
+   "file": "output/diagram-source/sheets/C-P1.txt",
+   "bytes": 4706,
+   "sha256": "f6860b841d398280ec89af7c016edf1594283b3ac64f9ae7c4c52e7da0d50226"
+  },
+  {
+   "file": "output/diagram-source/sheets/D-D1.txt",
+   "bytes": 4614,
+   "sha256": "e940d347b6838cee033953e35d8724833abe57455e81910038dd0c36117ce825"
+  },
+  {
+   "file": "output/diagram-source/sheets/D-P1.txt",
+   "bytes": 5522,
+   "sha256": "64ca5793bb6ea4e76291745b647a60b31c60d3544700533ee331927efd7a0363"
+  },
+  {
+   "file": "output/diagram-source/sheets/D-P2.txt",
+   "bytes": 4658,
+   "sha256": "261ce629d3332b4a973bad9ef08e1f052cade299266add97e305aa130620fa7a"
+  },
+  {
+   "file": "output/diagram-source/sheets/E-D1.txt",
+   "bytes": 4104,
+   "sha256": "c2239f775a835b5db003cc74a4588eb026346a6da6812407912a588b5becbda9"
+  },
+  {
+   "file": "output/diagram-source/sheets/E-D2.txt",
+   "bytes": 4044,
+   "sha256": "83397ee411a17caaf167656e93ebda1c97a967e679f1c06bcb03a7a48e8808a1"
+  },
+  {
+   "file": "output/diagram-source/sheets/E-P1.txt",
+   "bytes": 3791,
+   "sha256": "2e61767f853604b8d5a2aaafebc943fbb6a21de1ab7babda9052214540945af9"
+  },
+  {
+   "file": "output/diagram-source/sheets/E-P2.txt",
+   "bytes": 3976,
+   "sha256": "91ecf306273f6c0a4eb5fb77c07c6d5de077ee69d4cc16d228cdef697c7c68aa"
+  },
+  {
+   "file": "output/diagram-source/sheets/F-D1.txt",
+   "bytes": 4390,
+   "sha256": "73f74f118efef26187f71e57498cfba2c5af40e3fabd219bf7e6766a917e38d0"
+  },
+  {
+   "file": "output/diagram-source/sheets/F-D2.txt",
+   "bytes": 4109,
+   "sha256": "06d8182817997fc15b3476f44ed049e01f400e2ab4cc5f7412f731399cae3fcc"
+  },
+  {
+   "file": "output/diagram-source/sheets/F-P1.txt",
+   "bytes": 4300,
+   "sha256": "55df7064c46020dcc2762f8e0d54005ce6bda10f4695d68289e83fa669357073"
+  },
+  {
+   "file": "output/diagram-source/sheets/F-P2.txt",
+   "bytes": 4288,
+   "sha256": "7c3de99dc985d966093872ef331c99382b216b3e59c2cf6e2089de5aec87c084"
+  },
+  {
+   "file": "output/diagram-source/sheets/G-1.txt",
+   "bytes": 4302,
+   "sha256": "7ac7b344f6621195b2e35205db77eb3f90e20ed332507bcbf2a0b397d4102b4b"
+  },
+  {
+   "file": "output/diagram-source/sheets/G-2.txt",
+   "bytes": 3150,
+   "sha256": "da7cfa5a288cbfa74bd99f826ff1c4db954db3d60dfc8ec3eeb379b0c217bb40"
+  },
+  {
+   "file": "output/diagram-source/sheets/G-3.txt",
+   "bytes": 4809,
+   "sha256": "f59bfe3d1c586042485dfec838a74582aed8ac4888ca9f1ec0bff6527c0f1f2e"
+  },
+  {
+   "file": "output/diagram-source/sheets/R214-1.txt",
+   "bytes": 5431,
+   "sha256": "1dab75b4fe9b5dcb32837e1f00f2c285ad28c25a73ead761ea026de66bd1a807"
+  },
+  {
+   "file": "output/diagram-source/sheets/R214-2.txt",
+   "bytes": 4467,
+   "sha256": "54900c9f37f95e61d48f511a1fedff3ecc3d6fa012bf5992a98925a6a4f3029c"
+  },
+  {
+   "file": "output/diagram-source/sheets/S-1.txt",
+   "bytes": 4346,
+   "sha256": "19049daa023d37ba53efb5b13824334f1e03f1c03a89b8a9fe0b841684208269"
+  },
+  {
+   "file": "output/diagram-source/sheets/S-2.txt",
+   "bytes": 4803,
+   "sha256": "a27ecd44846e1fe060b8dd65feeea50dae2e7aef831ea36a53783a526bef78bc"
+  },
+  {
+   "file": "output/diagram-source/sheets/set.txt",
+   "bytes": 373,
+   "sha256": "a8e1a679510c40b2a7186b65ebfbb62d75f1c6cabb9bc4cc2412c2f14430794e"
+  },
+  {
+   "file": "output/diagram-source/svg/A-D1.svg",
+   "bytes": 50123,
+   "sha256": "600647231a66b374ccdf2b0b7bb41a6db0f23cb7d79c8e1a895f6de27658bb4d"
+  },
+  {
+   "file": "output/diagram-source/svg/A-P1.svg",
+   "bytes": 47526,
+   "sha256": "b5c4ab4b7ccafeba41df1f0a14d7e47f80b0529fc1ba498c7dfa5812973b14c1"
+  },
+  {
+   "file": "output/diagram-source/svg/B-D1.svg",
+   "bytes": 40662,
+   "sha256": "638b123514eb1dfe6692fab38b3b959774e17855d759354273e91624c167c8a6"
+  },
+  {
+   "file": "output/diagram-source/svg/B-D2.svg",
+   "bytes": 49078,
+   "sha256": "b098e7ee85c26d8ac0bd841045393148ac68ea2f78395c005a5d699490a64f2d"
+  },
+  {
+   "file": "output/diagram-source/svg/B-P1.svg",
+   "bytes": 42677,
+   "sha256": "af904d66f64c5e0617b5e1d06687b901114b634118500dd4a5577a8710d53352"
+  },
+  {
+   "file": "output/diagram-source/svg/B-P2.svg",
+   "bytes": 37044,
+   "sha256": "04893fe2fc53ededd841adce0209c2fe14b3e5bb5665b929baca676a956bfde4"
+  },
+  {
+   "file": "output/diagram-source/svg/C-D1.svg",
+   "bytes": 39897,
+   "sha256": "38ab79f4f9b883307dfec7f6116d214676d6f0e88a2c43f1edf48757ac540fca"
+  },
+  {
+   "file": "output/diagram-source/svg/C-P1.svg",
+   "bytes": 38429,
+   "sha256": "1e788da84fe4c2f86009b68b096c8211e7dadfaeee6e91e50574d829972bbfd4"
+  },
+  {
+   "file": "output/diagram-source/svg/D-D1.svg",
+   "bytes": 39340,
+   "sha256": "0087b391487fce5f86f44d43ba35c08cc942cde0f472233e87ec82ba6cd6bb85"
+  },
+  {
+   "file": "output/diagram-source/svg/D-P1.svg",
+   "bytes": 43955,
+   "sha256": "d1ddad071b3a8b9f5bdad4b415600125fa0afc2eac1ae28667440a284e2e5f86"
+  },
+  {
+   "file": "output/diagram-source/svg/D-P2.svg",
+   "bytes": 37011,
+   "sha256": "b2087b903406a5bdfad4321e2257e99088006c8e19cf5c126606010ff836cd2b"
+  },
+  {
+   "file": "output/diagram-source/svg/E-D1.svg",
+   "bytes": 36101,
+   "sha256": "67b65aed20818e642214e354e25a8482a11ae00cc000bb2c30b7aa3e35c18680"
+  },
+  {
+   "file": "output/diagram-source/svg/E-D2.svg",
+   "bytes": 34378,
+   "sha256": "bcfc7fe044e9832fbfbf75eea7d21b5beac2aacbd31a56a6655fc90165583964"
+  },
+  {
+   "file": "output/diagram-source/svg/E-P1.svg",
+   "bytes": 35194,
+   "sha256": "dedd32e61463a3ee6202132e24c125255c399c907e58b07e9bd0b0288c9163f8"
+  },
+  {
+   "file": "output/diagram-source/svg/E-P2.svg",
+   "bytes": 34365,
+   "sha256": "8ac82c98799b4d7565fd4ea9326b9cba2dca605c011b8cdbe986f8128433d70e"
+  },
+  {
+   "file": "output/diagram-source/svg/F-D1.svg",
+   "bytes": 37055,
+   "sha256": "46aae6343f8bd7bd9ba667553a3092bab0dca251e7d3c83f145184db4d5818e7"
+  },
+  {
+   "file": "output/diagram-source/svg/F-D2.svg",
+   "bytes": 36553,
+   "sha256": "a9784f361551bbcc483544ea005e170fa7b4adad94ec6459fd32bda1eed2db41"
+  },
+  {
+   "file": "output/diagram-source/svg/F-P1.svg",
+   "bytes": 34512,
+   "sha256": "9127615574bb85ef392255820dea7737a3baf27c02a3978d0eae5345ebbb71b6"
+  },
+  {
+   "file": "output/diagram-source/svg/F-P2.svg",
+   "bytes": 34246,
+   "sha256": "73c8998d7fae2359713e2fe9e602377d6f02bb5bbdd2954cf7be0d98d8f03bf2"
+  },
+  {
+   "file": "output/diagram-source/svg/G-1.svg",
+   "bytes": 33379,
+   "sha256": "20fce4cf86c670050390ff9c4d00ddd11c3ccbf7dae889110ecf536288f86f33"
+  },
+  {
+   "file": "output/diagram-source/svg/G-2.svg",
+   "bytes": 25785,
+   "sha256": "da2a820cfb523e02644b9e67409dd59dfde28b95cd9d0d584fcbd3952b69b354"
+  },
+  {
+   "file": "output/diagram-source/svg/G-3.svg",
+   "bytes": 26537,
+   "sha256": "2db1e380a32b32a8a0189cb742f8d25068dfae07ccedc830fd0574435c1393be"
+  },
+  {
+   "file": "output/diagram-source/svg/R214-1.svg",
+   "bytes": 42269,
+   "sha256": "b9396bfc94c65e71bf42f5a1190b68a5caa3ffd68ae43f7f5dd81bcf7c83d3c9"
+  },
+  {
+   "file": "output/diagram-source/svg/R214-2.svg",
+   "bytes": 36025,
+   "sha256": "7709dd2ddb97e5b18eb10cc7e1ca0342493209e10e10421b51c02443c3aa7fed"
+  },
+  {
+   "file": "output/diagram-source/svg/S-1.svg",
+   "bytes": 23779,
+   "sha256": "5f2d614ce9316144ed2f429493759d1de4ff15a58baf0d3ed92a10b4ada3818c"
+  },
+  {
+   "file": "output/diagram-source/svg/S-2.svg",
+   "bytes": 25038,
+   "sha256": "ae81d4f68097d3100e1bf2128041703da30dae6478dd939627f8b9d64b177727"
+  }
+ ]
+}

@@ -1,0 +1,152 @@
+# GatePass - production compose file
+# repo: digital-services/gatepass-deploy  path: prod/compose.yml
+# exported 2026-01-12 by rortega
+#
+# Same file goes on every prod host. Each host starts only its own profile:
+#   gp-edge01/02  --profile edge
+#   gp-app01..04  --profile api       (three API containers per host)
+#   gp-wrk01/02   --profile worker    (two workers per host)
+#   gp-cache01    --profile cache
+#   gp-db01       --profile db
+#
+# Host .env supplies API_TAG, EDGE_TAG, CACHE_TAG, DB_TAG, HOST_SHORT, HOST_IP.
+# Passwords and keys come from /etc/gatepass/secrets.env, written by the vault agent.
+# Started with:
+#   docker compose --env-file .env --env-file /etc/gatepass/secrets.env --profile <name> up -d
+
+name: gatepass
+
+x-logging: &logging
+  driver: journald
+  options:
+    tag: "gatepass/{{.Name}}"
+
+x-app: &app
+  image: registry.thornwellinstitution.org/gatepass/passes-api:${API_TAG}
+  restart: unless-stopped
+  env_file:
+    - ./gatepass-prod.env
+    - /etc/gatepass/secrets.env
+  ulimits:
+    nofile: { soft: 65536, hard: 65536 }
+  logging: *logging
+  stop_grace_period: 45s
+
+x-api: &api
+  <<: *app
+  profiles: [api]
+  cpus: 2
+  mem_limit: 4g
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+    interval: 10s
+    timeout: 3s
+    retries: 6
+    start_period: 60s
+
+x-worker: &worker
+  <<: *app
+  profiles: [worker]
+  cpus: 2
+  mem_limit: 3g
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+    interval: 10s
+    timeout: 3s
+    retries: 6
+    start_period: 60s
+
+services:
+
+  edge:
+    image: registry.thornwellinstitution.org/gatepass/edge:${EDGE_TAG}
+    profiles: [edge]
+    restart: unless-stopped
+    cpus: 4
+    mem_limit: 4g
+    ports:
+      - "80:80"
+      - "443:443"
+      - "127.0.0.1:8090:8090"     # stub_status, local only
+    sysctls:
+      net.core.somaxconn: 4096
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro,Z
+      - /etc/pki/gatepass:/etc/nginx/tls:ro
+      - edge-cache:/var/cache/nginx
+    logging: *logging
+
+  # INSTANCE_ID goes into hold and order references, so it has to be different
+  # for every API and worker container.
+  api-1:
+    <<: *api
+    ports: ["8081:8080"]
+    environment:
+      INSTANCE_ID: ${HOST_SHORT}-api-1
+  api-2:
+    <<: *api
+    ports: ["8082:8080"]
+    environment:
+      INSTANCE_ID: ${HOST_SHORT}-api-2
+  api-3:
+    <<: *api
+    ports: ["8083:8080"]
+    environment:
+      INSTANCE_ID: ${HOST_SHORT}-api-3
+
+  # Same image as the API, switched to background work by APP_ROLE.
+  worker-1:
+    <<: *worker
+    environment: &worker-env
+      APP_ROLE: worker
+      JAVA_OPTS: "-Xms1792m -Xmx1792m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+      DB_POOL_MAX: "10"
+      DB_POOL_MIN_IDLE: "10"
+      INSTANCE_ID: ${HOST_SHORT}-worker-1
+  worker-2:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      INSTANCE_ID: ${HOST_SHORT}-worker-2
+
+  cache:
+    image: registry.thornwellinstitution.org/platform/redis:${CACHE_TAG}
+    profiles: [cache]
+    restart: unless-stopped
+    cpus: 4
+    mem_limit: 16g
+    ports: ["6379:6379"]
+    command: ["redis-server", "/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD}"]
+    sysctls:
+      net.core.somaxconn: 4096
+    volumes:
+      - ./redis.conf:/etc/redis/redis.conf:ro,Z
+    logging: *logging
+
+  db:
+    image: registry.thornwellinstitution.org/platform/postgres:${DB_TAG}
+    profiles: [db]
+    restart: unless-stopped
+    cpus: 32
+    mem_limit: 128g
+    shm_size: 8g
+    ports: ["5432:5432"]
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--data-checksums --encoding=UTF8 --locale=en_US.UTF-8"
+    volumes:
+      - ./postgresql.conf:/etc/postgresql/postgresql.conf:ro,Z
+      - /data/pgdata:/var/lib/postgresql/data:Z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gatepass"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    stop_grace_period: 120s
+    logging: *logging
+
+volumes:
+  edge-cache:

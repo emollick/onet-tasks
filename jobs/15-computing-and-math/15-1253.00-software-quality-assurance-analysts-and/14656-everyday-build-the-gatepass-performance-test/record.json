@@ -1,0 +1,524 @@
+{
+ "onet_task_id": 14656,
+ "level": "everyday",
+ "job": {
+  "code": "15-1253.00",
+  "title": "Software Quality Assurance Analysts and Testers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Install and configure recreations of software production environments to allow testing of software performance.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build the GatePass performance test environment package",
+  "summary": "Turn a museum pass service's production setup into a quarter-scale performance test environment that an administrator can install, with config files, scripts and a build sheet.",
+  "employer": "Thornwell Institution (museums and research), Washington, DC",
+  "deliverable": "Zip package with compose and config files, install and smoke check scripts, and a Word build sheet",
+  "author_estimate_hours": 8.0,
+  "answers": [
+   "Copies and limits: edge 1 (2/4 rounded up) at 4 vCPU/4 GB; API 3 (12/4; retired gp-app05 not counted) at 2 vCPU/4 GB; worker 1 (4/4) at 2 vCPU/3 GB; Redis 1 at 1 vCPU/4 GB; Postgres 1 at 8 vCPU/32 GB; one WireMock at 2 vCPU/2 GB. No standby cache or database. App box total 15 of 20 vCPU and 25 of 48 GB; db box 8 of 12 vCPU and 32 of 48 GB.",
+   "Versions from the running-container list: edge 1.26.2-3, passes-api 5.14.2 (API and worker, one API_TAG), redis 7.2.7, postgres 16.6, wiremock 3.10.0. Not 5.11.3 (retired host) and not 5.15.0-rc2 (later run).",
+   "PostgreSQL scaled to a quarter: shared_buffers 8GB, effective_cache_size 24GB, maintenance_work_mem 512MB, wal_buffers 16MB, max_worker_processes 8, max_parallel_workers 4, max_wal_size 8GB, min_wal_size 2GB, max_connections 125, container shm_size 2g. Unchanged: work_mem 32MB, max_parallel_workers_per_gather 4, planner, checkpoint and timeout settings. archive_command to the production pgBackRest stanza removed or archiving off; cluster_name gatepass-perf.",
+   "Connections: per-container pools stay 30 (API) and 10 (worker), so 3 x 30 + 1 x 10 = 100 connections, inside max_connections 125. API heap stays 2560m, worker heap 1792m, Tomcat threads 200. Redis maxmemory 3gb (75% of 4 GB), volatile-lru unchanged.",
+   "Service-wide limits: edge checkout_all is 200 r/s on each of two edges = 400 r/s, so 100 r/s on the single PERF edge (burst 2 x 200 = 400, so 100). WAITING_ROOM_ADMIT_PER_MIN 12000 to 3000; CHECKOUT_MAX_CONCURRENT 2400 to 600. Per-visitor limits stay at 10 r/s and 2 r/s.",
+   "Edge: worker_processes must come out as 4 (set to 4 or pin CPUs), because auto would count the 20 vCPU of the box; set_real_ip_from 10.48.72.0/28 replaces the CDN ranges; server_name gatepass-perf.thornwellinstitution.org; certificate from /etc/pki/gatepass-perf; upstream lists the three PERF API containers.",
+   "Stub delays as WireMock lognormal, median = p50, sigma = ln(p95/p50)/1.645: authorization 420 ms/0.61, capture 260/0.55, member benefits 85/0.79, mail 60/0.52, bot check 110/0.55. Authorization and mail message IDs generated per call. Finance export job off; hold sweeper, availability refresh and reminder mail stay on; Spring profile stays prod; trace label becomes perf.",
+   "Peak load at quarter scale: 470 requests/s in total (1,880/4): availability 287, venues 41, holds 59, checkout 35.5, orders 29.5, QR 18. Main known differences: 84 GB database fits in production's 128 GB but not in 32 GB, so more disk reads; 3,000 against 12,000 IOPS is exactly a quarter; one edge at full size is twice the scaled edge capacity; app tiers share one box; no CDN, standby or WAL archiving."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 29.5,
+  "turns": 35,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 20,
+  "minutes_left": 15,
+  "time_saved_percent": 98.8,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 15,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 45,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 1,
+  "grade": 2
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 20,
+   "why": "Applying scaling rules across compose, nginx, env, Postgres and Redis; building five random-delay stubs; writing and dry-running re-runnable install, restore and smoke scripts without box access; then a detailed build sheet documenting every difference."
+  },
+  {
+   "hours": 24,
+   "why": "Scaling every setting correctly against the standard, writing two compose stacks, configs, lognormal WireMock stubs, rerunnable install and restore scripts and a smoke check, testing locally without box access, then a detailed Word build sheet."
+  },
+  {
+   "hours": 20,
+   "why": "Working out quarter-scale values across five configs, writing compose files, WireMock stubs with fitted random delays, rerunnable install and restore scripts and a smoke check, dry-testing without box access, then writing a detailed build sheet."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Sizing: worked out copies, CPU and memory from the inventory and the standard. Edge 1, API 3, worker 1, Redis 1 vCPU/4 GB and db 8 vCPU/32 GB all match, and both boxes keep the required headroom.",
+    "Settings: compared every PERF config file with its production original. The scaled totals (3000, 600, 100 r/s, 125 connections, 8GB/24GB, 3gb) are right, the changes are listed in the build sheet, and no production names are left active.",
+    "Peak load: each route divided by 4 and the 470 total are correct, and so are the shares.",
+    "Stubs: ran the mappings in real WireMock 3.10.0 with the package's main options. All five calls gave the right status and body, ids were unique, and the Members delay measured p50 95 ms and p95 323 ms.",
+    "Stub delay sums: sigma, p95 and p99 figures in the build sheet recalculate correctly.",
+    "Compose files: both parse with docker compose and resolve HOST_IP, API_TAG and the secrets. All three scripts pass a bash syntax check.",
+    "Row counts and image digests match the inventory.",
+    "Database install: ran the installer's vacuumdb command on PostgreSQL 16 with the package's postgresql.conf (shared_buffers lowered to fit the test machine), a 2 GB /dev/shm and multi-GB tables. It failed every time with a shared memory error.",
+    "Build sheet: rendered all 9 pages. All six required sections are there and readable."
+   ],
+   "mistakes": [
+    {
+     "where": "perf-db-01/install.sh step 4/5 (vacuumdb --analyze --jobs=8), together with shm_size: 2g in perf-db-01/compose.yml and maintenance_work_mem = 512MB in perf-db-01/postgresql.conf",
+     "what": "After the 55-minute restore, the script runs `vacuumdb --analyze --jobs=8` with no `--parallel=0`. In PostgreSQL 16, VACUUM goes parallel on any table with two or more sizeable indexes. Each such table then reserves up to maintenance_work_mem (512 MB) in /dev/shm. Eight jobs start on the largest tables at once, but the container has only 2 GB of shared memory, so the step runs out and the install stops. It should use `--parallel=0`, run ANALYZE only, use fewer jobs, or have a larger shm_size or a smaller maintenance_work_mem for this step.",
+     "evidence": "I ran the same command on PostgreSQL 16.15 with a 2 GB /dev/shm and the package's postgresql.conf (only shared_buffers lowered). The test database had 2.5 GB tables with two indexes each. With 6, 5 and 4 such tables it failed: `vacuumdb: error: ... could not resize shared memory segment \"/PostgreSQL...\" to 536892192 bytes: No space left on device`, exit 1. A second run on the 5-table set failed the same way. Adding `--parallel=0` on that set gave exit 0. Four tables at 512 MB each already exceed 2 GB. The inventory lists six tables of 4.9 to 24.7 GB (passes, mail_log, audit_event, order_items, orders, visitors). The schema is not supplied, so this assumes at least four of them have two or more indexes, which is normal for tables like these. The script stops at the first error, before the row counts and the rename to `gatepass`. A rerun drops `gatepass_loading` and repeats the whole restore, then reaches the same failure. The build sheet says the rehearsal used only \"a small sample database\", which would not show this. Tyler would lose the 09:00 to 13:00 window with no usable database, and the message and build sheet give no warning.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Read the brief, the standard, the inventory and the handover email first, and worked out scaling, copies, limits and peak load: 3 API, 1 worker, 1 edge, Redis 1 vCPU/4 GB, database 8 vCPU/32 GB and 470 requests/s all match.",
+    "Diffed nginx.conf and gatepass-perf.env against the production files, and compared redis.conf, postgresql.conf and the compose files by reading: every change I found is listed in the build sheet. Checkout limit, waiting room, worker_processes, trusted subnet, archive off and finance export off are right.",
+    "Checked the expected row counts against the inventory: all 11 tables match.",
+    "Recalculated the stub sigmas and p99 figures: correct.",
+    "Ran the stub mappings in the real WireMock 3.10.0 standalone jar with the package's options: all five calls gave the right status and body, ids were random, and 200 card authorizations gave p50 458 ms and p95 1,129 ms.",
+    "Ran the installer's vacuumdb command on PostgreSQL 16.15 with the submitted postgresql.conf (only shared_buffers, max_wal_size, port and paths changed), a 2 GB /dev/shm and five synthetic 2.5 GB tables with two indexes each: it FAILED with 'could not resize shared memory segment ... No space left on device'. A quarter-scale version failed the same way.",
+    "Read both install scripts, the smoke check and the README steps line by line: rerun protection, replace-database flow and back-out are sound apart from the mistakes listed.",
+    "Rendered the build sheet and looked at all 9 pages at reduced size: all six required sections are there and nothing overlaps or is cut off.",
+    "Not tested: the GatePass, edge and platform images, and the compose files under Docker, because no Docker daemon was running. My final cleanup command was refused, so a test PostgreSQL, a WireMock process and test files in /work/pgt and /work/wm may remain."
+   ],
+   "mistakes": [
+    {
+     "where": "perf-db-01/install.sh lines 145-146 (vacuumdb --analyze --jobs=8), together with perf-db-01/compose.yml line 22 (shm_size: 2g) and postgresql.conf line 19 (maintenance_work_mem = 512MB)",
+     "what": "The statistics step after the restore is likely to run out of shared memory and stop the database install. vacuumdb runs a full VACUUM on up to 8 tables at once. For each large table with two or more indexes, PostgreSQL 16 uses parallel vacuum by default and reserves a block of up to maintenance_work_mem (512 MB) in /dev/shm. Four such tables already need more than the container's 2 GB. The step should use --analyze-only (the standard asks only for fresh statistics), or --parallel=0, fewer jobs, or a larger shm_size.",
+     "evidence": "I ran the same vacuumdb command on PostgreSQL 16.15 with the submitted postgresql.conf (shared_buffers, max_wal_size, port and paths changed for my machine), /dev/shm at 2 GB, and five synthetic tables of 2.5 GB with two indexes each. Result: 'vacuumdb: error: processing of database \"gatepass_loading\" failed: ERROR: could not resize shared memory segment \"/PostgreSQL.3868377248\" to 536892256 bytes: No space left on device', exit 1. The inventory lists passes at 24.7 GB, mail_log 16.2, audit_event 12.4, order_items 11.8, orders 9.6, visitors 4.9 and payments 3.1 (including indexes), so at least four tables should reach the 512 MB reservation. The files do not list the indexes, so I assume at least four of these tables have two or more. The failure comes after the 55-minute restore. install.sh then stops, and lines 135-138 drop gatepass_loading on the next run, so the restore starts again and hits the same error. That would use up Tyler's 09:00-13:00 window. The submitter's rehearsal used 'a small sample database', which would not show this.",
+     "matters": true
+    },
+    {
+     "where": "message.md, last paragraph, and build sheet section 6, 'Tested before hand-over'",
+     "what": "The message says the only check that failed in rehearsal was the database CPU limit, because the test machine was too small for 8 vCPU. The build sheet says the scripts 'were run from start to finish'. The scripts as delivered could not give that result on that machine, so they or their version and digest files must have been altered for the rehearsal. Neither document says so.",
+     "evidence": "perf-db-01/install.sh line 65 stops at once if the box has fewer than 10 vCPU, so a machine too small for 8 vCPU never gets past step 1. The build sheet says the rehearsal used PostgreSQL 16.15 and Redis 7.0.15 with stand-ins for GatePass and nginx. The shipped .env files say 16.6 and 7.2.7. smoke-check.sh line 111 ('PostgreSQL itself reports'), line 186 ('Redis itself reports') and the digest comparison at lines 59-63 would therefore also have failed.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced at one-sixteenth scale on PostgreSQL 16: the same command failed three times with the shared-memory error; --parallel=0 passed. Assumes four large tables have two indexes."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Same fault as report 1. My scaled test failed as described, and --analyze-only succeeded. The script stops there and a rerun repeats the whole restore."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "install.sh line 65 stops below 10 vCPU, so a machine too small for 8 cannot finish unaltered scripts. The alteration is undisclosed, though substitute versions are."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "After the 55-minute database restore, the statistics step cleans eight tables at once and will probably run out of the container's 2 GB shared memory. The install then stops, and a rerun repeats the restore and fails again. It should only refresh statistics.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The build sheet says the scripts ran start to finish on a test machine too small for 8 processors. The database installer refuses any machine with fewer than 10, so something was altered for the rehearsal, and this should have been stated.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The sizing, versions, scaled limits, stubs and build sheet are right and thoroughly explained. But the database installer will probably fail just after the 55-minute restore, and again on every retry, which could cost Tyler his Wednesday window unless one command is changed."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Scaling is right throughout, every changed setting has a reason, and the smoke check really proves containers, limits, database path and stub delays.",
+   "weakness": "The database installer's statistics step will probably run out of shared memory after the 55-minute restore, and a rerun repeats the same failure.",
+   "grade": 3,
+   "why": "Sizing, stubs, checks and build sheet are above the usual standard. But the database install will probably stop after an hour on the day, and Tyler must diagnose it himself. The fix is small, the disruption is not."
+  },
+  {
+   "accuracy": "worse",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Scaling is careful and fully explained: one-edge checkout limit, connection caps, realistic stub delays, peak load per route and a searching smoke check.",
+   "weakness": "The database installer will probably fail just after the 55-minute restore, and rerunning it repeats the restore and the failure.",
+   "grade": 2,
+   "why": "Nearly everything is excellent, but the database install will likely stop after an hour's loading, and again on rerun. Tyler has only this package and a four-hour window, so it needs a small fix before use."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "worse",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Scaling is right throughout, including connection and checkout limits across two edges, and every changed setting is listed with both values and a reason.",
+   "weakness": "After the 55-minute restore, the database installer vacuums eight tables at once, probably exhausts shared memory and stops; a rerun repeats the failure.",
+   "grade": 2,
+   "why": "The settings, stubs, checks and build sheet are excellent. But the database install will probably stop after an hour and fail again on rerun, costing Tyler his change window. It needs a small fix before use."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the step after the database restore so it only refreshes statistics, not a full clean-up of eight tables at once, then test that the script still runs.",
+     "minutes": 15
+    }
+   ],
+   "why": "The sizing, settings, stubs and instructions are sound and complete. But the database installer will probably stop after its 55-minute restore, and rerunning fails the same way, which could cost Tyler his Wednesday window. The fix is small.",
+   "reading": 45
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the step after the database restore so it only refreshes statistics, then test it, because the current cleaning step will probably run out of shared memory and stop the install.",
+     "minutes": 15
+    }
+   ],
+   "why": "The package is complete and carefully scaled, but the database install will probably stop after its 55-minute restore, and running it again repeats the failure. Tyler has only the zip and a four-hour window, so fix that first.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the step after the database restore so it only refreshes statistics, instead of also cleaning eight tables at once, then rerun it briefly and rebuild the zip.",
+     "minutes": 20
+    }
+   ],
+   "why": "The sizing, settings, stubs and instructions are sound. But the database install will probably stop after its 55-minute restore, and a rerun fails the same way, which could use up Wednesday's window. The fix is small.",
+   "reading": 45
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Software Quality Assurance Analysts and Testers. Develop and execute software tests to identify software problems and their causes. Test system modifications to prepare for implementation. Document software and application defects using a bug tracking system and report defects to software or web developers. Create and maintain databases of known defects. May participate in software design reviews to provide input on functional requirements, operational characteristics, product designs, and schedules.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Install and configure recreations of software production environments to allow testing of software performance.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Identify, analyze, and document problems with program function, output, online screen, or content.\n- Document software defects, using a bug tracking system, and report defects to software developers.\n- Develop testing programs that address areas such as database impacts, software scenarios, regression testing, negative testing, error or bug retests, or usability.\n- Design test plans, scenarios, scripts, or procedures.\n- Document test procedures to ensure replicability and compliance with standards.\n- Provide feedback and recommendations to developers on software usability and functionality.\n- Install, maintain, or use software testing programs.\n- Test system modifications to prepare for implementation.\n- Create or maintain databases of known test defects.\n- Develop or specify standards, methods, or procedures to determine product quality or release readiness.\n- Monitor bug resolution efforts and track successes.\n- Update automated test scripts to ensure currency.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Washington, DC. When: January 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a ticket or work order in the organization's system. Tone: laid-back.\n- Names for anyone who appears: Mark Perkins, Lori Greene, Jacqueline Davis, Nadia Parker, Carolyn Dixon, Beatriz Rojas, Tyler Brown, Russell Ortega, Tunde McCoy. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Software Quality Assurance Analysts and Testers. Develop and execute software tests to identify software problems and their causes. Test system modifications to prepare for implementation. Document software and application defects using a bug tracking system and report defects to software or web developers. Create and maintain databases of known defects. May participate in software design reviews to provide input on functional requirements, operational characteristics, product designs, and schedules.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**DSQ-4471: Install package for the GatePass PERF environment**\n\nOpened: Thursday, January 15, 2026\nRequested by: Mark Perkins, QA Manager, Digital Services\nTeam: QA Environments\nNeeded by: Tuesday, January 20, end of day\n\nHi there,\n\nGood news, Carolyn's team finally handed over the two PERF boxes for GatePass, our timed-entry pass service. Could you put together the install package? Tyler installs it Wednesday morning, and Nadia starts load runs on Monday the 26th so we know where we stand before the spring pass release in March.\n\nWe're going for production at quarter scale. Postgres gets perf-db-01 to itself, and everything else goes on perf-app-01. Build it on the versions production is running now. Nadia wants a baseline on those first, then she'll move to 5.15.0-rc2 just by changing API_TAG, so please keep that in one place.\n\nWhat I need back is one zip, `gatepass-perf-build.zip`, with:\n\n- a folder for each box, with its compose file, env and config files, and install script (stub files go with the app box)\n- a smoke check script Tyler can run once both boxes are up\n- the build sheet, as a Word doc\n\nSection 7 of our standard (DS-QA-014) says what the package and build sheet should cover. You won't have a login on the boxes, so Tyler will be working only from what's in the zip.\n\nAttached:\n\n- `prod-compose.yml`, `prod-nginx.conf`, `gatepass-prod.env`, `prod-postgresql.conf`, `prod-redis.conf`: Russell's export of the production setup from Monday\n- `gatepass_prod_inventory_2026-01-12.xlsx`: hosts, running containers, outside services, peak traffic, jobs, table sizes\n- `RE_GatePass_PERF_boxes_ready_REQ-118340.eml`: Carolyn's handover details, plus Beatriz's note on the masked database\n- `DS-QA-014_performance_test_environments.docx`: the standard\n\nThanks a bunch!\n\nMark\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 20,
+   "minutes_left": 20,
+   "time_saved_percent": 98.3,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 20,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 40,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Diffed all four PERF config files (nginx, Redis, PostgreSQL, application env) against the production exports: every changed value is in build sheet section 2, and no unexplained change was found",
+     "Recalculated container counts, CPU and memory limits from the inventory at quarter scale (edge 1, API 3, worker 1, cache 1 vCPU/4 GB, db 8 vCPU/32 GB): all match, and headroom on both boxes meets the standard",
+     "Recalculated service-wide limits (waiting room 3000, checkout 600, edge checkout 100 r/s with burst 100, max_connections 125, max_conns 500 per API container): correct",
+     "Checked image versions and the four digests against what the inventory shows running: match",
+     "Parsed both compose files with docker compose config: valid, passwords come only from secrets.env, and API_TAG is set in one place",
+     "Ran nginx -t on the edge config, with test certificate paths, local upstream addresses and the http2 line removed for nginx 1.24: syntax OK",
+     "Ran the stub mappings in real WireMock 3.10.0 with the package's options: all five calls gave the right status and body, ids were random and the amount was echoed",
+     "Timed 800 calls to each stub: p50, p95 and p99 came out close to the production figures",
+     "Recalculated the stub sigma values, p99 figures, peak load per route (total 470 r/s) and route shares: correct apart from harmless rounding",
+     "Checked expected row counts against the inventory for all 11 tables: match",
+     "Read both install scripts and the smoke check, with bash -n and shellcheck: no functional fault found; a loaded database is protected unless --replace-database is given. Not run end to end, because the registry images and boxes are not available",
+     "Looked at all nine build sheet pages at reduced size: no overlapping or cut-off parts seen, and all six sections required by DS-QA-014 section 7 are there"
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Worked out quarter scale independently (3 API, 1 worker, 1 edge, cache 1 vCPU/4 GB, db 8 vCPU/32 GB, 15 vCPU/25 GB on the app box): matches compose files and build sheet",
+     "Diffed env, nginx, redis and postgres files against production: service-wide limits, memory shares, names and labels are right, and the changed settings are listed in the build sheet",
+     "Compared image tags and digests with the inventory: all match, and API_TAG is set in one place",
+     "Rendered both compose files with docker compose config: valid; HOST_IP, INSTANCE_ID, worker overrides and limits resolve correctly",
+     "Ran nginx -t (1.24, with http2 line, certificate paths and upstream names adapted): accepted",
+     "Ran the stub mappings on WireMock 3.10.0: correct status and body, unique ids, and p50/p95 close to production (for example authorize 444/1157 ms)",
+     "Recalculated stub sigmas and p99s, and peak load per route (total 470 requests/s): correct",
+     "Loaded postgresql.conf on PostgreSQL 16 (shared_buffers reduced) and ran a small dump, parallel restore, rename and pg_stat_statements query: works",
+     "Compared expected row counts with the inventory: all 11 tables match",
+     "Rendered the build sheet to 9 pages: all six required parts are present, with no layout faults seen",
+     "Traced a second install.sh run and an API_TAG change on an SELinux host: found the edge relabelling fault. Read from the code only; I could not start containers or use SELinux here"
+    ],
+    "mistakes": [
+     {
+      "where": "perf-app-01/install.sh line 111 (dc run --rm --no-deps -T edge nginx -t), with the nginx.conf :ro,Z mount in perf-app-01/compose.yml and smoke-check.sh line 171",
+      "what": "Every install.sh run starts a throwaway second edge container that mounts the same nginx.conf with :Z, a private SELinux label. On a repeat run, including the documented API_TAG change to 5.15.0-rc2, the live edge container is kept, because its image and config are unchanged. The file is then left labelled for the throwaway container, so the live edge can no longer read it. The smoke check that follows runs nginx -T inside the live edge, gets nothing back, and reports the edge settings as failed although nothing is wrong. The test should run inside the existing edge container, use a shared :z label, or be followed by recreating or restarting the edge.",
+      "evidence": "Carolyn's email says both boxes are RHEL 9.5 with SELinux enforcing. The compose file mounts ./nginx.conf with :ro,Z, and Docker's :Z gives the file a label private to the container being started. install.sh line 111 starts a new edge container on each run. Line 112 then calls up edge, which runs a plain 'up -d --no-deps' when nginx.conf is unchanged, so the running edge is not restarted or relabelled. smoke-check.sh line 171 reads NG from 'dc exec -T edge nginx -T 2>/dev/null'. With NG empty, five ng checks, the 'API containers behind the edge' check and the 'Edge settings' production-name check all fail: 7 FAIL lines and 'Do not start load runs until these are cleared'. README.txt gives exactly this sequence for changing version. The first install is not affected, because the real edge is created after the throwaway one. The build sheet says repeat runs and a changed API_TAG were tested, but with stand-ins, and it does not list SELinux as untried. This is traced from the code and applies where Docker's SELinux support is on, as the :Z mounts imply. I had no SELinux host to run it on.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Throwaway edge relabels nginx.conf privately; the edge's Compose hash is unchanged by a new API_TAG, so the live edge stays and nginx -T returns nothing. Needs Docker SELinux support."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "Rerunning the app box installer, as when changing version, can lock the running web front end out of its own settings file under the boxes' security system (SELinux). The smoke check then shows seven false failures and says not to start load runs.",
+     "kind": "does not work",
+     "matters": true
+    }
+   ],
+   "verdict": "The package is complete, with correct scaling, versions, stubs and peak load, and clear instructions. Its one real fault is that rerunning the app installer, as the planned version change requires, can make the smoke check report false failures on these security-enforced boxes."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Scales every production setting correctly by the standard, with reasons, and wraps it in careful install scripts that never overwrite a loaded database.",
+    "weakness": "Rerunning the app installer to change version can lock the web front end's settings file, so the smoke check reports seven false failures.",
+    "grade": 5,
+    "why": "Wednesday's install and the baseline should work from the zip alone, and the sizing and build sheet are unusually thorough. The version-change fault would cost Nadia some confusion and a fix, but most professionals' packages would carry more errors."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Scaling is right throughout, including subtle edge and database limits, and the database loads safely under a temporary name until row counts match.",
+    "weakness": "Rerunning the app installer to change version can lock the running web front end out of its settings file, causing seven false smoke-check failures.",
+    "grade": 5,
+    "why": "Wednesday's first install should work as written, and the settings, stubs and build sheet are more careful than most professionals manage. The version-change rerun can raise false alarms, which costs time but is easily fixed."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Scales every production setting correctly to a quarter and loads the database so that a failed or repeated install cannot damage good data.",
+    "weakness": "Rerunning the app installer, as the version change requires, can make the smoke check report seven false failures and wrongly block load runs.",
+    "grade": 5,
+    "why": "Wednesday's first install and the baseline should work, with careful scaling, safe database loading and clear instructions. The false alarm on a version change would cost some hours, but most professionals' packages would carry more or worse faults."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the app box installer so running it again, as when changing version, does not block the web front end from its settings file and trigger false failures.",
+      "minutes": 15
+     }
+    ],
+    "why": "The sizing, settings, stand-in services, database load and build sheet are sound. But the promised one-line version change can end in seven false failures and an instruction not to start load runs, which would stall Nadia.",
+    "reading": 40
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Change the app box installer so that running it again, as when switching version, no longer locks the running web front end out of its settings file, and repack the zip.",
+      "minutes": 20
+     }
+    ],
+    "why": "The package is complete, correctly scaled and clear enough to install from. But the planned switch to the new version reruns the installer, which can trigger false failures and a warning not to start testing.",
+    "reading": 45
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Change the app box installer so a repeat run, such as a version change, no longer locks the running web front end out of its settings file, then test a repeat run.",
+      "minutes": 20
+     }
+    ],
+    "why": "The sizing, settings, stubs, database load and instructions are sound. But the planned move to the next version reruns the installer, which can trigger seven false failures and a warning not to start load runs.",
+    "reading": 40
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/DS-QA-014_performance_test_environments.docx",
+   "bytes": 40822,
+   "sha256": "288d3b3981c0d5d85ceaf7216174c0eb1fb6b96bea83b3ffa7a9cbbe12a4dda7"
+  },
+  {
+   "file": "inputs/RE_GatePass_PERF_boxes_ready_REQ-118340.eml",
+   "bytes": 3723,
+   "sha256": "861732431c238457c3545657b1798866dab6d6c818f965fec79055abf566cd46"
+  },
+  {
+   "file": "inputs/gatepass-prod.env",
+   "bytes": 2984,
+   "sha256": "f19e146b2c6a3efcbe5124dfe3f4e78d1040907d436acf2e5e6326698bdacbee"
+  },
+  {
+   "file": "inputs/gatepass_prod_inventory_2026-01-12.xlsx",
+   "bytes": 13834,
+   "sha256": "bba78579e93a8deb1ef4307cda381ef9f48771d72177b21973d35b15ac2fdc2d"
+  },
+  {
+   "file": "inputs/prod-compose.yml",
+   "bytes": 4153,
+   "sha256": "54f4a74e7dcbf9db75de2ed2982e7062eaadce425dabb7ae87ef9a766045493a"
+  },
+  {
+   "file": "inputs/prod-nginx.conf",
+   "bytes": 5525,
+   "sha256": "3c1ec5a6d5aec0a7f17a2df143081d7ef06b00a4310d4369a0f7ef9235525a86"
+  },
+  {
+   "file": "inputs/prod-postgresql.conf",
+   "bytes": 2053,
+   "sha256": "2239c07f4185b8dab8fc2175003bf59d354de0951f1b24eae6a7a3839de32aa3"
+  },
+  {
+   "file": "inputs/prod-redis.conf",
+   "bytes": 693,
+   "sha256": "38bd20c0f9e25fa07dda580321e437b8221bdab3928850ff8c298fdd5e4d967e"
+  },
+  {
+   "file": "output/gatepass-perf-build.zip",
+   "bytes": 76034,
+   "sha256": "b476ea2340874f8648b7db1166d2a7015da61af547cacb726e74df70779d4128"
+  }
+ ]
+}

@@ -1,0 +1,77 @@
+coa-service   branch feature/coa-temp-table   pulled 29-APR-2026 G. Ruiz
+=======================================================================
+
+--- src/main/resources/application.yml ---------------------------------
+spring:
+  datasource:
+    url: jdbc:oracle:thin:@//qlabp-db.tcm.local:1521/QLABP
+    username: TCM_COA_SVC
+    driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      pool-name: coa-pool
+      minimum-idle: 8
+      maximum-pool-size: 24
+      max-lifetime: 1800000
+      connection-timeout: 10000
+      # auto-commit not set
+server:
+  port: 8443
+coa:
+  max-samples-per-certificate: 2500
+
+
+--- src/main/java/com/tcm/coa/CoaRequestDao.java -----------------------
+package com.tcm.coa;
+
+@Repository
+public class CoaRequestDao {
+
+    private final DataSource ds;
+
+    public CoaRequestDao(DataSource ds) { this.ds = ds; }
+
+    /** Step 1: put the sample ids in the temp table. */
+    public void addSamples(List<Long> sampleIds) throws SQLException {
+        try (Connection c = ds.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "INSERT INTO TCM_APP.COA_REQUEST (SAMPLE_ID, SORT_NO) VALUES (?, ?)")) {
+            int n = 0;
+            for (Long id : sampleIds) {
+                ps.setLong(1, id);
+                ps.setInt(2, ++n);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    /** Step 2: open the certificate cursor and map the rows. */
+    public List<CoaLine> openCertificate(String user, String certNo) throws SQLException {
+        try (Connection c = ds.getConnection();
+             CallableStatement cs = c.prepareCall(
+                 "{call TCM_APP.TCM_COA_PKG.OPEN_CERTIFICATE(?, ?, ?)}")) {
+            cs.setString(1, user);
+            cs.setString(2, certNo);
+            cs.registerOutParameter(3, OracleTypes.CURSOR);
+            cs.execute();
+            try (ResultSet rs = (ResultSet) cs.getObject(3)) {
+                return CoaLineMapper.mapAll(rs);
+            }
+        }
+    }
+}
+
+
+--- src/main/java/com/tcm/coa/CoaController.java (extract) --------------
+    @PostMapping("/certificates/{certNo}/lines")
+    public List<CoaLine> lines(@PathVariable String certNo,
+                               @RequestBody CoaRequest req,
+                               Principal who) throws SQLException {
+        dao.addSamples(req.getSampleIds());
+        return dao.openCertificate(who.getName(), certNo);
+    }
+
+
+--- note in the pull request --------------------------------------------
+GR 29-APR: works from SQL*Plus on QLABT, rows come back in order.
+           Have not run it through the service yet.

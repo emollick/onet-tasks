@@ -1,0 +1,90 @@
+' sheet-title: Settling the money and the record when something went differently
+' sheet-purpose: Cloud does this work after the patient has finished. It retries by itself and pages nobody for a retry. The pharmacist is asked only when a bag is unaccounted for.
+' sheet-layout: 1 a b | 1 c d
+
+@startuml a
+!include style.iuml
+title 10A  Not every bag was taken
+' lanes: 1.1 1.25
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\ngateway" as T
+autonumber 10.1
+note over C,T : Starts when every bay in the order is known: taken, or held.
+alt amount due for the bags taken is more than $0.00
+C -> T : POST .../capture amount = sum of the bags taken
+T --> C : 200 captured
+rnote over C,T #DCEFE3 : **MONEY** only that sum is taken. Tillbridge lets go of the remainder at the same time. One capture per approval.
+C -> S : POST /sale: lines sold and held, amount_collected = the same sum
+else amount due for the bags taken is $0.00, or none was taken
+C -> T : POST .../void, if a card was approved
+C -> S : POST /sale: lines sold and held, amount_collected 0, no payment_id
+note over C,T : Example: order D if bay 18 fails. The bag in bay 09 costs $0.00, so the $62.80 approval is voided.
+end
+S --> C : 201. Held bags stay in will-call under a new order number
+note over C,T : The receipt text gives the amount collected and says how many bags are held at the pharmacy.
+@enduml
+
+@startuml b
+!include style.iuml
+title 10B  The lock runs out
+' lanes: 1.1 1.25
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\ngateway" as T
+autonumber 10.21
+C -> S : PUT checkout-lock, once, at <back:#FFDF94>210 s</back>. New expiry 240 s later
+C -> S : At <back:#FFDF94>450 s</back>, if still needed: POST checkout-lock again
+alt 201 locked again
+note over C,T : Carry on. Compare the order with **S-07** as at step 2.24.
+else 409, 423 or 503, and no bay released yet
+C -> T : POST .../void, or cancel
+note over C,T : **S-18** You have not been charged. **Page:** order number, reason.
+else 409, 423 or 503, and a bay has been released
+note over C,T : The handover is not stopped.
+C -> S : POST /sale with release_ref in place of lock_token
+S --> C : 202 Late sale, listed for the pharmacist's review
+end
+@enduml
+
+@startuml c
+!include style.iuml
+title 10C  The charge or the sale is not accepted
+' lanes: 1.1 1.25
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\ngateway" as T
+autonumber 10.41
+alt capture: 5xx or no answer
+C -> T : Again with the same Idempotency-Key, after <back:#FFDF94>5 s</back>, then every <back:#FFDF94>5 min</back>
+note over C,T #E9E2F2 : **MORNING LIST** if not accepted after <back:#FFDF94>60 min</back>. Retries go on. The sale and the receipt wait for the charge.
+else sale: 503 (02:00 to 02:20) or no answer
+C -> S : Again with the same client_ref every <back:#FFDF94>5 min</back>. release_ref if the lock has run out
+note over C,T #E9E2F2 : **MORNING LIST** if not accepted after <back:#FFDF94>60 min</back>. Retries go on. The receipt has already gone.
+else capture 409 not_authorized, sale 409 already_sold or 422 amount_mismatch
+note over C,T #E9E2F2 : **MORNING LIST** at once, no retry. Each bay, bag, door event, time, amount approved, amount taken
+end
+@enduml
+
+@startuml d
+!include style.iuml
+title 10D  A bay is still unknown
+' lanes: 1.1 1.1 1
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\ngateway" as T
+actor "On-call\npharmacist" as H
+autonumber 10.61
+note over C,H : The pharmacist has been paged already (8B or 9B), with bay, bag, last door event and time. Nothing is charged while a bay is unknown.
+alt the kiosk reports, or the door closes
+note over C,H : The controller's reading settles it. Go to 10A.
+else the pharmacist settles it in the NightShelf console (R-22)
+H -> C : For each bay: bag taken, or not taken
+note over C,H : Go to 10A. If the kiosk later reports something different: **MORNING LIST**, with both accounts.
+else still unknown <back:#FFDF94>22 h</back> after approval
+C -> T : Capture for the bags known to be taken. If none, void
+C -> S : POST /sale: unknown bag entered as held
+note over C,H #E9E2F2 : **MORNING LIST** "not confirmed, look in bay". Bay, bag, last door event, time, amount not charged
+end
+note over C,H : **Why not leave it for the morning.** The approval lapses at <back:#FFDF94>24 h</back> and cannot be extended. From Saturday 13:00 to Monday 08:30 is 43.5 h, so a Saturday approval can lapse before staff see the Morning List.
+@enduml

@@ -1,0 +1,519 @@
+{
+ "onet_task_id": 16109,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Design databases to support business applications, ensuring system scalability, security, performance, and reliability.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Design and script the ShiftCheck production database",
+  "summary": "Turn a 12-site pilot database for equipment inspections into a secure company-wide PostgreSQL design, with a runnable build script and a storage sizing workbook.",
+  "employer": "Jones Valley Materials Company, Birmingham, AL",
+  "deliverable": "PostgreSQL 16 build script (.sql) and storage sizing workbook (.xlsx)",
+  "author_estimate_hours": 12.0,
+  "answers": [
+   "Row volumes: month 12 has about 1,835,800 inspections (sum of units x days x shifts), 46,365,000 answers (x checklist lines), 1,110,800 exams, 156,000 defects, 499,300 defect history rows, 67,800 conditions and 170,200 photo references. Month 36 is that x 3.0909 (3% growth in years 2 and 3): 5,674,300, 143,309,600, 3,433,300, 482,300, 1,543,400, 209,400 and 526,100.",
+   "Disk to order is 32 GB. A lean design comes to about 13 GB of tables and indexes at month 36 (answers about 10 GB), x 1.30 x 1.25 = about 21 GB. Any design whose month 36 total is under 19.7 GB gives the same disk. Month 12 is about 4 GB.",
+   "DocStore photos: about 170,200 files and 233 GB at month 12, about 526,100 files and 719 GB at month 36 (1.4 MB each, GB of 1,024 MB; 238 and 737 GB in decimal units).",
+   "No table is partitioned. The largest, inspection answers, reaches about 143 million rows and 10 GB in retention, under the 500 million row and 100 GB limits in standard 5.1.",
+   "Retention has exactly three rows: inspection on shift date, 36 months, SAF-210; workplace exam on shift date, 36 months, SAF-215; defect on corrected date, 60 months, MNT-140. Answers, conditions, history and photo references cascade. The defect's link to its inspection is nullable with ON DELETE SET NULL, and the defect itself holds unit, reporter, time and checklist line.",
+   "Row-level security is enabled and forced on seven tables: inspection, answer, defect, defect history, exam, condition, photo reference. The app role sees only the user's sites through app.user_id, or all sites if flagged, and nothing if it is unset. SAP, Power BI, purge and support have their own all-row policies. No BYPASSRLS.",
+   "Grants follow the matrix: app has no UPDATE or DELETE on inspections, answers or exams; SAP may update only site and SAP order number (plus control columns) on defects; Power BI and Support cannot read employee number, email or mobile phone; no account can write defect history, so a SECURITY DEFINER trigger with a set search_path does it.",
+   "Key constraints: client uuid unique on inspection, exam, defect and condition with bigint identity keys; one answer per inspection and checklist line; one exam per work area, shift date and shift; one checklist version in force per class; corrected date and person present only when a defect is CLOSED; a photo belongs to exactly one defect or condition; mine ID required and unique for QRY and SND sites. Needed indexes include inspection (site, shift date, shift) and (unit, submitted time descending), partial indexes for open defects, and an index led by each purge date."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 57.8,
+  "turns": 41,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 25,
+  "minutes_left": 60,
+  "time_saved_percent": 96.0,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 75,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 25,
+   "why": "Reconciling the requirements, standard and access matrix; designing 16 tables; writing and testing constraints, history triggers, row-level security, column grants, cascades and indexes; the pilot change list; and a formula-driven sizing workbook at months 12 and 36."
+  },
+  {
+   "hours": 24,
+   "why": "Reconciling requirements, standard, access matrix and queries; modelling about 16 tables; writing and testing constraints, history trigger, row-level security, grants and cascades on PostgreSQL 16; pilot change list; formula-driven sizing workbook by table."
+  },
+  {
+   "hours": 25,
+   "why": "Reconciling requirements, standard and access matrix; designing about 16 tables; writing and testing constraints, history trigger, row-level security, grants and purge cascades; the pilot change list; and a worked sizing workbook with index and DocStore calculations."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran the build on empty PostgreSQL 16 databases: it completes clean. With a forced error it stops and leaves no schemas behind.",
+    "Ran app, SAP, identity, Power BI and purge logins through allowed and refused actions. All matched the access matrix, including the confidential columns and no rows when app.user_id is not set. Support was checked by reading its grants.",
+    "Inspection resend, defect close rules, site limits and published checklist protection all behaved as the requirements say. The one-exam rule was checked by reading its unique constraint.",
+    "Unit transfer by the SAP login moved the open defect, and history rows recorded the login and the old values.",
+    "Purge of inspection, exam and defect: answers, conditions, photos and history cascade correctly, and the defect outlives its inspection with its checklist line kept.",
+    "Loaded 1.5M inspections, 12M answers, 125k defects and 1.2M exams. Q2 to Q10, run under the app, SAP and Power BI roles with row-level security, used the intended indexes and finished far inside target.",
+    "Recalculated rows from the volumes workbook (1,835,811 inspections, 46.4M answers and 1.11M exams in year 1, with 3% growth): all match.",
+    "Traced row size, index size, the 14.43 to 23.44 to 32 GB chain and the DocStore 233 / 719 GB figures against section 8 of the standard: all correct.",
+    "Compared the retention table and rows, the 14 equipment classes, code lists, index limits and header against the standard and requirements: all match.",
+    "Tried to save a defect that names one unit's inspection but a different unit and another checklist's line: the database accepted it."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/shiftcheck_build_v1.0.sql, CREATE TABLE sc.defect (fk_defect_inspection and fk_defect_checklist_line, lines 592-598)",
+     "what": "A defect's link to its inspection is not tied to the defect's checklist line or unit. A defect can name an inspection of one unit while carrying a different unit and a line from a checklist that inspection never used. Standard 3.2 says a rule that can be a constraint must be one and not be left to the application. The script enforces the same rule for answers through (inspection_id, checklist_id), but not for defects, and the notes to Igor do not say it is unchecked.",
+     "evidence": "As shiftcheck_app with app.user_id set, I inserted a defect with inspection_id 158 (unit 5581, checklist 1), equipment_id 999, checklist_id 2 and line_no 1. It was accepted. A foreign key (inspection_id, checklist_id) to sc.inspection with ON DELETE SET NULL (inspection_id) can be added on PostgreSQL 16 using the existing unique constraint ux_inspection_inspection_checklist. I added it without error. It would close the checklist half of the gap and still let the inspection be purged.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran the build on an empty PostgreSQL 16 database, and a second time on a server that already had the group roles: clean both times, and every table has a comment",
+    "Recalculated rows, row sizes, index sizes, disk and DocStore from the volumes workbook and standard section 8: 4.67 GB, 14.43 GB, 23.4 GB rounded up to 32 GB, and 233 GB and 719 GB all agree",
+    "Compared the grants with the access matrix, then logged in under each of the six group roles and tried allowed and refused actions: they behave as the matrix says, and confidential columns are refused to Power BI and Support",
+    "Row-level security: no rows come back without app.user_id, users see only their own sites, and an all-sites user sees a site they are not assigned to",
+    "Resends of an inspection, exam and defect with ON CONFLICT: each was stored once",
+    "Moved units through the SAP role: open defects followed, the closed defect stayed, and history recorded the old values and the login",
+    "Purge role deletes: answers, conditions and photo references cascade, the defect survives with inspection_id emptied, and 2,000-row batches took under 50 ms",
+    "Ran the production form of Q2, Q3, Q4, Q5 and Q8 as the app role on about 1.9M inspections and 3.4M exams: all used the intended indexes and were well inside target",
+    "Checked the retention rows, equipment classes, code lists and Appendix A table against the inputs: they match",
+    "Tried to store a defect that contradicts the inspection it cites: accepted, see mistake"
+   ],
+   "mistakes": [
+    {
+     "where": "submission/shiftcheck_build_v1.0.sql, section 5, sc.defect (fk_defect_inspection and fk_defect_checklist_line)",
+     "what": "A defect raised from an inspection is not tied to that inspection's unit or checklist. The database accepts a defect that cites one inspection but names a different unit and a line from a different checklist. Standard 3.2 says a rule that can be stated as a constraint must be one and not be left to the application. The script does this for answers, with a composite key on (inspection_id, checklist_id), but not for defects. It does not mention the gap in the notes to Igor, the departures or the assumptions. Composite foreign keys to sc.inspection on (inspection_id, equipment_id) and (inspection_id, checklist_id), with ON DELETE SET NULL (inspection_id), would enforce it in PostgreSQL 16.",
+     "evidence": "Run as the app role with app.user_id set. Inspection 1 is for equipment_id 1 on checklist_id 1. An insert into sc.defect with inspection_id 1, equipment_id 372, checklist_id 2, line_no 1 and severity A succeeded and returned defect_id 161888. fk_defect_inspection checks only inspection_id, and fk_defect_checklist_line checks only that the line exists somewhere. An app fault could therefore put a tag-out defect on the wrong unit. Once the inspection is purged, nothing would be left to show the mismatch, although rule 7 relies on the defect's own unit and checklist line surviving.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced as the app role: a defect citing inspection of unit 1, checklist 1 was accepted with unit 2, checklist 2. The proposed foreign key adds cleanly."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Same fault as report 1, reproduced. After the inspection was purged, the wrong unit and line remained. Nothing in the script or message discloses the gap."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The database accepts a defect that cites one machine's inspection but names a different machine and another checklist's line. The company standard requires such rules to be enforced in the database; the script does this for answers but not defects, and never says so.",
+    "kind": "missing",
+    "matters": true
+   }
+  ],
+  "verdict": "The script builds cleanly, its access limits, history and purge worked when tried, and the 32 GB disk order is soundly worked out. One gap needs fixing: a defect can be recorded against a different machine from the inspection it cites."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The script builds cleanly and enforces nearly every business, security and retention rule, with clear table-by-table notes for the developer and traceable sizing.",
+   "weakness": "The database accepts a defect whose machine and checklist line do not match the inspection it cites, and the script never discloses this gap.",
+   "grade": 5,
+   "why": "I ran the script and it built without errors; the access, transfer and purge steps I tried worked. The disk order is fully worked and sound. One missing cross-check on defects is fixable and smaller than typical slips."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The build runs clean, and transfers, purging, site limits and defect history all behaved correctly when I tried them on PostgreSQL 16.",
+   "weakness": "The database accepts a defect whose machine and checklist line do not match the inspection it cites, and the script never says so.",
+   "grade": 5,
+   "why": "Both files can be used as they stand: the script builds and behaves as required, and the disk order is fully worked. One missing cross-check on defects is real but easily added, and most professionals would leave more gaps."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The script builds cleanly on PostgreSQL 16, and its site security, defect history, unit transfers and purge behaved as required when I ran them.",
+   "weakness": "The database accepts a defect that cites one machine's inspection but names another machine and checklist line, and the script never says so.",
+   "grade": 5,
+   "why": "Both files can be used as delivered: the build runs, the disk order is traceable and checked against measured data, and open issues have owners. One missing cross-check on defects is a modest, easily added fix."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The script builds cleanly, and site limits, history, transfers and purging worked when tried. The disk figures follow the company's rules with room to spare. The missing cross-check on defects is a small gap that wouldn't stop testing or ordering.",
+   "reading": 70
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The script built cleanly and my trials of access, transfers, history and purging worked. The sizing follows the company rules. The missing cross-check on defects matters only if the app sends mismatched data, and can be added during testing.",
+   "reading": 75
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The script builds cleanly, and access limits, transfers, history and purging worked when tried. The sizing follows the standard and supports the order. One missing cross-check on defects is minor and stops nobody building or ordering.",
+   "reading": 75
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Add linked-key rules so a defect's machine and checklist must match its cited inspection, keep purging working, retest, and update the script notes and sizing for the extra index.",
+     "minutes": 60
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Add database rules making a defect's machine and checklist match its cited inspection, still letting old inspections be purged; test this, then update the script's notes and sizing workbook.",
+     "minutes": 45
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Add database rules forcing a defect's machine and checklist to match its cited inspection, keep old-inspection purging working, retest, and update the script notes and sizing figures.",
+     "minutes": 60
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Birmingham, AL. When: August 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: brisk.\n- Names for anyone who appears: Walter Hussain, Igor Hart, Oscar Hall, Alexander Price, Anita Jordan, Jessica Olson, Olga Dunn, Vikram Bradley, Kathleen Vega. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Kathleen Vega\n**To:** Olga Dunn\n**Cc:** Igor Hart, Walter Hussain, Alexander Price\n**Date:** Tuesday, August 11, 2026, 8:14 AM\n**Subject:** ShiftCheck production database, CHG0048812\n\nOlga,\n\nShiftCheck is going from 12 pilot sites to all 372, starting October 19. Igor's team built the pilot database for speed and it won't carry that. I need you to design the production database and give us the build.\n\nTwo files, by end of day Thursday:\n\n1. **shiftcheck_build_v1.0.sql**. The full build script for PostgreSQL 16: schemas, tables, keys, constraints, indexes, roles, grants, row-level security, defect history and the retention rows. It has to run clean on an empty database. Walter builds TEST from it on Monday. Put a list of what changed from the pilot in a comment block at the top, table by table, so Igor can rework his data layer from it.\n2. **ShiftCheck_sizing.xlsx**. Rows and storage by table at month 12 and month 36, the disk size to order, and the DocStore volume for photos. Show the working. Alexander places the order from it.\n\nAttached:\n\n- the production requirements, approved by Anita and Igor\n- our PostgreSQL standard, rev 3\n- the pilot schema, dumped last Friday\n- the query workload with call rates and targets\n- Jessica's access matrix\n- the volumes workbook\n\nThe requirements are signed off, so build to them. Stay inside the standard. If you have to depart from it somewhere, say so in the script where it happens.\n\nMoving the pilot data is Igor's job. The replica, backups and server settings are Walter's. Leave both out.\n\nKathleen\n\nKathleen Vega\nDirector, Data Platforms & Architecture\nJones Valley Materials Company, Birmingham, AL\nkathleen.vega@jonesvalleymaterials.com\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 25,
+   "minutes_left": 45,
+   "time_saved_percent": 97.0,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 45,
+   "judges_who_say_nothing_is_left": 1,
+   "minutes_to_read": 60,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Built the script twice on empty PostgreSQL 16 databases: clean both times. A re-run on a built database stopped at the first error.",
+     "Checked the grants against every cell of the access matrix and tried most of them as six logins: they match. Confidential user columns are refused to Power BI and Support.",
+     "Row-level security: no rows without app.user_id, including after a pooled SET LOCAL. Users see only their own sites, all-sites users see everything, and inserts for another site are refused.",
+     "Resent inspection, exam and defect with the same uuid: each stored once. Late checklist lines, un-retiring a checklist and editing an inspection were refused.",
+     "Defect rules: the closed/corrected rule, 12-digit SAP order and row_version work. History holds the earlier values, the time, and the user or login.",
+     "SAP transfer moved the open defect to the new site and left the closed one. The receiving site sees the defect, its history and its photo.",
+     "Purge as the purge role: answers, conditions, photos and history go with the parent. The defect survives its inspection with unit, reporter and checklist line kept.",
+     "Retention rows, the 14 equipment classes, code lists and index counts match the requirements and the standard.",
+     "Ran Q1 to Q10 under the real roles on 2 million inspections and 24 million answers: every one used suitable indexes and came in far inside its target.",
+     "Compared the fleet and site inputs with the volumes workbook by script, and the planning rates by eye: no differences.",
+     "Checked rows, row sizes, index sizes and partial-index counts against section 8: 14.43 GB at month 36, x 1.30 x 1.25 = 23.4 GB, so 32 GB is right.",
+     "DocStore: 170,212 photos and 233 GB at month 12, 526,107 photos and 719 GB at month 36. Both are right.",
+     "Compared the pilot change list with the pilot schema and the built tables: accurate and complete by table.",
+     "Viewed eight of the nine workbook page images: readable, with no overlaps or error values."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Ran the build on an empty PostgreSQL 16 database, including one with a mixed-case name: it finished clean with exit code 0. A second run stopped at the first error with exit code 3.",
+     "Compared the grants with every cell of the access matrix, including the column-limited updates and the confidential columns: all match. Power BI was refused the email column when tried.",
+     "Tested row-level security as the app login with no user, a one-site user, another site's user and an all-sites user: each saw the right rows. No user set returned none.",
+     "Resent an inspection with the same uuid: it was stored once, and doubled answers were refused by the key.",
+     "Moved a unit as the SAP login: the open defect followed, the closed one stayed, and history recorded the old values and the login.",
+     "Tested checklist versions: a second in-force version, a line added after publishing and un-retiring a version were all refused.",
+     "Ran the purge as the purge login: answers, conditions, photos and history fell with their parents. The defect outlived its inspection with the link emptied, and an open defect was kept.",
+     "Checked the retention rows against the requirements: tables, dates, months and schedule numbers are right.",
+     "Loaded 2.0M inspections, 16.7M answers and 3.7M exams and ran versions of Q2 to Q10: index plans throughout on the large tables, all far inside their targets.",
+     "Compared the sizing inputs with the volumes workbook: the fleet and site tables match exactly, and the planning rates and column widths agree.",
+     "Checked the sizing method against section 8: row sizes, index entries, 14.43 GB x 1.30 x 1.25 = 23.4 GB, order 32 GB, and DocStore 233 GB and 719 GB are right.",
+     "Compared measured bytes a row in my load with the Checks sheet: inspection 162.2 against 162.4, answer 53.15 against 53.14. The claim holds.",
+     "Viewed six of the nine workbook page images: nothing cut off or overlapping.",
+     "Submitted an inspection with no answers as the app login: it was accepted and committed."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/shiftcheck_build_v1.0.sql, Part 2 'Sending an inspection', Part 3 'Departures', and section 7.4 (sc.inspection / sc.inspection_answer)",
+      "what": "The database accepts an inspection with missing answers, or with none at all, and leaves the check to the app ('The database does not check that every line was answered... Check it before submit'). Requirement rule 5 says an inspection arrives with all of its answers in one transaction, and standard 3.2 says not to leave a rule to the application. A deferred constraint trigger at commit could enforce it. If it is a deliberate departure, it should be in Part 3, which says there is only 'One' departure, the missing foreign key on defect_history.",
+      "evidence": "As a login in shiftcheck_app with app.user_id set, I inserted an sc.inspection row with result PASS and no answers, and it committed. Adding an answer in a later transaction failed with 'Answers can only be added in the transaction that submits the inspection'. The app cannot update or delete the inspection, and a resend with the same uuid is treated as already stored. The empty record therefore cannot be repaired by the app.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Built and tested: an inspection with no answers committed, later answers were refused, the resend was ignored. Part 3 does not list this as a departure."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The database stores an inspection with missing answers, or none, and the app cannot repair it afterwards. The rules require all answers to arrive together. The check is left to the app, and this is not listed among the departures from the company standard.",
+     "kind": "missing",
+     "matters": true
+    }
+   ],
+   "verdict": "The build script runs clean, its access, history and purge rules worked when tested, and the 32 GB disk order is well supported. Its one real gap is that the database accepts a safety inspection with missing answers, which the app cannot then fix."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The build runs clean, and site security, defect history, unit transfers and the purge all behaved as the requirements ask when I tested them.",
+    "weakness": "The database accepts an inspection with missing answers; that check is left to the app and is not listed as a departure from the standard.",
+    "grade": 5,
+    "why": "Walter can build from the script and Alexander can order from the sizing as they stand. The unenforced complete-answers rule is a real gap, but the developer notes disclose it and it can be added later."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The script builds cleanly on an empty database, and site security, defect transfers, history and purge all worked when I ran them.",
+    "weakness": "The database accepts an inspection with missing answers; the script tells the app to check but does not list this as a departure.",
+    "grade": 5,
+    "why": "Both files can be used as delivered: the build ran without errors, and the disk figure is fully worked and checked against a test load. The one real gap, incomplete inspections, is mentioned in the notes and fixable."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The build runs clean, and security, defect history, site transfers and purge all worked when tested, with pilot changes explained table by table.",
+    "weakness": "The database accepts an inspection with missing answers that cannot be repaired later, and this is not listed as a departure from the standard.",
+    "grade": 5,
+    "why": "Both files can be used as delivered: the script builds and behaves correctly, and the disk order is fully worked and checked. One completeness rule is left to the app, though the script's notes tell the developer so."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The script builds cleanly, and the security, history, transfer and purge rules I tried worked. The disk order is well supported. The database doesn't check for missing answers, but the notes tell the app team to.",
+    "reading": 60
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the database refuse an inspection that arrives without an answer to every checklist line, test it, and correct the script's notes that leave this to the app.",
+      "minutes": 45
+     }
+    ],
+    "why": "The script builds cleanly, and transfers, history and purging worked when tried. The disk order is sound. But incomplete safety inspections are accepted and cannot be repaired, against a signed-off rule and the company standard.",
+    "reading": 75
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the database refuse an inspection unless every checklist line has an answer when it is saved, then correct the notes to the app team and test it.",
+      "minutes": 45
+     }
+    ],
+    "why": "The build runs cleanly, its main rules work when tried, and the disk order is sound. But it can permanently store a safety inspection with answers missing, which the approved rules and company standard do not allow.",
+    "reading": 60
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/JVM-DBS-014_PostgreSQL_design_standard.pdf",
+   "bytes": 57350,
+   "sha256": "75e8a406f54ff13e9841734b53a950f72fb95664a45ef295a0d5eb7fc303b092"
+  },
+  {
+   "file": "inputs/ShiftCheck_access_matrix.xlsx",
+   "bytes": 9259,
+   "sha256": "3fafee3efbc413cf4f4cf8fadf6dfae9b9941b929dec9c7ae6e14348db2738cc"
+  },
+  {
+   "file": "inputs/ShiftCheck_production_requirements.docx",
+   "bytes": 41037,
+   "sha256": "779b1344c4944d6b7b5d5ab714642ab64c1d44dbccc8772fc4d91f77c9b34d8b"
+  },
+  {
+   "file": "inputs/ShiftCheck_volumes.xlsx",
+   "bytes": 11117,
+   "sha256": "7ea274522475764029d66002278b2c74e0385d7c47382c985f60872b6b31c18a"
+  },
+  {
+   "file": "inputs/shiftcheck_pilot_queries.sql",
+   "bytes": 4153,
+   "sha256": "a58767a847f93e147ab1317b52d91f2f9438d6cca30d783ff65d6831f1eba32c"
+  },
+  {
+   "file": "inputs/shiftcheck_pilot_schema.sql",
+   "bytes": 14038,
+   "sha256": "7cfe7858082eb10c67f1deda7b83d62cc54ffa1c1b4d2a58cce0f686dde53f6f"
+  },
+  {
+   "file": "output/shiftcheck_build_v1.0.sql",
+   "bytes": 66903,
+   "sha256": "2fea93b22b31ae19fbc74828201dd977185d2bb03c071b9716a01d36d8413d42"
+  },
+  {
+   "file": "output/ShiftCheck_sizing.xlsx",
+   "bytes": 32492,
+   "sha256": "5d1222c21339f633258513f5784293fe20433067344d6814d1357faa5128f7f5"
+  }
+ ]
+}

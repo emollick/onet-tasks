@@ -1,0 +1,90 @@
+krh-db02 host info
+collected Mon 2026-03-09 by hparker   (my notes start with ##)
+
+hparker@krh-db02:~$ hostnamectl | grep -E "hostname|Operating|Kernel|Hardware"
+ Static hostname: krh-db02
+Operating System: Ubuntu 24.04.4 LTS
+          Kernel: Linux 6.8.0-101-generic
+  Hardware Vendor: Dell Inc.
+   Hardware Model: PowerEdge R7615
+
+hparker@krh-db02:~$ lscpu | head -20
+Architecture:             x86_64
+  CPU op-mode(s):         32-bit, 64-bit
+CPU(s):                   32
+  On-line CPU(s) list:    0-31
+Vendor ID:                AuthenticAMD
+  Model name:             AMD EPYC 9124 16-Core Processor
+    Thread(s) per core:   2
+    Core(s) per socket:   16
+    Socket(s):            1
+NUMA:
+  NUMA node(s):           1
+
+hparker@krh-db02:~$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           125Gi       2.1Gi       121Gi       3.0Mi       2.4Gi       123Gi
+Swap:          8.0Gi          0B       8.0Gi
+
+## 128 GB fitted (8 x 16). For comparison db01 is 8 cores, 32 GB, two SATA SSDs.
+
+hparker@krh-db02:~$ lsblk -o NAME,SIZE,TYPE,MOUNTPOINT
+NAME           SIZE TYPE  MOUNTPOINT
+nvme0n1        2.9T disk
+└─md1          2.9T raid1 /var/lib/postgresql
+nvme1n1        2.9T disk
+└─md1          2.9T raid1 /var/lib/postgresql
+nvme2n1      447.1G disk
+├─nvme2n1p1      1G part  /boot/efi
+├─nvme2n1p2    238G part
+│ └─md0      237.9G raid1 /
+└─nvme2n1p3  200.1G part
+  └─md2        200G raid1 /pgwal
+nvme3n1      447.1G disk
+├─nvme3n1p1      1G part
+├─nvme3n1p2    238G part
+│ └─md0      237.9G raid1 /
+└─nvme3n1p3  200.1G part
+  └─md2        200G raid1 /pgwal
+
+## pg_wal is a symlink to /pgwal/16-main. Nothing else goes on /pgwal.
+
+hparker@krh-db02:~$ pg_lsclusters
+Ver Cluster Port Status Owner    Data directory              Log file
+16  main    5432 online postgres /var/lib/postgresql/16/main /var/log/postgresql/postgresql-16-main.log
+
+hparker@krh-db02:~$ psql -Atc "select version()"
+PostgreSQL 16.11 (Ubuntu 16.11-1.pgdg24.04+1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0, 64-bit
+
+## Same minor version as db01. Cluster is empty, stock postgresql.conf, checksums on.
+## include_dir = 'conf.d' is already in there and conf.d is empty.
+
+hparker@krh-db02:~$ sysctl vm.nr_hugepages vm.overcommit_memory vm.swappiness
+vm.nr_hugepages = 0
+vm.overcommit_memory = 0
+vm.swappiness = 60
+
+hparker@krh-db02:~$ grep -i hugepagesize /proc/meminfo
+Hugepagesize:       2048 kB
+
+## WHAT ELSE LIVES ON THIS BOX
+##   JasperReports Server, in docker, mem_limit 8g (moves over from app01)
+##   pgBouncer, pgBackRest, node_exporter, Wazuh agent - call it 1 GB for the lot
+
+## DISK TESTS, data volume (md1), run before the cluster was created
+hparker@krh-db02:~$ sudo fio --name=rr8k --directory=/var/lib/postgresql/fio --rw=randread --bs=8k --direct=1 --ioengine=libaio --iodepth=32 --numjobs=8 --size=20G --runtime=60 --time_based --group_reporting
+rr8k: (groupid=0, jobs=8): err= 0: pid=41877: Thu Mar  5 14:12:40 2026
+  read: IOPS=612k, BW=4781MiB/s (5013MB/s)(280GiB/60001msec)
+    clat (usec): min=58, max=4102, avg=417.21, stdev=96.40
+
+hparker@krh-db02:~$ sudo fio --name=rw8k --directory=/var/lib/postgresql/fio --rw=randwrite --bs=8k --direct=1 --ioengine=libaio --iodepth=32 --numjobs=8 --size=20G --runtime=60 --time_based --group_reporting
+rw8k: (groupid=0, jobs=8): err= 0: pid=41932: Thu Mar  5 14:15:02 2026
+  write: IOPS=201k, BW=1570MiB/s (1646MB/s)(92.0GiB/60003msec); 0 zone resets
+    clat (usec): min=21, max=9874, avg=1270.66, stdev=388.12
+
+hparker@krh-db02:~$ sudo fio --name=sr1m --directory=/var/lib/postgresql/fio --rw=read --bs=1M --direct=1 --ioengine=libaio --iodepth=16 --numjobs=1 --size=20G --runtime=60 --time_based --group_reporting
+sr1m: (groupid=0, jobs=1): err= 0: pid=41990: Thu Mar  5 14:17:29 2026
+  read: IOPS=6391, BW=6391MiB/s (6702MB/s)(374GiB/60003msec)
+
+## single-threaded, queue depth 1, 8k random read: 11.9k IOPS, avg 83 usec
+## old db01 SATA pair, same 8k random read / write test: 71k / 24k IOPS

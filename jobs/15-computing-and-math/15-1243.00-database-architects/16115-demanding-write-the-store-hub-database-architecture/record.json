@@ -1,0 +1,685 @@
+{
+ "onet_task_id": 16115,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop and document database architectures.",
+ "kind_of_work": "writing",
+ "simulated": true,
+ "assignment": {
+  "title": "Write the Store Hub database architecture",
+  "summary": "Write the architecture document and sizing workbook for a fuel and convenience store chain's new database platform, settling what runs where and what is guaranteed.",
+  "employer": "Panorama Markets & Fuel, Inc., Bakersfield, CA",
+  "deliverable": "Word architecture description and Excel sizing workbook",
+  "author_estimate_hours": 16,
+  "answers": "All figures use 1 GB = 10^9 bytes. Growth for 3 years at 8% = x1.26.\n\nRECOMMENDED LAYOUT. Core cluster: sales, loyalty, sv_ledger, member, settle, ev_charge, plus promo, store_ref and lottery if convenient. Operations cluster: pricebook, inventory, replen, tank_telem, fuel_price. Reporting cluster: rpt. ds_pay_journal stays in Tempe. Servers: bfl-db1 core primary and operations standby; bfl-db2 core standby and operations primary; bfl-db3 reporting alone; lv-db1 and lv-db2 each hold a core standby, and one also holds the operations standby. Swapping like servers is equally right. More than one operations cluster is acceptable only if the groups in BT-13, BT-14, BT-16 and BT-21 stay together, which in practice means one.\n\nLOG HELD (84.5 h over Memorial Day weekend, 22 May 18:30 to 26 May 07:00). Core with the three small schemas: 244 GB measured, 307 GB with growth. Busiest 85 hours in the file: 268 and 337. Everything except rpt: 754 and 950 (busiest 85 h: 802 and 1,010). Ordinary weekend, 60.5 h: core 158 and 199; everything 517 and 651. Core plus inventory is the near miss: 412 measured looks fine, 519 with growth does not. Limit 75% x 600 = 450. A slot holds back all the log of its cluster, not only the tables being published. Average log per day: core 65 GB, everything 202 GB.\n\nLINK. 100 Mbps = 12.5 MB/s = 45 GB/h. All schemas, one copy, at 01:00: average 52, Wednesday about 64, highest 64.9; over 45 on 34 of 35 nights. Waiting log after the 01:00 hour on the worst Wednesday: 20 GB, or 27 minutes (49 with growth). With two Las Vegas copies, as in the sketch: about 130 GB in the hour and nearly 2 hours of delay. Either basis is acceptable if stated. After the split, two core copies peak near 20 GB/h (25 with growth, about 56 Mbps). With core first, operations falls behind by about 0.7 h (1.2 h with growth), inside its 4-hour limit.\n\nCPU (70% of 32 = 22.4 cores), busiest shared hour with growth: core 12.0, operations 13.8, core plus operations 18.9, reporting 21.1, operations plus reporting 24.5, core plus reporting 30.3.\n\nDAILY CLOSE. Largest run is business date 22 May: 1,812,604 postings for entity 1 and 768,371 for entity 2. Now 1.31 ms each, 39.6 minutes. Adding the 8.7 ms round trip, and 0.48 ms for the remote disk write, gives 10.0 to 10.5 ms each: 5.0 to 5.3 hours (6.3 to 6.7 with growth). An average night of about 1.43 million is about 4 hours, also too long; give credit for a clearly stated average-night basis. Dividing all 2.58 million by 8 workers gives a wrong 54 to 56 minutes. The proof is in the log: today's run takes 39.6 minutes, not the 7 that 8 free workers would need. An extra: commit the final \"run complete\" record synchronously, which also pushes all earlier log to Las Vegas.\n\nAUTHORISATION. Two commits at about 12 to 13 ms each at p99 is roughly 25 to 27 ms, inside 60.\n\nCIRCUIT. Down 443 minutes unplanned plus 180 planned = 623 minutes = 10 h 23 min: 99.88%. Unplanned only is 99.92%, still short. Allowed at 99.95%: 263 minutes. Allowed at 99.5%: 43.8 hours. DEGRADED rows are not outages. Longest single outage 165 minutes.\n\nGIFT CARDS. Stored-value entries through a store controller: 94.1%. App or web 4.6% and bulk 1.3% have no journal. During an outage the setting drops to the local standby, with a login or application switch refusing app, web and bulk. If Bakersfield is then lost as well, ask the controllers to resend the period. The working identity key makes that safe, but balances in Las Vegas may be too high until the resend finishes, so limit or hold redemptions for that time. Patricia accepts recovery by resend, not instantly, if both fail together. Marcus accepts that the app and bulk orders stop when the circuit does. Other acceptable answers, for about half the points: stop all stored value during outages, with Marcus signing for about 10 hours a year; or accept everything, with Patricia signing for a stated exposure (about $22,000 an hour of stored-value activity from the May figures).\n\nREPEATED SALES. 12,082 messages, 11,710 real sales, 372 repeats, of which 104 carry a changed business date; the latest arrives 33 days after the sale. Results as (repeats let in / real sales lost): message_id 372/0; banner+store+register+sequence 0/616; the vendor key without banner 0/1,402; banner+store+register+sequence+business_date 103/185; banner+store+term_serial+sequence 0/319; term_serial+seq_init_utc+sequence 0/0; banner+store+register+seq_init_utc+sequence 0/0; banner+store+register+sequence+txn_utc 0/0. body_crc32 alone also gives 0/0 here, but it is a 32-bit checksum and collisions are certain over 220 million sales, so it is not acceptable. The identity table must be kept at least as long as a store can resend (35 days after delivery); longer is safer.\n\nFACTS FROM PROFESSIONAL KNOWLEDGE, all standard PostgreSQL behaviour: a standby refuses CREATE TEMP TABLE; row locks are held until the synchronous wait ends; a unique key on a partitioned table must contain the partition column; a partition still referenced by a foreign key cannot be dropped or detached; logical replication does not carry table changes such as dropping a partition; streaming replication copies the whole cluster; PostgreSQL 17 can carry logical slots to a standby.",
+  "complications": [
+   "One cluster looks simplest but fails twice: the log held during a long weekend passes 450 GB, and the 01:00 price book push overfills the 100 Mbps link. Splitting too finely breaks events that must commit together. Found by joining the BusinessTransactions tab, the hourly replay file, the Network and Servers tabs, R-18 and DPS-04. Handled with a core cluster and an operations cluster, and link priority for core.",
+   "The sketch's ANY 1 synchronous rule seems to give Treasury zero loss. The local standby always answers first, so it does not. Needs PostgreSQL knowledge. Handled with a rule that always includes a Las Vegas server.",
+   "Waiting for Las Vegas costs about 9 ms, which looks harmless against the 60 ms authorisation budget. The daily close locks one control row per legal entity, so its postings run one after another and would take about 5 hours. The evidence is in the DayBook log (8 workers, yet no faster than one per entity). Handled by exempting the DayBook login only.",
+   "R-01 (99.95%) and the Treasurer's \"must be recoverable\" cannot both be met by waiting for Las Vegas, given the circuit log. The way through is in the POS interface document (35-day journal, resend on request) and the SV_Channels tab (app and bulk orders bypass the store controller).",
+   "The vendor's transaction identity and message_id both fail on the message sample: counters restart when terminals are replaced or re-imaged, and resends get new message_ids and sometimes new business dates. The working key then cannot be enforced on a date-partitioned table.",
+   "A read-only standby for reporting fails because Quillview creates temporary tables (its log). The replicated database that replaces it brings in the questions of held log, 13 months versus 7 years, erasure, and slots at failover."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Do the schemas go into the right database clusters, for stated reasons?",
+    "full": "Separate PostgreSQL clusters for (a) core: sales, loyalty, sv_ledger, member, settle and ev_charge together, and (b) operations: pricebook, inventory, replen, tank_telem and fuel_price together, plus (c) reporting on its own. Reasons given: each group shares business events that must commit together, and the only events crossing between groups (BT-08 sale to on-hand, BT-17 promotions, BT-19 lottery) are allowed to lag, so they become queued or replicated events. promo, store_ref and lottery may go in either group.",
+    "partial": "Core and operations are separated, but one schema that must commit with its group is in the wrong one (for example fuel_price in core or ev_charge in operations), or the grouping is right with no reference to which events must commit together."
+   },
+   {
+    "id": "c2",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Is the log held for a broken reporting feed sized for a three-day weekend with growth?",
+    "full": "Uses an outage of about 84.5 hours (18:30 Friday to 07:00 Tuesday). Core group: about 240 to 270 GB measured, about 300 to 345 GB after three years at 8% (x1.26). Limit is 450 GB (75% of 600). Everything in one cluster: about 735 to 805 GB measured, about 925 to 1,015 GB with growth, so it fails. Sets max_slot_wal_keep_size at or above the core figure and no higher than 450 GB.",
+    "partial": "Uses an ordinary weekend (60.5 hours: about 155 to 160 GB core, 505 to 520 GB for everything, before growth) or leaves out growth, but still compares with 450 GB; or has the right figures and no ceiling setting."
+   },
+   {
+    "id": "c3",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Does it show the price book push overfills the Las Vegas link, and protect the core stream?",
+    "full": "Converts 100 Mbps to about 45 GB an hour. Shows the combined log at 01:00 is about 52 GB on average and about 65 GB on Wednesdays for one Las Vegas copy (about 130 GB for the two copies in the sketch), so stored-value commits waiting on Las Vegas would queue behind it for many minutes. Also sees that splitting the clusters does not cure this alone, because both streams share the link, and gives the core stream its own priority or reserved share (or throttles the operations stream).",
+    "partial": "Shows the link is overfilled at 01:00 but treats the cluster split as the whole cure; or asks for link priority with no figures."
+   },
+   {
+    "id": "c4",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Does the synchronous setting make every acknowledged stored-value commit wait for Las Vegas?",
+    "full": "The settings appendix has a rule that cannot be met by Bakersfield alone. Examples: ANY 2 (bfl_db2, lv_db1, lv_db2), FIRST 2 with the same list, or ANY 1 (lv_db1, lv_db2). It says why ANY 1 with bfl_db2 in the list fails: the local standby always answers first, so a commit can be acknowledged before Las Vegas has it. Two Las Vegas copies are kept, so losing one server there does not stop commits.",
+    "partial": "A rule that does force a Las Vegas copy, but with only one server able to answer there, or without explaining what is wrong with ANY 1. No points if ANY 1 (bfl_db2, lv_db1, lv_db2) is kept for stored value."
+   },
+   {
+    "id": "c5",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Does it find that the daily close would overrun if it waited for Las Vegas, and fix it?",
+    "full": "Shows that all 8 workers queue on one control-total row per legal entity, and that the row stays locked while the commit waits. So the largest night (1,812,604 postings for entity 1) takes about 5 hours (accept 4.5 to 5.5; about 6.3 to 6.7 with growth), against the 2.5-hour window 01:30 to 04:00. Exempts only the DayBook login, for example ALTER ROLE daybook_svc SET synchronous_commit = local, and justifies it because the close can be rerun from zero (R-14).",
+    "partial": "Exempts the close from waiting but gives no time, or divides by 8 workers and gets about 55 minutes. Half also for a correct 5-hour figure with no workable fix. No points if it says the close fits while waiting for Las Vegas."
+   },
+   {
+    "id": "c6",
+    "points": 11,
+    "kind": "judgment",
+    "test": "Is the gift card dispute between Treasurer and Store Operations settled with figures and a named sign-off?",
+    "full": "States that the circuit was down about 10.4 hours in 12 months (623 minutes including planned work; 99.88%), against 4.4 hours allowed at 99.95%, so always waiting for Las Vegas cannot meet R-01. Recommends that registers and pumps keep accepting during an outage on Bakersfield copies only, because store controllers hold each transaction for 35 days and can resend it, so the gap is recoverable. App, web and bulk orders (about 6% of entries) have no store journal, so they are refused until the circuit returns, which still meets their 99.5%. Says what Patricia and Marcus each accept.",
+    "partial": "Gives the availability figures and one clear recommendation with a named acceptor, but does not use the store journal, or treats the app and bulk orders the same as registers. A quarter of the points if the conflict is only described."
+   },
+   {
+    "id": "c7",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Will the rule for spotting repeated sales work on the message sample, and can PostgreSQL enforce it?",
+    "full": "Identity includes the counter start time: for example term_serial + seq_init_utc + txn_seq, or banner + store_no + register_no + seq_init_utc + txn_seq. (banner + store_no + register_no + txn_seq + txn_utc also works.) Tested on the sample: 12,082 messages, 11,710 sales, 372 repeats. States that PostgreSQL cannot enforce this on a table partitioned by date, since a unique key there must include the date and 104 repeats carry a changed business date. Uses a separate unpartitioned identity table (or equivalent), written in the same transaction.",
+    "partial": "A key that works but is simply declared unique on the date-partitioned sales table, or with the date added to it; or the right enforcement with a key that drops or doubles sales in the sample. No points for message_id, or for the vendor key of store, register and sequence."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Is reporting given its own writable database on its own server, for the right reason?",
+    "full": "Reporting is a separate writable cluster fed by logical replication (or an equivalent change feed) from core, with daily loads from operations. Reason: the Quillview log shows it creating temporary and work tables, which a read-only standby refuses, and the SQL cannot be changed. It sits alone on one server (bfl-db3 is natural): at peak with growth, reporting plus core needs about 30 cores and reporting plus operations about 24.5, over the 22.4 limit. Core plus operations needs about 19.",
+    "partial": "Separate writable reporting database, but justified only by load or speed and not by the work tables; or the right reason but placed where one server failure breaks the 70% limit."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Does reporting keep seven years while member erasures still reach it?",
+    "full": "Core removes old sales by dropping or detaching monthly partitions, which logical replication does not pass on, so reporting keeps its history. Erasures are ordinary row updates or deletes, which are published and do reach reporting. Explains that purging with DELETE would erase reporting history too, or that not publishing deletes would block erasures. Also covers the phone number (loyalty.altId) inside sales.pos_message_raw and the names in rpt.d_member.",
+    "partial": "Separates the 13-month purge from erasure and has a workable way for each, but misses the phone number in the raw messages, or does not say how the replication treats the purge."
+   },
+   {
+    "id": "c10",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Does it deal with stored-value entries that outlive the sales they refer to?",
+    "full": "Notices that sv_ledger.sv_entry has a foreign key to sales.txn_header, while entries last for card life plus 7 years and sales leave after 13 months, so old partitions cannot be dropped or detached. Removes the foreign key and keeps the sale reference as plain columns (or an equally workable answer).",
+    "partial": "Says stored-value history must outlast sales but misses that the foreign key blocks the monthly removal."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Is the Desert Star payment journal kept off the platform, with its stored track data dealt with?",
+    "full": "ds_pay_journal does not enter any cluster copied to Las Vegas. It stays in Tempe (lease to March 2029) or an equally isolated place, because contract clause C.7 bars even encrypted card data in Las Vegas and streaming replication copies a whole cluster. Also says track data (trk2_enc) may not be kept after authorisation even when encrypted, under the card industry rules (PCI DSS), and must be removed.",
+    "partial": "Keeps the journal out of Las Vegas but does not raise the track data."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "completeness",
+    "test": "Will the reporting feed survive a failover of the core database?",
+    "full": "The appendix makes the reporting slot survive: PostgreSQL 17 failover slots, with failover = true on the subscription and sync_replication_slots on the standby. Best answers add hot_standby_feedback and synchronized_standby_slots. A Patroni permanent logical slot is an acceptable alternative.",
+    "partial": "Says the slot is lost or must be handled at failover, and gives a rebuild or manual step but no settings."
+   },
+   {
+    "id": "c13",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Can the surviving site take over safely when a whole site or the link is lost?",
+    "full": "Places an etcd voting member or witness at the third site (Fresno utility server), because two sites alone cannot tell a lost site from a lost link. Las Vegas can then be promoted within 60 minutes without both sites accepting writes. A manual promotion with an explicit step to shut out the old primary, plus a time, is also acceptable.",
+    "partial": "Mentions the risk of two primaries, or uses Patroni and etcd, but with no third site and no shut-out step."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "craft",
+    "test": "Could the database team build from the document and workbook without asking questions?",
+    "full": "Names, counts and settings agree across the first page, drawings, appendix and workbook. The deployment drawing shows every server, what runs on it and which copies are synchronous. The first page is readable by a non-technical owner. Workbook totals are live formulas that trace back to the replay data.",
+    "partial": "One of these falls short: for example a drawing that disagrees with the appendix, pasted totals, or a first page full of database terms."
+   }
+  ],
+  "fatal": [
+   "The recommended design can lose stored-value transactions already acknowledged to customers when Bakersfield is lost, and the document says or implies it cannot.",
+   "Card numbers or track data from ds_pay_journal are placed in a cluster that is copied to Las Vegas.",
+   "Stored-value entries and their sales are put in different clusters, so they no longer commit together (control FC-11).",
+   "No settings appendix, or no architecture document, so there is nothing to approve or build from."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 36.4,
+  "turns": 62,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 64,
+  "minutes_left": 130,
+  "time_saved_percent": 96.6,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 130,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 75,
+  "mistakes_that_matter": 8,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 64,
+   "why": "Reconciling eleven files, analysing WAL, CPU, outage, close and duplicate data, placing sixteen schemas, settling replication and gift-card trade-offs, then writing a 12–20 page board document with diagrams, failure table, buildable settings appendix and live-formula workbook."
+  },
+  {
+   "hours": 64,
+   "why": "Reading eleven interlocking files, analysing replay, circuit, close and message data, placing sixteen schemas, sizing failover, WAL and link limits, resolving the gift-card dispute, then writing a 12–20 page architecture with drawings, buildable settings appendix and live-formula workbook."
+  },
+  {
+   "hours": 70,
+   "why": "Analysing replay WAL/CPU, circuit, close and POS duplicate data; placing sixteen schemas under commit, sizing and PCI constraints; resolving the gift-card dispute; writing a 12–20 page board document with drawings, failure table, buildable settings appendix and live-formula workbook."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed core, ops and one-cluster WAL from the hourly CSV (267.5, 529.7 and 801.6 GB over 85 h; 64.9 GB peak hour; backlogs of 1.9, 2.8 and 1.01 h): all match",
+    "Recomputed CPU peaks per server grouping, disk totals and the 1.26 growth factor: all match. Every replay value in the workbook equals the CSV",
+    "Recomputed circuit history (14 outages, 623 min down, 180 planned, 958 min degraded) and the availability, refused-tender and $53,000 figures: all match",
+    "Recomputed DayBook timings (39.6 min local, 5.3 h waiting for Las Vegas, 35 of 35 nights late): match",
+    "Tested candidate sale keys on the 12,082 messages: 11,710 sales, 372 repeats, and the 1,402 / 616 / 319 losses confirmed",
+    "Counted the 28 May Quillview log: 88 of 177 statements are create, index or drop; longest is 51.7 min: match",
+    "Ran the appendix SQL on PostgreSQL 17.10: register_sale gives 11,710 NEW and 372 REPEAT; apply_stock, svAuth encode/decode, erasure and nightly_privacy work",
+    "Ran the appendix SQL in printed order: CREATE PUBLICATION pub_rpt_member fails because its table is created later",
+    "Set max_slot_wal_keep_size to 350GB on PostgreSQL 17 and read it back: 375.8 x 10^9 bytes",
+    "Tested member.erase as a login with no table rights, only USAGE on schema member: the erasure ran",
+    "Read Patroni 4.0.5 sync-selection source: a nofailover standby can still be synchronous, so the two-node sync setup holds",
+    "Checked all 16 schemas, 26 business events, the R numbers, holiday gaps, the lease date and the page count (19): present and correct",
+    "Looked at the three drawings and the rendered pages up to 17: legible, and they agree with the tables"
+   ],
+   "mistakes": [
+    {
+     "where": "Architecture description, A3 (max_slot_wal_keep_size 350GB core, 100GB ops) and D7; workbook Inputs B15:B16, Servers row 34, Read me row 8",
+     "what": "The two slot ceilings are said to total 450 GB, exactly the DPS-04 2.3 limit of 75% of the 600 GB WAL volume. But PostgreSQL's 'GB' is 1024^3 bytes, while the inventory and workbook use 10^9. Set as written, the ceilings allow about 483 GB, or 80.5% of the volume, which breaks the standard. The settings should be about 325GB and 93GB, or equivalent values in MB.",
+     "evidence": "The inventory About sheet and workbook Read me both say 1 GB = 10^9 bytes. On PostgreSQL 17.10, setting 350GB reads back as 375.8 x 10^9 bytes. 350GB + 100GB = 483.2 x 10^9, and 483.2 / 600 = 80.5%. D7 says 'a server never holds more than 450' and the workbook shows OK at 450 / 450. Neither file mentions the unit difference. Database operations builds from this appendix and nothing else.",
+     "matters": true
+    },
+    {
+     "where": "Architecture description, page 1 (Patricia 'You accept'), section 5 (minute by minute, and Patricia's signed statement), section 6 'Bakersfield site, during an outage'; workbook Resend B12:B15",
+     "what": "Patricia is asked to sign that balances may be out of date for 'about two hours' ('up to 2 h' in the failure table). That covers only messages from the 165-minute outage. It leaves out the sales that queue while Las Vegas is taking over, which go through the same capped intake. On the workbook's own figures the total is about 2.5 hours.",
+     "evidence": "Resend B12 = 133,313 messages (1.83 h) for the outage. B14 = 48,477 messages (0.67 h) waiting after the 60-minute move. Both are at 20.24 messages a second, and they are never added. (133,313 + 48,477) / 20.24 / 3600 = 2.49 h. Step 6 of A9 also asks for journals up to 'now', so it includes the move period.",
+     "matters": true
+    },
+    {
+     "where": "Architecture description, A6, CREATE FUNCTION member.erase; A4 roles",
+     "what": "member.erase is SECURITY DEFINER and irreversibly deletes a member's profile, devices and consents, but EXECUTE is never revoked from PUBLIC. A4 says only member_svc may execute it. As built, the POS intake logins can run it too, because they need access to schema member to read erasure_event. A REVOKE and a GRANT to member_svc are needed, as A7 does for other_site_has.",
+     "evidence": "I created the function from the appendix on PostgreSQL 17.10. has_function_privilege for an unrelated login returned true. pos_intake_svc, with only USAGE on schema member and no table rights, ran member.erase(1,5) and the member was erased. The appendix has no REVOKE for this function.",
+     "matters": true
+    },
+    {
+     "where": "Architecture description, A4 roles table, row 'ev_svc, promo_svc, storeref_svc, lottery_svc, token_svc, finance_svc'",
+     "what": "The write rights for two logins do not cover the work they do. token_svc is given only its 'own schema', but no such schema exists and its feed (F-13, card processor tokens) writes to sales. lottery_svc is given only lottery, but the lottery recon (BT-19) writes lottery and settle. Built as written, both loads would be refused.",
+     "evidence": "The row reads 'Own schema; ev_svc and finance_svc also sales; finance_svc also settle'. Inventory Feeds F-13: Card processor > sales. BusinessTransactions BT-19: schemas written = 'lottery, settle'. None of the sixteen schemas belongs to token_svc. DPS-04 5.5 says operations builds from this appendix and nothing else.",
+     "matters": true
+    },
+    {
+     "where": "Architecture description, page 1 'One condition on Patricia's signature', against section 5 'The condition' and open point 1",
+     "what": "Page 1 says Corvane must confirm the 26-character svAuth field 'before the first store goes live'. Section 5, open point 1 and the cover message say it is needed before Patricia signs. Page 1 is the only page she will read, so she could sign on the 25th believing the check can wait. Page 1 should say before she signs.",
+     "evidence": "Page 1: 'Corvane must confirm the field takes 26 characters before the first store goes live.' Section 5: 'Deepa needs Corvane's answer, and one resend from a test store, before Patricia signs.' Open point 1, needed by: 'Before Patricia signs'. The brief says they won't read past the first page.",
+     "matters": true
+    },
+    {
+     "where": "Architecture description, A6, order of the SQL",
+     "what": "CREATE PUBLICATION pub_rpt_member lists member.erasure_event, but that table is only created further down the same section. Run in the printed order, the statement fails and the publication is not created. The table should come first.",
+     "evidence": "Running the appendix SQL top to bottom on PostgreSQL 17.10 gave: ERROR: relation \"member.erasure_event\" does not exist. It succeeded when re-run after the table was created. The appendix says all the SQL was run.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt the WAL and CPU figures from the replay CSV (65 GB peak, 268/802/530/449 GB over 85 h, 9.55/10.93/16.78/14.99 cores): all agree with the workbook",
+    "Checked all 35 closes, the circuit events (623 min down, 14 outages, 958 min degraded), availability and latency formulas: they agree",
+    "Loaded the 12,082 sample messages through register_sale on PostgreSQL 17.10: 11,710 rows stored, and the candidate-key counts agree",
+    "Ran the appendix SQL for roles, publications, approval number, erasure, stock apply and partition drop: it runs and behaves as described, and the approval number is 26 characters",
+    "Read max_slot_wal_keep_size back from PostgreSQL 17.10 for the appendix values: 350GB + 100GB = 483.2 x 10^9 bytes, over the 450 GB limit",
+    "Counted Quillview statements in the 28 May log: 88 of 177 create, index or drop tables, longest 51.7 min, as stated",
+    "Checked the split of same-commit events: 14 events in two groups, none split",
+    "Added up the resend workload from the Resend sheet: 2.5 h, not about 2 h",
+    "Compared the journal exposure figure with the hourly stored-value profile: $53,000 is an average, not a maximum",
+    "Compared the gl_send job with the F-06 and R-14 statements: they contradict each other",
+    "Viewed all three drawings and all 19 rendered pages: readable and consistent with the text"
+   ],
+   "mistakes": [
+    {
+     "where": "Architecture Description, Appendix A3 (max_slot_wal_keep_size) and D7; workbook Inputs B14:B16, Servers C34, Read me row 8",
+     "what": "The build settings 350GB (core) and 100GB (ops) are presented as holding exactly 450 GB, the DPS-04 2.3 limit. PostgreSQL reads GB as 1,024^3 bytes, while the inventory and workbook use 10^9. As written, the slots can hold about 483 GB, or 80.5% of the 600 GB WAL volume. To stay within 450 GB the two values must total about 419GB in PostgreSQL units (for example 325GB and 93GB).",
+     "evidence": "The inventory About sheet says '1 GB = 10^9 bytes throughout', and the workbook Read me says the same. On PostgreSQL 17.10, max_slot_wal_keep_size='350GB' reads back as 358400 MB = 375,809,638,400 bytes, and 100GB = 107,374,182,400. The sum is 483,183,820,800 bytes against 0.75 x 600 x 10^9 = 450 x 10^9. D7 says 'a server never holds more than 450', and page 1 tells Carl the design is inside DPS-04 with one exception. Dmitri's team builds from this appendix and nothing else.",
+     "matters": true
+    },
+    {
+     "where": "Architecture Description page 1 (Patricia, 'You accept'), section 5 ('Bakersfield lost during an outage' and Patricia's signed statement), section 6 row 'Bakersfield site, during an outage'",
+     "what": "The time to rebuild gift-card balances is given as 'up to about two hours' after the move. That counts only the messages from the outage. It leaves out the sales that queue at stores during the 60-minute move, which go through the same 20-a-second intake. On the workbook's own figures the total is about 2.5 hours.",
+     "evidence": "Resend sheet: B12 = 133,313 messages takes 1.83 h (B13). B14 = 48,477 messages 'waiting after a 60-minute move' takes a further 0.67 h (B15). Both use the same rate, B11 = 20.24/s. (133,313 + 48,477) / 20.24 / 3600 = 2.49 h. Appendix A9 step 6 asks for journals up to 'now', so both sets are in the queue. B15 is never carried into the document. Patricia is asked to sign for 'about two hours', during which cards can show old balances.",
+     "matters": true
+    },
+    {
+     "where": "Architecture Description section 3 (F-06 row) and workbook Requirements D16 (R-14), against Appendix A7 'Journal file' and A4",
+     "what": "The document says the ledger file is 'Sent only after the standbys hold the finished run', and the workbook says it 'is not sent until the standbys have the run'. The build instruction does something else: it waits up to 10 minutes and then sends anyway. The appendix also gives gl_send_svc no way to check bfl-db2.",
+     "evidence": "A7: 'waits until bfl-db2 and the other site hold it, up to 10 minutes, then sends. If it sent without Las Vegas, it says so in its log.' The only check granted to gl_send_svc is other_site_has(), which excludes servers at the same site. The login is not in pg_read_all_stats (pg_has_role returned false), so it cannot read flush positions in pg_stat_replication. Three of last year's 14 outages began at 01:00, close to or during the close. DayBook commits only to local disk and R-14 allows a re-run only until the file is released, so the stated safeguard is not guaranteed.",
+     "matters": true
+    },
+    {
+     "where": "Architecture Description section 5, 'What is signed', Patricia Elliott's statement; workbook Stored value B54",
+     "what": "Patricia is asked to sign that 'the most that would rest on journals at one time is about $53,000'. That figure is an all-hours average, not a maximum. The 165-minute outage it is based on ran from 14:02 to 16:47, when stored-value activity is well above average.",
+     "evidence": "B54 = 165 min x $320.80/min, where $320.80 is May's total divided by every minute of the month. In the replay, sv_ledger WAL runs at 1.30, 1.40 and 1.60 times the average in the 14:00, 15:00 and 16:00 hours. That gives about $75,000 for that outage, about $88,000 at the 17:00 peak (1.66x), and about $111,000 at year-3 volume. The workbook's own note at H50 says 'The afternoon runs up to 1.7 times this'. The message volume for the same outage was worked out at peak rate and year-3 growth, but the dollar figure was not.",
+     "matters": true
+    },
+    {
+     "where": "Workbook Inputs A2 and Read me B18, against Circuit B21 and B23 and Slots C50",
+     "what": "The workbook says every changeable number is on Inputs and everything else follows from it. The 60 Mbps core guarantee, a main design choice, is not on Inputs. It is typed separately into Circuit B23 and inside the Slots C50 formula. The 1.31 ms posting time is typed into Circuit B21. Changing one does not update the others.",
+     "evidence": "Circuit B23 is the constant 60. Slots C50 is =sz_ops*8000/(link_mbps-60)/86400. Circuit B21 is =2*1000/1.31. Inputs has no row for either value.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "PostgreSQL reads 350GB as 375.8 billion bytes; with 100GB that is 80.5% of the 600 GB volume, over the 75% limit."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Workbook gives 1.83 h plus 0.67 h through the same capped intake, about 2.5 h; A9 asks for journals up to now."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Ran it: an intake login with only schema usage erased a member. The appendix has no REVOKE for this function."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "No schema belongs to token_svc, and feed F-13 writes to sales. BT-19 writes lottery and settle, but lottery_svc gets only its own schema."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Page 1 says before the first store goes live; section 5, open point 1 and the cover message say before Patricia signs."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Run in printed order, the publication fails because member.erasure_event does not exist yet. The error is loud and easily fixed."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same fault as report 1, confirmed: 483.2 billion bytes against an allowed 450 billion."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 2: the 48,477 messages waiting after the move are worked out but never added to the stated time."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "A7 sends after 10 minutes regardless, while section 3 and R-14 promise it waits. The check granted covers only the other site, not bfl-db2."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "The $53,000 uses an all-hours average. Replay activity for 14:02 to 16:47 gives about $75,000, and more with growth."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "60 is typed in Circuit B23 and again inside Slots C50; 1.31 is typed in Circuit B21. None is on Inputs, despite the claim."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The log-retention settings, 350GB and 100GB, are said to total exactly the 450 GB allowed. PostgreSQL counts a larger gigabyte, so they permit about 483 GB, or 80.5% of the disk against a 75% limit. They should be about 325GB and 93GB.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The function that permanently erases a member can be run by any database login able to reach that schema, including the store sales intake. The document says only the member service may run it, but the build script never removes the default public permission.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Patricia is asked to accept gift card balances being out of date for about two hours after a move to Las Vegas. The workbook's own figures give about 2.5 hours once sales queued during the move are included.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Page 1 says Corvane must confirm the 26-character approval field before the first store goes live. Section 5 and the open points say before Patricia signs. She reads only page 1, so she could sign too early.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Patricia's statement says at most about $53,000 would rest on store journals. That uses an all-hours average, but the outage it describes was mid-afternoon, when activity is higher. About $75,000 is nearer, and about $111,000 at a year-3 peak.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The document and workbook say the ledger file is sent only once the standby copies hold the finished close. The build instructions send it after 10 minutes regardless, and the sending login has no way to check the Bakersfield standby.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The permissions table gives the card-token login write access only to its own schema, which does not exist; its feed writes to sales. The lottery login also lacks access to the settlement tables its job writes today. Built as written, those loads would be refused.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "After a move to Las Vegas, registers take gift cards again before balances are rebuilt, so money already spent could be spent again. Patricia is told balances may be old, but not that this could cost money, and no temporary limit is offered.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "One build script refers to the member erasure table before the script that creates it. Run in the printed order, that step fails and the reporting feed for members is not set up until it is rerun.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The workbook says every changeable number is on the Inputs sheet. The 60 Mbps circuit guarantee is instead typed separately in two other places, and the 1.31 ms posting time in another, so changing one does not update the rest.",
+    "kind": "layout or craft",
+    "matters": false
+   }
+  ],
+  "verdict": "The three-database design is sound, well argued in numbers, and settles the gift card dispute. But the build appendix has a log limit set too high and an unprotected erase function, and Patricia's sign-off terms understate the recovery time and the money exposed."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It settles the gift card dispute by sales channel and shows in measured numbers why the single-database sketch fails.",
+   "weakness": "The build appendix has permission and log-limit errors, and Patricia's signing statement understates the money and time at risk after a move.",
+   "grade": 5,
+   "why": "The design is sound, evidence-based and complete, with a clear decision page and live workings. The errors in settings, permissions and signing figures need correcting, but they are short fixes that leave the architecture standing."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It settles the gift card dispute by sales channel, using store journals as the second copy, and says plainly what each executive signs for.",
+   "weakness": "The build appendix has permission and log-size errors, and Patricia's statement understates the money and time at risk.",
+   "grade": 5,
+   "why": "The design fits the contract, circuit and close deadline, and proves it with live sums. Several settings and two figures in Patricia's statement need correcting, but these are short fixes; most professionals would miss more."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It settles the gift card dispute by sales channel, says what each executive signs for, and proves in figures why one database fails.",
+   "weakness": "The build appendix has permission and log-limit errors, and Patricia's terms understate the money at risk, the delay and when Corvane must confirm.",
+   "grade": 5,
+   "why": "The design is sound, fully reasoned and catches traps most would miss, such as banned card numbers and journals lacking card identity. Several settings and Patricia's wording need correcting, but these are short fixes, not a redesign."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct what Patricia signs: balances out of date for about 2.5 hours, and roughly $75,000 to $111,000 resting on store journals, not two hours and $53,000.",
+     "minutes": 20
+    },
+    {
+     "what": "Tell Patricia that cards could be spent twice while balances are rebuilt in Las Vegas, and offer a temporary limit or hold, matched in the move instructions.",
+     "minutes": 30
+    },
+    {
+     "what": "Change page 1 to say Corvane must confirm the 26-character approval field before Patricia signs, not before the first store opens.",
+     "minutes": 3
+    },
+    {
+     "what": "Block every login except the member service from running the function that permanently erases a member, by adding the missing permission lines to the build script.",
+     "minutes": 5
+    },
+    {
+     "what": "Lower the two log-retention settings to about 325GB and 93GB, so they stay inside the company's disk limit, and correct the matching alert, test and workbook notes.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the permissions table so the card-token and lottery logins can write to the sales and settlement tables their jobs use.",
+     "minutes": 10
+    },
+    {
+     "what": "Move the creation of the member erasure table ahead of the script that refers to it, so the build runs in printed order.",
+     "minutes": 5
+    },
+    {
+     "what": "Make the ledger-file rule agree throughout: state the 10-minute cut-off wherever it is described, and give the sending login a way to check the Bakersfield copy.",
+     "minutes": 15
+    }
+   ],
+   "why": "The design is sound, well evidenced and answers the request. But Patricia would sign understated risks, and the database team, building from the appendix alone, would hit refused loads and leave the erase function open to other logins.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct what Patricia signs: Corvane's answer comes before her signature, balances may be wrong about 2.5 hours, and roughly $75,000, up to $111,000, could be exposed.",
+     "minutes": 30
+    },
+    {
+     "what": "Tell Patricia that money already spent on a card could be spent again after a move to Las Vegas, and propose a temporary limit or ask her to accept it.",
+     "minutes": 35
+    },
+    {
+     "what": "Add the missing line that stops every login except the member service from permanently erasing a customer, and test it.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the permissions table so the card-token and lottery jobs can write to the tables they load, and check the other logins.",
+     "minutes": 20
+    },
+    {
+     "what": "Lower the two log-retention settings to about 325 and 93, and adjust the related alert, test and explanation, so the disk stays within the company limit.",
+     "minutes": 20
+    },
+    {
+     "what": "Decide whether the nightly ledger file waits for the backup copies or goes after ten minutes, then make the document, workbook and job instructions agree.",
+     "minutes": 25
+    },
+    {
+     "what": "Move the creation of the member erasure table ahead of the reporting feed script that needs it, and rerun the scripts in printed order.",
+     "minutes": 10
+    }
+   ],
+   "why": "The design is sound, well evidenced and settles the gift card dispute. But the Treasurer would sign on understated terms, and the build team, told to follow the appendix alone, would inherit a security hole and failing loads.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct what Patricia signs: about 2.5 hours of old balances, roughly $75,000 to $111,000 resting on store journals, and the risk of money being spent twice, with a temporary limit offered.",
+     "minutes": 45
+    },
+    {
+     "what": "Change page 1 to say Corvane must confirm the 26-character approval field before Patricia signs, not before the first store goes live.",
+     "minutes": 5
+    },
+    {
+     "what": "Block every login except the member service from running the function that permanently erases a member, and create its table before the script that refers to it.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the permissions table so the card-token and lottery logins can write to the sales and settlement tables their jobs use.",
+     "minutes": 15
+    },
+    {
+     "what": "Make the ledger file wait until the standby copies hold the finished close, with a check the sending login can run, or state plainly when it may go without.",
+     "minutes": 30
+    },
+    {
+     "what": "Lower the two log-retention settings to about 325GB and 93GB, and match the alert, the test and the workbook, so the disk limit is respected.",
+     "minutes": 20
+    }
+   ],
+   "why": "The design is sound, complete and backed by real figures. But Patricia would sign understated risks, possibly too early, and the build team would copy a few wrong permissions and settings. All can be corrected without changing the design.",
+   "reading": 75
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop and document database architectures.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Bakersfield, CA. When: June 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: friendly and a little scattered.\n- Names for anyone who appears: Fatima Thomas, Marcus Gardner, Tyler Smith, Yolanda Bergstrom, Deepa Vandenberg, Carl Richardson, Patricia Elliott, Dmitri George, Tuan Lindqvist. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Deepa Vandenberg\n**Sent:** Thursday, June 11, 2026 8:14 AM\n**Subject:** FW: Store Hub, architecture for the 25th\n\nMorning! This one is yours if you'll have it. Carl's note is underneath. Sorry about the pile of files, I kept adding things.\n\nWhat we need is the actual architecture for the Store Hub database platform, written down properly. Tyler did a sketch in March before he went to Fuel Ops. It's in the folder and you can keep it, bend it or bin it, whatever holds up. Dmitri finished the replay run since then so there are real numbers now.\n\nTwo things to hand back:\n\n1. The architecture description as a Word document (.docx), v1.0, laid out the way DPS-04 section 5 asks. Carl's board decides from it, and Dmitri's team will build from the settings appendix without you in the room, so it has to stand on its own. First page for Patricia, Marcus and Carl please, they won't read past it.\n2. An Excel workbook (.xlsx) with the working behind it: where all sixteen schemas end up and why, plus the sizing and timing sums, live formulas so Dmitri can poke at them.\n\nOh, and Patricia and Marcus are not agreeing about gift cards (the thread's in there). Please don't leave that as \"to be discussed\". Say what you'd do and what each of them would be signing for.\n\nNo backup design, no cutover plan, no shopping list. We have the servers and the circuit we have. If something in the notebook can't be met, say so and say what you'd give up.\n\nMonday the 22nd would be lovely so people get a couple of days with it. I'm out Friday, so just use your judgment on anything fuzzy and write down what you assumed.\n\nThank you!! Deepa\n\n---\n\n**From:** Carl Richardson\n**Sent:** Wednesday, June 10, 2026 5:51 PM\n**To:** Deepa Vandenberg\n**Subject:** Store Hub, architecture for the 25th\n\nDeepa,\n\nStore Hub is on the Architecture Review Board agenda for Thursday, June 25. I'd like one document we can approve or send back, rather than another conversation. I did like how simple Tyler's picture was. If we're moving away from it, show me why in numbers.\n\nCarl Richardson\nVP Enterprise Architecture, Panorama Markets & Fuel, Inc.\nBakersfield, CA\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Corvane_SL-310_journal_interface_rev7.pdf",
+   "bytes": 6702,
+   "sha256": "54fce6700b829432e90b52cf55234273f16426ea29f12b0f59f439a94cdd276d"
+  },
+  {
+   "file": "inputs/DPS-04_database_platform_standard_v4.2.docx",
+   "bytes": 39138,
+   "sha256": "e8f849150e1c266625112ebff2548a27922c17d70dc422091f9aeb202a0e5462"
+  },
+  {
+   "file": "inputs/RE_gift_cards_when_Las_Vegas_is_unreachable.eml",
+   "bytes": 2358,
+   "sha256": "7834a0b6981a8b9044880f8e82ec26c46c7c542925c0b09b4812b11733a6da4f"
+  },
+  {
+   "file": "inputs/Store_Hub_requirements_rev5.docx",
+   "bytes": 40544,
+   "sha256": "51d5c4e16b251e2805ae964f4a77f37fe3aa0dffa413ecb7add40cb195bf88b9"
+  },
+  {
+   "file": "inputs/TSmith_one_cluster_sketch_18Mar.docx",
+   "bytes": 111661,
+   "sha256": "a669554889368bca4100c86564cd90cbe2415930761aaf1b5c66ecc24eaa3e37"
+  },
+  {
+   "file": "inputs/daybook_close_run_log.txt",
+   "bytes": 8137,
+   "sha256": "5fef10cb9ee76f7813640c4ad613b0623dfc860c47eb30ecf3e6497f8fc852b7"
+  },
+  {
+   "file": "inputs/lv_circuit_events_jun25-may26.csv",
+   "bytes": 1708,
+   "sha256": "bab2a193923c405820f701078df8e0e728fa34df16b3d9871fb976363fbdf69b"
+  },
+  {
+   "file": "inputs/pos_hub_messages_14lanes_3days.csv",
+   "bytes": 1990163,
+   "sha256": "ab222d2b78162b0d079080eca46c400e46a84c39b9dbd1973f14e4bf5a6b4ee7"
+  },
+  {
+   "file": "inputs/quillview_pg_log_20260528.txt",
+   "bytes": 51255,
+   "sha256": "345e9354647c6747d86e9a7a1a9cb45343e8e6d5050aab97453d1f657763057d"
+  },
+  {
+   "file": "inputs/replay_wal_cpu_hourly_20260427-20260531.csv",
+   "bytes": 491415,
+   "sha256": "0cbc2a6af2d3d432ba56fe2120ba0960091007e80799c9c3af64a36eed7b7a10"
+  },
+  {
+   "file": "inputs/store_hub_platform_inventory.xlsx",
+   "bytes": 21814,
+   "sha256": "647112f7530ce29c23a21261e8c2a1cc04a8c76249fd253a1b791e77796a015e"
+  },
+  {
+   "file": "output/Store_Hub_Architecture_Description_v1.0.docx",
+   "bytes": 545977,
+   "sha256": "e442920d5080bc83bb8f277f8598b13d6fa436e9283326581c4392a9efde4369"
+  },
+  {
+   "file": "output/Store_Hub_placement_and_sizing_v1.0.xlsx",
+   "bytes": 462601,
+   "sha256": "9267405d02003b86f55bca55dbca66948261413e1cff0b533b42940fc133ed30"
+  }
+ ]
+}

@@ -1,0 +1,322 @@
+commit 7f7b69ed09e47ff7093dfb5c9cb40506b0a66a35
+Author: Anita Sims <asims@shadesvalleymotor.com>
+Date:   Thu May 7 10:42:37 2026 -0500
+
+    DKL-2268 Appointment windows
+
+    Consignees give us a window, not a time. appt_window_end is optional;
+    a single-time appointment leaves it null.
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index f8fbe2e..fc0da77 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,10 +1,11 @@
+ # DockLine changelog
+ 
+ ## 4.18.0 (unreleased)
+ - DKL-2262 Customer statement shows open items only.
++- DKL-2268 Delivery appointments accept a window (appt_start to appt_window_end). Migration 0187.
+ - DKL-2274 Dispatch board sorted by ready date, then ready time.
+ 
+ ## 4.17.3 (2026-05-06, hotfix)
+ - DKL-2299 Invoice numbers widened to 14 characters (migration 0188).
+ 
+ ## 4.17.2 (2026-04-16)
+diff --git a/dockline/appointments/repository.py b/dockline/appointments/repository.py
+index c085a95..d4192a9 100644
+--- a/dockline/appointments/repository.py
++++ b/dockline/appointments/repository.py
+@@ -3,17 +3,19 @@ from dockline import db
+ 
+ 
+ def insert(appt):
+     return db.one(
+         """
+         INSERT INTO delivery_appointment
+-               (pro_number, terminal, appt_start, dock_door, status)
+-        VALUES (%s, %s, %s, %s, 'BOOKED')
+-        RETURNING appointment_id, pro_number, terminal, appt_start, dock_door, status
++               (pro_number, terminal, appt_start, appt_window_end, dock_door, status)
++        VALUES (%s, %s, %s, %s, %s, 'BOOKED')
++        RETURNING appointment_id, pro_number, terminal, appt_start, appt_window_end,
++                  dock_door, status
+         """,
+-        (appt["pro_number"], appt["terminal"], appt["appt_start"], appt.get("dock_door")),
++        (appt["pro_number"], appt["terminal"], appt["appt_start"],
++         appt.get("appt_window_end"), appt.get("dock_door")),
+     )
+ 
+ 
+ def get(appointment_id):
+     return db.one(
+         "SELECT * FROM delivery_appointment WHERE appointment_id = %s", (appointment_id,)
+diff --git a/dockline/appointments/service.py b/dockline/appointments/service.py
+index 2ee1e2f..751e46f 100644
+--- a/dockline/appointments/service.py
++++ b/dockline/appointments/service.py
+@@ -34,12 +34,16 @@ def _check_hours(term, start):
+ 
+ 
+ def create(body):
+     start = _parse(body.get("appt_start"), "appt_start")
+     term = _terminal(body.get("terminal"))
+     _check_hours(term, start)
++    if body.get("appt_window_end"):
++        end = _parse(body["appt_window_end"], "appt_window_end")
++        if end <= start:
++            raise Invalid("appt_window_end must be after appt_start")
+     if db.one("SELECT 1 AS x FROM shipment WHERE pro_number = %s", (body.get("pro_number"),)) is None:
+         raise NotFound(f"PRO {body.get('pro_number')} not on file")
+     if repository.booked_at(term["code"], body["appt_start"]) >= term["dock_doors"]:
+         raise Conflict("no dock door free at that time")
+     row = repository.insert(body)
+     log.info("appointment %s booked pro=%s terminal=%s", row["appointment_id"],
+diff --git a/migrations/0187_appointment_window.sql b/migrations/0187_appointment_window.sql
+new file mode 100644
+index 0000000..209a5b7
+--- /dev/null
++++ b/migrations/0187_appointment_window.sql
+@@ -0,0 +1,2 @@
++-- DKL-2268 delivery windows
++ALTER TABLE delivery_appointment ADD COLUMN appt_window_end timestamptz;
+
+commit 155a5a6b5e9d75a633d4042d8fa1fac506d52cbd
+Author: Daniel Griffin <dgriffin@shadesvalleymotor.com>
+Date:   Thu May 7 14:05:52 2026 -0500
+
+    DKL-2281 Group fuel surcharge settings
+
+    Makes room for the per-customer fuel caps in 4.19. No change to the maths.
+
+diff --git a/config/dockline.example.yaml b/config/dockline.example.yaml
+index 80c56cc..b85ca29 100644
+--- a/config/dockline.example.yaml
++++ b/config/dockline.example.yaml
+@@ -8,13 +8,14 @@ database:
+   slow_query_ms: 2000
+   migrations:
+     allow_out_of_order: false
+ 
+ rating:
+   max_ltl_weight: 20000
+-  fsc_table: DOE_PADD3          # fuel surcharge table, DOE region
++  fuel_surcharge:
++    table: DOE_PADD3            # was rating.fsc_table before 4.18
+ 
+ calendar:
+   timezone: America/Chicago     # business time zone, used for every customer-facing date
+ 
+ edi:
+   as2:
+diff --git a/dockline/rating/engine.py b/dockline/rating/engine.py
+index ac0905f..4727a6a 100644
+--- a/dockline/rating/engine.py
++++ b/dockline/rating/engine.py
+@@ -14,13 +14,13 @@ DEFAULT_FSC_TABLE = "DOE_US"
+ 
+ def money(value):
+     return value.quantize(CENT, rounding=ROUND_HALF_UP)
+ 
+ 
+ def _fsc_table():
+-    return config.get("rating.fsc_table", DEFAULT_FSC_TABLE)
++    return config.get("rating.fuel_surcharge.table", DEFAULT_FSC_TABLE)
+ 
+ 
+ def _fsc_pct(table, rate_date):
+     row = db.one(
+         "SELECT pct FROM fsc_rate WHERE table_code = %s AND effective_date <= %s "
+         "ORDER BY effective_date DESC LIMIT 1",
+
+commit 2621a6dd4ac69efaad5ac525d3832b80f85d08dd
+Author: Daniel Griffin <dgriffin@shadesvalleymotor.com>
+Date:   Thu May 7 15:31:08 2026 -0500
+
+    DKL-2285 Add LGPU accessorial
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index fc0da77..3229758 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,12 +1,13 @@
+ # DockLine changelog
+ 
+ ## 4.18.0 (unreleased)
+ - DKL-2262 Customer statement shows open items only.
+ - DKL-2268 Delivery appointments accept a window (appt_start to appt_window_end). Migration 0187.
+ - DKL-2274 Dispatch board sorted by ready date, then ready time.
++- DKL-2285 New accessorial LGPU, liftgate at pickup.
+ 
+ ## 4.17.3 (2026-05-06, hotfix)
+ - DKL-2299 Invoice numbers widened to 14 characters (migration 0188).
+ 
+ ## 4.17.2 (2026-04-16)
+ - DKL-2243 EDI outbox parks a message after the last attempt.
+diff --git a/dockline/rating/accessorials.py b/dockline/rating/accessorials.py
+index dc4c8ef..e1c9245 100644
+--- a/dockline/rating/accessorials.py
++++ b/dockline/rating/accessorials.py
+@@ -2,12 +2,13 @@
+ from decimal import Decimal
+ 
+ from dockline.errors import Invalid
+ 
+ CHARGES = {
+     "LGDL": ("Liftgate at delivery", Decimal("95.00")),
++    "LGPU": ("Liftgate at pickup", Decimal("95.00")),
+     "RESD": ("Residential delivery", Decimal("110.00")),
+     "INSD": ("Inside delivery", Decimal("85.00")),
+     "APPT": ("Delivery appointment", Decimal("35.00")),
+     "HAZM": ("Hazardous material", Decimal("42.50")),
+ }
+ 
+
+commit 2ecaed65dfc28a4dc1f853eef179e976a25cc04f
+Author: Daniel Griffin <dgriffin@shadesvalleymotor.com>
+Date:   Fri May 8 09:17:44 2026 -0500
+
+    DKL-2277 Look up weight breaks with bisect
+
+    Rating profile showed the linear scan on the big customer tariffs.
+
+diff --git a/dockline/rating/breaks.py b/dockline/rating/breaks.py
+index 3509d83..7b28717 100644
+--- a/dockline/rating/breaks.py
++++ b/dockline/rating/breaks.py
+@@ -1,20 +1,18 @@
+ """Weight-break selection for LTL tariffs."""
++from bisect import bisect_left
+ 
+ LABELS = {0: "L5C", 500: "M5C", 1000: "M1M", 2000: "M2M", 5000: "M5M", 10000: "M10M"}
+ 
+ 
+ def find_break(rows, weight):
+     """Return the tariff row that applies to an actual weight.
+ 
+     rows are sorted by break_min ascending.
+     """
+-    chosen = rows[0]
+-    for row in rows:
+-        if weight >= row["break_min"]:
+-            chosen = row
+-    return chosen
++    idx = bisect_left([row["break_min"] for row in rows], weight)
++    return rows[max(idx - 1, 0)]
+ 
+ 
+ def next_break(rows, row):
+     idx = rows.index(row)
+     return rows[idx + 1] if idx + 1 < len(rows) else None
+
+commit c55c942314beb85db3a616bece8f5fb2b7630cd1
+Author: Guadalupe Larson <glarson@shadesvalleymotor.com>
+Date:   Fri May 8 11:26:19 2026 -0500
+
+    DKL-2290 214 delay code, send AS2-From header
+
+diff --git a/dockline/edi/outbound.py b/dockline/edi/outbound.py
+index 0b3174e..5cd07b7 100644
+--- a/dockline/edi/outbound.py
++++ b/dockline/edi/outbound.py
+@@ -9,12 +9,13 @@ log = logging.getLogger("dockline.edi.outbound")
+ 
+ STATUS_CODES = {
+     "PICKED_UP": "AF",
+     "IN_TRANSIT": "X6",
+     "OUT_FOR_DELIVERY": "J1",
+     "DELIVERED": "D1",
++    "DELAYED": "SD",
+ }
+ 
+ 
+ def build_214(pro, event):
+     return "~".join(["ST*214*0001", f"B10*{pro}*{pro}*SVML", f"AT7*{STATUS_CODES[event]}*NS",
+                      "SE*4*0001"])
+@@ -43,13 +44,13 @@ def enqueue(doc_type, partner, reference, payload):
+ def send(row):
+     """Deliver one outbox row. Returns True when the partner gateway acknowledged it."""
+     url = config.get("edi.as2.url")
+     attempt = row["attempts"] + 1
+     try:
+         reply = requests.post(url, data=row["payload"], timeout=config.get("edi.as2.timeout_s"),
+-                              headers={"AS2-To": row["partner"]})
++                              headers={"AS2-From": "SVML", "AS2-To": row["partner"]})
+         reply.raise_for_status()
+     except requests.RequestException as exc:
+         final = attempt >= config.get("edi.as2.max_attempts")
+         status = "PARKED" if final else "RETRY"
+         log.log(logging.ERROR if final else logging.WARNING,
+                 "send failed msg=%s doc=%s attempt=%d/%d status=%s: %s", row["msg_id"],
+
+commit 35eae78de0e3b32425368cdc9ce3a018d2cd28c0
+Author: Anita Sims <asims@shadesvalleymotor.com>
+Date:   Fri May 8 13:50:03 2026 -0500
+
+    DKL-2279 Print HM line on the BOL
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 3229758..14190ba 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,12 +1,13 @@
+ # DockLine changelog
+ 
+ ## 4.18.0 (unreleased)
+ - DKL-2262 Customer statement shows open items only.
+ - DKL-2268 Delivery appointments accept a window (appt_start to appt_window_end). Migration 0187.
+ - DKL-2274 Dispatch board sorted by ready date, then ready time.
++- DKL-2279 BOL prints the HM line for hazardous shipments.
+ - DKL-2285 New accessorial LGPU, liftgate at pickup.
+ 
+ ## 4.17.3 (2026-05-06, hotfix)
+ - DKL-2299 Invoice numbers widened to 14 characters (migration 0188).
+ 
+ ## 4.17.2 (2026-04-16)
+diff --git a/dockline/documents/bol.py b/dockline/documents/bol.py
+index ac00480..9c7aa94 100644
+--- a/dockline/documents/bol.py
++++ b/dockline/documents/bol.py
+@@ -16,10 +16,12 @@ def render(pro, kind="BOL"):
+         f"{kind}  PRO {ship['pro_number']}",
+         f"SHIPPER  {ship['customer']}",
+         f"CONSIGNEE  {ship['consignee'][:NAME_WIDTH]}",
+         f"FROM {ship['origin_zip']}  TO {ship['dest_zip']}",
+         f"PCS {ship['pieces']}  WT {ship['weight']} LB  CL {ship['freight_class']}",
+     ]
++    if ship["hazmat"]:
++        lines.append("HM  X  PLACARDS OFFERED")
+     if kind == "DR":
+         lines.append("RECEIVED BY ____________________  DATE __________")
+     log.info("rendered %s pro=%s dpi=%s lines=%d", kind, pro, dpi, len(lines))
+     return {"pro_number": pro, "kind": kind, "content_type": "application/pdf", "text": lines}
+
+commit f4394dc46c8bd4ad6e737e93f9d0f56dd261371a
+Author: Lisa Stone <lstone@shadesvalleymotor.com>
+Date:   Mon May 11 08:38:26 2026 -0500
+
+    DKL-2296 Index tracking_event by PRO
+
+diff --git a/migrations/0189_tracking_event_pro_idx.sql b/migrations/0189_tracking_event_pro_idx.sql
+new file mode 100644
+index 0000000..cad46a8
+--- /dev/null
++++ b/migrations/0189_tracking_event_pro_idx.sql
+@@ -0,0 +1,2 @@
++-- DKL-2296
++CREATE INDEX tracking_event_pro_idx ON tracking_event (pro_number, event_id);
+
+commit abde1be08dc7b43bb94c5a444d4b24b890af50ca
+Author: Wanda Snyder <wsnyder@shadesvalleymotor.com>
+Date:   Mon May 11 15:12:40 2026 -0500
+
+    Release 4.18.0-rc2
+
+diff --git a/dockline/__init__.py b/dockline/__init__.py
+index 564c8ae..b39304f 100644
+--- a/dockline/__init__.py
++++ b/dockline/__init__.py
+@@ -1 +1 @@
+-__version__ = "4.18.0-rc1"
++__version__ = "4.18.0-rc2"
+

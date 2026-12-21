@@ -1,0 +1,140 @@
+**********************
+Windows PowerShell transcript start
+Start time: 20260317184203
+Username: PDR\eg-admin
+RunAs User: PDR\eg-admin
+Machine: PDR-FS1 (Microsoft Windows NT 10.0.14393.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+PSVersion: 5.1.14393.7330
+**********************
+Transcript started, output file is C:\Migrate\console_PDR-FS1.txt
+PS C:\Migrate> hostname
+PDR-FS1
+PS C:\Migrate> ipconfig /all
+
+Windows IP Configuration
+
+   Host Name . . . . . . . . . . . . : PDR-FS1
+   Primary Dns Suffix  . . . . . . . : pdr.local
+   Node Type . . . . . . . . . . . . : Hybrid
+   IP Routing Enabled. . . . . . . . : No
+   WINS Proxy Enabled. . . . . . . . : No
+   DNS Suffix Search List. . . . . . : pdr.local
+
+Ethernet adapter Ethernet:
+
+   Connection-specific DNS Suffix  . :
+   Description . . . . . . . . . . . : Intel(R) I350 Gigabit Network Connection
+   Physical Address. . . . . . . . . : 0C-C4-7A-91-3E-20
+   DHCP Enabled. . . . . . . . . . . : No
+   Autoconfiguration Enabled . . . . : Yes
+   IPv4 Address. . . . . . . . . . . : 192.168.10.20(Preferred)
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.10.1
+   DNS Servers . . . . . . . . . . . : 127.0.0.1
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+PS C:\Migrate> Get-Volume | ft DriveLetter,FileSystemLabel,FileSystem,HealthStatus,SizeRemaining,Size -AutoSize
+
+DriveLetter FileSystemLabel FileSystem HealthStatus SizeRemaining          Size
+----------- --------------- ---------- ------------ -------------          ----
+C           OS              NTFS       Healthy       301274046464  479462424576
+D           DATA            NTFS       Healthy      3880398516415 5999532539904
+
+
+PS C:\Migrate> C:\Tools\storcli64.exe /c0 show
+CLI Version = 007.2807.0000.0000 Dec 22, 2023
+Operating system = Windows Server 2016
+Controller = 0
+Status = Success
+Description = None
+
+Product Name = AVAGO MegaRAID SAS 9361-8i
+Serial Number = SK82719046
+FW Package Build = 24.21.0-0159
+Virtual Drives = 2
+
+VD LIST :
+=======
+
+---------------------------------------------------------------
+DG/VD TYPE  State Access Consist Cache Cac sCC       Size Name
+---------------------------------------------------------------
+0/0   RAID1 Optl  RW     Yes     RWTD  -   ON  446.625 GB OS
+1/1   RAID5 Optl  RW     Yes     RWTD  -   ON    5.456 TB DATA
+---------------------------------------------------------------
+
+Physical Drives = 6
+
+PD LIST :
+=======
+
+---------------------------------------------------------------------------------
+EID:Slt DID State DG       Size Intf Med SED PI SeSz Model               Sp Type
+---------------------------------------------------------------------------------
+252:0     6 Onln   0 446.625 GB SATA SSD N   N  512B INTEL SSDSC2KB480G8 U  -
+252:1     7 Onln   0 446.625 GB SATA SSD N   N  512B INTEL SSDSC2KB480G8 U  -
+252:2     8 UBad   -   2.728 TB SATA HDD N   N  512B ST3000NM0005-1V4107 U  -
+252:3     9 Onln   1   2.728 TB SATA HDD N   N  512B ST3000NM0005-1V4107 U  -
+252:4    10 Onln   1   2.728 TB SATA HDD N   N  512B ST3000NM0005-1V4107 U  -
+252:5    11 Onln   1   2.728 TB SATA HDD N   N  512B ST3000NM0005-1V4107 U  -
+---------------------------------------------------------------------------------
+
+PS C:\Migrate> Get-SmbShare
+
+Name       ScopeName Path                                    Description
+----       --------- ----                                    -----------
+ADMIN$     *         C:\Windows                              Remote Admin
+C$         *         C:\                                     Default share
+D$         *         D:\                                     Default share
+IPC$       *                                                 Remote IPC
+NETLOGON   *         C:\Windows\SYSVOL\sysvol\pdr.local\SCRIPTS Logon server share
+Office     *         D:\Shares\Office
+Scans      *         D:\Shares\Scans
+SYSVOL     *         C:\Windows\SYSVOL\sysvol                Logon server share
+Transcripts *        D:\Shares\Transcripts
+Video      *         D:\Shares\Video
+
+
+PS C:\Migrate> Get-SmbSession | ft ClientComputerName,ClientUserName,NumOpens,SecondsIdle -AutoSize
+
+ClientComputerName ClientUserName  NumOpens SecondsIdle
+------------------ --------------  -------- -----------
+192.168.10.45      PDR\svc-ricoh          0        1412
+192.168.10.52      PDR\PDR-WS02$          0         611
+192.168.10.55      PDR\cryan              6          14
+192.168.10.57      PDR\PDR-WS07$          0         377
+
+
+PS C:\Migrate> Get-DhcpServerv4Scope
+
+ScopeId         SubnetMask      Name           State    StartRange      EndRange        LeaseDuration
+-------         ----------      ----           -----    ----------      --------        -------------
+192.168.10.0    255.255.255.0   Office LAN     Active   192.168.10.50   192.168.10.199  8.00:00:00
+
+
+PS C:\Migrate> type migrate.cmd
+@echo off
+rem  migrate.cmd   PDR-FS1 to PDR-FS2 file copy            E. Guerrero  2 Mar 2026
+rem  Run on PDR-FS1 from an elevated prompt, signed in as PDR\eg-admin
+rem  migrate seed     Thursday night, people can stay in
+rem  migrate final    Saturday night, everybody out
+if "%1"=="" echo usage: migrate seed ^| final & exit /b 1
+set LOG=C:\Migrate\robocopy_%1.log
+set SKIP=/XF ~$* Thumbs.db *.tmp
+set OPT=/MIR /COPY:DAT /R:1 /W:1 /BYTES /NP /TEE /LOG+:%LOG%
+
+robocopy D:\Shares \\PDR-FS2\D$\Shares %OPT% %SKIP% /XD D:\Shares\Video Archive
+if %ERRORLEVEL% LSS 16 (echo SHARES COPY OK) else (echo SHARES COPY FAILED)
+
+robocopy D:\Shares\Video \\PDR-FS2\E$\Video %OPT% %SKIP% /XD Archive
+if %ERRORLEVEL% LSS 16 (echo VIDEO COPY OK) else (echo VIDEO COPY FAILED)
+
+PS C:\Migrate> .\Make-Manifest.ps1 -Root D:\Shares -Out C:\Migrate\PDR-FS1_manifest.csv
+Hashing D:\Shares ...
+WARNING: 1 item(s) skipped.
+4625 files, 2,085,269,442,576 bytes, elapsed 04:11:37
+PS C:\Migrate> Stop-Transcript
+**********************
+Windows PowerShell transcript end
+End time: 20260317225951
+**********************

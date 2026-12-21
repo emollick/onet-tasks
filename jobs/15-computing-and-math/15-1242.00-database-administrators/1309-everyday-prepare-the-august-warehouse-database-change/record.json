@@ -1,0 +1,753 @@
+{
+ "onet_task_id": 1309,
+ "level": "everyday",
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Review procedures in database management system manuals to make changes to database.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Prepare the August warehouse database change packet",
+  "summary": "Read the PostgreSQL manual pages and write the change script, backout script and run sheet for seven approved changes to a cold-storage warehouse database.",
+  "employer": "Shingle Creek Cold Storage, Minneapolis, MN",
+  "deliverable": "SQL change script, SQL backout script and Word run sheet",
+  "author_estimate_hours": 6.0,
+  "answers": [
+   "26-028: customer_lot_no goes from varchar(15) to varchar(40) on wh.lot and wh.asn_line. No table rewrite. ALTER on lot fails while v_on_hand, v_portal_inventory (built on v_on_hand) and v_lot_trace exist, so all three are dropped and recreated in one transaction, with their comments and grants: v_on_hand and v_lot_trace SELECT to wms_app and wms_report, v_portal_inventory SELECT to wms_portal and wms_report. ANALYZE afterwards.",
+   "26-029: ALTER TYPE wh.pallet_status ADD VALUE 'recall_hold' AFTER 'qa_hold' must be committed before the value is used. v_on_hand must include recall_hold in its WHERE status list (counted on hand) and exclude it from cases_available. 43 pallets (qa_hold with note starting RECALL) move, leaving 88 on qa_hold (131 - 43). Before-image in archive.bk_26_029_pallet. An enum value cannot be removed, so backout moves pallets back and leaves the value.",
+   "26-030: scan_event has 17.9 million rows and a scan takes about 27 seconds, over the 10-second blocking limit. Add CHECK (pallet_id IS NOT NULL) NOT VALID, VALIDATE (SHARE UPDATE EXCLUSIVE), SET NOT NULL (scan skipped), then drop the check. Nulls now: 0.",
+   "26-031: save and update 1,318 rows (employee_id 2031: 611, 2044: 498, 2052: 209) to 900, then add fk_scan_event_employee NOT VALID and VALIDATE it as a separate committed step. Before-image in archive.bk_26_031_scan_event.",
+   "26-032: CREATE INDEX CONCURRENTLY ix_scan_event_employee_id_scanned_at (or similar name) on (employee_id, scanned_at), equality column first; DROP INDEX CONCURRENTLY wh.ix_scan_event_device. Neither can be in a transaction block. Check indisvalid.",
+   "26-033: add y2026m09, y2026m10, y2026m11. Detach y2023m05, y2023m06, y2023m07 (36 full months before August 2026 start August 2023) with DETACH PARTITION ... CONCURRENTLY, outside a transaction block; allowed because there is no default partition. Then SET SCHEMA archive, not dropped. 40 - 3 + 3 = 40 partitions at the end.",
+   "26-034: CONCURRENTLY is not supported on the partitioned parent, and a plain build would block gateway inserts for many minutes. Create the index ON ONLY wh.temp_reading (sensor_id, read_at), build each online month CONCURRENTLY, then ALTER INDEX ... ATTACH PARTITION for each. Parent indisvalid becomes true only when all 40 partitions are attached; later PARTITION OF months get it automatically. At about 35 seconds a month for 37 months with data, roughly 20 to 25 minutes.",
+   "Backout limits: going back to varchar(15) works only until a lot number longer than 15 is stored; recall_hold stays in the type; detached months can be re-attached only until Tyler drops them; dropping the new months loses readings once September data arrives."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 28.2,
+  "turns": 41,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 14,
+  "minutes_left": 43,
+  "time_saved_percent": 94.9,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 2,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 14,
+   "why": "Checking locks in the manual for seven interdependent changes, view rebuilds with grants, per-partition concurrent indexes, NOT NULL/FK validation without blocking, writing change and backout scripts, scratch-database testing, and a plain-language run sheet with timings."
+  },
+  {
+   "hours": 15,
+   "why": "Working out low-lock methods for seven changes, including view rebuilds with grants, the enum change, constraint validation and about 40 partition indexes. Then writing change and backout scripts, rehearsing both on a scratch database, and preparing Tyler's run sheet."
+  },
+  {
+   "hours": 12,
+   "why": "Working out locks for seven changes from the manual, recreating dependent views with grants, per-partition concurrent indexes, staged constraints, writing change and backout scripts, rehearsing both on a scratch database, then writing Tyler's step-by-step run sheet."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Loaded the schema dump into scratch PostgreSQL 16 with made-up data and ran the whole change script while simulated scans and gateway writes ran: exit 0, every before/after check matched the script's and run sheet's expected values, no scan or gateway write failed",
+    "Worked out the retention myself: keep Aug 2023-Jul 2026 plus Aug 2026, so May/Jun/Jul 2023 come off and Sep/Oct/Nov 2026 go on with -05/-06 bounds: matches",
+    "Compared schema dumps before and after the full backout: identical except for recall_hold and the two archive.bk_ tables",
+    "Compared pallet data after the full backout: status is restored, but updated_at on all 43 moved pallets is not",
+    "Cancelled step 2 in the middle of a detach and restarted with from=2: it finalized the pending month, detached the others and archived all three",
+    "Cancelled step 11 partway and restarted with from=11: it dropped the invalid index, built only the missing months, and the parent index came out valid with 40 attached",
+    "Ran backout step 2 alone with the sensor index in place, then step 3 alone with step 5 in place: both worked; view definition and grants kept",
+    "Checked lock levels, transaction-block rules and the manual page references against the supplied PostgreSQL 16 pages: correct",
+    "Checked CR coverage, object names, the 1,318 / 43 / 131 / 88 counts and the disk estimate (about 6 GB): correct",
+    "Looked at all three run sheet page images: readable, nothing cut off, three pages as the procedure asks"
+   ],
+   "mistakes": [
+    {
+     "where": "message.md, paragraph 2 (\"The full backout put everything back except the new status\"); 2026-08_wms_backout.sql, step 5 and the header list \"What cannot be undone\"; run sheet, \"Backing out\", bullet \"Steps 5 to 11 can be undone any time\"",
+     "what": "The message says the full backout restores everything except the new status. It does not. Backout step 5 leaves the 43 recalled pallets with a new updated_at, the time of the backout, and never puts the saved originals back. The run sheet does not mention this and lists step 5 as fully undoable. The backout header's list of what cannot be undone leaves it out too. Only a comment inside backout step 5 admits it. The backout should restore updated_at from archive.bk_26_029_pallet, or the message and run sheet should say it is not restored.",
+     "evidence": "I ran the change and then the full backout on a scratch PostgreSQL 16 copy. Joining wh.pallet to archive.bk_26_029_pallet afterwards showed updated_at different on 43 of 43 rows (pallet 1: original 00:03:22, after backout 00:05:11). The cause is trg_pallet_touch, which fires on the backout UPDATE. The QA hold index ix_pallet_qa_hold is built on updated_at, so these recalled pallets would look newly held. Section 7 of the procedure says anything that cannot be undone must be stated in the backout script and on the run sheet. A search of the run sheet for updated_at or \"stamp\" finds nothing.",
+     "matters": true
+    },
+    {
+     "where": "2026-08_wms_runsheet.docx, \"canceling statement due to lock timeout\" bullet, with the \"If not\" cells for steps 3, 5, 8 and 9",
+     "what": "The lock-timeout instruction goes in a circle. The bullet says that after three tries Tyler should do what \"If not\" says for that step. For steps 3, 5, 8 and 9, \"If not\" for a lock timeout only says to start again at the same step. The sheet should say where to go after three failed tries, as it does for steps 1 and 10.",
+     "evidence": "Step 3: \"Lock timeout: start again at step 3. Other error: start at step 4.\" Steps 5, 8 and 9 are worded the same way. Step 10 does it properly: \"Other error, or three tries: run backout step 10, then start at step 11.\" Tyler could guess that the \"Other error\" branch applies, but the sheet does not say so.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Loaded the schema into a scratch PostgreSQL 16 with 17.9M scans, 912k pallets and 40 months of readings. The change script ran clean from top to bottom, and every check matched the run sheet.",
+    "Ran simulated scans, lot lookups and gateway inserts during the change. There were no errors and the longest wait was under 0.1 sec.",
+    "Full backout: the schema matched the original except for recall_hold and the two before-image tables, as disclosed.",
+    "Single-step backouts for steps 1 to 3 and 5 to 11 all worked, including step 2 with the sensor index in place.",
+    "Views, grants and comments after step 3 match the original. The on-hand figures for recalled lots are unchanged by step 5.",
+    "The month roll is right: Aug 2023 to Jul 2026 plus Aug 2026 stay online, and the time-zone offsets on the new months are correct.",
+    "Checked the manual page references, expected counts and the go/no-go and latest-start times against the inputs. They are consistent.",
+    "Held a reader open on temp_reading so step 2 hung, pressed Ctrl-C, then followed the run sheet's 'Still failing: start at step 3'. Step 11 failed, and failed again the same way on retry."
+   ],
+   "mistakes": [
+    {
+     "where": "2026-08_wms_runsheet.docx, step 2 'If not' and step 11 'If not'; 2026-08_wms_change.sql, step 11 part c",
+     "what": "The run sheet says that if step 2 keeps failing, Tyler should start at step 3, and that on any error in step 11 he should start again at step 11. If step 2 was cut off partway through a detach, that route cannot finish. Step 11 still picks up the half-detached month, builds all the indexes, then fails on the first attach. Every retry fails the same way. The half-done detach has to be finalized first by getting step 2 through, or step 11 has to skip months with inhdetachpending. The run sheet also does not say that the step 11 counts change if step 2 is skipped. It only covers skipping step 1.",
+     "evidence": "I held a transaction open on temp_reading, interrupted step 2 twice, and temp_reading_y2023m05 was left with inhdetachpending = t. Carrying on past step 2, step 11 built 43 month indexes and then stopped with: ERROR: cannot attach index \"temp_reading_y2023m05_sensor_id_read_at_idx\" as a partition of index \"ix_temp_reading_sensor_id_read_at\" ... is not an index on any partition of table \"temp_reading\". Running again with from=11 gave the same error. The parent index stayed indisvalid = f with 0 months attached. The step 11 queries on pg_inherits do not filter on inhdetachpending, and the attach goes in name order, so the stuck May 2023 month fails first and blocks all the others.",
+     "matters": true
+    },
+    {
+     "where": "2026-08_wms_runsheet.docx, Steps section, bullet 'A step just sits there (steps 2, 6, 7, 11)'",
+     "what": "The instruction stops at 'give it ten minutes' and never says what to do if the step is still waiting after that. These steps run with lock_timeout = 0, so they never fail by themselves, and the 'If not' column covers only errors or bad results. It should tell Tyler to press Ctrl-C and then restart or skip the step, or how to deal with the blocking session.",
+     "evidence": "The bullet reads: 'Run the second check above to see who it is, and give it ten minutes. The server closes idle ones after five.' Nothing follows. The five-minute limit only ends idle sessions (idle_in_transaction_session_timeout = 300000 ms, statement_timeout = 0), so a long active query can hold the step indefinitely. In my test step 2 waited with no error until I interrupted it. The brief says Tyler is alone at 1:30 am and asks for 'what to do if he doesn't' see the expected result.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Ran change then full backout: 43 of 43 pallets had a different updated_at. Only a comment inside backout step 5 admits it."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Steps 3, 5, 8 and 9 answer a lock timeout only with \"start again\". Steps 1 and 10 do say what follows three tries."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Reproduced: with May 2023 half-detached, going on from step 3 made step 11 fail at the first attach, and again on retry. No months attached."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "The bullet ends at ten minutes. Those steps have no lock or statement timeout, and \"If not\" never covers a step still waiting."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "If step 2 is cut off while removing an old month, the run sheet says carry on from step 3. Step 11, the long index job, then fails on every retry. Tyler must finish step 2 first, but the sheet says he never needs to go back.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "For a step that just sits waiting, the run sheet says to give it ten minutes and then stops. These steps never time out, so Tyler, alone at night, needs to be told when to cancel and where to go next.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The message says a full backout restores everything except the new status. The 43 recalled pallets actually keep a new last-updated time, not their original one. The run sheet and the backout script's list of limits leave this out.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "After three lock timeouts the run sheet sends Tyler to the \"If not\" column. For steps 3, 5, 8 and 9 that only says to start the same step again. It should say which step to go to next.",
+    "kind": "reasoning or advice",
+    "matters": true
+   }
+  ],
+  "verdict": "All seven changes are handled correctly, and the scripts ran cleanly on a test copy while following the house rules. The weak spot is the run sheet's trouble instructions, which can leave Tyler stuck, and the message overstates what the backout restores."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "about the same",
+   "strength": "All seven changes run cleanly without blocking scans or temperature readings, and the backout returns the database structure to its starting point except the new status.",
+   "weakness": "The run sheet's failure advice has gaps: a cut-off step 2, a step that hangs, and repeated lock timeouts leave Tyler without a correct next move.",
+   "grade": 5,
+   "why": "The scripts ran start to finish on a test copy, and the method keeps the warehouse working. It raises the right questions beforehand. The flaws sit in rare failure cases and could be fixed on Friday."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "about the same",
+   "strength": "All seven changes use methods that keep scans and temperature readings moving, with checks, saved old values and a working restart for each step.",
+   "weakness": "Some run sheet recovery directions are incomplete: what to do after three lock timeouts, a step that keeps waiting, or a half-finished step 2.",
+   "grade": 5,
+   "why": "The scripts handle every hard part correctly, were rehearsed on a scratch copy, and raise the right questions before Sunday. The gaps affect unlikely failure paths and can be fixed in a few lines on Friday."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "about the same",
+   "strength": "All seven changes run cleanly from one restartable script, using methods that keep freezer scans and temperature readings moving, with a working step-by-step backout.",
+   "weakness": "Some run sheet failure instructions loop or mislead: an interrupted step 2 blocks step 11, and stuck steps lack a clear cancel point.",
+   "grade": 5,
+   "why": "I ran both scripts on an empty copy of the database; the changes went in and backed out cleanly. The run sheet's gaps affect unlikely failures, and most professionals would leave more gaps than this."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "All seven changes are covered, rehearsed, and keep scanning and temperature readings running. The run sheet's gaps concern rare repeated failures, where the worst result is a step postponed. July's sheet had similar gaps, and Tyler can ask Friday.",
+   "reading": 35
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the run sheet so that if removing an old month is cut off, Tyler finishes step 2 before step 11, and drop \"you never need to go back\".",
+     "minutes": 10
+    },
+    {
+     "what": "Say on the run sheet what Tyler does when a waiting step passes ten minutes: when to cancel it, and which step to go to next.",
+     "minutes": 10
+    },
+    {
+     "what": "For steps 3, 5, 8 and 9, state which step Tyler goes to after three lock timeouts, instead of sending him back to the same step.",
+     "minutes": 5
+    }
+   ],
+   "why": "The scripts do all seven requests safely and keep scans and readings moving. But Tyler works alone at night from the run sheet, and a few of its \\\"if it goes wrong\\\" instructions lead to a dead end.",
+   "reading": 30
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "All seven changes are covered, rehearsed on a test copy, and keep scans and temperature readings moving. The gaps affect only unlikely failures, where the worst result is one index postponed, and Tyler has Friday for questions.",
+   "reading": 35
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Reword step 2, the step 11 entry and the \"never go back\" line: a cut-off step 2 must be finished before step 11, otherwise skip step 11 that night.",
+     "minutes": 12
+    },
+    {
+     "mistake": 2,
+     "what": "In the \"just sits there\" note, say to press Ctrl-C after ten minutes, then give the retry and next step for each of steps 2, 6, 7 and 11.",
+     "minutes": 12
+    },
+    {
+     "mistake": 3,
+     "what": "Correct the message, and add to the run sheet and backout script's limits that the 43 pallets keep a new last-updated time, with the originals saved in the archive table.",
+     "minutes": 6
+    },
+    {
+     "mistake": 4,
+     "what": "In the \"If not\" column, add where to go after three lock timeouts: step 3 to 4, 5 to 6, 8 to 10, and 9 to backout step 8, then 10.",
+     "minutes": 6
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Change the run sheet's step 2 instructions and its \"never need to go back\" line: later steps may run, but step 2 must finish before step 11 starts, otherwise skip step 11.",
+     "minutes": 12
+    },
+    {
+     "mistake": 2,
+     "what": "Add to the run sheet, for steps 2, 6, 7 and 11, that after ten minutes Tyler presses Ctrl-C, and say what to clean up, retry or start next.",
+     "minutes": 15
+    },
+    {
+     "mistake": 3,
+     "what": "State in the message, run sheet and backout script's limits that undoing step 5 leaves the 43 pallets with a new last-updated time, and where the originals are saved.",
+     "minutes": 8
+    },
+    {
+     "mistake": 4,
+     "what": "In the \"If not\" column, add where to go after three lock timeouts: step 3 to 4, step 5 to 6, steps 8 and 9 to 10, noting anything left unfinished.",
+     "minutes": 8
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Rewrite the step 2 and step 11 instructions and the \"never go back\" line, so a half-removed month is finished before step 11, with exact restart commands.",
+     "minutes": 20
+    },
+    {
+     "mistake": 2,
+     "what": "Tell Tyler to press Ctrl-C after ten minutes of waiting, how to tell waiting from slow work, and where to go next for steps 2, 6, 7 and 11.",
+     "minutes": 15
+    },
+    {
+     "mistake": 3,
+     "what": "State in the message, run sheet and backout script's limits that the 43 pallets keep a new last-updated time, and where the original times are saved.",
+     "minutes": 7
+    },
+    {
+     "mistake": 4,
+     "what": "In the \"If not\" boxes for steps 3, 5, 8 and 9, add where to go after three lock timeouts, including any undo needed first.",
+     "minutes": 8
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Review procedures in database management system manuals to make changes to database.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Specify users and user access levels for each segment of database.\n- Test changes to database applications or systems.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Select and enter codes to monitor database performance and to create production databases.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Minneapolis, MN. When: August 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a memo. Tone: laid-back.\n- Names for anyone who appears: Vincent Crabtree, Selam Welch, Jacqueline Pena, Linh Collins, Tyler Shaw, Miguel Hunter, Jeanette Burns, Judith Stephens, Lisa Long. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**MEMO**\n\n**Shingle Creek Cold Storage**, Minneapolis\n\n**To:** Database administrator\n**From:** Selam Welch, operations systems\n**Date:** Tuesday, August 18, 2026\n**Re:** August change packet for the WMS database\n\nHi,\n\nIt's that time of the month again. I signed off on seven change requests for this Sunday, August 23. They're the ones marked \"Approved - Aug 23\" on the Open tab of the request log, 26-028 through 26-034. Leave the parked one and the two new ones alone.\n\nCould you go through the manual pages for each of them and put together the packet? Same three files as always:\n\n- `2026-08_wms_change.sql`\n- `2026-08_wms_backout.sql`\n- `2026-08_wms_runsheet.docx`\n\nTyler is running it again, and he'll be on his own with it at 1:30 in the morning. Plain steps, please, and tell him what he should see and what to do if he doesn't. The blast freezer crew will be scanning and the temperature gateway will be writing the whole time, so keep those moving like we always do.\n\nWhat's in the folder:\n\n- `change_request_log.xlsx`: what everybody asked for\n- `wms_schema_2026-08-17.sql`: schema dump from yesterday\n- `prod_checks_2026-08-17.txt`: row counts, sizes and timings Tyler pulled yesterday\n- `pg16_manual_pages.pdf`: the manual sections we use for this\n- `db_change_procedure.docx`: our house rules\n- July's change script, backout script and run sheet, so this one looks like the last one\n\nDon't run anything on production. If you want to load the schema into a scratch database and try things out there, go for it.\n\nIf I could have it by end of day Thursday, Tyler gets Friday to read it through and ask questions.\n\nThanks!\n\nSelam\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 14,
+   "minutes_left": 54,
+   "time_saved_percent": 93.6,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 2,
+   "minutes_to_read": 30,
+   "mistakes_that_matter": 4,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Loaded the 8/17 schema into scratch PostgreSQL 16.15 with the production row counts for scan_event (17.9M), pallet, lot and asn_line, plus a reduced temp_reading. Ran the change script as a non-superuser wms_owner: all 11 steps finished and every before/after check matched the script and run sheet.",
+     "Ran simulated gateway inserts and scanner transactions during the whole change script: 0 failures, worst delays well under 1 second.",
+     "Months, bounds and retention: Sep/Oct/Nov 2026 added with the correct -05/-06 offsets. May/Jun/Jul 2023 detached. Aug 2023 to Jul 2026 plus August 2026 stay online, which is correct.",
+     "View definitions, comments, grants, enum order, recall_hold on-hand and available logic, NOT NULL through a CHECK, foreign key NOT VALID then VALIDATE, and index names: all correct against the requests and house rules.",
+     "Ran each backout step 11 to 1 singly, then compared schema dumps. Only recall_hold and the two saved-value tables remain, as disclosed. Also ran backout 3 with step 5 still in, backout 2 with step 11 in, and the whole-script backout: all worked.",
+     "Pressed Ctrl-C in steps 2, 6 and 11 and restarted with -v from=N: each one recovered and finished.",
+     "Interrupted step 2, then followed the run sheet's 'Still failing: start at step 3': step 11 failed on every try.",
+     "Dropped the archive.bk_ tables, then ran backout steps 5 and 8: both did nothing and said the step never went in.",
+     "Checked manual page references, dates, CR numbers and counts against inputs/, and looked at all three run sheet page images: no errors, nothing unreadable."
+    ],
+    "mistakes": [
+     {
+      "where": "2026-08_wms_runsheet.docx, step 2 'If not' and step 11 'You should see' / 'If not'; 2026-08_wms_change.sql, step 11 part c",
+      "what": "The run sheet tells Tyler that if step 2 keeps failing he should 'start at step 3'. If the DETACH CONCURRENTLY was interrupted, for example by Ctrl-C while it waited on an open transaction, the old month is left pending detach. Step 11 then cannot finish. It still treats the pending month as a partition, builds an index on it, and errors when it tries to attach that index. The step 11 advice, 'Any error: start again at step 11', fails the same way each time. The script should leave out partitions with inhdetachpending, or the run sheet should say step 2 must be finalized before step 11. The run sheet also does not warn that the step 11 counts become 43 instead of 40 when step 2 is skipped, though it gives that kind of warning for step 1.",
+      "evidence": "On scratch PG16 I cancelled step 2 during its first DETACH, which left temp_reading_y2023m05 with inhdetachpending = t. I then ran -v from=3 as instructed. Steps 3 to 10 passed. Step 11 showed months_to_index 43, built the indexes, then stopped: 'ERROR: cannot attach index \"temp_reading_y2023m05_sensor_id_read_at_idx\" as a partition of index \"ix_temp_reading_sensor_id_read_at\"'. Running again with from=11 gave the identical error. The parent index stayed indisvalid = f with 0 months attached, because the oldest month is attached first.",
+      "matters": true
+     },
+     {
+      "where": "2026-08_wms_backout.sql, steps 5 and 8 and the 'What cannot be undone, or only for a while' header; run sheet, Backing out, 'Steps 5 to 11 can be undone any time'",
+      "what": "Steps 5 and 8 cannot be undone 'any time'. Both depend on the saved-value tables archive.bk_26_029_pallet and archive.bk_26_031_scan_event. Once those are cleared from archive, the backout does nothing and wrongly reports that the step never went in. The time limit should be stated, as it is for step 2. The script should also test for the real change (the foreign key, the recall_hold rows or the view), not for the saved table.",
+      "evidence": "The schema dump's comment on archive reads 'Detached partitions and before-image tables. Cleared out by hand after they are dumped.' Procedure section 7 requires saying when something can only be undone for a while. I dropped the two bk tables after a full change run. Backout step=8 printed 'Step 8 never went in. Nothing to undo.' and step=5 printed 'Step 5 never went in. Nothing to undo.', both with exit code 0. fk_scan_event_employee was still in place and 43 pallets were still on recall_hold.",
+      "matters": true
+     },
+     {
+      "where": "2026-08_wms_runsheet.docx, Steps bullets on lock timeout and 'A step just sits there', with the 'If not' cells for steps 3, 5, 8 and 9",
+      "what": "Two instructions lead nowhere. After three lock timeouts Tyler is told to do what 'If not' says, but for steps 3, 5, 8 and 9 that cell says only 'Lock timeout: start again at step N', which sends him round again. For a step that hangs he is told to 'give it ten minutes', with nothing about what to do after that. Both should end in a clear action, such as which step to skip to, or to press Ctrl-C and restart at a given step.",
+      "evidence": "The general bullet reads 'After three tries, do what \"If not\" says for that step.' Step 3's cell reads 'Lock timeout: start again at step 3. Other error: start at step 4.' Steps 5, 8 and 9 follow the same pattern. Only steps 1 and 10 say what to do after three tries. The memo asked for plain steps telling Tyler what to do if he does not see the expected result, since he is alone at 1:30 am.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Loaded the schema dump into a scratch PostgreSQL 16 with 17.9M scan_event rows, 912k pallets and the counts from the production checks. All 11 change steps ran clean, and every 'expect' figure matched.",
+     "Ran scanner writes, lot and employee lookups and gateway inserts throughout the change run. There were no errors, and the longest wait was under 0.1 s.",
+     "Compared schema dumps before and after. Lot columns are 40, view grants and comments are restored, and recall_hold sits after qa_hold. The new month bounds and the archived months are right, and all 40 sensor indexes are attached.",
+     "Ran the full backout. The schema returned to the original except for the recall_hold value and the two before-image tables, as the script says.",
+     "Ran each backout step by itself, out of order, with everything else in place. All completed without error.",
+     "Interrupted step 2 twice, then followed the run sheet's 'Still failing: start at step 3'. Step 11 failed, and kept failing on every rerun.",
+     "Checked the run sheet's manual page references, dates, counts, disk estimate and go/no-go times against inputs/. They agree.",
+     "Looked at all three run sheet page images. Nothing is cut off or overlapping."
+    ],
+    "mistakes": [
+     {
+      "where": "2026-08_wms_runsheet.docx, step 2 'If not' and step 11 'If not'; 2026-08_wms_change.sql, step 11 (lines 462-482)",
+      "what": "The recovery path for a cut-off step 2 leads to a dead end in step 11. The run sheet says 'Still failing: start at step 3'. If a DETACH CONCURRENTLY was interrupted, the old month is still listed in pg_inherits as pending detach. Step 11 does not filter on inhdetachpending, so it builds an index on that month and then fails trying to attach it. That month sorts first, so no month gets attached and the parent index stays invalid. The step 11 advice, 'Any error: start again at step 11', then fails the same way every time. Step 11 should skip pending-detach months, or the sheet should tell Tyler to finish the detach first (run FINALIZE, or start at step 2).",
+      "evidence": "In scratch PG16 I held a transaction open on temp_reading and cancelled step 2 twice, leaving y2023m05 with inhdetachpending = t. Running from=3 got through steps 3 to 10, then step 11 stopped with: ERROR: cannot attach index \"temp_reading_y2023m05_sensor_id_read_at_idx\" as a partition of index \"ix_temp_reading_sensor_id_read_at\" ... is not an index on any partition of table \"temp_reading\". Running from=11 three times gave the same error each time, with the parent indisvalid = f and 0 months attached. It only finished after the detach was finalized through step 2. The sheet never says to do this; it says 'You never need to go back to an earlier step'.",
+      "matters": true
+     },
+     {
+      "where": "2026-08_wms_runsheet.docx, page 1, bullet 'A step just sits there (steps 2, 6, 7, 11)'",
+      "what": "The instruction stops halfway. Tyler is told to see who is holding the transaction and 'give it ten minutes', but not what to do if the step is still waiting after that. It should say whether to press Ctrl-C, end the session or call someone, and which step to restart from. The brief asked for what to do if he doesn't see the expected result, and he is alone at 1:30 am.",
+      "evidence": "The bullet ends 'give it ten minutes. The server closes idle ones after five.' That timeout (idle_in_transaction_session_timeout = 300000 ms) only ends idle transactions. statement_timeout is 0 and the script sets lock_timeout = 0 for these steps, so a long active query can hold the step with no limit. The 'If not' cells for steps 2, 6, 7 and 11 cover errors and bad results, plus a 5:00 cut-off for step 11, but not a step that keeps waiting. Pressing Ctrl-C in step 2 can also leave the half-done detach that breaks step 11.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Reproduced on PG16: cancelled step 2, ran from=3; step 11 counted 43, then failed attaching y2023m05. from=11 failed identically."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Dropped the saved tables after a full run; backout 8 and 5 both said 'never went in'. Archive is cleared by hand, yet sheet says 'any time'."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Cells for steps 3, 5, 8 and 9 only say start again on lock timeout, so the three-tries rule loops. The ten-minute wait has no next action."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Same fault as report 1, reproduced: parent index stays invalid and every from=11 retry fails until the detach is finalized."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Bullet ends at ten minutes. Lock and statement timeouts are both off for these steps, so an active query can hold them indefinitely. Same as part of report 3."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "If removing the old months (step 2) is interrupted, the run sheet says to move on to step 3. Step 11 then fails on the half-removed month, and its advice to start step 11 again fails every time. Tyler must finish step 2 first.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The run sheet says a stuck step should be given ten minutes, then stops. It never says whether to cancel, end the blocking session or skip ahead, though a busy session could block it indefinitely and Tyler is alone at night.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "After three lock timeouts Tyler is sent to the \"If not\" column, but for steps 3, 5, 8 and 9 it only says to start the same step again. It should name the step to skip to.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The packet says steps 5 and 8 can be undone any time. Both need saved tables in the archive area, which is cleared by hand. Once those are gone, the backout wrongly reports the step \"never went in\" and undoes nothing.",
+     "kind": "fact or figure",
+     "matters": true
+    }
+   ],
+   "verdict": "All seven changes are correct, keep scans and temperature readings moving, and ran and backed out cleanly on a test copy. The weak spot is the run sheet's recovery advice: an interrupted step 2 makes step 11 fail repeatedly, and some instructions lead nowhere."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "All seven changes run cleanly start to finish without blocking scans or readings, can be restarted at any step, and back out to the original schema.",
+    "weakness": "The run sheet's advice for rare trouble, such as a stuck step, repeated lock timeouts or an interrupted step 2, leaves Tyler without a clear next move.",
+    "grade": 5,
+    "why": "I ran both scripts on a scratch copy without data; every step worked and the backout restored the original structure. The lock handling is expert. The flaws affect only unlikely failures, and Friday's read-through could catch them."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "about the same",
+    "strength": "All seven changes go in with lock-light methods that keep freezer scans and temperature readings moving, with checks before and after every step.",
+    "weakness": "The run sheet's failure advice has gaps: a stuck step, repeated lock timeouts or a half-finished step 2 can leave Tyler without a working next move.",
+    "grade": 5,
+    "why": "The scripts make all seven changes without stopping the warehouse, can be restarted, and follow house rules closely. The flaws sit in unlikely failure paths and take a few edited lines to fix before Sunday."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "about the same",
+    "strength": "All seven changes are built so freezer scans and temperature readings keep flowing, with a safe order, built-in stops and a simple restart at any step.",
+    "weakness": "The run sheet's rescue advice runs out when a step stays stuck, keeps timing out, or the old-month removal is left half done.",
+    "grade": 5,
+    "why": "The scripts handle all seven requests correctly without stopping the warehouse, which many professionals would slip on. The gaps are in instructions for unlikely failures; they could cost Tyler time or a postponed step, not data."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "All seven approved changes are covered, and both scripts ran cleanly start to finish on a scratch copy. The remaining gaps concern unlikely trouble on the night, harm no data, and Tyler has Friday for questions.",
+    "reading": 25
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Tell Tyler what to do when a step is still stuck after ten minutes: whether to cancel it, end the blocking session or skip ahead, and to which step.",
+      "minutes": 10
+     },
+     {
+      "what": "Correct the step 2 advice: if removing old months was cut off, it must be finished before step 11, otherwise step 11 should be left for another night.",
+      "minutes": 8
+     },
+     {
+      "what": "Name the step to skip to after three failed tries on steps 3, 5, 8 and 9, including any undo needed first.",
+      "minutes": 5
+     }
+    ],
+    "why": "The scripts cover all seven requests and keep scanning and temperature readings moving. But Tyler works alone at night, and the run sheet leaves him without an answer, or with a wrong one, in a few failure cases.",
+    "reading": 40
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "All seven changes are covered, and both scripts ran cleanly on an empty copy of the database. The gaps concern rare mishaps, the run sheet is clearer than July's, and Tyler has Friday to ask questions.",
+    "reading": 30
+   }
+  ],
+  "putting_mistakes_right": [
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "In the run sheet, replace step 2's \"start at step 3\" advice and correct step 11's: a half-removed month must be finished by rerunning step 2 before step 11 starts.",
+      "minutes": 12
+     },
+     {
+      "mistake": 2,
+      "what": "Extend the \"just sits there\" note: after ten minutes, say who may be disconnected and how, when to cancel instead, and which step to go to next.",
+      "minutes": 15
+     },
+     {
+      "mistake": 3,
+      "what": "In the \"If not\" column for steps 3, 5, 8 and 9, add where to go after three lock timeouts: steps 4, 6, 10, and backout 8 then 10.",
+      "minutes": 7
+     },
+     {
+      "mistake": 4,
+      "what": "State in the run sheet and backout script that undoing steps 5 and 8 needs their saved tables kept, and make the script report a missing table truthfully; test it.",
+      "minutes": 20
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Rewrite the run sheet's advice for steps 2 and 11, and the \"never go back\" line, so an interrupted step 2 is always finished before anything later runs.",
+      "minutes": 15
+     },
+     {
+      "mistake": 2,
+      "what": "Add to the run sheet what Tyler does after ten minutes: when to end the blocking session, when to cancel, and where to restart for steps 2, 6, 7 and 11.",
+      "minutes": 15
+     },
+     {
+      "mistake": 3,
+      "what": "In the \"If not\" column, name where to go after three lock timeouts: step 3 to 4, 5 to 6, 8 to 10, and 9 to 10 after backing out step 8.",
+      "minutes": 5
+     },
+     {
+      "mistake": 4,
+      "what": "Say in the run sheet and backout script that steps 5 and 8 need their saved tables kept, and make the script report missing tables truthfully, then test it.",
+      "minutes": 20
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Rewrite the run sheet's advice for steps 2 and 11, and the \"never go back\" line, so Tyler finishes an interrupted step 2 before starting step 11.",
+      "minutes": 12
+     },
+     {
+      "mistake": 2,
+      "what": "Say what to do after ten minutes: how to find and end the blocking session, when to cancel instead, and where to restart for each step that can stick.",
+      "minutes": 15
+     },
+     {
+      "mistake": 3,
+      "what": "In the \"If not\" boxes for steps 3, 5, 8 and 9, name the step to go to after three lock timeouts, including any undoing needed first.",
+      "minutes": 7
+     },
+     {
+      "mistake": 4,
+      "what": "State in the run sheet and backout script that undoing steps 5 and 8 needs their saved tables kept, and correct the false \"never went in\" messages.",
+      "minutes": 15
+     }
+    ]
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/2026-07_wms_backout.sql",
+   "bytes": 901,
+   "sha256": "46fdcf1247d65ade527ad7f588bfa77a1b32a3afb1acdd835ebac46f1a7b4faf"
+  },
+  {
+   "file": "inputs/2026-07_wms_change.sql",
+   "bytes": 2654,
+   "sha256": "882e269b32d97229f5ccf5aadfeb3d0a448c8c1261414fe39259659172dec704"
+  },
+  {
+   "file": "inputs/2026-07_wms_runsheet.docx",
+   "bytes": 38369,
+   "sha256": "57283ae1806c80d57f576ed10b4fc3741fa4ec4f40c2c945ad391bd9ec58436b"
+  },
+  {
+   "file": "inputs/change_request_log.xlsx",
+   "bytes": 10040,
+   "sha256": "2185136eea320586dab1cee2b129d14589c404a4ed1f853e3b9a3119a146b2f4"
+  },
+  {
+   "file": "inputs/db_change_procedure.docx",
+   "bytes": 39016,
+   "sha256": "c64f5d5afc1cd81cd2a04582f557047d6e1e72ff625551ca80f3165084e22a0c"
+  },
+  {
+   "file": "inputs/pg16_manual_pages.pdf",
+   "bytes": 24363,
+   "sha256": "23ee2cd6b46b0258cf559a6fbccc0045568e535316c2b856a49a4151cf8ba039"
+  },
+  {
+   "file": "inputs/prod_checks_2026-08-17.txt",
+   "bytes": 11982,
+   "sha256": "30efadaae81f4bcfd1088a204f9533818cb59e7c2142ac31a9e16207c91609f8"
+  },
+  {
+   "file": "inputs/wms_schema_2026-08-17.sql",
+   "bytes": 87922,
+   "sha256": "8db1d77a6aa08c1c20cf87c1705fcb33e71a7f3389079684ffee4f9ded66108d"
+  },
+  {
+   "file": "output/2026-08_wms_backout.sql",
+   "bytes": 14527,
+   "sha256": "eaa222826775f8f0e88936fabc8569398ab08cffe31f9ac2c0dda81faecd8943"
+  },
+  {
+   "file": "output/2026-08_wms_change.sql",
+   "bytes": 24151,
+   "sha256": "5ad0a5a27cd4c1d4b1b52291e5df49fd0fd1bdfbd1d03fe07977b09f68ce8ffe"
+  },
+  {
+   "file": "output/2026-08_wms_runsheet.docx",
+   "bytes": 41441,
+   "sha256": "afe6786e1da3bb54cff563352141d5d89f65dc64debf89a4cfd8f7658475b746"
+  }
+ ]
+}

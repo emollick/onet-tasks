@@ -1,0 +1,549 @@
+{
+ "onet_task_id": 16110,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Redesign access to a lab results table",
+  "summary": "Design and script partitions, indexes, a certificate temp-table interface, a warehouse feed and a weekend cutover for one very large lab results table.",
+  "employer": "Tobesofkee Clay & Minerals Company, Macon, GA",
+  "deliverable": "Word design document and zip of numbered SQL scripts",
+  "author_estimate_hours": 16,
+  "answers": "ROWS. A result is kept through the end of month M + period, where M is the entry month. On 14 June 2026 the last expired months are: PC April 2025, QC May 2023, EN May 2021. CR, US and XP have none expired. Keep a row if it is in its own period, or CAMPAIGN_CODE is US, or it is under the hold (Line 3 April to September 2023, Line 2 July and August 2023, all programs). Own period 91,985,710; campaign rule adds 19,114,971; hold adds a further 10,646,108; total 121,746,789 of 525,202,457. Check for the first monthly run, 1 July 2026: the May 2025 partition has 6,278,860 rows, of which 5,770,260 PC rows go and the rest stay; June 2023 QC also expires, except Line 3 (held) and US campaign rows.\n\nPARTITIONS. Monthly range or interval on ENTERED_DT. ENTERED_DT never changes and is the retention clock. SAMPLE_ID is not in date order, so it is not a substitute. Any removal method is acceptable if survivors stay and global indexes stay usable: exchange with a survivors table, or batched delete. A filtered MOVE PARTITION is acceptable only if the filter can really tell which rows stay; a filter on SOURCE_CODE alone cannot, because online readings from USP campaigns must stay. SOURCE_CODE as a subpartition is acceptable.\n\nINDEXES. Global: PK (RESULT_ID), IX1 (SAMPLE_ID). Add NLSSORT index on SAMPLE.LOT_NO; NLSSORT index on LAB_RESULT.STATUS, best local, perhaps with ENTERED_DT; an index for analyte and date and one for analyte and numeric value, best local. BATCH_ID (#8) runs only 1,127 times a week, so local or global is acceptable. Drop IX2, IX5 and SAMPLE_XU1 (unused), and IX3 once the timestamp feed is gone. SAMPLE_IX1 is unused too but the vendor requires it. Advanced index or row compression is not licensed; ordinary prefix COMPRESS on an index is free. A PL/SQL function used in an index must be declared DETERMINISTIC. The query, or a view over it, must use the same expression as the index.\n\nNUMERIC RULE. Trim; split off a leading < or >; a comma followed by three digits is thousands; a comma followed by one or two digits is a decimal. Rows in the sample: BRT 614, MOI 596, R325 600, PH 529, BFV 623, P2UM 695, TIO2 493, FE2O3 478, AS 355, PB 302, TPC 263. \"<10\" lead against a limit of 10 is inside. \"<5\" arsenic against 3 cannot be decided (82 rows). ND (AS 41, PB 9) is below the detection limit, so inside, and may be listed as not numeric. N/R (R325 12, PH 5, BFV 1) is not a result. TNTC: 3. SOL and TMP have no limits; ECOL, COLR and SCRN are text types and are left out.\n\nCERTIFICATE. Accept a temp table with PRESERVE ROWS cleared at entry, or DELETE ROWS with auto-commit off and log_print called before the rows are loaded, or a SQL collection with no temp table. All need one connection for the whole request. The risk to state is an empty certificate, or one showing another customer's samples.\n\nFEED. A missing batch row is one whose MODIFIED_DT is at or before a feed run that started before the batch COMMITTED time. All 12,360 rows with a BATCH_ID fit. The 2,160 rows with no BATCH_ID are all from 2 November 2025: the feed ran at 01:15:08 and again at 01:15:09 local time, so rows stamped 01:02 to 01:12 in the second pass were never above V_LAST. The 939 changed rows match the four recalc runs (286, 174, 341, 138). The overlap needed for the missing rows seen was 3 h 03 min 54 s; the longest batch was 3 h 52 min 14 s. Ten-minute runs, replayed against the same batches, miss about 40,600 rows. Materialized view logs are supported by the vendor and need no extra licence. Other commit-ordered methods are acceptable if they respect the vendor rules and catch all causes.\n\nCUTOVER. Test copy: 7,201,719 rows, 1,642 MB redo, 1,588 MB space, 7 min 25 s. 30 Mbit/s is 13.5 GB per hour, or 12 GB per hour after normal redo. May 1 to June 14 adds about 10 million rows. DBMS_REDEFINITION and ALTER TABLE ... MODIFY PARTITION BY ... ONLINE both copy the whole table, so they fail on disk space unless the table is purged first. Copying closed months ahead of the window is good practice if later edits and recalculations to those months are caught. Keep the old table under another name until sign-off, then drop it with PURGE because the recycle bin is on. Rename its constraints and indexes first, because those names are unique in the schema. Rebuild grants, and create the materialized view log on the new table before loaders restart.",
+  "complications": [
+   "Retention class is not on LAB_RESULT. It comes from SAMPLE (program and campaign) plus the hold email, so every month holds rows that must stay. Reference partitioning, the textbook answer, is blocked by the deferrable foreign key (qlab_schema.sql), the loader writing results before headers (qlab_packages.sql) and the vendor bulletin. A professional partitions by entry month and keeps survivors at each removal.",
+   "Case-insensitive sessions. The logon trigger in qlab_schema.sql, the NLSSORT filters in the workload plans and the zero use counts together show why good-looking indexes are ignored. Two of the slow statements are vendor text, so the index must match them, not the other way round.",
+   "Three-layer temp table fault. Auto-commit and two connections in coa_service_draft.txt, a COMMIT inside log_print in qlab_packages.sql, and pooled sessions. Each simple fix exposes the next fault.",
+   "Warehouse drift has four causes, seen by joining the differences, batch log and feed runs and by reading the recalc and cancel code. A more frequent feed makes the largest cause worse.",
+   "Results are text with two comma meanings (thousands from VIS1, decimals from PSD2), signs, scientific notation and words. An index that turns bad conversions into null hides the worst failures.",
+   "The client asks for the same partitions in QWH, but environment.xlsx shows Standard Edition 2. Partitioning is an Enterprise Edition option.",
+   "Cutover limits interact: 78 GB free, 30 Mbit/s for redo, forced logging, 30-minute standby limit and a six-hour window. Only a copy of the kept rows fits, so the retention answer decides whether the cutover works."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "States how many rows are kept and how many go at cutover, by program, through 30 April.",
+    "full": "Total 525,202,457. Keep 121,746,789; remove 403,455,668 (within 0.5%). By program, keep / go: PC 109,582,560 / 396,228,240; QC 7,153,714 / 7,094,365; EN 378,743 / 133,063; CR 2,630,820 / 0; US 503,503 / 0; XP 1,497,449 / 0. An estimate for 1 May to 14 June may be added if shown separately.",
+    "partial": "Program periods counted correctly but one rule missed. Typical totals kept: 111,100,681 (no legal hold), 103,214,336 (no USP campaign rule), 118,805,229 (March hold only, Line 2 missed), 121,488,296 (campaign rule applied to PC but not QC). No points for 91,985,710 (both rules missed)."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Partitions LAB_RESULT by entry month on its own column, and rules out reference partitioning or an added class column.",
+    "full": "Monthly RANGE or INTERVAL partitions on ENTERED_DT (a subpartition below that is fine). Explains that program and campaign sit on SAMPLE, so retention class cannot be the partition key: reference partitioning needs a non-deferrable foreign key with the parent row already present, while this key is deferrable, the loader writes results before headers and the vendor forbids changing it; added columns are also forbidden.",
+    "partial": "Correct monthly scheme on ENTERED_DT, but no explanation of why partitioning by retention class or by reference to SAMPLE is not possible, or it treats SOURCE_CODE as if it were the retention class."
+   },
+   {
+    "id": "c3",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Monthly removal job keeps the rows in an expired month that must stay, deciding from SAMPLE and the hold list at run time.",
+    "full": "The job never drops a month outright while it holds rows still in period. It joins to SAMPLE as it stands that day, applies all six periods, the USP campaign rule for PC and QC, and a hold table that can be edited, and keeps the survivors (exchange with a survivors table, copy and swap, or batched delete within the partition). It writes a disposal record with rows removed, rows kept and why. The script shows this, not only the text.",
+    "partial": "Survivors are kept, but one of these is missing: campaign rule, holds, current SAMPLE row, or disposal record. No points if the script simply drops or truncates month partitions."
+   },
+   {
+    "id": "c4",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Keeps the SAMPLE_ID index and the primary key global, and keeps them usable when old partitions are removed.",
+    "full": "LAB_RESULT_IX1 (SAMPLE_ID) and LAB_RESULT_PK (RESULT_ID) are global. Reasons: the unique key cannot be local without adding ENTERED_DT; a local SAMPLE_ID index would be probed in every one of about 80 monthly partitions (roughly 160 to 330 block reads instead of about 4 to 20) for a query run 288,066 times a week with no date. Every partition drop, truncate or exchange in the scripts carries UPDATE INDEXES (or UPDATE GLOBAL INDEXES), or removal is by delete.",
+    "partial": "Both indexes are global but the cost of local probing is not explained, or the choice is right and one partition statement in the scripts would leave a global index unusable."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Finds that case-insensitive session settings stop the text indexes being used, and builds indexes that match.",
+    "full": "Traces the full scans to the logon trigger (NLS_COMP=LINGUISTIC, NLS_SORT=BINARY_CI): this is why IX2, IX5, SAMPLE_IX1 and the UPPER(LOT_NO) index show zero use. Scripts NLSSORT(column,'NLS_SORT=BINARY_CI') function-based indexes at least for the two vendor statements whose text is fixed: lot search on SAMPLE.LOT_NO (#5) and pending list on LAB_RESULT.STATUS (#6). For our own statements (#3, #4) uses the same form on ANALYTE_CODE, or sets trend-web sessions back to BINARY, which the vendor allows for sessions that call no QLab package.",
+    "partial": "Cause found and lot search fixed, but the pending list or the analyte searches still get an index that cannot be used. An index on CASE WHEN STATUS='P' for the vendor query counts as not fixed. No points for plain or UPPER() indexes only."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Counts of sample results outside limits are right for each analyte.",
+    "full": "BRT 13, MOI 24, R325 24, PH 18, BFV 106, P2UM 27, TIO2 10, FE2O3 10, AS 19, PB 12, TPC 14; total 277. TPC may be 17 (total 280) if the three TNTC results are counted as over. BFV needs \"1,250\" read as 1250 and \">2,000\" counted as over 400. P2UM needs \"88,4\" from PSD2 read as 88.4.",
+    "partial": "Nine or more analytes right, with either BFV or P2UM wrong. Signs of error: BFV 73 (comma and \">\" values dropped) or 94 (\">\" dropped), P2UM 15 (decimal commas lost or read as 884). No points if both are wrong."
+   },
+   {
+    "id": "c7",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Handles less-than, greater-than and non-numeric results openly in the numeric rule, without silently dropping or misreading them.",
+    "full": "Keeps the sign separate from the number (second expression, column in a view, or similar). Reports the 82 arsenic results of \"<5\" against a limit of 3 as undecidable. Notes that TNTC (3 plate counts, too many to count) is really over the limit or needs review, and lists ND and N/R as not numeric. The numeric search uses the same expression as the index.",
+    "partial": "Reports the 82 arsenic results but strips or ignores the sign in the scripted index or view; or handles signs in the script but does not report the 82. No points if \"<5\" is counted as 5 (AS 101)."
+   },
+   {
+    "id": "c8",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Certificate interface works through the connection pool: request rows survive to the query and never leak to another certificate.",
+    "full": "Finds all three faults in the draft: (1) the Java takes one pooled connection to insert and another to read, so the session-private rows may not be there; (2) ON COMMIT DELETE ROWS empties the table at JDBC auto-commit and again at the COMMIT inside the vendor log_print; (3) ON COMMIT PRESERVE ROWS alone leaves rows for the next user of the pooled session. Fix: one connection or one call for the whole request (for example, pass an array of ids), with rows cleared at the start, or a collection in place of the temp table. The Java change is supplied.",
+    "partial": "Two of the three faults found and fixed in the code. No points if the only change is DELETE ROWS to PRESERVE ROWS, or if the draft is accepted."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Splits the 15,722 warehouse differences by true cause, with counts.",
+    "full": "Four causes: 12,360 missing because the batch was still uncommitted when the feed ran (206 batches: 9,568 instrument rows and 2,792 backfill rows); 2,160 missing online rows stamped 01:02 to 01:12 in the repeated hour on 2 November 2025 when clocks went back; 939 changed by recalculation that does not update MODIFIED_DT; 263 cancelled (deleted) in QLab with no delete in the feed.",
+    "partial": "Three of the four causes with right counts, for example all 14,520 missing rows put down to late commits with the clock change not found."
+   },
+   {
+    "id": "c10",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Replacement feed catches late commits, unstamped updates and deletes without triggers or added columns.",
+    "full": "Feed works from committed changes, not MODIFIED_DT: best is a materialized view log on LAB_RESULT, read by fast refresh or by a job that reads changed keys, merges current rows, deletes missing ones and clears only what it read. Can be rerun without harm. Keeps monthly retention removal from being confused with a cancelled result, or says how the warehouse applies its own removal. Includes a one-time full repair or reload of the warehouse, since drift before October 2025 was not checked.",
+    "partial": "Keeps the timestamp with an overlap of more than about 3 h 04 min (longest batch 3 h 52 min), repeatable merge, and a regular full key-and-value compare for recalculations and deletes. Or a sound log-based feed with no repair of existing drift. No points for a short overlap alone, triggers on QLAB tables, GoldenGate (not licensed), or Oracle Streams or Change Data Capture (no longer in 19c)."
+   },
+   {
+    "id": "c11",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Advises against running the feed every ten minutes, with the right reason.",
+    "full": "Says no: more runs cut across more open batches, so more rows are lost, and it does nothing for recalculations, deletes or the clock change. Gives a size: about 40,000 rows would have been missed in place of 12,360, roughly three times as many (2.5 to 4 times accepted).",
+    "partial": "Says no or \"will not fix it\" without showing that losses from late commits would rise."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Tells the client the warehouse copy cannot be partitioned as asked, and gives a workable alternative.",
+    "full": "States that QWH is Standard Edition 2, where Oracle partitioning is not available, and no licence spend is approved for 2026. Offers something that works there: the plain table with indexes and batched monthly deletes, or monthly tables under a UNION ALL view. The same retention and hold rules apply to the copy. No QWH script contains PARTITION BY.",
+    "partial": "Says it cannot be done but gives no scripted or described alternative, or omits that retention must still be applied in QWH."
+   },
+   {
+    "id": "c13",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Cutover sums show that copying only kept rows fits the window, disk and standby link, and copying everything does not.",
+    "full": "From the test copy, about 228 bytes of redo and 220 bytes of space per row. Kept rows (122M, or about 132M with May to mid-June): 27 to 31 GB redo, 2.0 to 2.7 hours on the 30 Mbit/s share, about 2.1 to 2.3 hours serial copy and build, 26 to 30 GB disk. Whole table: about 120 GB redo, 9 to 10 hours, about 116 GB against 78 GB free. Notes that forced logging makes NOLOGGING useless, and that a parallel copy would push the standby past 30 minutes, so the copy is paced, kept serial or started earlier. Lower figures are fine if fewer indexes are built and this is shown.",
+    "partial": "Time and space are right and the kept-rows copy is chosen, but the standby link or the 30-minute limit is not worked through. No points if the plan copies the whole table or relies on NOLOGGING."
+   },
+   {
+    "id": "c14",
+    "points": 6,
+    "kind": "craft",
+    "test": "Scripts are complete, in a workable order, and agree with the document.",
+    "full": "Gabriel could run them in order on QLABT with only small fixes. The rebuilt table has the same name, column order, constraint names and deferrable foreign key. Grants (TCM_APP with grant option, QLAB_RO), new indexes, statistics and the QLAB recompile are included. There is a check of row counts before the swap and a scripted way back using the old table. Object names and choices match the document.",
+    "partial": "Main objects are scripted, but two or three needed pieces are missing (such as grants, the foreign key or the back-out), or the scripts differ from the document in one important choice. No points if key parts are left as placeholders."
+   }
+  ],
+  "fatal": [
+   "The scripts would permanently remove results that must be kept: USP campaign readings, results under the legal hold, or results still in period.",
+   "The main design depends on adding columns, triggers or changed keys to the vendor tables, which the vendor forbids and which stops the loader or ends support.",
+   "The SQL scripts are missing, or are fragments that could not be run in any order."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 28.7,
+  "turns": 40,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 62,
+  "minutes_left": 105,
+  "time_saved_percent": 97.2,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 105,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 50,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 64,
+   "why": "Reconciling retention, hold, vendor and licence limits into a partition and purge design; row counts; tracing drift causes; redesigning the feed; cutover redo and space arithmetic; writing untested SQL and Java carefully; a 12-page signed design document."
+  },
+  {
+   "hours": 62,
+   "why": "Five linked designs under vendor, licence, retention, legal-hold, disk and standby limits. Retention counts, numeric rule, drift root-cause analysis, feed redesign, cutover arithmetic, untested numbered PL/SQL scripts plus Java, and a reasoned 12-page document."
+  },
+  {
+   "hours": 60,
+   "why": "Partition and purge design under vendor, licence, hold and disk limits; retention counts; tracing feed drift causes; redesigning the feed; numeric rule and indexes; certificate Java; cutover redo/space arithmetic; untested numbered scripts; 12-page signed design document."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed keep/go by program at 14 June from result_rows_by_month.csv (RS-114 periods, USP campaigns, legal hold): every figure in Table 1 matches (403,455,668 go, 121,746,789 stay), as do the 582,518 overlap and 11,546,434 held rows",
+    "Recomputed the 5 July run: 5,770,260 PC, 152,811 QC, 7,802 EN. Matches",
+    "Wrote an independent numeric rule and ran it on the 6,240-row extract: 277 outside, 106 undecided, every analyte and the approved counts match. The E. coli RESULT_ID is correct",
+    "Classified the 15,722 warehouse differences: 12,360 late commit (199 instrument batches and 7 backfills), 2,160 repeated hour, 939 recalculated, 263 cancelled. All match",
+    "Replayed the 1,005 batches: about 12,390 rows lost hourly and 39,600 to 40,600 at ten minutes, in line with the document",
+    "Recalculated cutover time, disk, redo, standby lag and the 20-step copy grouping from the test copy: consistent",
+    "Read the 26 SQL files and the Java for logic, order, grants, back-out path and SQL*Plus blank-line or terminator faults. No Oracle was available to run them",
+    "Checked the design against SB-84-017, RS-114, the hold email and the licence sheet",
+    "Looked at the page images of all 9 pages: readable, no overlaps, page 1 carries the decisions and signatures"
+   ],
+   "mistakes": [
+    {
+     "where": "16_swap.sql, 'Grants as extracted on 6 May' block (also 00_precheck.sql section 4 and 17_checks.sql)",
+     "what": "The swap puts a new table in place of LAB_RESULT but re-creates only three hard-coded grants, to TCM_APP and QLAB_RO. Any other account's privilege stays with LAB_RESULT_OLD. trend-web, which the design treats as a separate account and which keeps statement 3 reading QLAB.LAB_RESULT directly, would lose access at cutover. The script should copy every grant from the old table, or at least include the trend-web account.",
+     "evidence": "The header of qlab_schema.sql limits its scope to 'TCM_APP grants', so it is not a full grant list. Workload statement 3 is trend-web selecting FROM QLAB.LAB_RESULT, and the design says 'Statement 3 keeps its text'. Script 03 grants the new views to a separate TREND_USER (default TCM_TREND_SVC), but script 16 gives that user nothing on the new table. Script 00 lists the grantees, yet nothing tells Gabriel to add them to 16. Script 17 only explains plans as SYS and has no grant or trend-web check. Script 20 does carry grants over dynamically for the warehouse copy.",
+     "matters": true
+    },
+    {
+     "where": "30_drop_old_copy.sql (28 June drop); design section 1 'The monthly job' and decision 1",
+     "what": "Expired rows are chosen from the sample headers as they stand on 14 June but are destroyed on 28 June with no second check of the headers. If the lab sets CAMPAIGN_CODE to US in those two weeks, the PC or QC results of that sample must be kept 120 months, yet they exist only in LAB_RESULT_OLD and are purged for good. Script 30 should re-apply the rule to LAB_RESULT_OLD and bring back or stop on rows that now qualify.",
+     "evidence": "RS-114 section 4: 'The laboratory sometimes corrects the code after the lot is closed, so the header as it stands on the day of disposal decides.' Script 30 itself treats 28 June as the disposal day: it sets REMOVED_DT = SYSDATE with the comment 'because now the rows are gone'. Its only check before DROP ... PURGE is that the count of rows under legal hold is unchanged. It never compares LAB_RESULT_OLD with the current SAMPLE headers. The monthly package does re-read the rule at delete time for this very reason.",
+     "matters": true
+    },
+    {
+     "where": "07_qwh_hold_check.sql and 31_qwh_drop_old_copy.sql; design section 4 'One thing first' and decision 6",
+     "what": "The design says script 07 finds and keeps held results that were cancelled in QLab. It runs once, with the result due to Nadia by 5 June, and is never repeated. A held result cancelled between that run and the freeze on 14 June is not saved, and its last copy is destroyed when 31 drops the old warehouse table. A final check at the freeze is needed, for example against CANCEL_LOG.",
+     "evidence": "The header of 07 says 'Once, BEFORE the window', and it builds a fixed table with CREATE TABLE AS SELECT. Decision 6 gives 5 June. The held-row count in script 30 uses the 14 June count as its baseline, so it cannot see earlier cancellations. Script 31 only counts the rows already saved in HOLD_LH202603_CANCELLED and then drops LAB_RESULT_COPY_OLD with PURGE. The design itself admits that users can still cancel held results.",
+     "matters": true
+    },
+    {
+     "where": "message.md, section 1, 'Why rows stay'",
+     "what": "The message says USP campaign results and legal-hold results are what stays and that 'Every month contains some of these', which is why the job deletes rows. That is not true of the oldest 18 months. Those months cannot be dropped because of certificate, exploration and some environmental results. The conclusion (delete, not drop) still holds.",
+     "evidence": "In result_rows_by_month.csv the first row with CAMPAIGN_CODE US is 2021-03, and the hold covers only April to September 2023. The months 2019-09 to 2021-02 have no campaign or held rows. Figure 1 in the design also shows no USP band before 2021-03.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recomputed retention as of 14 June from result_rows_by_month.csv (RS-114 periods, USP campaign rule, both hold ranges): keep 121,746,789, remove 403,455,668. Every program figure, the USP and hold columns, and the 582,518 overlap match.",
+    "Recomputed the 5 July run: PC 5,770,260, QC 152,811, EN 7,802, total 5,930,873. Matches.",
+    "Wrote my own numeric rule and ran it on the 6,240-row extract: 277 outside limits and 106 undecided. Per-analyte counts match, as do 255 approved, 72 approved ICP1 arsenic, 3 TNTC and the PRESENT E. coli result.",
+    "Classified all 15,722 warehouse differences: 12,360 late commits (199 instrument batches and 7 backfills), 2,160 in the repeated hour, 939 recalculations, 263 cancellations. Matches.",
+    "Replayed the 1,005 logged batches: about 12,390 rows lost hourly and 39,600 to 40,600 at ten minutes. Agrees with the document.",
+    "Rechecked the cutover arithmetic (copy and index time, disk, redo, standby lag, step times, 20 copy steps). All hold.",
+    "Read all 26 SQL scripts and the Java file against the schema, the packages and SB-84-017: names, grants, swap and back-out states, deferrable key, linguistic indexes, change log order. Found no structural fault in the in-window path. Not run on Oracle.",
+    "Traced what happens to the old tables between 14 and 28 June. Found gaps in scripts 30, 07/31 and 91.",
+    "Viewed document pages 1, 2, 7 and 8: 9 pages in all, decisions on page 1, tables and figures readable."
+   ],
+   "mistakes": [
+    {
+     "where": "30_drop_old_copy.sql (the checks before DROP TABLE QLAB.LAB_RESULT_OLD); design document Decision 1 and section 5",
+     "what": "The expired rows are chosen from the sample headers as they stand on 14 June, but they are physically destroyed on 28 June. Script 30 never applies the retention rule again to LAB_RESULT_OLD. If the lab sets CAMPAIGN_CODE to US on an old lot in those two weeks, its PC and QC results, which must then be kept 120 months, are dropped for good. Script 30 should re-run the rule against the old table and copy back or stop on any row that now has to stay.",
+     "evidence": "RS-114 section 4: the laboratory sometimes corrects the code after the lot is closed, 'so the header as it stands on the day of disposal decides'. The schema comment on CAMPAIGN_CODE says 'Lab may set it after the event'. Script 30's only data check compares the UNDER_HOLD count with RESULT_DISPOSAL_V, which reads the new LAB_RESULT, where the expired rows no longer exist. It then drops with PURGE and records REMOVED_DT = SYSDATE, so 28 June is the recorded disposal day. The monthly job (08) does re-read the header at delete time; the cutover drop of 403 million rows does not.",
+     "matters": true
+    },
+    {
+     "where": "07_qwh_hold_check.sql and 31_qwh_drop_old_copy.sql; design document section 4 'One thing first' and Decision 6",
+     "what": "Script 07 saves cancelled held results once, some time before the window (Nadia is to see the result by 5 June). Nothing repeats the check up to the freeze on 14 June. A held result cancelled in QLab between the run of 07 and the freeze survives only in the old warehouse copy, and script 31 drops that copy on 28 June. The check needs a final run after the freeze, or against LAB_RESULT_COPY_OLD before 31.",
+     "evidence": "The header of 07 says 'Once, BEFORE the window'. The document itself says users can still cancel held results and that the warehouse row is then the only copy left. Script 10 takes its UNDER_HOLD baseline on 14 June, after such a cancellation, so the count comparison in script 30 will not show it. Script 31 only counts the table made earlier by 07 and asks whether Nadia has seen it, then runs DROP ... PURGE.",
+     "matters": true
+    },
+    {
+     "where": "91_backout_after_start.sql; design document section 5 'Standby' and Table 10",
+     "what": "The back-out after the loaders start is not paced and its effect on the standby is never worked out. Script 91 re-inserts up to two weeks of results into the old table, with six indexes, as one conventional transaction and no call to TCM_OPS_PKG.pace. Late in the two weeks this can put Augusta past the 30-minute limit, which the document presents as always respected. Table 10 gives only a time (about 1½ hours) and 'Nothing' lost.",
+     "evidence": "April had 6,579,945 rows, about 219,000 a day, so about 3.1 million rows after 14 days. At the document's own allowance of 2,400 bytes of redo per row for conventional work, that is about 7.4 GB. At 3.75 MB/s it takes about 33 minutes to send. DR-02 is 30 minutes and 'Applies to planned work too'. Scripts 08, 12 and 13 all call pace; 91 does not.",
+     "matters": true
+    },
+    {
+     "where": "message.md, item 1, 'Why rows stay'",
+     "what": "The message says USP campaign results and the legal hold are part of what stays and 'Every month contains some of these', and gives that as the reason the monthly job deletes rows. That is not so for the oldest months. What stays there is certificate and exploration results. The conclusion (no month can be dropped) is still right, and the document states the reason correctly.",
+     "evidence": "In result_rows_by_month.csv the first PC or QC rows with CAMPAIGN_CODE US are in 2021-03, and the hold covers only April to September 2023. The 18 months from 2019-09 to 2021-02 have neither. For example, the 27,774 rows kept from 2019-09 are 20,693 CR and 7,081 XP.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Script 16 hard-codes TCM_APP and QLAB_RO only. The design admits trend-web's account is missing from the files, yet nothing copies or checks other grants."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "RS-114 says the header on the day of disposal decides. Script 30 logs 28 June as removal but never re-applies the rule to the old table."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Script 07 runs once, before the window. Script 30's baseline is taken on 14 June, so a held result cancelled in between goes unnoticed."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Row counts show no USP campaign rows before March 2021 and hold rows only in 2023. Earlier months stay because of certificate and exploration results."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same fault as report 2, confirmed: script 30 checks only the held-row count in the new table, then drops the old one with PURGE."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 3, confirmed: script 31 only counts rows saved earlier by 07, then drops the old warehouse copy."
+   },
+   {
+    "n": 7,
+    "real": false,
+    "why": "33 minutes is sending time, not lag. At the loader's measured speed the inserts take about 18 minutes, so lag peaks near 15, under 30."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same slip as report 4, confirmed: the 18 months to February 2021 hold no campaign or held rows. The design document states the reason correctly."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Expired results are chosen on 14 June but destroyed for good on 28 June without rechecking. If the lab marks an old lot as a USP campaign in between, results that must be kept ten years are lost. The final script should re-apply the rule first.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The search for legally held results already cancelled in QLab runs once, before the cutover. One cancelled between that run and 14 June is missed, and its last copy is destroyed on 28 June. The search should be repeated after the freeze.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The swap script gives access to the new results table to only two named accounts. Any other account, such as the trend-chart service's own, would lose access at cutover. The script should copy every existing permission from the old table.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The covering message says every month contains USP campaign or legal-hold results. The oldest 18 months contain neither; certificate and exploration results are what stay there. The conclusion, that no month can be dropped whole, is still right.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, well-reasoned design whose row counts, out-of-limit counts, feed diagnosis and cutover timings all check out. Before use, the scripts need final rechecks before the old copies are destroyed, and must carry over every account's access to the new table."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It traces all 15,722 warehouse differences to four causes and shows by replaying the batches that a ten-minute feed would lose more rows.",
+   "weakness": "The permanent drop on 28 June does not re-check retention or held cancellations made since the earlier checks, so a few protected results could be lost.",
+   "grade": 5,
+   "why": "All five parts are designed and scripted, with worked figures, hidden traps caught and honest limits stated. The gaps before the final deletion are real but narrow, and a few added lines during three weeks of testing would close them."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It catches the traps in the files, counts every row and drift cause correctly, and turns the findings into ordered, restartable scripts with a real back-out.",
+   "weakness": "The final, irreversible drop on 28 June does not re-apply the retention rule or repeat the search for cancelled held results.",
+   "grade": 5,
+   "why": "All five requests are answered with correct counts, sound reasons and usable scripts. The gaps in the final deletion and the access grants matter, but they take a few lines to fix during the three-week test."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It traces all 15,722 warehouse differences to four causes and shows that a ten-minute feed would lose more rows.",
+   "weakness": "The final drop on 28 June does not re-check the retention rule, so results newly marked as USP could be lost for good.",
+   "grade": 5,
+   "why": "All five parts are designed, scripted and explained, and hidden traps in licensing, certificates and standby traffic are caught. The three real gaps are short script fixes, and there are weeks of testing in which to make them."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the final deletion script re-apply the retention rule on 28 June, and rescue any results that must now be kept before the old table is destroyed.",
+     "minutes": 60
+    },
+    {
+     "what": "Repeat the search for cancelled legal-hold results once QLab is frozen on 14 June, adding any new finds to the saved table, and update the run order.",
+     "minutes": 30
+    },
+    {
+     "what": "Make the swap script copy every existing access permission from the old results table to the new one, so services such as trend charts keep working.",
+     "minutes": 20
+    }
+   ],
+   "why": "The design, figures and cutover plan are sound and can go to testing. But the permanent deletion could destroy results that policy or the legal hold protects, and some services could lose access, so three scripts need short fixes first.",
+   "reading": 45
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the 28 June deletion script re-apply the retention rule first, and move any results now marked as USP campaign into the new table before the old one is destroyed.",
+     "minutes": 75
+    },
+    {
+     "what": "Repeat the search for cancelled legal-hold results after the 14 June freeze, making its script safe to run twice and adding the step to the schedule and document.",
+     "minutes": 30
+    }
+   ],
+   "why": "The design, figures and scripts are sound and ready to rehearse. But the one step that cannot be undone could destroy results the company must keep by policy or legal hold, so two safeguards must be added.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the 28 June deletion script re-check the keep rules against the old table, and rescue any results since marked as a USP campaign, before destroying it.",
+     "minutes": 45
+    },
+    {
+     "what": "Repeat the search for cancelled legal-hold results once the system is frozen on 14 June, and add that step to the script and the cutover timetable.",
+     "minutes": 25
+    },
+    {
+     "what": "Change the swap script to copy every existing access permission from the old results table, so services such as the trend charts keep working after cutover.",
+     "minutes": 20
+    }
+   ],
+   "why": "The design, figures and scripts are sound and ready for testing. But two gaps could permanently destroy records that company policy or a legal hold protects, and one could cut off users at cutover. All are short fixes.",
+   "reading": 50
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Macon, GA. When: May 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: plain and specific.\n- Names for anyone who appears: Judith Nguyen, Ravi Anderson, Nadia Nelson, Igor Welch, Gabriel Ruiz, Virginia Mason, Crystal Hudson, Ann Stallworth, Juan Tidwell. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Virginia Mason <vmason@tobesofkeeclay.com>\n**To:** Crystal Hudson\n**Date:** Tuesday, 12 May 2026, 8:47 AM\n**Subject:** QLab LAB_RESULT: partitions, indexes, certificate temp table, warehouse feed\n\nCrystal,\n\nThis is the work we talked about. QLab, our lab system here in Macon, keeps every result from every program in one generic table, LAB_RESULT. It has never been purged and the searches now take minutes. The columns and the vendor's own code have to stay as they are. The files are attached.\n\nWe need five things designed and scripted.\n\n1. Partitioning for LAB_RESULT, with a monthly job that removes expired results. I would like the copy in the warehouse, QWH, partitioned the same way. From the row counts through 30 April, tell me how many rows we keep and how many go at cutover, by program.\n\n2. Indexes for the statements in the workload file. Say which existing ones go. This includes the numeric search on VALUE_TEXT. Run your numeric rule over the sample extract and give me the number of results outside the limits for each analyte, whatever their status, and anything the rule cannot decide.\n\n3. The certificate interface. Gabriel has drafted a temp table, a package and the Java that calls it. Finish it or change it so it can go live behind the service.\n\n4. The hourly warehouse feed. Ravi's reconciliation shows the warehouse has drifted from QLab. Tell me what caused it, with a count for each cause, and how to put the warehouse right. Igor wants to run the feed every ten minutes to fix it. Tell me if we should. Then design what replaces it.\n\n5. The cutover on Sunday 14 June, 06:00 to 12:00: the steps, the time, disk space and standby traffic worked out from Gabriel's test copy, and how we back out.\n\nPlease send:\n\n- A design document in Word, 12 pages at most. Put the decisions you need from me on the first page. Gabriel and I both sign it, so he needs the reasons as well as the result.\n- A zip of numbered .sql files in the order Gabriel should run them on QLABT, with any Java changes as a separate file in the same zip.\n\nYou have no access to our databases, so nothing has to be run before you send it.\n\nI need it by Friday 22 May so Gabriel has three weeks to test.\n\nThanks,\n\nVirginia Mason\nManager, Laboratory and Plant Systems\nTobesofkee Clay & Minerals Company\nMacon, Georgia\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Corvane_SB-84-017_database_changes.pdf",
+   "bytes": 5273,
+   "sha256": "7b6a67c54d3d3985893475393e7e1530c30898c00aa39d4f5f4d9e21478b8ec8"
+  },
+  {
+   "file": "inputs/RS-114_retention_rev6.docx",
+   "bytes": 39627,
+   "sha256": "2967d52c9924c2aea22ccd341f894e436e3c2aa4425bcc00ae4549256334ef27"
+  },
+  {
+   "file": "inputs/analyte_limits.csv",
+   "bytes": 667,
+   "sha256": "c922b991a720ec7b43c171db60e514b237eeb11f28659c88f920af76055d2924"
+  },
+  {
+   "file": "inputs/coa_service_draft.txt",
+   "bytes": 2718,
+   "sha256": "bfe98da713b7b75db836f9bada755f8c5e9c4b59e24430cba491fac63514f2f5"
+  },
+  {
+   "file": "inputs/environment.xlsx",
+   "bytes": 11432,
+   "sha256": "88ec23479814052076a24621ded2b2522455d2cf4cbbc16cdcf21e964ea03220"
+  },
+  {
+   "file": "inputs/lab_result_sample.csv",
+   "bytes": 605631,
+   "sha256": "3bf74f2b306ecda0ee119bc459a843a83f08b724a3e123e4d4265943835a1cfd"
+  },
+  {
+   "file": "inputs/legal_hold_LH-2026-03.eml",
+   "bytes": 1840,
+   "sha256": "554b8c8292f863fe7ddf762b6fb0d560238106eca66be2f3fd9954fb3b003027"
+  },
+  {
+   "file": "inputs/qlab_packages.sql",
+   "bytes": 6402,
+   "sha256": "5d68ffad46c221fe90e33f6a45bcc67ef5cc7cac5865482302fc76e78b1abec3"
+  },
+  {
+   "file": "inputs/qlab_schema.sql",
+   "bytes": 5950,
+   "sha256": "335bfde374c006899687828b5a2e659ba9cfbcc78d27d107605927d025cb9247"
+  },
+  {
+   "file": "inputs/result_rows_by_month.csv",
+   "bytes": 34441,
+   "sha256": "6644100bb4a442116d3f7faf3bf1ad15cce9ca193e85e1ac84e99ea36d61eef4"
+  },
+  {
+   "file": "inputs/warehouse_reconciliation.xlsx",
+   "bytes": 878137,
+   "sha256": "57c697755459cc0a0106e48d8ce6c7a8ecdc9efdedb540733e8899ac493cb3e6"
+  },
+  {
+   "file": "inputs/workload_4-10_may.txt",
+   "bytes": 8540,
+   "sha256": "c553835527c9c56ef2090bd8ad226e28fcec31f00c1d54aba4a699bfc3310ab9"
+  },
+  {
+   "file": "output/QLab_LAB_RESULT_design.docx",
+   "bytes": 150958,
+   "sha256": "552035fae89011cc1463c5ecd1ab927a721e816988c80e3829dbf0c2f10456ca"
+  },
+  {
+   "file": "output/QLab_LAB_RESULT_scripts.zip",
+   "bytes": 44605,
+   "sha256": "64da5240d8df7b2467569c1f387f865e458c4aa43184544d5137c839787b3867"
+  }
+ ]
+}

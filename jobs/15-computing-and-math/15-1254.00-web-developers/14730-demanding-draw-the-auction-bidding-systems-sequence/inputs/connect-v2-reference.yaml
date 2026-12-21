@@ -1,0 +1,225 @@
+openapi: 3.0.3
+info:
+  title: Northway Connect
+  version: 2.3.0
+  description: |
+    Reference for connected salerooms. Read with the Certification Guide, which
+    sets the connection rules (CR-1 to CR-12).
+
+    Two directions are described here. Paths under /connect/v2 are served by the
+    saleroom and called by the Exchange. Paths under /v2 are served by the
+    Exchange and called by the saleroom.
+
+    All times are UTC, RFC 3339, to the millisecond. Amounts are US dollars.
+  contact:
+    name: Nicole Fuller, Integration Engineering
+servers:
+  - url: https://connect.northway-exchange.example
+    description: Exchange (production)
+
+paths:
+
+  # ---------------------------------------------------------------------------
+  # Served by the saleroom
+  # ---------------------------------------------------------------------------
+
+  /connect/v2/bidders:
+    post:
+      summary: Bidder approved for the sale
+      description: |
+        Sent once for each bidder when the Exchange approves them, normally days
+        before the sale and at the latest five minutes before the bidder's first bid.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sale_id, bidder, display_name]
+              properties:
+                sale_id: { type: string, example: "2607" }
+                bidder: { type: string, example: "88-4471" }
+                display_name: { type: string, example: "R. D., Cazenovia NY" }
+      responses:
+        "201": { description: Registered }
+
+  /connect/v2/bids:
+    post:
+      summary: Place a bid on behalf of an Exchange bidder
+      description: |
+        The Exchange starts a 2,500 ms timer when it sends. If no complete answer
+        has arrived when the timer runs out, the Exchange closes the connection and
+        sends the same request again with the same bid_ref. It sends three times in
+        all. After the third the bid is shown to the bidder as "not placed" and the
+        reference is listed for manual enquiry.
+
+        A 5xx answer counts as no answer; the next transmission is sent when the
+        timer runs out.
+
+        "accepted" and "rejected" are final. On "rejected" the bidder is told at once
+        that the bid was refused and is invited to bid the current asking price.
+      parameters:
+        - { name: X-Connect-Signature, in: header, required: true, schema: { type: string }, description: HMAC-SHA256 of the body }
+        - { name: X-Bid-Ref, in: header, required: true, schema: { type: string }, description: Same value as bid_ref }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bid_ref, sale_id, lot_no, bidder, amount]
+              properties:
+                bid_ref: { type: string, example: NX-7F20B6 }
+                sale_id: { type: string }
+                lot_no: { type: integer }
+                bidder: { type: string }
+                amount: { type: number }
+      responses:
+        "200":
+          description: Final disposition
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bid_ref, disposition]
+                properties:
+                  bid_ref: { type: string }
+                  disposition: { type: string, enum: [accepted, rejected] }
+                  reason:
+                    type: string
+                    enum: [below_minimum, lot_closed, over_limit, limit_unavailable, unknown_bidder]
+        "202":
+          description: |
+            Received and not yet decided. The Exchange stops its timer, shows the
+            bidder "waiting for the saleroom", and expects a bid.disposition event.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bid_ref: { type: string }
+                  disposition: { type: string, enum: [pending] }
+
+  /connect/v2/sales/{sale_id}/snapshot:
+    get:
+      summary: Whole position of the sale
+      description: |
+        Requested by the Exchange when it finds a gap in seq, and by an Exchange
+        operator at any time. While it waits the Exchange holds back any event it
+        has received beyond the gap. It then sets every lot from the snapshot,
+        discards held events with seq at or below as_of_seq, applies the rest, and
+        goes on from there.
+
+        If as_of_seq is absent the snapshot cannot be placed in the feed. The sale
+        is marked "unsynchronized" and Exchange bidding on it is suspended until an
+        operator intervenes.
+      responses:
+        "200":
+          description: Snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sale_id, as_of_seq, lots]
+                properties:
+                  sale_id: { type: string }
+                  as_of_seq: { type: integer, description: seq of the last event whose effect is in this snapshot }
+                  lots: { type: array, items: { $ref: "#/components/schemas/LotState" } }
+
+  # ---------------------------------------------------------------------------
+  # Served by the Exchange
+  # ---------------------------------------------------------------------------
+
+  /v2/bidders/{bidder}/limit:
+    get:
+      summary: Bidder's credit limit
+      description: |
+        The limit is computed when asked for, from the bidder's deposits and open
+        purchases. Median answer 310 ms; 99th percentile 2,300 ms; the Exchange
+        gives up and answers 503 at 2,500 ms.
+
+        The enquiry may be made at any time after the bidder has been approved. A
+        saleroom may rely on a limit for 15 minutes from as_of. Ten enquiries a
+        second per saleroom.
+      responses:
+        "200":
+          description: Limit
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bidder: { type: string }
+                  limit: { type: number, example: 5000 }
+                  as_of: { type: string, format: date-time }
+        "503": { description: Not available }
+
+  /v2/sales/{sale_id}/events:
+    post:
+      summary: Report what has happened in the saleroom
+      description: |
+        Events are applied in order of seq.
+
+        * seq at or below the highest already held: answered 200 with
+          {"ignored": seq}. Nothing is applied.
+        * seq one above the highest held: applied, answered 200 with {"received": seq}.
+        * seq further ahead: held, answered 200 with {"received": seq}, and a
+          snapshot is requested.
+
+        Event types
+
+        lot.opened      Bidding opens at amount.
+        lot.price       New leading bid. Applied when amount is higher than the amount
+                        held for the lot, or is equal to it and outbid_ref names the
+                        bid that has been displaced. Otherwise it is treated as a stray and not
+                        applied. Also reopens intake after lot.closing.
+        lot.closing     The Exchange closes intake on the lot and answers 200 with
+                        {"received": seq, "intake": "closed", "in_flight": [bid_ref, ...]}.
+                        in_flight lists bids sent to the saleroom for which the
+                        Exchange has no final disposition. Median answer 120 ms,
+                        never more than 1,000 ms. Bids in flight keep their timers and
+                        may still be sent again.
+        bid.disposition Final disposition of one bid_ref.
+        lot.correction  Sets the lot outright to the state given, whatever was held.
+                        reason is entry_error or retracted. leader may be "none".
+        lot.sold        Lot sold at amount to leader. If the Exchange holds an accepted
+                        bid at that amount or higher which has not been displaced, and
+                        it is not leader_ref, the lot is recorded as "disputed".
+        lot.passed      Lot closed without a sale.
+        lot.reopened    Bidding resumes on a lot that had been sold or passed, in the
+                        state given. Accepted up to 60 seconds after lot.sold.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seq, type, occurred_at]
+              properties:
+                seq: { type: integer }
+                type:
+                  type: string
+                  enum: [lot.opened, lot.price, lot.closing, bid.disposition, lot.correction, lot.sold, lot.passed, lot.reopened]
+                lot_no: { type: integer }
+                amount: { type: number }
+                asking: { type: number }
+                leader: { type: string, enum: [exchange, saleroom, none] }
+                leader_ref: { type: string, description: bid_ref, when the leader is an Exchange bid }
+                outbid_ref: { type: string, description: bid_ref of the Exchange bid displaced by this event }
+                bid_ref: { type: string }
+                disposition: { type: string, enum: [accepted, rejected] }
+                reason: { type: string }
+                occurred_at: { type: string, format: date-time }
+      responses:
+        "200": { description: Received or ignored }
+        "503": { description: Try again }
+
+components:
+  schemas:
+    LotState:
+      type: object
+      required: [lot_no, status, amount, asking, leader]
+      properties:
+        lot_no: { type: integer }
+        status: { type: string, enum: [waiting, open, closing, sold, passed] }
+        amount: { type: number }
+        asking: { type: number }
+        leader: { type: string, enum: [exchange, saleroom, none] }
+        leader_ref: { type: string, nullable: true }

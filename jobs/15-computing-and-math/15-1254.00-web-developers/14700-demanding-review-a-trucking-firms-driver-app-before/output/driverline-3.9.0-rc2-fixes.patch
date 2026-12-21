@@ -1,0 +1,646 @@
+DriverLine 3.9.0-rc2: changes required before release (WES-07, 7.4 and 8.4)
+
+Against the 3.9.0-rc2 tag. Four files: app.js, offline-queue.js, server.js, sw.js.
+Nothing else changes: no dependencies, build, pipeline, database or hosting.
+F numbers are lines in the findings log.
+
+  app.js            F-04 F-05 F-06 F-09 F-10 F-11 F-12 F-14
+  offline-queue.js  F-07 F-08 F-09 F-11
+  server.js         F-01 F-09 F-13
+  sw.js             F-02 F-12
+
+F-03 is a setting, not code: leave V1_DETENTION=on on all three containers.
+
+File names have no folders. From the repo root, server.js is in place and the
+other three are in src/:
+  git apply --include=server.js <this file>
+  git apply --directory=src --exclude=src/server.js <this file>
+
+diff --git a/app.js b/app.js
+index 67791b4..a712ba3 100644
+--- a/app.js
++++ b/app.js
+@@ -8,8 +8,10 @@ const LIVE_HOST = 'driverline.clinchridgefreight.com';
+ 
+ const DRIVER_KEY = 'dl.driver';
+ const DRAFT_PREFIX = 'dl.draft.';
++const OFFLINE_DATA = 'dl-data-v1'; // DATA in sw.js
+ 
+-const THOUSANDS = /(?<=\d)(?=(?:\d{3})+(?!\d))/g;
++// No lookbehind: Safari before 16.4 refuses the whole file over it.
++const THOUSANDS = /\B(?=(?:\d{3})+(?!\d))/g;
+ const BOL = /^(?<scac>[A-Z]{4})-(?<serial>(?!0+$)\d{7,10})$/;
+ 
+ const REASONS = {
+@@ -108,6 +110,26 @@ function hoursMinutes(total) {
+   return h ? `${h} hr ${m} min` : `${m} min`;
+ }
+ 
++/* ------------------------------------------------------------------ */
++/* Older browsers                                                      */
++/* ------------------------------------------------------------------ */
++
++/*
++ * The CT-7 tablets have Chrome 83 and iOS 15 has Safari 15.6. The build rewrites
++ * new syntax for them but does not add missing functions, so these two stand in
++ * for AbortSignal.timeout() and replaceChildren().
++ */
++function timeoutSignal(ms) {
++  const stop = new AbortController();
++  setTimeout(() => stop.abort(), ms);
++  return stop.signal;
++}
++
++function refill(node, children) {
++  node.textContent = '';
++  node.append(...children);
++}
++
+ /* ------------------------------------------------------------------ */
+ /* Server calls                                                        */
+ /* ------------------------------------------------------------------ */
+@@ -125,7 +147,7 @@ async function api(path, { method = 'GET', body } = {}) {
+     credentials: 'same-origin',
+     headers: body ? { 'Content-Type': 'application/json' } : {},
+     body: body ? JSON.stringify(body) : undefined,
+-    signal: AbortSignal.timeout(15000),
++    signal: timeoutSignal(15000),
+   });
+ 
+   if (res.status === 401 && path !== '/login') {
+@@ -160,6 +182,13 @@ function forgetDriver() {
+   });
+   el.sheetForm.reset();
+   el.claimForm.reset();
++  el.banner.hidden = true;
++  forgetOfflineData();
++}
++
++/* Trips the service worker kept for the last driver. 'no-store' does not reach it. */
++async function forgetOfflineData() {
++  if ('caches' in window) await caches.delete(OFFLINE_DATA).catch(() => undefined);
+ }
+ 
+ async function signIn(event) {
+@@ -177,10 +206,11 @@ async function signIn(event) {
+     const driver = await api('/login', { method: 'POST', body: { number, pin } });
+     el.signinForm.reset();
+     showError(el.signinError, '');
++    await forgetOfflineData();
+     rememberDriver(driver);
+     paintDriver();
+     go('trips');
+-    refreshBanner();
++    sendWaiting();
+   } catch (err) {
+     showError(
+       el.signinError,
+@@ -190,6 +220,9 @@ async function signIn(event) {
+ }
+ 
+ async function signOut() {
++  // Signing out needs signal, so this is the moment to send what is waiting.
++  await sendWaiting();
++  const unsent = await unsentWork();
+   try {
+     await api('/logout', { method: 'POST' });
+   } catch (err) {
+@@ -198,10 +231,23 @@ async function signOut() {
+       return;
+     }
+   }
+-  clearDrafts();
+   forgetDriver();
+   paintDriver();
+   go('signin');
++  if (unsent) toast(`Not sent yet: ${unsent}. Saved here for when you sign in again.`);
++}
++
++/* What this driver has saved here that the office does not have, in words. */
++async function unsentWork() {
++  if (!state.driver) return '';
++  const { waiting } = await DLQueue.count(state.driver.id).catch(() => ({ waiting: 0 }));
++  const sheets = Object.keys(localStorage).filter((key) => key.startsWith(draftKey(''))).length;
++  return [
++    waiting && `${waiting} detention claim${waiting === 1 ? '' : 's'}`,
++    sheets && `${sheets} trip sheet${sheets === 1 ? '' : 's'}`,
++  ]
++    .filter(Boolean)
++    .join(' and ');
+ }
+ 
+ /* The cookie lasts one shift. Drafts stay so the driver gets them back. */
+@@ -268,13 +314,13 @@ function show(view) {
+ async function loadTrips() {
+   const data = await api('/trips');
+   state.trips = data.trips;
+-  el.tripList.replaceChildren(...state.trips.map(tripCard));
++  refill(el.tripList, state.trips.map(tripCard));
+   el.tripsEmpty.hidden = state.trips.length > 0;
+   el.tripsStamp.textContent = `As of ${dayTime.format(new Date(data.asOf))}`;
+ }
+ 
+ function tripCard(trip) {
+-  const last = trip.stops.at(-1);
++  const last = trip.stops[trip.stops.length - 1];
+   const li = document.createElement('li');
+   li.className = 'trip card';
+   li.innerHTML = `
+@@ -319,27 +365,28 @@ async function openSheet(id) {
+     return go('trips');
+   }
+   state.trip = trip;
+-  state.draft = { ...structuredClone(BLANK_SHEET), ...readDraft(trip.id) };
++  state.draft = { ...BLANK_SHEET, ...readDraft(trip.id) };
+   $('sheet-trip').textContent = trip.number;
+   showError(el.sheetError, '');
+   fillSheet(state.draft);
+   return show('sheet');
+ }
+ 
++/* Drafts are kept per driver, so signing out does not have to throw them away. */
++function draftKey(id) {
++  return `${DRAFT_PREFIX}${state.driver.id}.${id}`;
++}
++
+ function readDraft(id) {
+   try {
+-    return JSON.parse(localStorage.getItem(DRAFT_PREFIX + id)) || {};
++    // The second one is a draft from before 3.9, which had no driver in its name.
++    const saved = localStorage.getItem(draftKey(id)) || localStorage.getItem(DRAFT_PREFIX + id);
++    return JSON.parse(saved) || {};
+   } catch (err) {
+     return {};
+   }
+ }
+ 
+-function clearDrafts() {
+-  Object.keys(localStorage)
+-    .filter((key) => key.startsWith(DRAFT_PREFIX))
+-    .forEach((key) => localStorage.removeItem(key));
+-}
+-
+ function fillSheet(draft) {
+   for (const [name, value] of Object.entries(draft)) {
+     const input = el.sheetForm.elements[name];
+@@ -360,7 +407,7 @@ function sheetChanged(event) {
+   const input = event.target;
+   if (!input.name || !state.trip) return;
+   state.draft[input.name] = input.type === 'checkbox' ? input.checked : input.value;
+-  localStorage.setItem(DRAFT_PREFIX + state.trip.id, JSON.stringify(state.draft));
++  localStorage.setItem(draftKey(state.trip.id), JSON.stringify(state.draft));
+   paintMiles();
+ }
+ 
+@@ -388,6 +435,7 @@ async function submitSheet(event) {
+         notes: draft.notes.trim(),
+       },
+     });
++    localStorage.removeItem(draftKey(trip.id));
+     localStorage.removeItem(DRAFT_PREFIX + trip.id);
+     toast(`Trip sheet ${trip.number} is in.`);
+     go('trips');
+@@ -411,7 +459,7 @@ async function loadDetention() {
+   if (!state.trips.length) await loadTrips();
+   paintTripChoices();
+   const { claims } = await api('/detention');
+-  el.claimList.replaceChildren(...claims.map(claimRow));
++  refill(el.claimList, claims.map(claimRow));
+ }
+ 
+ function option(value, label) {
+@@ -423,7 +471,10 @@ function option(value, label) {
+ 
+ function paintTripChoices() {
+   const keep = el.claimTrip.value || String(state.trip ? state.trip.id : '');
+-  el.claimTrip.replaceChildren(...state.trips.map((t) => option(t.id, t.number)));
++  refill(
++    el.claimTrip,
++    state.trips.map((t) => option(t.id, t.number))
++  );
+   if (keep && state.trips.some((t) => String(t.id) === keep)) el.claimTrip.value = keep;
+   paintStopChoices();
+ }
+@@ -431,7 +482,10 @@ function paintTripChoices() {
+ function paintStopChoices() {
+   const trip = state.trips.find((t) => String(t.id) === el.claimTrip.value);
+   const stops = trip ? trip.stops : [];
+-  el.claimStop.replaceChildren(...stops.map((s) => option(s.id, `${s.facility}, ${s.city}`)));
++  refill(
++    el.claimStop,
++    stops.map((s) => option(s.id, `${s.facility}, ${s.city}`))
++  );
+ }
+ 
+ function claimRow(claim) {
+@@ -528,16 +582,22 @@ async function submitClaim(event) {
+   event.preventDefault();
+   if (state.busy) return;
+ 
++  const driverId = state.driver.id;
+   const claim = readClaim();
+   if (!claim || !(await confirmClaim(claim))) return;
+ 
+   setBusy(el.claimSubmit, true);
+   try {
+-    await DLQueue.add(claim);
++    await DLQueue.add(claim, driverId);
+     el.claimForm.reset();
+ 
+-    const result = navigator.onLine ? await DLQueue.flush() : { sent: 0, parked: 0, left: 1 };
+-    if (result.left > 0) {
++    const result = navigator.onLine
++      ? await DLQueue.flush(driverId)
++      : { sent: 0, parked: 0, left: 1 };
++    if (result.signedOut) {
++      sessionExpired();
++      toast('Claim saved. Sign in again to send it.');
++    } else if (result.left > 0) {
+       await DLQueue.requestSync();
+       toast('Claim saved. It will send by itself when you have signal.');
+     } else if (result.parked > 0) {
+@@ -554,21 +614,48 @@ async function submitClaim(event) {
+   }
+ }
+ 
+-/* The banner button. iPhones have no background sync, so they need this one. */
++/* The banner button, for a driver who does not want to wait for sendWaiting(). */
+ async function sendNow() {
+-  const result = await DLQueue.flush();
++  const result = await DLQueue.flush(state.driver.id);
++  if (result.signedOut) {
++    sessionExpired();
++    toast('Your claims are saved. Sign in again to send them.');
++    return;
++  }
+   toast(result.left > 0 ? 'Still no luck. Try again when you have signal.' : 'All claims sent.');
+   await refreshBanner();
+ }
+ 
++/*
++ * The cab tablets and iPhones have no background sync, so the page sends the
++ * queue itself: at start, at sign-in, at sign-out, when signal comes back, and
++ * once a minute for the tablets, which keep the page open for weeks.
++ */
++async function sendWaiting() {
++  if (!state.driver) return;
++  try {
++    const driverId = state.driver.id;
++    const { waiting } = await DLQueue.count(driverId);
++    if (waiting) {
++      const { sent } = await DLQueue.flush(driverId);
++      if (sent) toast(sent === 1 ? 'Your saved claim is sent.' : `${sent} saved claims are sent.`);
++    }
++    await refreshBanner();
++  } catch (err) {
++    console.warn('queue', err);
++  }
++}
++
+ async function refreshBanner() {
+-  const { waiting, parked } = await DLQueue.count();
++  if (!state.driver) return;
++  const driverId = state.driver.id;
++  const { waiting, parked } = await DLQueue.count(driverId);
+   el.banner.hidden = !state.driver || waiting + parked === 0;
+   if (waiting) {
+     el.bannerText.textContent =
+       waiting === 1 ? '1 claim is waiting to send.' : `${waiting} claims are waiting to send.`;
+   } else if (parked) {
+-    const [first] = await DLQueue.list('parked');
++    const [first] = await DLQueue.list('parked', driverId);
+     el.bannerText.textContent = `A claim was not accepted: ${first.note}`;
+   }
+ }
+@@ -582,8 +669,9 @@ async function loadSettlement() {
+   $('settlement-period').textContent =
+     `${calendarDay(data.from)} to ${calendarDay(data.to)}, pays ${calendarDay(data.paysOn)}`;
+   $('settlement-total').textContent = dollars.format(data.total);
+-  $('settlement-lines').replaceChildren(
+-    ...data.lines.map((line) => {
++  refill(
++    $('settlement-lines'),
++    data.lines.map((line) => {
+       const row = document.createElement('tr');
+       [calendarDay(line.day), line.item, dollars.format(line.amount)].forEach((text, i) => {
+         const cell = document.createElement('td');
+@@ -644,9 +732,12 @@ async function holdScreen() {
+ function listen() {
+   window.addEventListener('hashchange', route);
+   window.addEventListener('hashchange', holdScreen);
+-  window.addEventListener('online', refreshBanner);
++  window.addEventListener('online', sendWaiting);
+   window.addEventListener('offline', refreshBanner);
+   document.addEventListener('visibilitychange', holdScreen);
++  setInterval(sendWaiting, 60000);
++  // A property, so it replaces the onclick in index.html, which the live policy blocks.
++  $('send-now').onclick = sendNow;
+ 
+   el.signinForm.addEventListener('submit', signIn);
+   $('sign-out').addEventListener('click', signOut);
+@@ -661,7 +752,10 @@ function listen() {
+ 
+   el.sheetForm.addEventListener('input', sheetChanged);
+   el.sheetForm.addEventListener('submit', submitSheet);
+-  el.sheetSubmit.addEventListener('click', () => el.sheetForm.requestSubmit());
++  // requestSubmit() needs Safari 16.
++  el.sheetSubmit.addEventListener('click', (event) => {
++    if (el.sheetForm.reportValidity()) submitSheet(event);
++  });
+ 
+   el.claimTrip.addEventListener('change', paintStopChoices);
+   el.claimForm.addEventListener('input', paintEstimate);
+@@ -694,8 +788,7 @@ async function start() {
+   }
+   paintDriver();
+   route();
+-  refreshBanner();
++  sendWaiting();
+ }
+ 
+-window.DL = { sendNow };
+ start();
+diff --git a/offline-queue.js b/offline-queue.js
+index a466e48..fc7d5e6 100644
+--- a/offline-queue.js
++++ b/offline-queue.js
+@@ -15,9 +15,10 @@
+   const STORE = 'claims';
+   const ENDPOINT = '/api/v2/detention';
+   const SYNC_TAG = 'dl-claims';
++  const SEND_TIMEOUT = 20000;
+ 
+   let dbPromise = null;
+-  let running = null;
++  let running = Promise.resolve();
+ 
+   function openDb() {
+     dbPromise ??= new Promise((resolve, reject) => {
+@@ -46,11 +47,29 @@
+     });
+   }
+ 
+-  /* Save a claim on the device. Resolves with the local id. */
+-  function add(payload) {
++  /*
++   * A random v4 UUID. crypto.randomUUID() needs Chrome 92, and the CT-7 tablets
++   * have 83. The build rewrites new syntax but does not add missing functions.
++   */
++  function newKey() {
++    const bytes = crypto.getRandomValues(new Uint8Array(16));
++    bytes[6] = (bytes[6] & 0x0f) | 0x40;
++    bytes[8] = (bytes[8] & 0x3f) | 0x80;
++    const hex = Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
++    return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
++  }
++
++  /*
++   * Save a claim on the device. Resolves with the local id. The key is made once,
++   * here, so every attempt to send this claim carries the same one. The driver is
++   * kept with it because the next person on a shared tablet is somebody else.
++   */
++  function add(payload, driverId) {
+     return withStore('readwrite', (store) =>
+       store.add({
+         payload,
++        driverId,
++        key: newKey(),
+         state: 'waiting',
+         savedAt: new Date().toISOString(),
+         note: null,
+@@ -58,8 +77,10 @@
+     );
+   }
+ 
+-  function list(state) {
+-    return withStore('readonly', (store) => store.index('state').getAll(state));
++  /* One driver's claims, or everybody's when no driver is given (the worker). */
++  async function list(state, driverId) {
++    const items = await withStore('readonly', (store) => store.index('state').getAll(state));
++    return driverId === undefined ? items : items.filter((item) => item.driverId === driverId);
+   }
+ 
+   function remove(id) {
+@@ -71,32 +92,31 @@
+     return withStore('readwrite', (store) => store.put({ ...item, state: 'parked', note }));
+   }
+ 
+-  async function count() {
+-    const waiting = await list('waiting');
+-    const parked = await list('parked');
++  async function count(driverId) {
++    const waiting = await list('waiting', driverId);
++    const parked = await list('parked', driverId);
+     return { waiting: waiting.length, parked: parked.length };
+   }
+ 
+   /*
+-   * Send everything that is waiting, oldest first. Stops at the first sign of
+-   * no signal and leaves the rest for next time. Safe to call twice: a second
+-   * call while one is running gets the same promise.
++   * Send what is waiting, oldest first. Stops at the first sign of no signal and
++   * leaves the rest for next time. Safe to call twice: calls run one after the
++   * other, so a claim added during a run is picked up by the next one.
+    */
+-  function flush() {
+-    if (!running) {
+-      running = sendAll().finally(() => {
+-        running = null;
+-      });
+-    }
++  function flush(driverId) {
++    const run = () => sendAll(driverId);
++    running = running.then(run, run);
+     return running;
+   }
+ 
+-  async function sendAll() {
+-    const items = await list('waiting');
+-    const result = { sent: 0, parked: 0, left: items.length };
++  async function sendAll(driverId) {
++    const items = await list('waiting', driverId);
++    const result = { sent: 0, parked: 0, left: items.length, signedOut: false };
+ 
+     for (const item of items) {
+       let res;
++      const stop = new AbortController();
++      const timer = setTimeout(() => stop.abort(), SEND_TIMEOUT);
+       try {
+         res = await fetch(ENDPOINT, {
+           method: 'POST',
+@@ -104,13 +124,17 @@
+           headers: {
+             'Content-Type': 'application/json',
+             // Server drops repeats with the same key, so a retry is harmless.
+-            'Idempotency-Key': crypto.randomUUID(),
++            'Idempotency-Key': item.key,
+           },
+-          body: JSON.stringify(item.payload),
++          // The server refuses the claim if somebody else is signed in by now.
++          body: JSON.stringify({ ...item.payload, driverId: item.driverId }),
++          signal: stop.signal,
+         });
+       } catch (err) {
+         // No signal, or it dropped mid-request. Try again next time.
+         break;
++      } finally {
++        clearTimeout(timer);
+       }
+ 
+       if (res.ok) {
+@@ -122,8 +146,12 @@
+         await park(item, body.message || 'Payroll could not accept this claim.');
+         result.parked += 1;
+         result.left -= 1;
++      } else if (res.status === 409) {
++        // Another driver's claim. Keep it for them and carry on.
++        continue;
+       } else {
+         // Signed out, or the server is having a moment.
++        result.signedOut = res.status === 401;
+         break;
+       }
+     }
+diff --git a/server.js b/server.js
+index 826e5aa..96b2373 100644
+--- a/server.js
++++ b/server.js
+@@ -5,6 +5,8 @@
+  */
+ 'use strict';
+ 
++const crypto = require('crypto');
++const fs = require('fs');
+ const path = require('path');
+ const bcrypt = require('bcrypt');
+ const express = require('express');
+@@ -36,9 +38,19 @@ app.set('trust proxy', 1);
+ /* Headers                                                             */
+ /* ------------------------------------------------------------------ */
+ 
++// index.html carries its boot settings in an inline script, which the policy
++// would block. Allow that exact script by its hash, worked out from the built
++// file at start so a change to the settings cannot leave the two out of step.
++// There is no dist/ when the tests run ahead of the build.
++const INDEX = path.join(DIST, 'index.html');
++const INDEX_HTML = fs.existsSync(INDEX) ? fs.readFileSync(INDEX, 'utf8') : '';
++const BOOT_HASHES = [...INDEX_HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
++  ([, code]) => `'sha256-${crypto.createHash('sha256').update(code).digest('base64')}'`
++);
++
+ const CSP = [
+   "default-src 'self'",
+-  "script-src 'self'",
++  ["script-src 'self'", ...BOOT_HASHES].join(' '),
+   "style-src 'self'",
+   "img-src 'self' data:",
+   "font-src 'self'",
+@@ -159,6 +171,7 @@ app.post(['/api/v1/logout', '/api/v2/logout'], (req, res, next) => {
+ 
+ app.get(
+   '/api/v2/receipts/:id(\\d+)',
++  requireSession,
+   wrap(async (req, res) => {
+     const { rows } = await pool.query(
+       `SELECT c.id, c.amount, c.minutes, c.arrived, c.departed, c.bol, c.created_at,
+@@ -166,8 +179,8 @@ app.get(
+          FROM detention_claim c
+          JOIN stop s ON s.id = c.stop_id
+          JOIN driver d ON d.id = c.driver_id
+-        WHERE c.id = $1`,
+-      [req.params.id]
++        WHERE c.id = $1 AND c.driver_id = $2`,
++      [req.params.id, req.session.driverId]
+     );
+     if (!rows.length) return res.status(404).json({ message: 'No such receipt.' });
+     res.type('application/pdf');
+@@ -335,6 +348,12 @@ app.post(
+   wrap(async (req, res) => {
+     const key = req.get('Idempotency-Key');
+     if (!key || key.length > 64) return res.status(400).json({ message: 'Missing idempotency key.' });
++    // The claim still goes to whoever is signed in, never to a name in the body.
++    // This only refuses one that a different driver saved on a shared tablet.
++    const savedBy = req.body.driverId;
++    if (savedBy !== undefined && String(savedBy) !== String(req.session.driverId)) {
++      return res.status(409).json({ message: 'Another driver saved this claim.' });
++    }
+     const problem = claimProblem(req.body);
+     if (problem) return res.status(422).json({ message: problem });
+     const { status, claim } = await saveClaim(req.session.driverId, req.body, key);
+diff --git a/sw.js b/sw.js
+index 3151e9f..3c97c07 100644
+--- a/sw.js
++++ b/sw.js
+@@ -2,7 +2,7 @@
+  * DriverLine service worker, 3.9
+  *
+  * - keeps the app shell on the device so DriverLine opens with no signal
+- * - keeps the last trips and settlement on the device for the same reason
++ * - keeps the last trips on the device for the same reason; never pay
+  * - sends queued detention claims when the browser says signal is back
+  */
+ importScripts('/assets/offline-queue.js');
+@@ -26,11 +26,12 @@ const PRECACHE = [
+   '/assets/img/tab-pay.svg',
+   '/assets/img/stop-pickup.svg',
+   '/assets/img/stop-drop.svg',
+-  '/assets/img/no-signal.svg',
+ ];
+ 
+-// Screens a driver needs in a dead zone.
+-const OFFLINE_DATA = ['/api/v2/trips', '/api/v2/settlement'];
++// Screens a driver needs in a dead zone. No pay information here (WES-07, 5.1).
++// app.js deletes this cache at sign-in, at sign-out and when a sign-in runs out.
++const OFFLINE_DATA = ['/api/v2/trips'];
++const DATA_WAIT = 6000;
+ 
+ self.addEventListener('install', (event) => {
+   event.waitUntil(
+@@ -93,32 +94,29 @@ async function page(request) {
+   }
+ }
+ 
+-/* Trips and settlement: show what we have at once, refresh behind it. */
++/*
++ * Trips: ask the server first, so the answer belongs to whoever is signed in and
++ * a sign-in that ran out is noticed. The copy on the device is for no signal, or
++ * for signal too weak to answer in a few seconds.
++ */
+ async function data(event) {
+   const cache = await caches.open(DATA);
+-  const cached = await cache.match(event.request);
+   const fresh = fetch(event.request).then(async (res) => {
+     if (res.ok) await cache.put(event.request, res.clone());
+     return res;
+   });
+-  if (cached) {
+-    event.waitUntil(fresh.catch(() => undefined));
+-    return cached;
+-  }
+-  return fresh;
++  const slow = new Promise((resolve) => setTimeout(resolve, DATA_WAIT));
++  const first = await Promise.race([fresh, slow]).catch(() => undefined);
++  if (first) return first;
++
++  const cached = await cache.match(event.request);
++  if (!cached) return fresh;
++  event.waitUntil(fresh.catch(() => undefined));
++  return cached;
+ }
+ 
+-/* Static files: cache first, and a placeholder for pictures we do not have. */
++/* Static files: cache first. */
+ async function asset(request) {
+   const cached = await caches.match(request, { cacheName: SHELL });
+-  if (cached) return cached;
+-  try {
+-    return await fetch(request);
+-  } catch (err) {
+-    if (request.destination === 'image') {
+-      const blank = await caches.match('/assets/img/no-signal.svg', { cacheName: SHELL });
+-      if (blank) return blank;
+-    }
+-    return Response.error();
+-  }
++  return cached || fetch(request);
+ }

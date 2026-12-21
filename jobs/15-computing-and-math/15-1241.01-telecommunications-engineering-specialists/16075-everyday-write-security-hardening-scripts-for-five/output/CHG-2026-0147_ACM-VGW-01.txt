@@ -1,0 +1,333 @@
+! ==========================================================================
+! PART 1  HEADER
+! ==========================================================================
+! Change           CHG-2026-0147
+! Device           ACM-VGW-01, ISR4331, SIP voice gateway (CUBE), MDF
+! Address          10.20.255.1 (Loopback0)
+! Standard         NDS-03 revision 4
+! Window           Saturday July 18, 2026, 10 p.m. to Sunday July 19, 2 a.m.
+! Run order        5 of 5 (ACC-03, ACC-02, ACC-01, CORE-01, VGW-01)
+! Run by           Hiroshi Myers, over SSH from ACM-JUMP-01 (10.20.99.10)
+! Written from     Capture of July 8, 2026 and the ACM network record
+! Closes           2.2 2.4 3.1 3.2 3.3 6.1 6.2 6.3 6.4
+! Already met      2.1 2.3 2.5 2.6 2.7 2.8 2.9. Not touched.
+!
+! BEFORE THE WINDOW OPENS
+! Work on a copy. Replace <<NTP_KEY_10>> from the vault, then search the copy for
+! << and find none in Part 3. IOS accepts an unreplaced placeholder as if it were
+! the key. Turn off terminal session logging and delete the copy after the window.
+!
+! HOW TO RUN IT
+! Paste Part 2, then Part 3, then Part 4. Read every result against its note.
+! Part 5 is only for backing out.
+! Nothing is written to startup until the save step at the end of Part 4.
+! Keep the SSH session open until a second SSH login has worked.
+!
+! WHAT TO EXPECT
+! CALL CARL WARREN (DISPATCH) BEFORE PART 3. Radio check and phone test after it.
+! Calls in progress stay up. After Part 3 this gateway can no longer ping the carrier:
+! the replies are not on the permitted list. Use test calls, not ping, to test the trunk.
+! The SSH host key changes. ACM-JUMP-01 and ACM-NMS-01 will warn at the next login.
+! Accept the new key on both, or the nightly config backup may fail.
+!
+! ==========================================================================
+! PART 2  PRE-CHECKS
+! Read-only. Any result that differs from its note: stop before Part 3.
+! ==========================================================================
+terminal length 0
+show clock
+! Expect correct time, EDT.
+show running-config | include Last configuration change
+! Expect 14:24:07 EDT Tue Jun 23 2026 by hmyers.
+! A later time means a change was made after the last one in the capture.
+show running-config | redirect bootflash:CHG-2026-0147_before.txt
+! Copy of the running config, used to compare after a backout. No output expected.
+show crypto key mypubkey rsa | include Key name
+! Expect no key named SSH-3072. If there is one, stop: Part 3 would ask to replace it.
+show ip interface brief
+! Expect Gi0/0/0, Gi0/0/1 and Loopback0 up/up.
+show dial-peer voice summary
+! Expect peers 100, 101, 110, 200, 201, 202, 210, 220, 911, 933 and 9911. 211 and 212
+! must not exist. Peers 110, 200-202 and 210 show their keepalive active.
+show running-config all | include silent-discard
+! Expect silent-discard untrusted (the default). If it reads no silent-discard untrusted,
+! note it: Part 3 turns it on and Part 5 has the line to turn it back off.
+show call active voice brief | include Total
+! Number of call legs up now. Better at 0, not required.
+!
+! ---- BY HAND ----
+! 1  Dispatch has been called and Carl Warren has said to go ahead.
+! 2  Call a cell phone from a desk phone. During the call: show voip rtp connections
+!    Expect the carrier address between 203.0.113.64 and 203.0.113.95. If it is outside
+!    that range, stop: 6.2 would block the audio.
+!
+! ==========================================================================
+! PART 3  CHANGES
+! Labeled with the NDS-03 control each block closes.
+! ==========================================================================
+configure terminal
+!
+! ---- 3.3 Configuration change log. First, so the key below is hidden in the log ----
+archive
+ log config
+  logging enable
+  logging size 500
+  notify syslog contenttype plaintext
+  hidekeys
+ exit
+exit
+!
+! ---- 3.1 Central logging. The level was warnings ----
+logging trap informational
+!
+! ---- 3.2 Authenticated time ----
+ntp authentication-key 10 hmac-sha2-256 <<NTP_KEY_10>>
+ntp trusted-key 10
+ntp server 10.20.99.30 key 10
+ntp server 10.20.99.31 key 10
+ntp authenticate
+!
+! ---- 2.4 Management source addresses. The list is already on the gateway ----
+line vty 0 15
+ access-class ACL-MGMT-VTY in
+exit
+!
+! ---- 6.1 SIP trusted list. The four real peers go in before the open entry comes out ----
+voice service voip
+ ip address trusted list
+  ipv4 203.0.113.10
+  ipv4 203.0.113.11
+  ipv4 10.20.10.15
+  ipv4 10.20.10.16
+  no ipv4 0.0.0.0 0.0.0.0
+ exit
+ sip
+  silent-discard untrusted
+ exit
+exit
+!
+! ---- 6.4 Blocked destinations ----
+! Peer 210 matched every area code from 200 to 999, 900 included. It is now split three
+! ways so that only 900 has no match: 210 takes 200-899, 211 takes 910-999 and 212 takes
+! 901-909. 211 and 212 go in first, so no call fails in between. Peers 911, 9911 and 933
+! and the STRIP9 rules are not touched.
+dial-peer voice 211 voip
+ description Outbound long distance 910-999
+ translation-profile outgoing STRIP9
+ destination-pattern 919[1-9].[2-9]......
+ session protocol sipv2
+ session server-group 1
+ voice-class codec 1
+ voice-class sip bind control source-interface GigabitEthernet0/0/0
+ voice-class sip bind media source-interface GigabitEthernet0/0/0
+ voice-class sip options-keepalive profile 1
+ dtmf-relay rtp-nte
+ no vad
+exit
+dial-peer voice 212 voip
+ description Outbound long distance 901-909
+ translation-profile outgoing STRIP9
+ destination-pattern 9190[1-9][2-9]......
+ session protocol sipv2
+ session server-group 1
+ voice-class codec 1
+ voice-class sip bind control source-interface GigabitEthernet0/0/0
+ voice-class sip bind media source-interface GigabitEthernet0/0/0
+ voice-class sip options-keepalive profile 1
+ dtmf-relay rtp-nte
+ no vad
+exit
+dial-peer voice 210 voip
+ destination-pattern 91[2-8]..[2-9]......
+exit
+! International
+no dial-peer voice 220 voip
+!
+! ---- 6.2 Carrier-side filter. The list is complete before it goes on the interface ----
+ip access-list extended ACL-CARRIER-IN
+ 10 permit udp host 203.0.113.10 eq 5060 host 198.51.100.34 eq 5060
+ 20 permit udp host 203.0.113.11 eq 5060 host 198.51.100.34 eq 5060
+ 30 permit udp 203.0.113.64 0.0.0.31 host 198.51.100.34 range 16384 32766
+ 40 permit icmp host 203.0.113.5 host 198.51.100.34 echo
+ 990 deny ip any any log
+exit
+interface GigabitEthernet0/0/0
+ ip access-group ACL-CARRIER-IN in
+exit
+!
+! ---- 6.3 Carrier-side interface ----
+interface GigabitEthernet0/0/0
+ no cdp enable
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+exit
+!
+! ---- 2.2 SSH host key ----
+! Last on purpose. Key generation can take up to a minute. The key must exist
+! before it is assigned, or SSH shuts off.
+crypto key generate rsa general-keys label SSH-3072 modulus 3072
+ip ssh rsa keypair-name SSH-3072
+!
+end
+!
+! ==========================================================================
+! PART 4  CHECKS AFTER THE CHANGE
+! Paste, then compare. If a check fails and cannot be fixed, go to Part 5.
+! ==========================================================================
+show ip ssh
+! 2.1 2.2 2.3  Expect version 2.0, timeout 60 secs, 3 retries, key SSH-3072, 3072 bits.
+show running-config | section ^line vty
+! 2.4  Expect access-class ACL-MGMT-VTY in on VTY 0 4 and 5 15.
+show logging | include Trap logging
+! 3.1  Expect level informational.
+show ntp associations detail | include configured|authenticated
+! 3.2  Expect 10.20.99.30 and 10.20.99.31 only, both authenticated.
+show ntp status
+! 3.2  Expect synchronized. Allow about 10 minutes after Part 3, then repeat.
+show running-config | section ^archive
+! 3.3  Expect logging enable, logging size 500, notify syslog, hidekeys.
+show ip address trusted list
+! 6.1  Expect authentication UP and four configured addresses: 203.0.113.10, 203.0.113.11,
+! 10.20.10.15, 10.20.10.16. No 0.0.0.0.
+show running-config all | include silent-discard
+! 6.1  Expect silent-discard untrusted.
+show ip interface GigabitEthernet0/0/0 | include access list|redirects|unreachables|Proxy
+! 6.2 6.3  Expect inbound list ACL-CARRIER-IN. Redirects, unreachables and proxy ARP never
+! sent or disabled.
+show cdp interface GigabitEthernet0/0/0
+! 6.3  Expect no entry for the interface.
+show ip access-lists ACL-CARRIER-IN
+! 6.2  Expect hits on 10 or 20 (SIP) and on 40 (carrier ping, one a minute). 30 counts up
+! during the test calls.
+show logging | include ACL-CARRIER-IN
+! 6.2  Expect no denied line from 203.0.113.10, .11, .5 or .64-.95.
+show dial-peer voice summary
+! 6.4  Expect 211 and 212 added, 220 gone, 911, 933 and 9911 as before. Keepalive active
+! on 110, 200-202 and 210-212.
+show dialplan number 9011442079460000
+show dialplan number 919005550123
+! 6.4  Expect no match for either. Both are blocked.
+show dialplan number 918005550123
+show dialplan number 912125550123
+show dialplan number 919015550123
+show dialplan number 919375550123
+show dialplan number 96145550123
+! 6.4  Expect peers 210, 210, 212, 211, 200 in that order.
+show dialplan number 911
+show dialplan number 9911
+show dialplan number 933
+! 6.4  Expect peers 911, 9911 and 933.
+!
+! ---- BY HAND ----
+! 1  Phone test with Dispatch, from a console phone. Two-way audio on every call:
+!    one call in from a cell phone, one local call out, one long distance call out, one
+!    toll-free call out.
+! 2  Dial 933 and hear the address read back. Do not dial 911.
+! 3  Dial 9 011 44 20 7946 0000 and 9 1 900 555 0123. Both fail.
+! 4  Radio check with Dispatch.
+! 5  ACM-LOG-01 is receiving syslog from 10.20.255.1 and ACM-NMS-01 still polls it.
+! 6  Open a second SSH session from ACM-JUMP-01. The banner shows and the login works.
+!
+! ---- SAVE ----
+! Only after every check above has passed, type these two lines yourself.
+! They are comments so that a paste of Part 4 cannot save by accident.
+!     write memory
+!     delete /force bootflash:CHG-2026-0147_before.txt
+! The second line removes the pre-change copy, which holds the old SNMP strings.
+!
+! ==========================================================================
+! PART 5  BACKOUT
+! Returns the device to its configuration before this change.
+! Paste all of it for a full backout. To undo one control, type configure terminal,
+! paste that one block, then type end.
+! Tell Carl Warren first. Repeat the radio check and phone test afterwards.
+! ==========================================================================
+configure terminal
+!
+! ---- 6.2 Carrier-side filter. If calls have no audio or fail, try this block first ----
+interface GigabitEthernet0/0/0
+ no ip access-group ACL-CARRIER-IN in
+exit
+no ip access-list extended ACL-CARRIER-IN
+!
+! ---- 6.1 SIP trusted list. The open entry goes back before the four come out ----
+voice service voip
+ ip address trusted list
+  ipv4 0.0.0.0 0.0.0.0
+  no ipv4 203.0.113.10
+  no ipv4 203.0.113.11
+  no ipv4 10.20.10.15
+  no ipv4 10.20.10.16
+ exit
+exit
+! Only if the pre-check read no silent-discard untrusted, also type by hand:
+!     voice service voip, then sip, then no silent-discard untrusted
+!
+! ---- 6.4 Dial peers ----
+dial-peer voice 210 voip
+ destination-pattern 91[2-9]..[2-9]......
+exit
+no dial-peer voice 211 voip
+no dial-peer voice 212 voip
+dial-peer voice 220 voip
+ description Outbound international
+ translation-profile outgoing STRIP9
+ destination-pattern 9011T
+ session protocol sipv2
+ session server-group 1
+ voice-class codec 1
+ voice-class sip bind control source-interface GigabitEthernet0/0/0
+ voice-class sip bind media source-interface GigabitEthernet0/0/0
+ voice-class sip options-keepalive profile 1
+ dtmf-relay rtp-nte
+ no vad
+exit
+!
+! ---- 6.3 Carrier-side interface. A message that CDP is not running is harmless ----
+interface GigabitEthernet0/0/0
+ cdp enable
+ ip redirects
+ ip unreachables
+ ip proxy-arp
+exit
+!
+! ---- 2.2 SSH host key ----
+! SSH goes back to the original 2048-bit key. The yes answers the zeroize question.
+no ip ssh rsa keypair-name SSH-3072
+crypto key zeroize rsa SSH-3072
+yes
+!
+! ---- 2.4 VTY access list ----
+line vty 0 15
+ no access-class ACL-MGMT-VTY in
+exit
+!
+! ---- 3.2 Time ----
+no ntp authenticate
+no ntp server 10.20.99.30
+no ntp server 10.20.99.31
+ntp server 10.20.99.30
+ntp server 10.20.99.31
+no ntp trusted-key 10
+no ntp authentication-key 10
+!
+! ---- 3.1 Logging ----
+logging trap warnings
+!
+! ---- 3.3 Configuration change log ----
+archive
+ log config
+  no hidekeys
+  no notify syslog
+  no logging size
+  no logging enable
+ exit
+exit
+!
+end
+show archive config differences bootflash:CHG-2026-0147_before.txt system:running-config
+! Expect no configuration differences apart from the time-stamp lines.
+! If Part 5 was run before the save step, startup still holds the old configuration
+! and nothing needs saving. If it was run after the save step, type: write memory
+! Then type: delete /force bootflash:CHG-2026-0147_before.txt

@@ -1,0 +1,56 @@
+lims-db1 : scheduled jobs and the scripts they run
+copied off the box 10 Dec 2026, JI
+(server clock on lims-db1 is US Eastern)
+
+===== crontab -l -u postgres =====
+# m  h  dom mon dow  command
+30   1  *   *   *    /opt/lims/backup_lims.sh      >> /var/log/lims/backup.log 2>&1
+*/5  *  *   *   *    /opt/lims/check_pg.sh
+15   5  *   *   *    /opt/lims/purge_orphan_pdfs.sh >> /var/log/lims/purge.log 2>&1
+45   5  *   *   0    /usr/lib/postgresql/12/bin/vacuumdb --analyze -d lims -q
+0    6  1   *   *    psql -q -d lims -f /opt/lims/month_summary.sql
+0    4  1   12  *    /opt/lims/add_raw_partition.sh
+
+===== /opt/lims/backup_lims.sh =====
+#!/bin/bash
+# nightly dump to the NAS, keep 14
+set -e
+DEST=/mnt/nas/pgbackup
+F=$DEST/lims_$(date +%F).dump
+/usr/lib/postgresql/12/bin/pg_dump -Fc -U backup -h localhost -f "$F.part" lims
+mv "$F.part" "$F"
+find $DEST -name 'lims_*.dump' -mtime +14 -delete
+echo "$(date '+%F %T') ok $(du -h "$F" | cut -f1)"
+
+# last three lines of backup.log
+# 2026-12-08 04:38:51 ok 63G
+# 2026-12-09 04:39:20 ok 63G
+# 2026-12-10 04:39:07 ok 63G
+
+===== /opt/lims/check_pg.sh =====
+#!/bin/bash
+# feeds the dashboard on the office screen, emails if the DB does not answer
+OUT=/mnt/nas/status/lims_db.txt
+export PGPASSFILE=/var/lib/postgresql/.pgpass
+psql -h localhost -U monitor -d lims -At -F, > $OUT.tmp <<'SQL' || mail -s "LIMS DB not answering" it@reemscreeklab.com < /dev/null
+select 'conns', count(*) from pg_stat_activity;
+select 'size_mb', pg_database_size('lims')/1048576;
+select 'slow', left(query,60), calls, round(mean_time::numeric,1)
+  from pg_stat_statements order by total_time desc limit 5;
+SQL
+mv $OUT.tmp $OUT
+
+===== /opt/lims/purge_orphan_pdfs.sh =====
+#!/bin/bash
+# drops certificate PDFs that no row points at any more
+/usr/lib/postgresql/12/bin/vacuumlo -v lims
+
+===== /opt/lims/month_summary.sql =====
+insert into month_summary_log (run_at) values (now());
+refresh materialized view mv_month_counts;
+
+===== /opt/lims/add_raw_partition.sh =====
+#!/bin/bash
+# makes next year's raw_result partition. ran OK 2026-12-01 for 2027
+Y=$(( $(date +%Y) + 1 ))
+psql -q -d lims -c "create table if not exists raw_result_$Y partition of raw_result for values from ('$Y-01-01') to ('$((Y+1))-01-01')"

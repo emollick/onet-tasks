@@ -1,0 +1,76 @@
+' sheet-title: Normal pickup, part 1: from the code to an approved card
+' sheet-purpose: Every order takes this route. An order with nothing to pay leaves it after step 2.24 and goes straight to Sheet 3. Order data reaches the kiosk only through NightShelf Cloud.
+' sheet-layout: 1 a | 1 b
+
+@startuml a
+!include style.iuml
+title 2A  Find the order, counselling, signature
+' lanes: 1 1.2 1.3
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+autonumber 2.1
+P -> K : Touches Start on **S-01**
+K -> P : **S-02** Pickup code
+P -> K : Six digits, Next
+K -> P : **S-04** Date of birth
+P -> K : Date of birth, Next
+K -> C : find_order (code, date of birth)
+C -> S : GET /pickups?code=&dob=
+S --> C : 200 Order: bags, amounts, storage, counselling mark
+note over C : Cloud adds the bay of each bag from the loading record and sets the opening order: room bags first, cold bag last (R-14).
+C --> K : order (session, first name, amount of each bag, total, counselling). No drug names
+K -> P : **S-07** Your order
+P -> K : Continue
+alt counselling mark is "none", or is already "declined" or "completed"
+note over K : Goes straight to **S-10**.
+else "offer", and the patient says no
+K -> P : **S-08** Counselling offer
+P -> K : No, thank you
+K -> C : counselling_declined (session)
+C -> S : POST /orders/{id}/counselling result=declined
+S --> C : 201 Recorded
+C --> K : go_on
+else "required", or "offer" and the patient says yes
+ref over P,S : **Sheet 5.** The pharmacist call. Returns here when the pharmacist's entry is read. No limit on the call.
+end
+K -> P : **S-10** Signature
+P -> K : Signs, Done
+@enduml
+
+@startuml b
+!include style.iuml
+title 2B  Lock the order, approve the card
+' lanes: .95 1 1.35 .75 .85
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+participant "Tillbridge\ngateway" as T
+participant "T3 card\nreader" as R
+autonumber 2.20
+K -> C : signature (image)
+C -> S : POST .../checkout-lock
+S --> C : 201 lock_token, expires_at
+rnote over C,S #DCE8F5 : **LOCK** on for <back:#FFDF94>240 s</back>. Cloud renews it once at <back:#FFDF94>210 s</back> (PUT), which makes 450 s in all. Running out: Sheet 10B.
+C -> S : GET /orders/{id}
+S --> C : 200 Unchanged since **S-07**
+alt amount due is $0.00
+note over K,S : No card stage. **S-11** and **S-12** are not shown. Go to Sheet 3.
+else amount due is $0.50 or more
+C -> T : POST /v2/terminal-payments: reader, amount in cents, capture=manual, reference={session}-1, Idempotency-Key. No description
+T --> C : 202 id, waiting_for_card
+C -> K : card_stage (amount)
+K -> P : **S-11** Card payment
+T -> R : Wakes the reader
+P -> R : Presents a card <back:#FFDF94>max 90 s</back>
+R -> T : Card read <back:#FFDF94>max 20 s</back>
+note over C,T : Cloud also asks GET /v2/terminal-payments/{id} every <back:#FFDF94>5 s</back>. First answer wins. Sheet 6C. The issuer usually takes 2 to 5 s.
+T -> C : Webhook payment.authorized
+C --> T : 200 <back:#FFDF94>within 10 s</back>
+rnote over C,T #DCEFE3 : **MONEY** approved and held in full. Not yet taken. Cloud notes approved_at. The approval lasts <back:#FFDF94>24 h</back>
+C -> K : card_result (approved)
+K -> P : <b>S-12*</b> Card approved <back:#FFDF94>5 s</back>
+end
+@enduml

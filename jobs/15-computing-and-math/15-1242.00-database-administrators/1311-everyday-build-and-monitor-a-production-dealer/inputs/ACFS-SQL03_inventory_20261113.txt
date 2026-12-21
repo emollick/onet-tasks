@@ -1,0 +1,106 @@
+ACFS-SQL03 inventory
+Taken Fri 13 Nov 2026 16:42 Eastern by T. Lee after final patching.
+Read straight off the server with sqlcmd, plus Get-Volume for the disks.
+
+== 1. SERVERPROPERTY =====================================================
+property                   value
+-------------------------  ------------------------------------
+ServerName                 ACFS-SQL03
+InstanceName               NULL (default instance)
+Edition                    Standard Edition (64-bit)
+ProductVersion             16.0.4215.2
+ProductLevel               RTM, CU21 (same build as ACFS-SQL01)
+Collation                  SQL_Latin1_General_CP1_CI_AS
+InstanceDefaultDataPath    D:\SQLData\
+InstanceDefaultLogPath     L:\SQLLog\
+InstanceDefaultBackupPath  B:\SQLBackup\
+IsHadrEnabled              0
+IsClustered                0
+
+OS Windows Server 2022 Standard, VM, 8 vCPU (1 socket), 64 GB RAM
+
+== 2. sys.dm_server_services ==============================================
+servicename                     startup_type  status   instant_file_initialization
+------------------------------  ------------  -------  ---------------------------
+SQL Server (MSSQLSERVER)        Automatic     Running  Y
+SQL Server Agent (MSSQLSERVER)  Automatic     Running  N
+
+== 3. sp_configure (changed from default, all in effect) ==================
+name                            run_value
+------------------------------  ---------
+Agent XPs                       1
+backup checksum default         1
+backup compression default      1
+cost threshold for parallelism  50
+Database Mail XPs               1
+max degree of parallelism       8
+max server memory (MB)          54000
+min server memory (MB)          8192
+optimize for ad hoc workloads   1
+remote admin connections        1
+show advanced options           1
+
+== 4. Get-Volume (NTFS) ===================================================
+drive  label      size_GB  free_GB  alloc_unit  use
+-----  ---------  -------  -------  ----------  -----------------------------------------------------
+C:     OS         120      71       4K          Windows, SQL binaries
+D:     SQLDATA    200      189      64K         working data and indexes (NVMe)
+H:     SQLHIST    400      399      64K         history and documents (SSD)
+L:     SQLLOG     60       57       64K         transaction logs (NVMe)
+T:     TEMPDB     80       13       64K         tempdb only (NVMe)
+B:     SQLBACKUP  800      798      64K         local backups, 3 nights kept, copied off site nightly
+
+Folders already created, service account has full control:
+  D:\SQLData\   H:\SQLData\   L:\SQLLog\   T:\TempDB\   B:\SQLBackup\
+
+== 5. sys.databases =======================================================
+database_id  name     compat  recovery_model  owner  state
+-----------  -------  ------  --------------  -----  ------
+1            master   160     SIMPLE          sa     ONLINE
+2            tempdb   160     SIMPLE          sa     ONLINE
+3            model    160     FULL            sa     ONLINE
+4            msdb     160     SIMPLE          sa     ONLINE
+5            DBAdmin  160     SIMPLE          sa     ONLINE
+
+No dealer databases on this server yet. DBAdmin is empty: no user schemas,
+tables or procedures.
+
+== 6. sys.master_files (user databases and tempdb) ========================
+database  logical_name  physical_name              type  size_MB  growth
+--------  ------------  -------------------------  ----  -------  -------
+DBAdmin   DBAdmin       D:\SQLData\DBAdmin.mdf     ROWS  10240    1024 MB
+DBAdmin   DBAdmin_log   L:\SQLLog\DBAdmin_log.ldf  LOG   2048     512 MB
+tempdb    tempdev       T:\TempDB\tempdb1.mdf      ROWS  7168     1024 MB
+tempdb    temp2         T:\TempDB\tempdb2.ndf      ROWS  7168     1024 MB
+tempdb    temp3         T:\TempDB\tempdb3.ndf      ROWS  7168     1024 MB
+tempdb    temp4         T:\TempDB\tempdb4.ndf      ROWS  7168     1024 MB
+tempdb    temp5         T:\TempDB\tempdb5.ndf      ROWS  7168     1024 MB
+tempdb    temp6         T:\TempDB\tempdb6.ndf      ROWS  7168     1024 MB
+tempdb    temp7         T:\TempDB\tempdb7.ndf      ROWS  7168     1024 MB
+tempdb    temp8         T:\TempDB\tempdb8.ndf      ROWS  7168     1024 MB
+tempdb    templog       T:\TempDB\templog.ldf      LOG   10240    1024 MB
+
+== 7. Database Mail and Agent operators ===================================
+mail_profile  is_default  last_test
+------------  ----------  ---------------------
+ACFS Alerts   yes         2026-11-13 15:58 sent
+
+operator     enabled  email_address
+-----------  -------  -------------------------------
+DBA Weekday  1        dba@ashcreekfuelsys.com
+DBA OnCall   1        oncall-page@ashcreekfuelsys.com
+
+Agent mail is switched on and uses ACFS Alerts. oncall-page goes to the phone
+of whoever is on call, so it wakes people.
+
+== 8. msdb.dbo.sysjobs ====================================================
+job                      enabled  schedule           covers
+-----------------------  -------  -----------------  -----------------------------------
+ACFS Backup - Full       1        daily 23:00        every online database except tempdb
+ACFS Backup - Log        1        every 15 min       every online database not in SIMPLE
+ACFS CheckDB             1        Sunday 03:00       every online database except tempdb
+ACFS Index and Stats     1        Wed and Sun 02:15  every online user database
+syspolicy_purge_history  1        daily 02:00        -
+
+The four ACFS jobs read sys.databases each time they run, so a new database is
+picked up without a change. Agent alerts (msdb.dbo.sysalerts): none.

@@ -1,0 +1,138 @@
+HSW01 - SERVER INVENTORY
+Collected Fri 02/06/2026 16:20-16:55 MST by A. Sims (read-only, nothing changed)
+Serves: www.huecoirrigation.com (WordPress) and pro.huecoirrigation.com (contractor portal + its database)
+Dedicated server at Franklin Peak Data Services, El Paso. Installed June 2019. Agreement FP-19-0388.
+
+======================================================================
+1. HARDWARE
+======================================================================
+$ lscpu | egrep 'Model name|^CPU\(s\)|Thread|Core|MHz'
+CPU(s):                          8
+Thread(s) per core:              2
+Core(s) per socket:              4
+Model name:                      Intel(R) Xeon(R) CPU E3-1240 v6 @ 3.70GHz
+
+$ free -m          (quiet Friday afternoon)
+              total        used        free      shared  buff/cache   available
+Mem:          15906       11214         391         212        4301        4120
+Swap:          4095           0        4095
+
+$ cat /proc/mdstat
+md1 : active raid1 sda2[0] sdb2[1]      462908416 blocks super 1.2 [2/2] [UU]
+md0 : active raid1 sda1[0] sdb1[1]      4190208 blocks super 1.2 [2/2] [UU]   (swap)
+
+$ smartctl -a /dev/sda | egrep 'Model|Hours|Used|Reallocated'      (sdb within 1% of this)
+Device Model:     INTEL SSDSC2KB480G8        (480 GB SATA)
+Reallocated_Sector_Ct      14
+Power_On_Hours             58241
+Percentage Used            71%
+
+$ df -h /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/md1        434G  281G  132G  69% /
+
+$ du -sh  (what is using it)
+ 14G   operating system, packages, home
+ 46G   /var/lib/mysql   (37G tables, 9G binary logs)
+104G   /srv/portal/storage/documents    invoice + proof-of-delivery PDFs, 7 yr retention
+ 98G   /srv/portal/public/media         product photos, spec sheets
+ 11G   /var/www/wordpress/wp-content
+  8G   /var/log
+
+======================================================================
+2. SOFTWARE
+======================================================================
+Ubuntu 20.04.6 LTS   kernel 5.4.0-216-generic   up 124 days   (Ubuntu Pro / ESM: not attached)
+Apache 2.4.41        MPM prefork, PHP runs as mod_php inside Apache
+PHP 8.2.29           from the ondrej PPA. PPA no longer builds for 20.04, so no more updates on this box
+MySQL 8.0.42         Ubuntu package
+memcached 1.5.22     sessions and page fragments
+ionCube Loader 13.0.2
+BranchLink 5.2.1     ERP connector (PHP module + branchlinkd daemon). On maintenance thru 10/31/2026,
+                     new releases included
+WordPress 6.9        PHP 7.4 or later
+Portal 4.11          Laravel, see composer.json below
+
+$ cat /srv/portal/composer.json   (require section)
+    "php": "^8.2",
+    "ext-bcmath": "*", "ext-gd": "*", "ext-intl": "*", "ext-memcached": "*", "ext-pdo_mysql": "*",
+    "branchlink/client": "^5.2",
+    "barryvdh/laravel-dompdf": "^3.1",
+    "laravel/framework": "^12.0",
+    "laravel/sanctum": "^4.0"
+
+$ find /srv/portal /var/www -name .htaccess | wc -l
+9          (portal: front controller, 212 redirects from the 2021 site, basic auth on /vendor-docs;
+            WordPress: permalinks, uploads lockdown, 2 plugins that write their own rules)
+
+======================================================================
+3. APACHE
+======================================================================
+$ grep -v '#' /etc/apache2/mods-enabled/mpm_prefork.conf
+    StartServers             10
+    MinSpareServers          10
+    MaxSpareServers          20
+    MaxRequestWorkers       100
+    MaxConnectionsPerChild 2000
+KeepAlive On, KeepAliveTimeout 5
+
+Private memory per apache2 process (smaps Pss, 22 processes):  avg 88 MB, max 131 MB
+
+$ zgrep -c 'server reached MaxRequestWorkers' /var/log/apache2/error.log*      (kept since March 2025)
+  2025-03: 8    2025-04: 34   2025-05: 31   2025-06: 20   2025-07: 2
+  2025-08: 4 (crawler)        2025-09 to 2026-02: 0
+
+Access log, week of 04/14/2025, both sites, by type of request:
+  images, css, js, fonts, PDFs       69%   median    6 ms
+  portal pages (PHP)                 19%   median  410 ms
+  portal API / price lookups (PHP)    9%   median  290 ms
+  WordPress pages (PHP)               3%   median  350 ms
+
+======================================================================
+4. MYSQL
+======================================================================
+innodb_buffer_pool_size     6G        mysqld resident 6.9 GB
+innodb_flush_log_at_trx_commit 1      max_connections 200 (high-water 118)
+Buffer pool hit rate, quiet week 99.6%;  04/14-04/18/2025 6-8 am 93.8%
+
+Table size, data + index, GB
+  table                   02/2026     02/2025   use
+  audit_log                   7.80        5.60   log - written, read only by nightly report
+  order_lines_archive         6.60        6.60   archive - orders before 2021, frozen
+  api_request_log             5.10        3.30   log - written, read only when debugging
+  order_lines                 4.90        3.90   portal/website
+  price_matrix                4.60        4.40   portal/website
+  invoices                    2.60        2.00   portal/website
+  inventory_snapshot          1.70        1.50   portal/website
+  orders                      1.50        1.20   portal/website
+  products                    0.90        0.80   portal/website
+  wp_hueco (all tables)       0.60        0.40   portal/website
+  customers                   0.40        0.35   portal/website
+  cart_items                  0.30        0.25   portal/website
+  TOTAL                      37.00       30.30
+
+$ mysql -e "select user, plugin from mysql.user"      (application accounts)
+  portal_app     caching_sha2_password
+  wp_hueco       caching_sha2_password
+  branchlink     mysql_native_password
+  report_ro      mysql_native_password
+
+======================================================================
+5. OTHER PROCESSES (resident memory)
+======================================================================
+branchlinkd    0.95 GB     talks to the ERP at HQ over the site-to-site VPN
+memcached      0.9 GB      (-m 1024)
+OS, monitoring agent, cron jobs, ssh   about 0.9 GB
+
+======================================================================
+6. EVENTS, for anyone reading the metrics export
+======================================================================
+07/12-07/13/2025  Monitoring agent down 20 hours, blank rows. Server was up.
+08/16-08/17/2025  Scraper hammered product pages Sat 10 pm - Sun 2 am. Blocked at the Franklin Peak
+                  firewall Sunday morning, rate limit in place since. Not customer traffic.
+10/05/2025        Kernel reboot, 5 am Sunday.
+nightly 1-3 am    Backup and catalog sync from the ERP.
+
+Metrics export: hourly averages, local time (so one hour is skipped 03/09 and one repeats 11/02).
+apache_busy_max is the highest reading in the hour. cpu_busy_pct is across all 8 threads and does not
+include iowait. resp_p95_ms is 95th percentile page time, PHP requests only. Sizes from df are GiB.

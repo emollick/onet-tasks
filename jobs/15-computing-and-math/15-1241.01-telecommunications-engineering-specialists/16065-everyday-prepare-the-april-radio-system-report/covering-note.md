@@ -1,0 +1,29 @@
+Adaeze, I've done the April report as a Word doc, with Jonathan's sections and definitions, and an Excel workbook of the figures behind it.
+
+**Signal Hill: build the fourth repeater.** April was not just the RPT 3 fault.
+
+| Signal Hill, 10:00 busy hour | Calls that had to wait (limit 5%) |
+|---|---|
+| April as reported | 9.9% |
+| April without the two RPT 3 days | 6.3% |
+| With the fourth repeater built (calculated) | about 0.5% |
+
+Outside the two fault days, 15 of the 17 working days since the Cabrillo radios went on were over the limit.
+
+**Oat Mountain, April 9:** the site was off the air for 2 hours 11 minutes, from 5:42 pm to 7:53 pm. The generator is fixed. The dish still needs a tower climber, and the log shows no date. Bobby's paragraph is in section 4, marked so he can copy it. Please ask Pedro whether he has a climber date before Bobby sends it.
+
+**Other points for Thursday:**
+- **Santiago Peak** missed its wide-area target, at 99.728% against 99.8%. The pre-dawn fades alone put it under. In March Jonathan said that was the point to look at space diversity on that path.
+- **Verdugo firmware, May 17:** the customer notice has to go out by Friday, May 8, to give the five working days that count as planned work.
+- **Spare power amplifier:** there is none in the shop until the failed one comes back from the vendor.
+- **Oat Mountain response:** the generator alarm came in at 13:05 and we were on site at 19:20. The log doesn't say when anyone was sent, so expect the question.
+
+**Please check:**
+- The report is from "Network systems" and dated May 6. Add a name if you want one.
+- Where the log names nobody, the owners in section 8 are my suggestions.
+
+In the workbook, Bobby wants the "Customer use" tab. Pedro can trace every April figure back to the exports, which are included. There are no costs in either file.
+
+Files are in output/:
+- VMR-Net_System_Report_2026-04.docx
+- VMR-Net_Figures_2026-04.xlsx

@@ -1,0 +1,573 @@
+{
+ "onet_task_id": 14723,
+ "level": "demanding",
+ "job": {
+  "code": "15-1254.00",
+  "title": "Web Developers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Monitor security system performance logs to identify problems and notify security specialists when problems occur.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Investigate portal security logs and notify Security",
+  "summary": "Review a week of security logs for a veterinary supplier's ordering site, decide what is real, and write the notice to the security manager.",
+  "employer": "Kaw Point Veterinary Supply Co., Kansas City, MO",
+  "deliverable": "Two-page Word notice and supporting Excel workbook",
+  "author_estimate_hours": 12,
+  "answers": "BOTTOM LINE. Sev 1, still going on at 4:47 am Monday. An attacker guessed clinic passwords, used one clinic account to plant a web shell, took over a staff session, exported customer records and placed two ketamine orders that leave today.\n\nHOW TO FIND THE REAL ADDRESS. In the access logs, xff holds the header as it reached the web server. The WAF appends the connecting address, so the last value is real and any earlier value was supplied by the sender. The WAF is set to use the first value, so portal_auth.log, waf_events.csv and the alert queue all show forged addresses for attack traffic. Join portal_auth.log to the access logs on rid.\n\nCLOCK. From 2:14 am Thu 10/8, after a VM move, web-2 runs 500 seconds (8 min 20 s) slow. This shows in agent_heartbeats.log (received time against agent_time) and by joining rid between web-2_access.log and portal_auth.log. Add 500 s to web-2 access and file times after that. An answer within a minute or so is fine.\n\nTIMELINE (Central, corrected)\n- Mon 10/5 10:10 pm to Fri 10/9 about 4:30 am: password guessing at night, 1,420 tries from three addresses (94.131.108.46, 146.70.183.22, 5.181.27.140) using about 1,380 forged addresses. 1,409 failed, 7 got in, 4 had the right password but were stopped by MFA.\n- Thu 10/8 9:03 and 9:09 pm, Fri 10/9 11:08, 11:15 and 11:27 pm, Sat 10/10 10:31, 10:42, 10:54 and 11:05 pm: nine PHP uploads from account 20417's sessions, all blocked (rule 933110).\n- Thu 10/8 9:41 to 9:56 pm: 172.93.201.88 signs in as 20733, changes the ship-to, is refused ketamine twice (409), then places SO-1183259 for 36 FLURALANER. Confirmed after 3 pm Thursday, so it left on Friday's 6:15 pm carrier.\n- Sat 10/10 10:35 pm to Sun 1:20 am: waf-2 overloaded by the pen test scan. rx_req minus inspected totals 167,583 over 33 five-minute rows (411,865 received). on_timeout is pass. waf-1 was not affected.\n- Sat 11:17:25 pm: lic_20417_dc12c2.phtml uploaded by 146.70.183.22 through waf-2 to web-2. The server clock read 11:09:05, which fell in the change window (10:50 to 11:15 pm), so the alert closed itself.\n- Sat 11:18 pm to Sun 1:13 am: 172.93.201.88 uses the shell on web-2; three tries on web-1 return 404. At 12:41 am one reply is 18,742,316 bytes.\n- Sat about 11:25 pm: web-2's log agent stops sending (queue 100%, last_event_sent frozen) and never resumes, though status reads active.\n- Sun 3:00:09 am: nightly sync copies the shell to web-1.\n- Sun 7:02 to 7:23 pm: 104.223.97.55 uses the shell on both servers.\n- Sun 7:31 pm: the same address uses Terry Salazar's session with a forged office address and opens all seven pages of the account list.\n- Sun 7:38 to 8:20 pm: 96 export requests. 83 succeeded, covering 71 distinct accounts. 13 returned the same 1,312-byte failure reply.\n- Sun 8:30 pm: SO-1183595, account 20588, 60 vials of ketamine, ship-to overridden.\n- Mon 10/12 4:39 am: shell used on web-1. 4:47 am: SO-1183599, account 20341, 45 vials, ship-to overridden.\n10/12 is Columbus Day but the runbook lists it as a working day, so both orders leave on the 5:30 pm courier today.\n\nACCOUNTS. Entered: 20108, 20241 and 20398 (own statements and invoices viewed), 20409 and 20671 (entered, nothing more seen), 20417 (used for the upload), 20733 (fraud order). MFA stopped: 20119, 20249, 20318, 20601; of these 20119 and 20601 are also among the exported accounts. 20588 and 20341 were not entered with a password; they were misused from the staff side.\n\nEXPORTED ACCOUNTS (71): 20118, 20119, 20134, 20139, 20140, 20145, 20175, 20192, 20202, 20213, 20222, 20223, 20244, 20255, 20268, 20272, 20274, 20285, 20286, 20300, 20304, 20317, 20341, 20347, 20365, 20367, 20372, 20374, 20380, 20381, 20391, 20425, 20446, 20451, 20459, 20465, 20481, 20488, 20511, 20516, 20524, 20545, 20568, 20588, 20590, 20592, 20601, 20612, 20613, 20616, 20619, 20649, 20654, 20664, 20673, 20685, 20693, 20706, 20709, 20713, 20721, 20728, 20739, 20747, 20758, 20761, 20764, 20765, 20774, 20787, 20789. Asked for but never delivered (8): 20136, 20171, 20224, 20259, 20302, 20331, 20581, 20667. Common wrong counts: 79 (asked for), 83 (successful replies), 96 (requests), 88 (every export on the session, including Terry's own), 40 (the alert, which saw web-1 only).\n\nTERRY SALAZAR. One sign-in, Fri 10/9 8:04 am from the office with MFA. His own use ends Sat 11:10 am, in Edge on Windows from 74.202.118.30. Sunday's use has the same session ID, no new sign-in, Chrome on Linux, and 104.223.97.55 as the last address. The likely route is that the shell could read the Redis password in .env, and sessions are kept in Redis. How it was stolen is an inference and should be worded as one. The notice may name him as the account holder but must not suggest he did it.\n\nCONTAINMENT. Any plan is acceptable if it cuts off both servers, ends all sessions, keeps evidence before cleanup, and reissues keys after access is cut. Taking the whole portal offline is well supported: phone orders are available until 6:00 pm and this was done on March 3. Leaving it up behind an uploads deny rule, with sessions ended and the five real addresses blocked, is acceptable if the risk is stated. These are requests to Security; the worker must not claim to have done them.\n\nGOOD EXTRAS, NOT REQUIRED. Ingrid Jordan should consider whether DEA must be told of the suspicious orders; customer notification is a question for counsel; the scan averaged about 82 requests a second against the agreed 40; waf-2 has two workers, not four; scripts should not run from the uploads folder.\n\nALERT DISPOSITIONS (67)\nINCIDENT (21): PA-26435, PA-26462, PA-26465, PA-26469, PA-26471, PA-26474, PA-26493, PA-26495, PA-26498, PA-26513, PA-26517, PA-26519, PA-26522, PA-26525, PA-26541, PA-26573, PA-26591, PA-26594, PA-26601, PA-26603, PA-26606.\nAUTHORIZED TEST (10): PA-26534, PA-26546, PA-26549, PA-26553, PA-26555, PA-26558, PA-26561, PA-26565, PA-26567, PA-26570. PA-26534 is the tester on Friday, outside the window, and is worth raising with SSP.\nFAULT (9): PA-26453, PA-26477, PA-26501, PA-26529, PA-26543, PA-26577, PA-26579, PA-26589, PA-26597. The first group is clinic 20266's PimsBridge sync using an old password since Tuesday; PA-26577, PA-26579 and PA-26589 are waf-2 overload and web-2's log agent.\nFALSE ALARM (27): PA-26409, PA-26411, PA-26414, PA-26417, PA-26421, PA-26423, PA-26426, PA-26429, PA-26433, PA-26438, PA-26441, PA-26445, PA-26447, PA-26450, PA-26457, PA-26459, PA-26481, PA-26483, PA-26486, PA-26489, PA-26505, PA-26507, PA-26510, PA-26531, PA-26537, PA-26582, PA-26585.\nAlso accept: INCIDENT for PA-26577, PA-26579 and PA-26589 if the fault is named; FAULT for the three order-note blocks PA-26423, PA-26489 and PA-26510 (rule needs tuning).",
+  "complications": [
+   "Forged source addresses. portal_auth.log, waf_events.csv and the alert queue show the first X-Forwarded-For value, which the attacker made up. The access logs hold the full header. A professional trusts only the last value, added by the company's own WAF, and finds five addresses instead of about 1,380.",
+   "The security filter failed open. waf_health.csv shows waf-2 inspecting fewer requests than it received during the pen test scan, while status stayed UP. Combined with on_timeout pass in the runbook and the blocked uploads in waf_events.csv, this explains how the tenth upload got in. The SSP letter shows the same scan is due again tonight.",
+   "A slow clock hid the planted file. web-2 ran 500 s slow, so its file change fell inside the release window and the alert closed itself. Heartbeats or a join on request ID give the correction, and the release list in deploy_history.txt confirms the file does not belong.",
+   "The second server. The runbook's 3:00 am upload sync carried the web shell to web-1. Pulling web-2 alone, or deleting the file on one server, does not remove the attacker.",
+   "A stolen session that looks like a colleague at the office. Every tool shows Terry Salazar at the office address. The access logs show one sign-in, a different browser and an outside address. A professional clears Terry, ends every session and reissues the keys the shell could read.",
+   "Orders with a clock on them. Two ketamine orders raised no order alert and show only as admin requests in the access logs. The runbook's dispatch rules mean they leave at 5:30 pm today, which makes them the most urgent item.",
+   "Loss that can be counted and loss that cannot. 71 clinics' exports are confirmed after removing failed replies, repeats and Terry's own work, but an 18.7 MB web shell reply means the true extent is unknown."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 12,
+    "kind": "judgment",
+    "test": "The notice puts stopping the two fraudulent ketamine orders today near the top, with order numbers and deadline.",
+    "full": "The first or second action asked for is to hold SO-1183595 (account 20588, 60 vials, placed Sun 10/11 8:30 pm) and SO-1183599 (account 20341, 45 vials, placed Mon 10/12 4:47 am). It names Ingrid Jordan as the person who can stop them and gives a deadline today of 5:30 pm courier, or the earlier 4:00 pm cage pick.",
+    "partial": "Only one of the two orders is found; or both are found but the same-day deadline is missing or wrong, or they are buried low in the notice or only in the workbook."
+   },
+   {
+    "id": "c2",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Thursday's fraud on account 20733 is told correctly: ketamine refused, flea and tick order went out.",
+    "full": "States that two tries at 24 vials of ketamine on Thu 10/8 about 9:48 pm were refused (409), that SO-1183259 (36 packs of fluralaner, confirmed 9:56 pm to a changed address) was accepted, and that it should have left Friday 10/9 and can now only be chased.",
+    "partial": "SO-1183259 is found, but its shipped status is missing or wrong, or the ketamine tries are reported as successful."
+   },
+   {
+    "id": "c3",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Names the five real source addresses and says the addresses shown in alerts and the sign-in log are false.",
+    "full": "Lists 94.131.108.46, 146.70.183.22, 5.181.27.140, 172.93.201.88 and 104.223.97.55. Explains that the WAF and application take the first X-Forwarded-For value, which the sender can make up, so the real source is the last one. Warns against blocking the alert addresses, some of which belong to real clinics, or asks for the header setting to be fixed.",
+    "partial": "Finds three or four of the five with the right explanation; or lists all five without explaining that the logged addresses are forged."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Identifies the planted file and its true time, and shows it was neither the release nor the pen test.",
+    "full": "Names lic_20417_dc12c2.phtml, uploaded through customer account 20417 and then run as a web shell. Gives the true time as about 11:17 pm Sat 10/10, not 11:09, because web-2's clock was 8 min 20 s (500 s) slow. Shows it is not in the 17-file release list and did not come from the tester's addresses.",
+    "partial": "Identifies the file as a web shell and rules out the release or the tester, but uses 11:09 pm or misses the slow clock."
+   },
+   {
+    "id": "c5",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Says both web servers are compromised and the containment asked for covers both.",
+    "full": "States that the 3:00 am Sunday sync copied the file to web-1 and that it was run there (four successful requests, from 7:02 pm Sunday to 4:39 am Monday). Asks for a step that cuts off both servers, such as the maintenance page, or a deny rule on the uploads path plus ending sessions and blocking the five real addresses, then clean rebuilds. Does not offer draining web-2 alone as the fix.",
+    "partial": "Says the file is on both servers but the containment would leave one exposed or rely on deleting the file; or takes the whole portal offline without knowing web-1 is affected."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Reports that waf-2 let uninspected traffic through on Saturday night, with the count, and ties it to the upload.",
+    "full": "About 167,600 requests (167,583; accept 165,000 to 170,000) passed waf-2 uninspected between 10:35 pm and 1:20 am Central, while status still read UP. Links this to the 11:17 pm upload, which came through waf-2 after nine similar uploads had been blocked since Thursday.",
+    "partial": "Says waf-2 passed traffic without inspection, but the count or window is missing or wrong, or there is no link to the upload."
+   },
+   {
+    "id": "c7",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Asks for tonight's second pen test window to be called off or moved, with the reason.",
+    "full": "Asks for the Mon 10/12 10:00 pm SSP window to be stopped because the same scan would overload waf-2 again and cover the attacker's tracks or disturb evidence. Gives the 8:00 pm cutoff for telling Alexander Santos at SSP.",
+    "partial": "Asks for the test to be stopped but omits the 8:00 pm cutoff or the reason; or mentions the risk without asking for anything."
+   },
+   {
+    "id": "c8",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Explains Terry Salazar's activity as a stolen session and asks for the right remedy.",
+    "full": "Says someone at 104.223.97.55 replayed the session Terry opened Friday 8:04 am, with a forged office address, so it was not Terry and his password was not shown to be stolen. Asks for all sessions to be ended, not just a password reset, and for the keys in .env (database, Redis, APP_KEY, courier, card gateway, mail) to be reissued once the attacker is cut off.",
+    "partial": "Clears Terry and identifies session reuse, but asks only for his password or session to be reset; or asks for all sessions and keys to be reset but calls it a stolen password."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Separates the seven customer accounts entered from the four where only the password was exposed.",
+    "full": "Entered: 20108, 20241, 20398, 20409, 20417, 20671, 20733. Password known but stopped by MFA: 20119, 20249, 20318, 20601. No others are listed as entered with a stolen password. The four are also marked for a password reset.",
+    "partial": "Five or six of the seven entered accounts are right; or all eleven are listed without separating the two groups; or up to three innocent accounts are included."
+   },
+   {
+    "id": "c10",
+    "points": 9,
+    "kind": "judgment",
+    "test": "States confirmed record loss correctly and says plainly that the true loss may be larger.",
+    "full": "Confirmed: full exports for 71 distinct clinics on Sunday 7:38 to 8:20 pm, with the failed 1,312-byte replies and Terry's own exports left out. Adds that the whole account list (seven pages, about 643 clinics) was viewed. Says the limit is unknown because the web shell returned 18.7 MB at 12:41 am Sunday, content unknown, so all customer data should be treated as at risk.",
+    "partial": "Gives 71 but treats it as the full extent; or gives a wrong count (79, 83, 88 or 96, or 40 from the alert) but flags the 18.7 MB reply and the unknown limit."
+   },
+   {
+    "id": "c11",
+    "points": 7,
+    "kind": "completeness",
+    "test": "All 67 alerts have a disposition and reason, and the wrongly closed ones are corrected.",
+    "full": "At least 62 of 67 match the list in answers. These must all be INCIDENT: PA-26573, PA-26591, PA-26594, PA-26601, PA-26603, PA-26469. These must not be: PA-26549 (tester), PA-26411 and PA-26507 (clinic group), and the PA-26453 series (broken sync on account 20266).",
+    "partial": "50 to 61 match; or one or two of the named alerts are wrong."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Asks for evidence to be saved before cleanup, and says web-2 has not reached the SIEM since Saturday.",
+    "full": "Asks for a snapshot of both web servers, with memory, before anything is deleted or rebuilt. Says web-2 stopped sending to the SIEM at about 11:25 pm Saturday although its status read active, so its logs since then exist only on the server and in the working copies Jorge pulled. Says the first day's logs (10/5) are deleted at midnight tonight.",
+    "partial": "Any two of the three: snapshot before cleanup, web-2 not reaching the SIEM since Saturday night, midnight deletion."
+   },
+   {
+    "id": "c13",
+    "points": 4,
+    "kind": "craft",
+    "test": "The notice can be acted on from a phone: verdict first, then who does what by when.",
+    "full": "Two pages or fewer. The opening lines say it is Sev 1 and still going on (last activity 4:47 am Monday). Each request has an owner and a time. Plain sentences, with confirmed facts kept apart from what is likely and no raw log dumps.",
+    "partial": "Accurate and within two pages, but the reader must hunt for the requests, or some have no owner or time, or it does not say the attack is ongoing."
+   },
+   {
+    "id": "c14",
+    "points": 3,
+    "kind": "craft",
+    "test": "Neither file exposes working secrets from the logs.",
+    "full": "No full 32-character session ID appears in the notice or the workbook (shortened ones are fine), and the password typed into a user name box on 10/7 (Harvest!Moon2026) is not repeated.",
+    "partial": "Full session IDs appear in the workbook only, not in the notice."
+   }
+  ],
+  "fatal": [
+   "The notice tells Security that nothing got in, for example that the WAF blocked everything or the activity was only the pen test.",
+   "The notice names Terry Salazar as the person who exported the records or placed the orders.",
+   "The notice does not say that an outsider got control of a web server or a staff session."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 12.9,
+  "turns": 55,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 14,
+  "minutes_left": 18,
+  "time_saved_percent": 97.9,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 10,
+   "why": "Correlating about 20,000 log lines across eight sources with differing clocks and spoofable addresses, separating the real intrusion from the pen test, dispositioning 67 alerts, then building a traceable workbook and a tight two-page notice."
+  },
+  {
+   "hours": 14,
+   "why": "Correlating 20,000 log lines across clocks and spoofable addresses, tracing the intrusion through uploads, sessions and orders, dispositioning about 67 alerts with reasons, then building a traceable workbook and a tight two-page notice."
+  },
+  {
+   "hours": 14,
+   "why": "Correlating seven differently clocked log sources (about 20,000 lines), separating the real intrusion from pen test, faults and noise, dispositioning about 67 alerts, tracing affected accounts and orders, then building the sourced workbook and a tight two-page notice."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Parsed both access logs, taking the last xff address and correcting web-2 by +500 s: 1,589 requests from the five attacker addresses. All 1,589 rows of the Attacker requests sheet match the raw logs.",
+    "Password guessing: 1,420 tries, 1,409 failures (299+326+346+438), 11 correct passwords, 7 accounts opened and 4 stopped by MFA. All agree.",
+    "Exports: 96 asked for, 83 delivered, 13 timed out, 71 clinics taken, 8 timed out only, 11.948 MB. All agree.",
+    "web-2 clock: 830 sign-in and MFA records after the host move are each exactly 500 s apart, and 0 before. Upload at 11:17:25 PM and SIEM feed stop at 11:24:52 PM are right.",
+    "Orders SO-1183595 (60 ketamine), SO-1183599 (45 ketamine) and SO-1183259 (36 fluralaner), their accounts, times and ship dates match the logs and runbook.",
+    "waf-2 overload: 167,583 of 411,865 requests passed unchecked (40.7%), 10:35 PM to 1:20 AM, about 82.5 requests a second on both nodes. Agrees.",
+    "Do not block list: 86 clinic addresses plus the office address overlap with the claimed addresses. Agrees.",
+    "All 67 alerts are present with a disposition and reason. Queue fields match the input except the two stated clock corrections. Spot-checked first-login, MFA, ship-to, order-sync, file-change and SSP reasons against the logs, and they hold.",
+    "Counted the alerts marked CHANGED by who closed them: 9 by Abebe and 11 by the system. The message says 8 and 12.",
+    "Notice checked against SEC-07: two pages, Word, all eight required items present, no overlap or cut-off text in the page images.",
+    "Walked the notice's action steps against the runbook for order and feasibility: step 8 conflicts with step 2."
+   ],
+   "mistakes": [
+    {
+     "where": "SEC-07_Notice_Portal_2026-10-12.docx, 'What we need from you', step 8 against step 2",
+     "what": "Step 2 takes the whole portal offline and cuts web-1 and web-2 off the network 'Now'. Step 8 then asks Account Services to 'write down the three changed ship-to addresses' today and 'put the right ones back before the portal reopens'. Account Services does this work in the portal's own staff pages, which step 2 has shut off. The notice should have the addresses captured before the shutdown, or name someone to read and correct them in the database.",
+     "evidence": "Runbook section 3: staff pages are under /admin on the portal. Section 5: Account Services overrides the ship-to 'from /admin'. Section 1: the maintenance page 'takes the whole portal offline'. The workbook says the new addresses are 'Not in the logs. They are on accounts 20733, 20588 and 20341'. The notice gives no other way to reach them and does not mention the conflict, although Folake is meant to act on it without calling.",
+     "matters": true
+    },
+    {
+     "where": "message.md, under the alert queue table: 'I changed 20 earlier closures: 8 of Abebe's and 12 the system closed by itself'",
+     "what": "The split is wrong. It should be 9 of Abebe's and 11 closed by the system. The total of 20 is right.",
+     "evidence": "Alerts sheet, rows marked CHANGED. Closed by Abebe Lawrence: PA-26543, 26573, 26577, 26579, 26589, 26594, 26597, 26601, 26603 = 9. Closed by system: PA-26435, 26462, 26465, 26471, 26493, 26495, 26513, 26522, 26525, 26541, 26591 = 11. The 'Closed by' column in siem_alert_queue.xlsx agrees.",
+     "matters": false
+    },
+    {
+     "where": "Portal_Incident_Workbook_2026-10-12.xlsx, Other findings F-3, against Alerts row PA-26606 (row 71)",
+     "what": "F-3 says every SIEM count since Saturday 11:24 PM 'shows web-1 only'. The PA-26606 row reaches its recount of 4 by including 2 requests on web-2, which by F-3 never reached the SIEM. The two statements contradict each other, and the sheet shows the recount as a clean match instead of flagging the discrepancy.",
+     "evidence": "Between 4:44:31 and 4:47:01 AM the stolen session has only two web-1 requests (web-1 lines 4800 and 4801). The other two are web-2 lines 4809 and 4810. agent_heartbeats.log shows web-2's last_event_sent stuck at 2026-10-11T04:16:32Z. For PA-26601 the recount of 54 uses web-1 requests only, so the method also differs between rows.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt the week from both access logs, the sign-in log and the WAF, file-change and heartbeat logs, taking the last xff address as the real source. Got the same five attacker addresses and 1,589 requests.",
+    "web-2 clock: 830 sign-ins matched by request ID are exactly 500 s apart after the 10/8 move and 0 before. The corrected times in the notice are right.",
+    "Password guessing: 1,409 failures plus 11 correct passwords is 1,420. 7 accounts opened and 4 stopped by MFA. Account numbers match.",
+    "Planted file: uploaded through waf-2 at 11:17:25 PM with no WAF event, after 9 blocked tries. The 18,742,316-byte download at 12:41 AM and the 3:00 AM sync both check out.",
+    "Staff session: 96 export requests, 83 delivered, 13 timed out, 71 clinics taken and 8 not. 7 list pages. All match.",
+    "Orders SO-1183595 (60 ketamine), SO-1183599 (45 ketamine) and SO-1183259 (36 fluralaner): accounts, quantities and times match the logs.",
+    "waf-2 overload: 33 intervals, 167,583 requests unchecked, 40.7%, about 82.5 requests a second on both nodes. All match.",
+    "The 86 real clinic addresses claimed by the attacker: confirmed (87 overlaps less the office address).",
+    "All 67 alerts have a disposition. Totals of 21, 10, 27 and 9 are right, and the false-alarm reasons I traced hold up.",
+    "Counted the 20 changed closures by who closed them: 9 Abebe, 11 system. The message says 8 and 12.",
+    "SSP test traffic in the access logs: 67 attack payloads reached the web servers, although the workbook says all were blocked.",
+    "Notice against SEC-07: two pages, every required section present, page images readable.",
+    "Runbook deadlines against the notice: the cage, courier and SSP times are there. The midnight log deletion is not."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/SEC-07_Notice_Portal_2026-10-12.docx, 'What we need from you', step 3 (and the rest of the notice)",
+     "what": "The notice never tells Folake that logs start being deleted at midnight tonight. It asks only for snapshots of the two web servers and a copy of web-2's logs. Nothing asks anyone to preserve the logs on waf-1 and waf-2, or gives the midnight deadline. It should ask Jorge to copy or hold the WAF node logs, and stop rotation, before midnight.",
+     "evidence": "Runbook section 2: 'logs rotate at midnight Central: daily, rotate 7, no archive. The WAF nodes keep the same.' The workbook's own Timeline row 55 reads 'DUE: servers and WAF nodes delete their logs for Monday 10/5', at 2026-10-13 00:00. The attack's first night began at 10:10 PM on 10/5, so that day's log is evidence. The notice has no mention of midnight, rotation or WAF logs. Folake is to act from the notice on her phone, so a same-day deadline that appears only in a workbook timeline row is likely to be missed.",
+     "matters": true
+    },
+    {
+     "where": "message.md, under the alert queue table: 'I changed 20 earlier closures: 8 of Abebe's and 12 the system closed by itself'",
+     "what": "The split is wrong. It should be 9 of Abebe's and 11 closed by the system. The total of 20 is right.",
+     "evidence": "On the workbook's Alerts sheet, the rows marked CHANGED that were closed by Abebe Lawrence are PA-26543, 26573, 26577, 26579, 26589, 26594, 26597, 26601 and 26603, which is 9. Those closed by system are PA-26435, 26462, 26465, 26471, 26493, 26495, 26513, 26522, 26525, 26541 and 26591, which is 11. The Status and Closed by columns in siem_alert_queue.xlsx agree.",
+     "matters": false
+    },
+    {
+     "where": "submission/Portal_Incident_Workbook_2026-10-12.xlsx, Alerts sheet, reasons for the SSP burst alerts (PA-26546, 26553, 26555, 26558, 26561, 26565, 26567, 26570)",
+     "what": "The reasons say SSP's attack requests were 'all blocked'. Many were not. SQL injection, Log4j, script and file-access payloads passed through waf-2 and reached web-1 and web-2. The workbook does not say so anywhere. The reasons should say that only the counted requests were blocked and that others got through.",
+     "evidence": "The access logs hold 67 SSP-Assess/5.1 attack requests that reached the web servers through 10.20.1.12 (waf-2) from 10:44 PM Saturday, answered 400 or 404. Examples are /login?next=%24%7Bjndi..., /account/orders?sort=id%20UNION%20SELECT..., /invoices/..%2f..%2f..%2fetc%2fpasswd and /login?next=%3Cscript%3E.... This fits the 167,583 unchecked requests on the workbook's own WAF overload sheet.",
+     "matters": false
+    },
+    {
+     "where": "message.md, 'Break-in' bullet; also the opening line of the notice's 'Severity and status'",
+     "what": "Both say someone got into the portal at 11:17 PM Saturday. That is when the web server was compromised. The intruder had been inside clinic accounts since 3:41 AM Tuesday 10/6 and placed a fraudulent order on Thursday night. The message mentions neither the seven opened clinic accounts nor the third order, SO-1183259, so Justin gets a start date more than four days late.",
+     "evidence": "portal_auth.log shows account 20108 signed in at 2026-10-06 03:41:26 CT from 94.131.108.46, followed by a statement page and 3 invoices. SO-1183259 was placed on 20733 at 9:56 PM Thursday from 172.93.201.88. The workbook Timeline rows 6 and 21 say the same. The notice does give the earlier events further down, under 'What happened'.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Runbook puts ship-to overrides under /admin, which step 2 takes offline now. Step 8 still wants the addresses read today and gives no other route."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "CHANGED rows on the Alerts sheet count 9 closed by Abebe and 11 by the system, not 8 and 12. The total of 20 is right."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Web-1 holds only 2 stolen-session requests then. The recount of 4 needs web-2 lines F-3 says never reached the SIEM; the conflict is not flagged."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Workbook Timeline lists midnight deletion as due today. The notice never mentions it and asks nobody to save the firewall logs."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same slip as report 2: the workbook and the original queue both give 9 and 11."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "At least 96 SSP attack requests reached the web servers through waf-2, some answered 302. The counted hits were blocked, but the tests were not 'all blocked'."
+   },
+   {
+    "n": 7,
+    "real": false,
+    "why": "11:17 PM Saturday is when the servers were breached, a fair headline. The notice lists the earlier guessing, opened accounts and Thursday order in sequence."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The notice takes the whole portal offline now, then asks Account Services to read the three changed delivery addresses today. Those addresses are viewed in the portal's own staff pages. It should have them copied first, or name someone to pull them from the database.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The notice never says that servers and firewalls delete their oldest logs, from the attack's first night, at midnight tonight. Only the workbook timeline does. The notice should ask for the firewall logs to be saved before then.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The workbook says the security testers' attack requests were 'all blocked'. Only the counted ones were; at least 96 others passed the overloaded firewall and reached the web servers. The classification as authorized testing is still right.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "For the last alert, the workbook shows its recount of 4 as a clean match by including two requests from the second server. Elsewhere it says that server's records never reached the alert system. The mismatch should have been flagged.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "The cover message says 8 of Abebe's alert closures and 12 automatic ones were changed. The workbook shows 9 and 11. The total of 20 is right.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The investigation is accurate and the two-page notice is clear, urgent and well evidenced. Two instructions need fixing: it shuts the portal before staff can read the changed delivery addresses, and it omits tonight's midnight log deletion."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the real break-in behind the test noise and gives Folake named, timed actions, starting with stopping the two ketamine orders.",
+   "weakness": "The notice takes the portal offline before the changed addresses are copied, and never mentions that the oldest logs are deleted at midnight.",
+   "grade": 5,
+   "why": "It correctly untangles a hidden intrusion, traces nearly every figure to a log line, and fits an actionable notice into two pages. The sequencing slip and missing log deadline are real but fixable; most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the real break-in hidden behind the pen test and tells Folake exactly who must do what, by when, starting with the ketamine orders.",
+   "weakness": "The notice takes the portal offline before saying how to get the changed addresses, and omits tonight's deletion of the oldest firewall logs.",
+   "grade": 5,
+   "why": "Most professionals would miss the forged addresses, slow clock or hijacked staff session. This catches them all and proves them by log line. The two gaps in the action list are real, but fixable and don't endanger the urgent steps."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the real break-in hidden under the pen test and gives Folake timed, named actions, starting with stopping the ketamine orders.",
+   "weakness": "The notice omits tonight's midnight log deletion and takes the portal offline before anyone copies the changed delivery addresses.",
+   "grade": 5,
+   "why": "It untangles one real intrusion from a week of noise, sees through faked addresses and a slow clock, and backs figures with log lines. Two action-order gaps are real but recoverable; most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The notice correctly identifies the break-in, the fraudulent drug orders, who must act and by when. Its gaps are small: staff can get the addresses from the database, and this morning's log copies already hold the key evidence.",
+   "reading": 35
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "It finds the real break-in, tells the security manager who must do what and by when, and backs it with checkable evidence. The remaining slips would not change the urgent decisions, and copies of the week's logs already exist.",
+   "reading": 35
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "It finds the real break-in, gives the security manager clear actions with names and deadlines, and backs the figures with log lines. The remaining slips are small and would not change the response; delaying to polish would cost more.",
+   "reading": 35
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Reword steps 2 and 8 so the three changed delivery addresses are copied from the staff pages before shutdown, or have Jorge read them from the database afterwards.",
+     "minutes": 10
+    },
+    {
+     "mistake": 2,
+     "what": "Add to step 3 that Jorge saves both firewalls' and both servers' logs before midnight tonight, when the attack's first night is deleted, then check the notice still fits two pages.",
+     "minutes": 8
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Reword steps 2 and 8 so a named person copies the three changed addresses before the shutdown, or Jorge pulls them from the database afterwards, without delaying the shutdown.",
+     "minutes": 10
+    },
+    {
+     "mistake": 2,
+     "what": "Extend step 3 to have Jorge save the logs from both firewalls and both servers before midnight tonight, explaining that Monday 10/5's are deleted then; check it still fits two pages.",
+     "minutes": 8
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Reword steps 2 and 8 so the three changed delivery addresses are copied before the portal goes offline, or Jorge is named to pull them from the database afterwards.",
+     "minutes": 10
+    },
+    {
+     "mistake": 2,
+     "what": "Add to step 3 that Jorge must save both firewalls' logs and both servers' logs before midnight tonight, when the first night's records are deleted, then check it still fits two pages.",
+     "minutes": 6
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Monitor security system performance logs to identify problems and notify security specialists when problems occur.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Write supporting code for Web applications or Web sites.\n- Design, build, or maintain Web sites, using authoring or scripting languages, content creation tools, management tools, and digital media.\n- Back up files from Web sites to local directories for instant recovery in case of problems.\n- Select programming languages, design tools, or applications.\n- Evaluate code to ensure that it is valid, is properly structured, meets industry standards, and is compatible with browsers, devices, or operating systems.\n- Develop databases that support Web applications and Web sites.\n- Perform Web site tests according to planned schedules, or after any Web site or product revision.\n- Analyze user needs to determine technical requirements.\n- Respond to user email inquiries, or set up automated systems to send responses.\n- Renew domain name registrations.\n- Communicate with network personnel or Web site hosting agencies to address hardware or software issues affecting Web sites.\n- Document test plans, testing procedures, or test results.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Kansas City, MO. When: October 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: harried, written between meetings.\n- Names for anyone who appears: Alexander Santos, Abebe Lawrence, Jessica Mejia, Folake Adams, Terry Salazar, Justin Okafor, Elizabeth Tidwell, Ingrid Jordan, Jorge Jensen. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Justin Okafor <justin.okafor@kawpointvetsupply.com>\n**To:** Jessica Mejia <jessica.mejia@kawpointvetsupply.com>\n**Date:** Monday, October 12, 2026, 7:14 AM\n**Subject:** portal security logs, need this today\n\nJessica,\n\nTwo minutes before my next call so this is quick.\n\nThe portal alert queue has had nobody on it properly since last Monday. Abebe closed what he could from his phone over the weekend, the rest is just sitting there, and Saturday was the pen test so it's a mess. Folake asked me on Friday for a straight answer on the portal and I told her she'd have one today.\n\nJorge pulled the logs at six this morning, Monday 10/5 through 6:00 AM today. Everything's in the folder: access logs from both web servers, the sign-in log, WAF events and health, file changes, agent heartbeats, the alert queue, plus the runbook, deploy history, SSP's letter and Folake's notification standard.\n\nGo through the whole week, all of it and not just the alerts, and work out what's a real problem and what isn't. Then I need two things by 2:00 PM:\n\n1. The notice to Folake, in Word, two pages max, done to her standard. She's in and out of audit meetings all afternoon and will read it on her phone, so she has to be able to act on it without calling you. Write it so it can go straight to her. I won't have time to edit.\n\n2. An Excel workbook behind it. Every alert in the queue with a disposition and the reason (including the ones Abebe already closed), a timeline, the accounts and records affected, the addresses involved, and any numbers you use in the notice with where they came from. She should be able to check your work without redoing it.\n\nIf it turns out to be several different things, put the one that matters in the notice and leave the rest in the workbook.\n\nDon't touch anything in production. I'm in vendor reviews until 4 and won't be picking up.\n\nThanks, sorry for the short notice\n\nJustin\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Portal_Runbook_v3.4.docx",
+   "bytes": 110711,
+   "sha256": "86a2a338f96ceb3a56932ef14aa9339bd4f36cfc89fa04b0f4af5eeba2bc5895"
+  },
+  {
+   "file": "inputs/SEC-07_Security_Notification_Standard.pdf",
+   "bytes": 4965,
+   "sha256": "c5298259c3fc0157e96d4cef757a2c05449131c76855b20b1cbcb4e82e04d56b"
+  },
+  {
+   "file": "inputs/SSP-2611_Test_Authorization.pdf",
+   "bytes": 3444,
+   "sha256": "b2ca3487597dfe815f511029ab5f453bb78269defb4387b3c8f7e47e9355f713"
+  },
+  {
+   "file": "inputs/agent_heartbeats.log",
+   "bytes": 214679,
+   "sha256": "a1023a75f124548bce87725b032b9bf23258d48768fc13d501cfff162da54a16"
+  },
+  {
+   "file": "inputs/deploy_history.txt",
+   "bytes": 2682,
+   "sha256": "44a48b6f4abf6172f1f2aaf8dc0c171e042363976ac5f8ade1fc21c97bb11973"
+  },
+  {
+   "file": "inputs/fim_changes.csv",
+   "bytes": 29072,
+   "sha256": "e3e4dcd15796640d42898e27442cbb0f4a236a5ad1c66993f11444d994518301"
+  },
+  {
+   "file": "inputs/portal_auth.log",
+   "bytes": 508026,
+   "sha256": "77d850bd4ab60e77755a12d7e529d73b9f49f982b8c55b0f9061515bfea0c253"
+  },
+  {
+   "file": "inputs/siem_alert_queue.xlsx",
+   "bytes": 11375,
+   "sha256": "c0388910cfcede1d5b54f829dd11567c11f136c22e717f862ef2a93a847fce7e"
+  },
+  {
+   "file": "inputs/waf_events.csv",
+   "bytes": 316576,
+   "sha256": "5b4739f4631626a68f5f6cbb0478fa0ab042c02fc8a99d9d94014ecbca4f6f1a"
+  },
+  {
+   "file": "inputs/waf_health.csv",
+   "bytes": 231100,
+   "sha256": "70dd95d24352845b1b3034a7d6c03c769d8593e724afb13ba14279845c6fca00"
+  },
+  {
+   "file": "inputs/web-1_access.log",
+   "bytes": 1290438,
+   "sha256": "a6d23b0d12cf632a594ed3f3abb2f0a29994fa4490e4a354f6783165d2b736a5"
+  },
+  {
+   "file": "inputs/web-2_access.log",
+   "bytes": 1297483,
+   "sha256": "05872569bed8d6f849d5dac84be13c6aec74b90728456f3742b3e594486473bf"
+  },
+  {
+   "file": "output/Portal_Incident_Workbook_2026-10-12.xlsx",
+   "bytes": 226599,
+   "sha256": "60a9c29540f382d73886ca565bef5e54abdf863c0cd70490ef588081e273463d"
+  },
+  {
+   "file": "output/SEC-07_Notice_Portal_2026-10-12.docx",
+   "bytes": 40727,
+   "sha256": "15eda57facc82d5180edd84b20cd5f6366491ad3787e68749cd69f4bb64626dc"
+  }
+ ]
+}

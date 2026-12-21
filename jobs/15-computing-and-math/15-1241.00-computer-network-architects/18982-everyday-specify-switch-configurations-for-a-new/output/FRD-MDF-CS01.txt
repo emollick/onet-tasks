@@ -1,0 +1,785 @@
+! FRD-MDF-CS01
+! 2 x C9300-24T, each with C9300-NM-8X, stacked, IOS XE 17.12.4
+! Bottineau Press Company, Fridley plant, MDF, room 116
+! Job 26-0417. Issued 2026-12-11. Built to NS-07 Rev 4 and design basis Rev 2
+! Complete configuration for a factory-reset switch. Replace the double-angle-bracket tokens at load.
+! Set on the bench first: software image, license, stack numbering and priority, SSH keys, SNMPv3 user.
+!
+version 17.12
+service timestamps debug datetime msec localtime show-timezone
+service timestamps log datetime msec localtime show-timezone
+service password-encryption
+no service pad
+!
+hostname FRD-MDF-CS01
+!
+logging buffered 64000 informational
+no logging console
+enable secret <<ENABLE-SECRET>>
+!
+aaa new-model
+!
+aaa group server tacacs+ BP-TAC
+ server name NEM-TAC1
+ server name NEM-TAC2
+ ip tacacs source-interface Loopback0
+!
+aaa authentication login default group BP-TAC local
+aaa authentication enable default group BP-TAC enable
+aaa authorization exec default group BP-TAC local if-authenticated
+aaa authorization commands 15 default group BP-TAC local if-authenticated
+aaa accounting exec default start-stop group BP-TAC
+aaa accounting commands 15 default start-stop group BP-TAC
+aaa session-id common
+!
+clock timezone CST -6 0
+clock summer-time CDT recurring
+!
+no ip domain lookup
+ip domain name bottineaupress.com
+!
+login on-failure log
+vtp domain BOTTINEAU
+vtp mode transparent
+udld enable
+lldp run
+!
+username localadmin privilege 15 secret <<LOCALADMIN-SECRET>>
+!
+ip routing
+!
+switch 1 provision c9300-24t
+switch 2 provision c9300-24t
+!
+key chain OSPF-WAN
+ key 1
+  key-string <<OSPF-KEY>>
+  cryptographic-algorithm hmac-sha-256
+!
+spanning-tree mode rapid-pvst
+spanning-tree loopguard default
+spanning-tree extend system-id
+spanning-tree vlan 1-4094 priority 4096
+!
+errdisable recovery cause bpduguard
+errdisable recovery interval 600
+!
+vlan 10
+ name MGMT
+!
+vlan 15
+ name AP
+!
+vlan 20
+ name OFFICE
+!
+vlan 30
+ name VOICE
+!
+vlan 40
+ name PREPRESS
+!
+vlan 50
+ name PRODUCTION
+!
+vlan 60
+ name WLAN-STAFF
+!
+vlan 65
+ name HANDHELD
+!
+vlan 70
+ name SECURITY
+!
+vlan 90
+ name FACILITIES
+!
+vlan 998
+ name NATIVE-UNUSED
+!
+vlan 999
+ name PARKED
+!
+class-map match-any VOICE-EF
+ match dscp ef
+class-map match-any CALL-SIG
+ match dscp cs3
+ match dscp af31
+!
+policy-map WAN-QUEUE
+ class VOICE-EF
+  priority level 1 percent 20
+ class CALL-SIG
+  bandwidth remaining percent 5
+ class class-default
+  bandwidth remaining percent 95
+policy-map WAN-SHAPE-PRI
+ class class-default
+  shape average 475000000
+  service-policy WAN-QUEUE
+policy-map WAN-SHAPE-SEC
+ class class-default
+  shape average 95000000
+  service-policy WAN-QUEUE
+!
+interface Loopback0
+ description ROUTER-ID / MGMT SOURCE
+ ip address 10.24.15.1 255.255.255.255
+!
+interface Port-channel1
+ description DOWNLINK FRD-MDF-AS01 Po1
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,40,60,65,70,90
+ switchport mode trunk
+ switchport nonegotiate
+!
+interface Port-channel2
+ description DOWNLINK FRD-IDFA-AS02 Po2
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,50,60,65,70,90
+ switchport mode trunk
+ switchport nonegotiate
+!
+interface Port-channel3
+ description DOWNLINK FRD-IDFB-AS03 Po3
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,50,60,65,70
+ switchport mode trunk
+ switchport nonegotiate
+!
+interface Port-channel11
+ description SERVER FRD-NAS01
+ switchport access vlan 40
+ switchport mode access
+ switchport nonegotiate
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface Port-channel12
+ description SERVER FRD-APP01
+ switchport access vlan 40
+ switchport mode access
+ switchport nonegotiate
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet0/0
+ description UNUSED
+ vrf forwarding Mgmt-vrf
+ no ip address
+ shutdown
+!
+interface GigabitEthernet1/0/1
+ description SERVER FRD-NAS01 NIC1
+ switchport access vlan 40
+ switchport mode access
+ switchport nonegotiate
+ channel-group 11 mode active
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet1/0/2
+ description SERVER FRD-APP01 NIC1
+ switchport access vlan 40
+ switchport mode access
+ switchport nonegotiate
+ channel-group 12 mode active
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet1/0/3
+ description SERVER FRD-NVR01
+ switchport access vlan 70
+ switchport mode access
+ switchport nonegotiate
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet1/0/4
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/5
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/6
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/7
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/8
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/9
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/10
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/11
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/12
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/13
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/14
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/15
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/16
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/17
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/18
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/19
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/20
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/21
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/22
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/23
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet1/0/24
+ description WAN PRI MVF-EPL-204418 TO NEM-MDF-CS01 Gi1/0/23
+ no switchport
+ ip address 10.20.255.10 255.255.255.252
+ no ip redirects
+ no ip proxy-arp
+ ip ospf authentication key-chain OSPF-WAN
+ ip ospf network point-to-point
+ ip ospf bfd
+ ip ospf cost 10
+ bfd interval 300 min_rx 300 multiplier 3
+ service-policy output WAN-SHAPE-PRI
+!
+interface TenGigabitEthernet1/1/1
+ description DOWNLINK FRD-MDF-AS01 Te1/1/1
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,40,60,65,70,90
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 1 mode active
+!
+interface TenGigabitEthernet1/1/2
+ description DOWNLINK FRD-IDFA-AS02 Te1/1/1
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,50,60,65,70,90
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 2 mode active
+!
+interface TenGigabitEthernet1/1/3
+ description DOWNLINK FRD-IDFB-AS03 Te1/1/1
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,50,60,65,70
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 3 mode active
+!
+interface TenGigabitEthernet1/1/4
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface TenGigabitEthernet1/1/5
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface TenGigabitEthernet1/1/6
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface TenGigabitEthernet1/1/7
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface TenGigabitEthernet1/1/8
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/1
+ description SERVER FRD-NAS01 NIC2
+ switchport access vlan 40
+ switchport mode access
+ switchport nonegotiate
+ channel-group 11 mode active
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet2/0/2
+ description SERVER FRD-APP01 NIC2
+ switchport access vlan 40
+ switchport mode access
+ switchport nonegotiate
+ channel-group 12 mode active
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface GigabitEthernet2/0/3
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/4
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/5
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/6
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/7
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/8
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/9
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/10
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/11
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/12
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/13
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/14
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/15
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/16
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/17
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/18
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/19
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/20
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/21
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/22
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/23
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface GigabitEthernet2/0/24
+ description WAN SEC TPT-31-EL-0772 TO NEM-MDF-CS01 Gi2/0/23
+ no switchport
+ ip address 10.20.255.14 255.255.255.252
+ no ip redirects
+ no ip proxy-arp
+ ip ospf authentication key-chain OSPF-WAN
+ ip ospf network point-to-point
+ ip ospf bfd
+ ip ospf cost 100
+ bfd interval 300 min_rx 300 multiplier 3
+ service-policy output WAN-SHAPE-SEC
+!
+interface TenGigabitEthernet2/1/1
+ description DOWNLINK FRD-MDF-AS01 Te1/1/2
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,40,60,65,70,90
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 1 mode active
+!
+interface TenGigabitEthernet2/1/2
+ description DOWNLINK FRD-IDFA-AS02 Te2/1/1
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,50,60,65,70,90
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 2 mode active
+!
+interface TenGigabitEthernet2/1/3
+ description DOWNLINK FRD-IDFB-AS03 Te1/1/2
+ switchport trunk native vlan 998
+ switchport trunk allowed vlan 10,15,20,30,50,60,65,70
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 3 mode active
+!
+interface TenGigabitEthernet2/1/4
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface TenGigabitEthernet2/1/5
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface TenGigabitEthernet2/1/6
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface TenGigabitEthernet2/1/7
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface TenGigabitEthernet2/1/8
+ description UNUSED
+ switchport access vlan 999
+ switchport mode access
+ switchport nonegotiate
+ shutdown
+!
+interface Vlan1
+ no ip address
+ shutdown
+!
+interface Vlan10
+ description MGMT
+ ip address 10.24.0.1 255.255.255.0
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan15
+ description AP
+ ip address 10.24.1.1 255.255.255.0
+ ip helper-address 10.20.14.11
+ ip helper-address 10.20.14.12
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan20
+ description OFFICE
+ ip address 10.24.2.1 255.255.254.0
+ ip helper-address 10.20.14.11
+ ip helper-address 10.20.14.12
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan30
+ description VOICE
+ ip address 10.24.4.1 255.255.255.0
+ ip helper-address 10.20.14.11
+ ip helper-address 10.20.14.12
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan40
+ description PREPRESS
+ ip address 10.24.5.1 255.255.255.0
+ ip helper-address 10.20.14.11
+ ip helper-address 10.20.14.12
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan50
+ description PRODUCTION
+ ip address 10.24.6.1 255.255.255.0
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan60
+ description WLAN-STAFF
+ ip address 10.24.10.1 255.255.254.0
+ ip helper-address 10.20.14.11
+ ip helper-address 10.20.14.12
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan65
+ description HANDHELD
+ ip address 10.24.12.1 255.255.255.0
+ ip helper-address 10.20.14.11
+ ip helper-address 10.20.14.12
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan70
+ description SECURITY
+ ip address 10.24.8.1 255.255.255.0
+ no ip redirects
+ no ip proxy-arp
+!
+interface Vlan90
+ description FACILITIES
+ ip address 10.24.9.1 255.255.255.0
+ no ip redirects
+ no ip proxy-arp
+!
+router ospf 1
+ router-id 10.24.15.1
+ auto-cost reference-bandwidth 100000
+ passive-interface default
+ no passive-interface GigabitEthernet1/0/24
+ no passive-interface GigabitEthernet2/0/24
+ network 10.20.255.8 0.0.0.3 area 0
+ network 10.20.255.12 0.0.0.3 area 0
+ network 10.24.0.0 0.0.15.255 area 0
+!
+ip ssh version 2
+no ip http server
+no ip http secure-server
+!
+ip access-list standard MGMT-IN
+ 10 permit 10.20.0.0 0.0.0.255
+ 20 permit 10.20.2.64 0.0.0.31
+ 30 permit 10.20.14.0 0.0.0.255
+ 99 deny   any log
+!
+logging source-interface Loopback0
+logging trap informational
+logging host 10.20.14.30
+!
+snmp-server view BP-VIEW iso included
+snmp-server group BP-NMS v3 priv read BP-VIEW
+snmp-server trap-source Loopback0
+snmp-server location Fridley, MDF
+snmp-server contact Bottineau IT 612-555-0140
+snmp-server enable traps snmp authentication linkdown linkup coldstart warmstart
+snmp-server enable traps stack-member
+snmp-server enable traps errdisable
+snmp-server host 10.20.14.30 version 3 priv bpnms
+!
+tacacs server NEM-TAC1
+ address ipv4 10.20.14.21
+ key <<TACACS-KEY>>
+ timeout 4
+tacacs server NEM-TAC2
+ address ipv4 10.20.14.22
+ key <<TACACS-KEY>>
+ timeout 4
+!
+banner login #
+  Property of Bottineau Press Company. Authorized users only.
+  Activity on this device is logged.
+#
+!
+line con 0
+ exec-timeout 15 0
+ logging synchronous
+ stopbits 1
+line vty 0 15
+ access-class MGMT-IN in vrf-also
+ exec-timeout 15 0
+ logging synchronous
+ transport input ssh
+!
+ntp source Loopback0
+ntp server 10.20.14.5 prefer
+ntp server 10.20.14.6
+!
+end

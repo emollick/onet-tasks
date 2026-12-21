@@ -1,0 +1,140 @@
+//RSU2602B JOB (SYSP,0100),'RSU2602 BACKUP',CLASS=S,MSGCLASS=H,
+//         NOTIFY=&SYSUID,REGION=0M
+//*--------------------------------------------------------------------*
+//* RSU2602  JOB 1 OF 4  BACK UP SET 2 BEFORE APPLY       CHG0049317   *
+//* TARGET ZONE TZNRB2, DISTRIBUTION ZONE, SMPSCDS, VOLUME ZBRES2      *
+//* EXPECT RC=0. SUBMIT THE JOBS ONE AT A TIME, IN THIS ORDER.         *
+//*--------------------------------------------------------------------*
+//DUMPCSI  EXEC PGM=ADRDSSU
+//SYSPRINT DD SYSOUT=*
+//OUT      DD DSN=SMPE.BKUP.RSU2602.TZNRB2,DISP=(NEW,CATLG,DELETE),
+//         UNIT=VTS1,LABEL=(1,SL),RETPD=180
+//SYSIN    DD *
+  DUMP DATASET(INCLUDE(SMPE.ZOS25.TZNRB2.CSI -
+                       SMPE.ZOS25.DZNB25.CSI -
+                       SMPE.ZOS25.TZNRB2.SMPSCDS)) -
+       OUTDDNAME(OUT) SPHERE SHARE TOL(ENQF) OPTIMIZE(4)
+/*
+//DUMPRES  EXEC PGM=ADRDSSU,COND=(0,NE)
+//SYSPRINT DD SYSOUT=*
+//DASD     DD UNIT=3390,VOL=SER=ZBRES2,DISP=SHR
+//OUT      DD DSN=SMPE.BKUP.RSU2602.ZBRES2,DISP=(NEW,CATLG,DELETE),
+//         UNIT=VTS1,LABEL=(1,SL),RETPD=180
+//SYSIN    DD *
+  DUMP FULL INDDNAME(DASD) OUTDDNAME(OUT) -
+       ALLDATA(*) ALLEXCP OPTIMIZE(4)
+/*
+//RSU2602D JOB (SYSP,0100),'RSU2602 ALLOC LIBS',CLASS=S,MSGCLASS=H,
+//         NOTIFY=&SYSUID,REGION=0M
+//*--------------------------------------------------------------------*
+//* RSU2602  JOB 2 OF 4  NEW LIBRARIES FOR UJ97222        CHG0049317   *
+//* SYS1.SERBJSN ON ZBRES2, DDDEF IN TZNRB2                            *
+//* SYS1.AERBJSN ON ZBDLB1, DDDEF IN TZNRB2 AND DZNB25                 *
+//* RUN ONLY AFTER JOB 1 HAS ENDED RC=0. EXPECT RC=0.                  *
+//*--------------------------------------------------------------------*
+//* SERBJSN IS KEPT, NOT CATALOGED HERE. STEP DEFCAT CATALOGS IT.
+//ALLOC    EXEC PGM=IEFBR14
+//SERBJSN  DD DSN=SYS1.SERBJSN,DISP=(NEW,KEEP),
+//         UNIT=3390,VOL=SER=ZBRES2,SPACE=(TRK,(30,10,20)),
+//         DSNTYPE=LIBRARY,
+//         DCB=(DSORG=PO,RECFM=VB,LRECL=1028,BLKSIZE=0)
+//AERBJSN  DD DSN=SYS1.AERBJSN,DISP=(NEW,CATLG,DELETE),
+//         UNIT=3390,VOL=SER=ZBDLB1,SPACE=(TRK,(30,10,20)),
+//         DSNTYPE=LIBRARY,
+//         DCB=(DSORG=PO,RECFM=VB,LRECL=1028,BLKSIZE=0)
+//* ONE CATALOG ENTRY FOR BOTH SETS
+//DEFCAT   EXEC PGM=IDCAMS,COND=(0,NE)
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  DEFINE NONVSAM(NAME(SYS1.SERBJSN) -
+         DEVICETYPES(0000) -
+         VOLUMES(******))
+/*
+//DDDEF    EXEC PGM=GIMSMP,PARM='PROCESS=WAIT',COND=(0,NE)
+//SMPCSI   DD DISP=SHR,DSN=SMPE.ZOS25.GLOBAL.CSI
+//SMPCNTL  DD *
+  SET BOUNDARY(TZNRB2).
+  UCLIN.
+    ADD DDDEF(SERBJSN)
+        DATASET(SYS1.SERBJSN)
+        UNIT(3390)
+        VOLUME(ZBRES2)
+        SHR.
+    ADD DDDEF(AERBJSN)
+        DATASET(SYS1.AERBJSN)
+        UNIT(3390)
+        VOLUME(ZBDLB1)
+        SHR.
+  ENDUCL.
+  SET BOUNDARY(DZNB25).
+  UCLIN.
+    ADD DDDEF(AERBJSN)
+        DATASET(SYS1.AERBJSN)
+        UNIT(3390)
+        VOLUME(ZBDLB1)
+        SHR.
+  ENDUCL.
+/*
+//RSU2602C JOB (SYSP,0100),'RSU2602 APPLY CHK',CLASS=S,MSGCLASS=H,
+//         NOTIFY=&SYSUID,REGION=0M
+//*--------------------------------------------------------------------*
+//* RSU2602  JOB 3 OF 4  APPLY CHECK TO TZNRB2            CHG0049317   *
+//* RUN ONLY AFTER JOB 2 HAS ENDED RC=0.                               *
+//* EXPECT RC=4 OR LOWER. DO NOT RUN JOB 4 IF HIGHER.                  *
+//*--------------------------------------------------------------------*
+//APPCHK   EXEC PGM=GIMSMP,PARM='PROCESS=WAIT'
+//SMPCSI   DD DISP=SHR,DSN=SMPE.ZOS25.GLOBAL.CSI
+//SMPCNTL  DD *
+  SET BOUNDARY(TZNRB2).
+  APPLY CHECK
+    PTFS
+    SOURCEID(RSU2512,RSU2601,RSU2602,HIPER)
+    GROUPEXTEND
+    EXCLUDE(
+      UJ97381      /* EC: Z15 BUNDLE S97 NEEDED, S83 ACTIVE          */
+      UJ97415      /* PE AA68977, NO FIX AVAILABLE                   */
+      UJ97448      /* PRE UJ97381 IS EXCLUDED                        */
+      UJ97502      /* PRE UJ97415 IS EXCLUDED                        */
+      UJ97529      /* IFREQ UJ97502 (HBB77D0) IS EXCLUDED            */
+      UO05207      /* PE AH68733, FIX UO05611 NOT RECEIVED           */
+      UO05344      /* PRE UO05207 IS EXCLUDED                        */
+    )
+    BYPASS(HOLDSYSTEM(
+      ACTION,AO,DDDEF,DELETE,DEP,DOC,DYNACT,EC,ENH,EXIT,IPL,
+      MSGSKEL,MULTSYS,RESTART
+    ))
+    RETRY(YES)
+  .
+/*
+//RSU2602A JOB (SYSP,0100),'RSU2602 APPLY',CLASS=S,MSGCLASS=H,
+//         NOTIFY=&SYSUID,REGION=0M,TYPRUN=HOLD
+//*--------------------------------------------------------------------*
+//* RSU2602  JOB 4 OF 4  APPLY TO TZNRB2                  CHG0049317   *
+//* SAME OPERANDS AS JOB 3. RELEASE ONLY AFTER JOB 3 IS REVIEWED.      *
+//* EXPECT RC=4 OR LOWER.                                              *
+//*--------------------------------------------------------------------*
+//APPLY    EXEC PGM=GIMSMP,PARM='PROCESS=WAIT'
+//SMPCSI   DD DISP=SHR,DSN=SMPE.ZOS25.GLOBAL.CSI
+//SMPCNTL  DD *
+  SET BOUNDARY(TZNRB2).
+  APPLY
+    PTFS
+    SOURCEID(RSU2512,RSU2601,RSU2602,HIPER)
+    GROUPEXTEND
+    EXCLUDE(
+      UJ97381      /* EC: Z15 BUNDLE S97 NEEDED, S83 ACTIVE          */
+      UJ97415      /* PE AA68977, NO FIX AVAILABLE                   */
+      UJ97448      /* PRE UJ97381 IS EXCLUDED                        */
+      UJ97502      /* PRE UJ97415 IS EXCLUDED                        */
+      UJ97529      /* IFREQ UJ97502 (HBB77D0) IS EXCLUDED            */
+      UO05207      /* PE AH68733, FIX UO05611 NOT RECEIVED           */
+      UO05344      /* PRE UO05207 IS EXCLUDED                        */
+    )
+    BYPASS(HOLDSYSTEM(
+      ACTION,AO,DDDEF,DELETE,DEP,DOC,DYNACT,EC,ENH,EXIT,IPL,
+      MSGSKEL,MULTSYS,RESTART
+    ))
+    RETRY(YES)
+    COMPRESS(ALL)
+  .
+/*

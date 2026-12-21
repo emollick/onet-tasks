@@ -1,0 +1,59 @@
+sheet: R214-2
+status: DEPLOYED
+release: Rostrum 4.6.1 (as run June 11)
+title: Lot 214 reconstructed, part 2: the hammer and the bid of $1,500
+brief: Times on the left are on the office server’s clock, which agrees with the Exchange’s. The console’s own figures, from the podium computer’s clock, are in parentheses: that clock was 1.402 s fast.
+sidew: 300
+life: BID | Exchange bidder | 88-4471 | person | 1
+life: EX | Northway Exchange | | ext | 1
+life: GW1 | gateway-1 | through the edge | proc | 1
+life: ENG | engine | queue in redis not drawn | proc | 1.05
+life: PG | postgres | the permanent record | db | 1.15
+life: CON | console | on the podium computer | proc | 1.15
+life: AUC | Auctioneer | | person | .85
+life: BRD | SOLD board | | proc | .7
+life: REL | relay | | proc | .9
+--- body
+state: PG | $1,400, paddle 117 leads [[w=130]]
+state: EX | $1,400, NX-7E52F8 leads [[w=130]]
+CON ->> REL: fair warning (the clerk’s key). Not passed on to the Exchange [[t=14:06:26.016 (27.418); w=270]]
+AUC -> CON: hammer [[t=28.501 (29.903); id=ham]]
+CON -> PG: the lot is sold to its leader; commit [[t=28.50; w=180; id=sold]]
+commit: PG | Lot 214 sold to paddle 117 at $1,400
+CON ->> BRD: SOLD, $1,400
+CON ->> REL: lot.sold $1,400. lot.closing is never sent [[t=28.506 (29.908); cr=CR-9; w=180]]
+BID ->> EX: bids $1,500
+EX -> GW1: NX-7E5331, $1,500: sent 19 ms after the hammer [[t=28.520; id=send; w=150]]
+REL -> EX: seq 49: lot.sold $1,400, saleroom; occurred_at 14:06:29.908 [[t=28.557; cr=CR-12; id=s49; w=300]]
+note: EX | Applied, but marked “disputed”: NX-7E52F8 is still on file as leading [[w=118]]
+EX --> REL: 200 received
+note: GW1 | Received at 28.559, 58 ms after the hammer [[w=100; gap=1]]
+GW1 -> ENG: queued [[t=28.564]]
+ENG -> PG: lock the lot and read it [[t=28.566]]
+PG --> ENG: sold [[t=28.569]]
+ENG --> GW1: rejected: lot_closed [[t=28.571]]
+GW1 --> EX: 200 rejected, lot_closed [[t=28.614; id=rej; w=150]]
+EX ->> BID: refused: the lot is closed
+--- side
+# Finding
+! **Paddle 117 should have had lot 214, at $1,400, and did.** NX-7E52F8 was rightly displaced (Terms, paragraph 8) but the Exchange was not told: our fault. NX-7E5331 arrived 58 ms **after** the hammer and was rightly refused (paragraphs 7, 9 and 10).
+# Why 28.560 was not before 29.903
+The two figures come from two clocks. The bid was logged by the office server, the hammer by the podium computer, which is set by hand. The log was merged by the figure each line carries, not by a common clock. The same message, logged at both ends, shows the gap:
+widths: 44,18,18,12
+| One message, two clocks | Podium | Office | Gap
+| Podium to office: fair warning, lot 214 | 27.418 | 26.020 | 1.398 s
+| Podium to office: lot 214 sold | 29.908 | 28.510 | 1.398 s
+| Office to podium: $1,300, lot 214 | 14.269 | 12.868 | 1.401 s
+| Office to podium: $1,400, lot 214 | 24.705 | 23.302 | 1.403 s
+The gap is the same in both directions, so it is the clocks and not the line. Over the whole log: 1.396 to 1.401 s in 56 messages one way, 1.399 to 1.403 s in 20 the other. The true offset is 1.402 s, give or take 3 ms.
+# The Exchange’s own trace agrees
+All 44 events from the console carry an occurred_at 1.27 to 1.36 s **later** than the moment the Exchange received them. The 19 from the engine carry one 43 to 51 ms earlier, as they should. Event 49 reached the Exchange at 28.557, before NX-7E5331 had reached the Gallery.
+The office server’s clock can be trusted: the 12 Exchange bids took 38 to 44 ms to reach us by the two clocks, and the answers 37 to 43 ms to return.
+# What cannot be known
+Had the bidder been told at about 23.5 of being outbid, $1,500 might have come in time. About five seconds remained. That chance was lost through our fault, and we cannot say what would have happened. It does not make the later bid timely.
+# Departures from the rules
+- CR-9 lot.closing is not sent (relay.js 26–31).
+- CR-12 occurred_at is 1.4 s ahead of UTC (console.js 33).
+--- foot
+NX-7E52F8, $1,400 | Sold, $1,400. Leader paddle 117. NX-7E52F8 accepted. | Sold, $1,400, saleroom; “disputed”. NX-7E52F8 accepted, not displaced. | It was displaced by the room at the same figure, at 14:06:23.30. It did not buy the lot.
+NX-7E5331, $1,500 | Sold, $1,400. Leader paddle 117. NX-7E5331 refused (in the log only). | NX-7E5331 rejected: lot_closed. | It was made after the sale was complete and could not be taken. The bidder has been told that it was in time; that needs correcting.

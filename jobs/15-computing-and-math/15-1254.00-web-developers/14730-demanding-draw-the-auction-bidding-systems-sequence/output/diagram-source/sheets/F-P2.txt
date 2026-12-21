@@ -1,0 +1,63 @@
+sheet: F-P2
+status: PROPOSED
+release: Rostrum 4.7.0 (planned)
+title: (ii) The clerk has entered a bid that was never made
+brief: The case of F-D2, lot 212: $850 entered for paddle 125 when $750 was bid. The clerk picks the false entry and presses ENTRY ERROR. Since no such bid was ever made, the bid before it was never truly displaced, and it leads again.
+sidew: 240
+life: BID | Exchange bidders | | person | .9
+life: EX | Northway Exchange | | ext | 1.2
+life: REL | relay | sends events to the Exchange | proc | 1.3
+life: PG | postgres | the permanent record | db | 1.3
+life: CON | console | on the podium computer | proc | 1.2
+life: CLK | Clerk | | person | .85
+life: AUC | Auctioneer | | person | .85
+--- body
+note: PG | $700 is bid. Leader: NX-7E4D06. Next figure $750 [[w=190]]
+CLK -> CON: ENTER, paddle 125, $850, by mistake [[w=150]]
+CON -> PG: paddle 125 leads at $850; event names NX-7E4D06 as displaced; commit [[w=250]]
+commit: PG | $850 (a false entry) [[side=l]]
+REL -> EX: lot.price $850, saleroom, outbid_ref NX-7E4D06
+EX ->> BID: outbid; $900 is asked
+CLK -> CON: ENTRY ERROR, on the line “paddle 125, $850” [[id=key; w=170]]
+CON -> PG: lock the lot; is that entry still leading? [[w=180]]
+alt: it leads, and there is an earlier bid
+CON -> PG: strike it out; NX-7E4D06 leads at $700; event lot.correction; commit [[w=240; id=fix]]
+commit: PG | $700, NX-7E4D06 leads, as it always should have [[side=l]]
+REL -> EX: lot.correction, reason entry_error: $700, asking $750, leader exchange, NX-7E4D06 [[id=corr; w=370]]
+EX --> REL: 200, applied
+EX ->> BID: NX-7E4D06 leads; $750 is asked
+CLK -> CON: ENTER, paddle 125, $750, the true bid
+CON -> PG: paddle 125 leads at $750; event; commit [[w=200]]
+commit: PG | $750, paddle 125 [[side=l]]
+REL -> EX: lot.price $750, saleroom, outbid_ref NX-7E4D06: applied [[id=true]]
+else: it leads, and it is the only bid
+CON -> PG: strike it out; no leader, opening figure; event lot.correction; commit [[w=250; id=only]]
+commit: PG | Lot open with no leader [[side=l]]
+REL -> EX: lot.correction, entry_error: amount $600, asking $650, leader none
+else: an internet bid has come in over it, for example NX-b at $900
+CON -> PG: strike it out; the leader is untouched; commit [[w=200; id=over]]
+CON --> CLK: struck out. NX-b, $900, was made over the false figure [[w=170]]
+CLK ->> AUC: tells him
+note: CON..AUC | NX-b stands unless Mr. Hunt refuses it (Terms, 5). If he does, the clerk strikes it out in the same way, and the Exchange has a lot.correction. [[pad=40]]
+end
+--- side
+# What happens
+The false entry is struck out by name, the true position is restored, and the Exchange is set to it outright by lot.correction. From then on ordinary prices apply again.
+# Why the earlier bid leads here but not on F-P1
+A withdrawn bid was really made, and while it stood it ended the bid below it. An entry made by mistake was never a bid and displaced nobody. NX-7E4D06 was the highest bid all along.
+# Guaranteed
+- The key strikes out the entry on that line and no other. UNDO as it was, “the last bid”, is gone. (change 7)
+- The correction carries the full state of the lot: amount, next figure, leader, leader_ref.
+- A struck-out entry can never be the leader at the hammer.
+# Only happens to be so
+That the mistake is seen before anyone bids over it. If not, the auctioneer decides, not the system.
+# How long each party waits
+No limit but the hammer. After the hammer only the auctioneer can act, by reopening (D-P2).
+# What this would have meant for lot 212
+The Exchange bidders would have been asked for the true $750 at 14:04:38.2, within 0.1 s of the correction.
+# Changes on this sheet
+3 one locked step. 4 ledger. 7 corrections.
+--- foot
+Struck out, earlier bid restored | $700. Leader NX-7E4D06. NX-7E4D06 accepted. | $700. Leader NX-7E4D06. NX-7E4D06 accepted. | It leads, as it did before the mistake, and its bidder is told. It may then be outbid by the true $750.
+Struck out, no other bid | $600, no leader, $650 asked. | $600, leader none, $650 asked. | No offer stands. Anyone may bid $650.
+Overtaken by NX-b | $900. Leader NX-b. NX-b accepted. | $900. Leader NX-b. NX-b accepted. | It stands as made, unless the auctioneer refuses it. If he does, the Exchange is told by lot.correction and the bidder may bid again.

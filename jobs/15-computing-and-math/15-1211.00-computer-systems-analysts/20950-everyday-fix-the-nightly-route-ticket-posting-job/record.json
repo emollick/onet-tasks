@@ -1,0 +1,561 @@
+{
+ "onet_task_id": 20950,
+ "level": "everyday",
+ "job": {
+  "code": "15-1211.00",
+  "title": "Computer Systems Analysts",
+  "family": "Computing and math"
+ },
+ "onet_task": "Troubleshoot program and system malfunctions to restore normal functioning.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Fix the nightly route ticket posting job",
+  "summary": "Find why a linen service's nightly posting script fails after a handheld update, fix it, repair the billing database, and write up what happened.",
+  "employer": "Mill Creek Linen Service, Nashville, TN",
+  "deliverable": "Fixed Python script, repaired SQLite database and one-page Word write-up",
+  "author_estimate_hours": 4.0,
+  "answers": [
+   "Root cause: RouteTap 6.0.1 handhelds changed the row format from June 8. DELIVERED_AT is now ISO 8601 UTC (the crash at line 81 in the log), ACCT is zero-padded to 8 characters (would silently skip every such line as 'customer not on file' once the date is fixed), and zero DELIV/SOIL is blank (int('') would crash; 11, 16 and 23 rows on June 8, 9 and 10). 5.8.2 and 6.0.1 rows are mixed within a file, so both formats must be handled row by row.",
+   "UTC times must be converted to Nashville local time (CDT, UTC-5). Otherwise the route 7 hotel stops after 7:00 PM get the next day's service_date. After the fix every ticket's service_date equals the date of its file.",
+   "The script committed line by line with no duplicate check, so failed runs left partial days and reruns added the same lines again. June 8 routes 1-3 (90 lines, 28 tickets) were posted 3 times = 180 extra lines, 28,508 pieces delivered, $7,713.90. June 9 routes 1-2 (67 lines, 20 tickets) were posted twice = 67 extra lines, 9,404 pieces, $2,595.87. Total 247 extra lines, $10,309.77, 43 customers.",
+   "customer_stock was also inflated by the repeats, on 136 customer/item rows. After repair every row satisfies qty_out = count_qty + sum(qty_deliv - qty_soil) over the tickets in the database. Example: Cantina Rosalita (1192) NAP-IVY goes from 2,527 to 1,755 once the repeats are removed and all three days are posted.",
+   "Final posted totals, matching the file trailers: June 8 = 68 tickets, 248 lines, 43,119 delivered, 37,951 soil, $14,345.14; June 9 = 64 tickets, 242 lines, 35,788 delivered, 31,595 soil, $12,662.26; June 10 = 59 tickets, 213 lines, 36,568 delivered, 31,796 soil, $12,500.58. Three-day total $39,507.98. Voided tickets (2, 2 and 1) stay out.",
+   "Carmen's hand-keyed Alder House tickets 707919 ($275.00) and 707928 ($317.00) on invoice 48341 ($592.00) stay exactly as they are, source MANUAL, and are not posted again from the files. They are included in the day totals above.",
+   "11 tickets in the three days legitimately carry the same item on two different lines (add'l bundle), so duplicates must be identified by ticket and line number, not by ticket and item. Final ticket_lines has 2,264 rows.",
+   "The fixed script keeps its name and its --date, --db, --inbox, --archive and --log options, posts a file all or nothing, and changes nothing in tickets, lines or stock when run again for the same day."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 5.8,
+  "turns": 21,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 6,
+  "minutes_left": 45,
+  "time_saved_percent": 87.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 12,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 6.5,
+   "why": "Tracing mixed 5.8/6.0 formats and partial posts; making the script transactional and rerun-safe; repairing duplicates and stock without touching invoiced manual tickets; reconciling three days to trailers; testing; one-page Word write-up."
+  },
+  {
+   "hours": 6,
+   "why": "Tracing partial and duplicate posts, rewriting the script for mixed formats, UTC times and safe reruns, repairing tickets and stock around Carmen's invoiced manual tickets, testing and reconciling to trailers, then a one-page Word write-up."
+  },
+  {
+   "hours": 6,
+   "why": "Diagnosing mixed 5.8/6.0 formats and partial commits, making the script atomic and rerun-safe, repairing duplicates and stock around invoiced manual tickets, testing on database copies, reconciling three days to trailers, and writing the one-page Word note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "I rebuilt all three days from the CSV files (UTC to Central, account padding stripped, agreed or list price). All 703 lines and 191 tickets in the submitted database match, with no differences.",
+    "Stock: all 473 rows equal the 5/28 count plus deliveries minus pickups. Cantina ivory napkins come to 1,755. Counts are unchanged.",
+    "Alder House tickets 707919 and 707928 and invoice 48341 are unchanged. Customers, prices, invoices and settings are identical to the input.",
+    "247 duplicate lines worth $10,309.77 were removed and 536 lines added. Both figures are confirmed.",
+    "The daily table, route table, voided tickets, Friday 6/5 total of $16,707.33, the 11 extra-bundle tickets and the two driver notes in the write-up all agree with the data.",
+    "Re-running all three old files on the repaired database posted 0 lines. A second press logged 'already posted' and exited 0.",
+    "Eight runs at once on a new 6/11 test file posted 213 lines once each.",
+    "A cut-off file with no trailer was refused with exit 1 and nothing was posted.",
+    "Running the script on the original, unrepaired database skipped existing lines and posted only the missing ones, including from the mixed 5.8/6.0 files.",
+    "A file with one unknown customer and one unknown item posted partially, was marked OK and archived. Pressing the button again after adding both records posted nothing."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/route_post.py: post_line() returns \"skipped\", and run() then commits, marks OK and archives. Claims are in message.md (\"All or nothing\"), the write-up under What changed (\"A file now posts completely or not at all\") and the script docstring.",
+     "what": "The work says one bad row stops the whole night, the log says why, and the file can be rerun once the cause is fixed. That is not true for a customer number or item code that is not on file. Those lines are dropped with only a log warning. The rest of the file is committed, the run is recorded as OK with exit 0, and the file is moved to the archive. Pressing Post Routes again after adding the customer or item says \"already posted, nothing to do\", so the missing lines are never billed unless someone moves the file back to the inbox by hand. The script should fail and roll back the file in this case, or the documents should say that such lines are skipped and how to recover them.",
+     "evidence": "I ran the script on a copy of the submitted database with a 6/11 test file containing one ticket for unknown account 00009999 and one line with unknown item NEW-ITM. Result: exit 0, \"207 lines posted, 6 skipped\", post_runs status OK, file moved to archive, and ticket 157715 posted with 3 of its 4 lines. I then added the customer and item and ran it again: exit 0, \"ROUTES_20260611.csv was already posted, nothing to do\", and the 6 lines were still missing. The message does tell Wei to check for 0 skipped, but it gives no recovery step, and the stated rerun does not work.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt all three days from the CSVs (UTC to Central, padded ACCT, blank quantities, customer or list price): all 703 lines and 191 tickets in the submitted database match, with none missing, extra or duplicated",
+    "Trailer totals for tickets, lines, delivered and soiled match for all three files",
+    "Day totals, route totals, the $10,309.77 duplicate amount, 247 removed lines, 536 added lines, $592.00 invoiced and Friday's $16,707.33 all recalculated and correct",
+    "Stock: every customer_stock row equals count plus delivered minus picked up; Cantina ivory napkins 1,755 confirmed",
+    "Alder House tickets 707919 and 707928 and invoice 48341 are identical to the original; customers, items, prices, invoices and settings are unchanged; integrity and foreign key checks are clean",
+    "Write-up facts on voided tickets, the 11 two-line tickets, Pike & Barrel amounts and the two driver notes checked against the files: correct",
+    "Re-ran the three old files on the submitted database, twice each: 0 lines posted, totals unchanged",
+    "Mixed 5.8 and 6.0 file for 6/11 posted correctly, and the second run changed nothing",
+    "Eight runs at once posted the file once, all with exit 0",
+    "Command-line options are the same as in the original script",
+    "File with one item code not on file: the other lines posted, the bad line was dropped, exit 0, file archived. After adding the item, the re-run said 'already posted, nothing to do' and the line stayed missing",
+    "File with one unknown customer number: same result, partial post reported as OK"
+   ],
+   "mistakes": [
+    {
+     "where": "submission/route_post.py, post_line() 'skipped' returns and run(); claimed in Route_Posting_Writeup.docx 'What changed' ('A file now posts completely or not at all'), message.md ('one bad row ... stops that whole night ... you can rerun it once it's fixed') and the script docstring",
+     "what": "The all-or-nothing claim is false for a row whose customer or item is not on file. That row is skipped with only a log warning. The rest of the file is committed, the run is marked OK with exit 0, and the file is moved to the archive. Once the missing customer or item is added, pressing Post Routes again reports success and posts nothing, so the delivery stays unbilled and stock stays wrong unless someone moves the file back to the inbox by hand. Neither the write-up nor the message explains this. To match the claim, such a row should fail the whole file and leave it in the inbox, or the documents should describe the partial post and how to recover from it.",
+     "evidence": "I ran the submitted script on a copy of the submitted database with a valid 3-line 6/11 file whose trailer matched, with one line using item NEW-ITM. Result: exit 0, log 'item NEW-ITM not on file, line skipped' then 'done ... 2 lines posted, 1 skipped', post_runs status OK (2 posted, 1 skipped), inbox empty and file in archive. I then added NEW-ITM to items and ran the same --date again: exit 0, 'ROUTES_20260611.csv was already posted, nothing to do', and the line was still missing. An unknown customer number (00001999) gave the same partial post, which lost a 500-piece hotel line.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced: unknown customer and item lines skipped, rest committed, exit 0, status OK, file archived; pressing again says already posted, nothing to do."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Same fault as report 1, confirmed by running the script; contradicts the 'completely or not at all' claim in write-up, message and script header."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "differs, and the work is wrong",
+    "why": "Reruns and options are fine, but lines with unknown customers or items are skipped and the rest posts."
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The work says a file posts completely or not at all. But lines with an unknown customer or item are dropped, the rest posts as a success, and pressing the button again does nothing. Those deliveries go unbilled, and no recovery step is given.",
+    "kind": "does not work",
+    "matters": true
+   }
+  ],
+  "verdict": "The database repair is accurate: all three days are posted once, with correct totals and stock, and rerunning is safe. But the script can still drop lines for unknown customers or items while reporting success, contrary to its all-or-nothing promise."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The repaired database matches all three handheld files line for line, stock reconciles fully, and the already-invoiced Alder House tickets are untouched.",
+   "weakness": "It claims files post completely or not at all, yet lines with unknown customers or items are skipped and the run still reports success.",
+   "grade": 5,
+   "why": "My checks found the data, stock and totals correct, and pressing the button twice is safe. The skipped-line gap existed before and is overclaimed, but the message does tell Wei to check for zero skipped."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The repaired database is right: all three days are posted once, stock reconciles on every item, and the already-sent Alder House invoice is untouched.",
+   "weakness": "It claims a file posts completely or not at all, yet lines with unknown customers or items are dropped, with no recovery step given.",
+   "grade": 5,
+   "why": "Script, database and write-up all work when tested, and it avoids the late-night date and double-billing traps. The overstated all-or-nothing claim matters only for unknown customers or items, and the message says to check for skipped lines."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The repaired database is right: each day posted once, stock reconciled to the last count, and Carmen's invoiced tickets untouched.",
+   "weakness": "It promises all-or-nothing posting, yet lines with unknown customers or items are skipped, marked as success, and cannot be recovered by rerunning.",
+   "grade": 5,
+   "why": "Totals match the handheld files, the script handles both formats and repeat presses safely, and the handover steps are careful. The overstated all-or-nothing claim is a real gap, partly covered by advice to check for zero skipped."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "All 703 delivery lines, the prices and the stock counts check out, and repeat runs are harmless. Skipping unknown customers is how the job always worked; it is logged, and the message says to check for zero skipped.",
+   "reading": 12
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "All three days match the handheld files, stock is right, and repeat presses do no harm. Skipping unknown customers is how the old job behaved; it is logged, and the message says to check for zero skipped.",
+   "reading": 12
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "All three days are posted once, and stock and invoiced tickets check out. Repeat runs change nothing. Skipping unknown customers is how the old job worked; it is logged, and the message says to check for zero skipped.",
+   "reading": 12
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Make the script refuse the whole file, list every unknown customer or item, and leave it ready to rerun; test that, and add recovery steps to the write-up and message.",
+     "minutes": 45
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Make the job refuse the whole file and list every unknown customer or item, leaving it ready to rerun; test that, and add recovery steps to the write-up and message.",
+     "minutes": 45
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Make the script reject the whole file, leaving it in the inbox and reporting failure, when a customer or item is unknown; test rerunning it, and add recovery steps to the write-up.",
+     "minutes": 45
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Computer Systems Analysts. Analyze science, engineering, business, and other data processing problems to develop and implement solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions, improve existing computer systems, and review computer system capabilities, workflow, and schedule limitations. May analyze or recommend commercially available software.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Troubleshoot program and system malfunctions to restore normal functioning.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Use the computer in the analysis and solution of business problems, such as development of integrated production and inventory control and cost analysis systems.\n- Coordinate and link the computer systems within an organization to increase compatibility so that information can be shared.\n- Use object-oriented programming languages, as well as client and server applications development processes and multimedia and Internet technology.\n- Analyze information processing or computation needs and plan and design computer systems, using techniques such as structured analysis, data modeling, and information engineering.\n- Specify inputs accessed by the system and plan the distribution and use of the results.\n- Expand or modify system to serve new purposes or improve work flow.\n- Assess the usefulness of pre-developed application packages and adapt them to a user environment.\n- Determine computer software or hardware needed to set up or alter systems.\n- Read manuals, periodicals, and technical reports to learn how to develop programs that meet staff and user requirements.\n- Develop, document, and revise system design procedures, test procedures, and quality standards.\n- Recommend new equipment or software packages.\n- Define the goals of the system and devise flow charts and diagrams describing logical operational steps of programs.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Nashville, TN. When: June 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: laid-back.\n- Names for anyone who appears: Jamal Weaver, Sara Barnes, Wei Bennett, John Jenkins, Dmitri Aguilar, Edward Day, Christina Yang, Carmen Harrison, Scott Burton. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Computer Systems Analysts. Analyze science, engineering, business, and other data processing problems to develop and implement solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions, improve existing computer systems, and review computer system capabilities, workflow, and schedule limitations. May analyze or recommend commercially available software.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Wei Bennett <wbennett@millcreeklinentn.com>\n**To:** Dmitri Aguilar <daguilar@millcreeklinentn.com>\n**Date:** Thursday, June 11, 2026, 8:14 AM\n**Subject:** Nightly route posting is broken\n\nHey Dmitri,\n\nCan you take this one today? The job that posts route tickets into LinenBill has been falling over every night since Monday, and billing is a mess because of it. Carmen's email has the blow by blow. The RouteTap handhelds got a new version over the weekend, so I'd start there. I stuck their release notes in too.\n\nI commented out the cron line first thing this morning and then made you a copy of the database, so nothing has moved since. The script, this month's log and the three route files still sitting in the inbox (Monday, Tuesday, Wednesday) are all attached.\n\nWhat I need back:\n\n- **route_post.py**, fixed. Same file name and same options, since the Post Routes button calls it too. And if somebody hits that button twice, it shouldn't hurt anything.\n- **linenbill.db**, cleaned up, with all three days posted once and the stock numbers right. Carmen's staying out of the system, so I'll just drop your copy in over the live one.\n- **A short write-up in Word**, a page or so, that I can stick on the ticket and forward to Carmen. What broke, what you changed, and the numbers for each day so she can check them before she bills.\n\nI'd like it all back by late afternoon. I want to turn cron back on for tonight's 8:30 run, and Carmen runs invoices first thing tomorrow.\n\nNot every handheld has necessarily updated yet, so don't assume tonight's file will look like last night's.\n\nThanks man,\nWei\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 6,
+   "minutes_left": 30,
+   "time_saved_percent": 91.7,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 12,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Rebuilt all 703 live lines from the three route files and compared them with the submitted linenbill.db (customer, route, driver, local time, service date, quantities, price, amount, note): no differences",
+     "Recalculated every customer_stock row as 5/28 count plus deliveries minus pickups: 0 mismatches, and count_qty unchanged",
+     "Compared the input and submitted databases: 247 duplicate lines removed ($10,309.77), 536 lines and 141 tickets added. Customers, prices, invoices, settings and earlier tickets are unchanged",
+     "Alder House tickets 707919 and 707928 and invoice 48341: identical to the input, and $592.00 ties out",
+     "Recalculated the write-up's day table, route table, void list, same-item ticket list, Cantina and Pike & Barrel figures, and Friday's $16,707.33: all agree",
+     "Re-ran all three files against the submitted database: 0 lines posted, stock unchanged, exit 0",
+     "Ran three posts of the same file at once: posted once only",
+     "Ran a mixed 5.8/6.0 file with padded account, blank quantity and evening UTC time: posted correctly with the local date 6/11",
+     "Ran a cut-off file: refused, exit 1, nothing posted, file left in the inbox",
+     "Ran a file with one customer not on file: the other line posted, that line was dropped, the run was marked OK with exit 0 and the file was archived",
+     "Looked at both page images of the write-up: readable, with no overlap or cut-off text"
+    ],
+    "mistakes": [
+     {
+      "where": "Route_Posting_Writeup.docx, 'What changed', third bullet under 'The job'; also the route_post.py docstring (line 33) and post_line() lines 140-144 and 164-168",
+      "what": "The write-up says 'A file now posts completely or not at all', and the script's docstring says the same. This is not true when a ticket line has a customer or item that is not on file. The script skips that line, commits the rest, marks the run OK, archives the file and returns 0. Pressing Post Routes again then says the file was already posted, even after the customer has been added. The write-up should have said that such lines are skipped and need checking in the log, or the script should have failed the file.",
+      "evidence": "I ran a two-line file with a valid trailer, where one line was for account 00009999. The log shows 'customer 00009999 not on file, line skipped', then 'done ... 1 lines posted, 1 skipped'. The exit code was 0, post_runs status was OK and the file moved to archive. I then added customer 9999 and re-ran with --date. It logged 'was already posted, nothing to do' with exit 0, and the line was still missing. It posted only after I moved the file back to the inbox by hand. Someone relying on the statement would not look for the unbilled line. None of the three days' files triggers this.",
+      "matters": true
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Rebuilt all three days independently from the CSVs (UTC to Central, padded customer numbers, customer price then list price): all 703 lines and 191 tickets in the submitted database match on item, quantities, price, amount, customer, date and note. None are missing, extra or doubled.",
+     "Recomputed stock as the 5/28 count plus deliveries minus pickups: all 473 rows agree. Cantina Rosalita ivory napkins come to 1,755.",
+     "Alder House tickets 707919 and 707928 and invoice 48341 ($592.00) are unchanged from the input. Lines before 6/8 and the customer, item, price, invoice and settings tables are also unchanged.",
+     "Recalculated write-up figures: 247 duplicate lines worth $10,309.77, 536 lines posted, the day and route tables, the voided tickets and Friday's $16,707.33 all agree.",
+     "Checked the 11 extra-bundle tickets, the Pike & Barrel amounts and the two driver notes against the files: all correct. Juniper Table has no Wednesday ticket.",
+     "Ran the fixed script on the three files against the submitted database: 0 lines posted, all reported as already posted, exit 0. A repeat run changed nothing.",
+     "Ran the fixed script against the original broken database: it posted 153, 170 and 213 missing lines and added no new duplicates.",
+     "Ran two simultaneous posts of the same file, 8 times: it posted once each time and both runs exited 0.",
+     "Ran a cut-off file: refused, exit 1, no lines kept.",
+     "Ran a file with one customer number not on file: that ticket was dropped, the rest posted, the run was marked OK and the file was archived.",
+     "Viewed both write-up pages: readable, with no overlaps or cut-off text."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/route_post.py, post_line() and run(), plus the script's header comment; Route_Posting_Writeup.docx, 'What changed', third bullet under The job",
+      "what": "The write-up says 'A file now posts completely or not at all.' The script header says that if anything goes wrong nothing is kept and the file stays in the inbox. Neither is true when a customer or item is not on file. Those lines are skipped with only a log warning, the rest are committed, the run is recorded as OK with exit 0, and the file is moved to the archive. Pressing Post Routes again after adding the customer then reports success without posting the missing lines. The script should fail and roll back on such lines, or the write-up should say that skipped lines are possible and how to recover them.",
+      "evidence": "I changed the customer number on ticket 707943 in ROUTES_20260610.csv to 00009999 and ran the script. The log showed five 'customer 00009999 not on file, line skipped' warnings, then 'done ROUTES_20260610.csv: 208 lines posted, 5 skipped'. The exit code was 0, post_runs showed status OK (208 posted, 5 skipped), and the file had moved to archive. A second run logged 'ROUTES_20260610.csv was already posted, nothing to do' and exited 0, with the ticket still missing and unbilled. The three real files do not trigger this, so the delivered database is not affected.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Code confirms it: post_line returns \"skipped\" for unknown customer or item, then run() commits, marks OK, archives and returns 0. The write-up never mentions this."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Same fault as report 1. Once the file is archived, a rerun finds status OK and logs \"already posted\". The three real files skipped 0 lines."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "differs, and the work is wrong",
+     "why": "Name, options and safe reruns hold, but unknown customers or items are skipped while the rest posts."
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The write-up and script notes say a file posts completely or not at all. In fact, lines for a customer or item not on file are skipped, the rest post as a success, and a rerun says \"already posted\". Those deliveries could go unbilled.",
+     "kind": "fact or figure",
+     "matters": true
+    }
+   ],
+   "verdict": "The repaired database is right: all three days are posted once, with correct stock and totals, and the write-up is clear. The one fault is its \\\"completely or not at all\\\" promise, because lines for unknown customers or items are skipped with only a log warning."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The repaired database matches the handheld files line for line, stock reconciles everywhere, and the script safely handles mixed formats and repeat presses.",
+    "weakness": "It claims files post completely or not at all, yet lines for unknown customers or items are skipped with only a log warning.",
+    "grade": 5,
+    "why": "All three days, the stock and the hand-made invoice check out exactly, and the script is ready for tonight. The overclaim about complete posting matters, but the skipping was already there and affects none of these files."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "All three days are posted exactly once with correct dates, charges and stock, and the already-sent Alder House invoice is untouched.",
+    "weakness": "It claims a file posts completely or not at all, yet lines with an unknown customer or item are skipped and the run still reports success.",
+    "grade": 5,
+    "why": "The database checks out line by line, rerunning is harmless, and Carmen gets clear figures to check. The overstated all-or-nothing claim could hide a future unbilled line, but nothing was skipped in these three days."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The repaired database is exactly right: all three days posted once, stock reconciled, hand-keyed invoice untouched, and the fixed script is safe to run twice.",
+    "weakness": "It claims a file posts completely or not at all, but lines for unknown customers or items are skipped with only a log warning.",
+    "grade": 5,
+    "why": "Everything needed for tonight's run and tomorrow's billing works and checks out, including the easily missed time-zone problem. The overstated all-or-nothing claim hides an older skipping behaviour, but none of the three days' files trigger it."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "All three days are posted once, stock and dollar figures check out, and repeat runs do no harm. Skipping unknown customers or items is how the old job worked; it is logged and affected none of these files.",
+    "reading": 12
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "All three days are posted once, stock and totals check out, and the repaired job runs safely twice. The overstated \"all or nothing\" claim concerns a rare case, still logged, that the old job handled the same way.",
+    "reading": 12
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "All three days are posted once, stock and charges check out, and pressing the button twice is harmless. Skipping unknown customers or items is how the job always worked; it is still logged, though the write-up overstates this.",
+    "reading": 12
+   }
+  ],
+  "putting_mistakes_right": [
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Make the script reject the whole file, naming every unknown customer or item, so it can be rerun once fixed; test that and say so in the write-up.",
+      "minutes": 30
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Make the script reject the whole file, keep it in the inbox and name the unknown customer or item, then test with bad and good files and match the write-up.",
+      "minutes": 40
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Make the script reject the whole file and name any unknown customer or item, so it can be rerun once they're added; test this and explain it in the write-up.",
+      "minutes": 30
+     }
+    ]
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Carmen_route_posting.eml",
+   "bytes": 1855,
+   "sha256": "d12412315083ecbd98eb60168f9c782b336f973af23d9fff974480753a5e9a23"
+  },
+  {
+   "file": "inputs/ROUTES_20260608.csv",
+   "bytes": 17250,
+   "sha256": "04190e7872135afd8c5071b4873871f79068f373beab79f467daac7c1d5b7aa3"
+  },
+  {
+   "file": "inputs/ROUTES_20260609.csv",
+   "bytes": 17146,
+   "sha256": "1b0c5143f15eb84e2f887cdbdf0ace9cf4825a6f895d53a78773044e33e61171"
+  },
+  {
+   "file": "inputs/ROUTES_20260610.csv",
+   "bytes": 15483,
+   "sha256": "ed393d319727ca8412612b90040fa1875b81ac15cc4f9bfe98bcb901cff595b5"
+  },
+  {
+   "file": "inputs/RouteTap_6.0_release_notes.pdf",
+   "bytes": 5378,
+   "sha256": "c754dc875d889f51b780ace658a921c2b5a26b40516f020c84fc7cc3944c52b7"
+  },
+  {
+   "file": "inputs/linenbill.db",
+   "bytes": 389120,
+   "sha256": "83fa249bfeb1dde7685c74e207743652011b29d12bf56ffa26b6cdc830c4045a"
+  },
+  {
+   "file": "inputs/route_post.log",
+   "bytes": 5473,
+   "sha256": "f81b1bbce2a076329684fc22896c626aebc39ce64d1fa88eda256c380e434e70"
+  },
+  {
+   "file": "inputs/route_post.py",
+   "bytes": 6555,
+   "sha256": "cd186ffe2743266ee2a2fdb7adca58b9c87d672c146b88f027407a5f12367cbb"
+  },
+  {
+   "file": "output/linenbill.db",
+   "bytes": 434176,
+   "sha256": "2116c9f3e7518919c3b35ec533c4e4ca025a545ca1b8031cd7c784376b753cf8"
+  },
+  {
+   "file": "output/route_post.py",
+   "bytes": 11482,
+   "sha256": "aa21012b29debfc830c338673b3d1f51d2773248533ae9db37072004383d8f36"
+  },
+  {
+   "file": "output/Route_Posting_Writeup.docx",
+   "bytes": 39524,
+   "sha256": "a3c5209c1dcf21fe64432d8b397dffc842456df18d04b0530852d693f18a90b3"
+  }
+ ]
+}

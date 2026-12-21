@@ -1,0 +1,704 @@
+Nawiliwili (NWW) live devices - session log
+Taken from HNL over the tunnel by V. Friedman, Fri 06 Nov 2026, 14:05 to 14:31 HST
+Secrets removed. Order: NWW-R1 router, NWW-SW1 main switch, NWW-SW2 RF hut switch.
+
+==============================================================================
+NWW-R1   (in service)
+==============================================================================
+NWW-R1#terminal length 0
+NWW-R1#show version | include Software|uptime|processor|Processor|register
+Cisco IOS XE Software, Version 17.06.05
+Cisco IOS Software [Bengaluru], ISR Software (X86_64_LINUX_IOSD-UNIVERSALK9-M), Version 17.6.5, RELEASE SOFTWARE (fc2)
+NWW-R1 uptime is 9 weeks, 1 day, 15 hours, 44 minutes
+cisco ISR4321/K9 (1RU) processor with 1647778K/3071K bytes of memory.
+Processor board ID FLM2214W0QJ
+Configuration register is 0x2102
+
+NWW-R1#show running-config
+Building configuration...
+
+Current configuration : 6743 bytes
+!
+! Last configuration change at 23:08:51 HST Wed Sep 2 2026 by vfriedman
+!
+version 17.6
+service timestamps debug datetime msec localtime show-timezone
+service timestamps log datetime msec localtime show-timezone
+service password-encryption
+platform qfp utilization monitor load 80
+!
+hostname NWW-R1
+!
+boot-start-marker
+boot-end-marker
+!
+logging buffered 64000
+enable secret 9 <removed>
+!
+aaa new-model
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local if-authenticated
+aaa authorization console
+!
+clock timezone HST -10 0
+!
+no ip domain lookup
+ip domain name net.mamalaradio.com
+!
+ip multicast-routing distributed
+!
+username fieldtech privilege 15 secret 9 <removed>
+!
+crypto ikev2 proposal MRD-PROP
+ encryption aes-gcm-256
+ prf sha384
+ group 19
+!
+crypto ikev2 policy MRD-POL
+ proposal MRD-PROP
+!
+crypto ikev2 keyring MRD-KR
+ peer ANY
+  address 0.0.0.0 0.0.0.0
+  pre-shared-key <removed>
+ !
+!
+crypto ikev2 profile MRD-IKE
+ match identity remote address 0.0.0.0
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local MRD-KR
+ dpd 30 5 on-demand
+!
+crypto ipsec transform-set MRD-TS esp-gcm 256
+ mode transport
+!
+crypto ipsec profile MRD-IPSEC
+ set transform-set MRD-TS
+ set ikev2-profile MRD-IKE
+!
+interface Loopback0
+ description Router ID / management
+ ip address 10.255.255.14 255.255.255.255
+ ip ospf 1 area 0
+!
+interface Tunnel0
+ description DMVPN to HNL-R1
+ bandwidth 50000
+ ip address 10.250.0.14 255.255.255.0
+ no ip redirects
+ ip mtu 1400
+ ip pim sparse-mode
+ ip nhrp authentication <removed>
+ ip nhrp network-id 250
+ ip nhrp holdtime 7200
+ ip nhrp nhs 10.250.0.1 nbma 172.20.0.2 multicast
+ ip tcp adjust-mss 1360
+ ip ospf network point-to-multipoint
+ ip ospf 1 area 0
+ tunnel source GigabitEthernet0/0/0
+ tunnel mode gre multipoint
+ tunnel key 250
+ tunnel protection ipsec profile MRD-IPSEC
+!
+interface GigabitEthernet0/0/0
+ description KIF legacy port KIF-ME-20714, 50M
+ ip address 172.20.14.2 255.255.255.252
+ no ip redirects
+ no ip proxy-arp
+ negotiation auto
+ no cdp enable
+ no shutdown
+!
+interface GigabitEthernet0/0/1
+ description LAN trunk to NWW-SW1 port 1
+ no ip address
+ negotiation auto
+ no shutdown
+!
+interface GigabitEthernet0/0/1.10
+ description MGMT
+ encapsulation dot1Q 10
+ ip address 10.14.10.1 255.255.255.0
+ ip ospf 1 area 0
+!
+interface GigabitEthernet0/0/1.20
+ description OFFICE-VOICE
+ encapsulation dot1Q 20
+ ip address 10.14.20.1 255.255.255.0
+ ip helper-address 10.10.10.15
+ ip ospf 1 area 0
+!
+interface GigabitEthernet0/0/1.30
+ description RADIO
+ encapsulation dot1Q 30
+ ip address 10.14.30.1 255.255.255.0
+ ip pim sparse-mode
+ ip igmp version 2
+ ip ospf 1 area 0
+!
+interface GigabitEthernet0/0/1.40
+ description AIS
+ encapsulation dot1Q 40
+ ip address 10.14.40.1 255.255.255.0
+ ip ospf 1 area 0
+!
+interface GigabitEthernet0/0/1.50
+ description CCTV
+ encapsulation dot1Q 50
+ ip address 10.14.50.1 255.255.255.0
+ ip ospf 1 area 0
+!
+router ospf 1
+ router-id 10.255.255.14
+ passive-interface default
+ no passive-interface Tunnel0
+!
+ip forward-protocol nd
+no ip http server
+no ip http secure-server
+ip pim rp-address 10.255.255.1
+ip route 172.20.0.0 255.255.0.0 172.20.14.1
+!
+ip access-list standard ACL-MGMT
+ 10 permit 10.10.10.0 0.0.0.255
+ 20 permit 10.14.10.0 0.0.0.255
+ 30 permit 10.250.0.0 0.0.0.255
+ 40 permit 10.255.255.0 0.0.0.255
+!
+snmp-server community <removed> RO ACL-MGMT
+snmp-server location Nawiliwili, Kauai
+snmp-server contact noc@mamalaradio.com
+!
+tacacs server HNL-TAC
+ address ipv4 10.10.10.12
+ key 7 <removed>
+!
+line con 0
+ logging synchronous
+ stopbits 1
+line aux 0
+line vty 0 4
+ access-class ACL-MGMT in
+ transport input ssh
+!
+ntp source Loopback0
+ntp server 10.10.10.11
+!
+end
+
+NWW-R1#show ip interface brief | exclude unassigned
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   172.20.14.2     YES NVRAM  up                    up
+Gi0/0/1.10             10.14.10.1      YES NVRAM  up                    up
+Gi0/0/1.20             10.14.20.1      YES NVRAM  up                    up
+Gi0/0/1.30             10.14.30.1      YES NVRAM  up                    up
+Gi0/0/1.40             10.14.40.1      YES NVRAM  up                    up
+Gi0/0/1.50             10.14.50.1      YES NVRAM  up                    up
+Loopback0              10.255.255.14   YES NVRAM  up                    up
+Tunnel0                10.250.0.14     YES NVRAM  up                    up
+
+NWW-R1#show interfaces GigabitEthernet0/0/1 | include address|duplex
+  Hardware is ISR4321-2x1GE, address is 00a7.42c1.8e81 (bia 00a7.42c1.8e81)
+  Full Duplex, 1000Mbps, link type is auto, media type is RJ45
+
+NWW-R1#show ip ospf neighbor
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+10.255.255.1      0   FULL/  -        00:01:44    10.250.0.1      Tunnel0
+
+NWW-R1#show ip nhrp nhs detail
+Legend: E=Expecting replies, R=Responding, W=Waiting, D=Dynamic
+Tunnel0:
+10.250.0.1  RE NBMA Address: 172.20.0.2 priority = 0 cluster = 0  req-sent 2297  req-failed 0  repl-recv 2297 (00:21:06 ago)
+
+NWW-R1#show ip igmp interface GigabitEthernet0/0/1.30
+GigabitEthernet0/0/1.30 is up, line protocol is up
+  Internet address is 10.14.30.1/24
+  IGMP is enabled on interface
+  Current IGMP host version is 2
+  Current IGMP router version is 2
+  IGMP query interval is 60 seconds
+  IGMP configured query interval is 60 seconds
+  IGMP querier timeout is 120 seconds
+  IGMP configured querier timeout is 120 seconds
+  IGMP max query response time is 10 seconds
+  Last member query count is 2
+  Last member query response interval is 1000 ms
+  Inbound IGMP access group is not set
+  IGMP activity: 311 joins, 307 leaves
+  Multicast routing is enabled on interface
+  Multicast TTL threshold is 0
+  Multicast designated router (DR) is 10.14.30.1 (this system)
+  IGMP querying router is 10.14.30.1 (this system)
+  No multicast groups joined by this system
+
+NWW-R1#show ip igmp groups
+IGMP Connected Group Membership
+Group Address    Interface                Uptime    Expires   Last Reporter   Group Accounted
+239.192.14.1     Gi0/0/1.30               9w1d      00:02:21  10.14.30.31
+239.192.14.2     Gi0/0/1.30               9w1d      00:02:24  10.14.30.22
+
+NWW-R1#show ip mroute 239.192.14.1 | begin \(
+(*, 239.192.14.1), 9w1d/00:03:11, RP 10.255.255.1, flags: SJCF
+  Incoming interface: Tunnel0, RPF nbr 10.250.0.1
+  Outgoing interface list:
+    GigabitEthernet0/0/1.30, Forward/Sparse, 9w1d/00:02:21, flags:
+
+(10.14.30.21, 239.192.14.1), 00:06:40/00:02:55, flags: FT
+  Incoming interface: GigabitEthernet0/0/1.30, RPF nbr 0.0.0.0
+  Outgoing interface list:
+    Tunnel0, Forward/Sparse, 00:06:40/00:02:49, flags:
+
+NWW-R1#show ip dhcp binding | count 10.14
+Number of lines which match regexp = 0
+NWW-R1#exit
+
+==============================================================================
+NWW-SW1   (in service)
+==============================================================================
+NWW-SW1#terminal length 0
+NWW-SW1#show version | include Version|uptime|Model number
+Cisco IOS Software, C3560E Software (C3560E-UNIVERSALK9-M), Version 15.2(4)E10, RELEASE SOFTWARE (fc2)
+NWW-SW1 uptime is 1 year, 11 weeks, 4 days, 2 hours, 9 minutes
+Model number                    : WS-C3560X-24P-S
+
+NWW-SW1#show running-config
+Building configuration...
+
+Current configuration : 7812 bytes
+!
+! Last configuration change at 10:41:07 HST Tue Feb 17 2026 by vfriedman
+!
+version 15.2
+service timestamps debug datetime msec localtime show-timezone
+service timestamps log datetime msec localtime show-timezone
+service password-encryption
+!
+hostname NWW-SW1
+!
+logging buffered 64000
+enable secret 9 <removed>
+username fieldtech privilege 15 secret 9 <removed>
+!
+aaa new-model
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local if-authenticated
+!
+clock timezone HST -10 0
+no ip domain-lookup
+ip domain-name net.mamalaradio.com
+!
+spanning-tree mode pvst
+spanning-tree extend system-id
+spanning-tree vlan 1-4094 priority 24576
+!
+interface GigabitEthernet0/1
+ description NWW-R1 Gi0/0/1
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,40,50
+ switchport mode trunk
+ switchport nonegotiate
+!
+interface GigabitEthernet0/2
+ description CONSOLE-1 local radio console
+ switchport access vlan 30
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/3
+ description CONSOLE-2 local radio console (spare)
+ switchport access vlan 30
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/4
+ description RECORDER voice logger
+ switchport access vlan 30
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/5
+ description AIS-HOST receiver server
+ switchport access vlan 40
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/6
+ description AIS-DISP wall display
+ switchport access vlan 40
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/7
+ description PHONE x4401 equipment rm
+ switchport access vlan 20
+ switchport mode access
+ spanning-tree portfast
+!
+interface GigabitEthernet0/8
+ description PHONE x4402 front office
+ switchport access vlan 20
+ switchport mode access
+ spanning-tree portfast
+!
+interface GigabitEthernet0/9
+ description OFFICE-PC1
+ switchport access vlan 20
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/10
+ description OFFICE-PC2
+ switchport access vlan 20
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/11
+ description PRINTER
+ switchport access vlan 20
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/12
+ description CCTV-NVR
+ switchport access vlan 50
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/13
+ description CAM1 gate
+ switchport access vlan 50
+ switchport mode access
+ spanning-tree portfast
+!
+interface GigabitEthernet0/14
+ description CAM2 berth 1
+ switchport access vlan 50
+ switchport mode access
+ spanning-tree portfast
+!
+interface GigabitEthernet0/15
+ description CAM3 berth 2
+ switchport access vlan 50
+ switchport mode access
+ spanning-tree portfast
+!
+interface GigabitEthernet0/16
+ description CAM4 fuel manifold
+ switchport access vlan 50
+ switchport mode access
+ spanning-tree portfast
+!
+interface GigabitEthernet0/17
+ description UPS mgmt card
+ switchport access vlan 10
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/18
+ description SITE-ALARM controller
+ switchport access vlan 10
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/19
+ description WX station
+ switchport access vlan 40
+ switchport mode access
+ power inline never
+ spanning-tree portfast
+!
+interface GigabitEthernet0/20
+ description unused
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface GigabitEthernet0/21
+ description unused
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface GigabitEthernet0/22
+ description unused
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface GigabitEthernet0/23
+ description unused
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface GigabitEthernet0/24
+ description unused
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface GigabitEthernet0/25
+ description NWW-SW2 RF hut, MM fibre
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,40,50
+ switchport mode trunk
+ switchport nonegotiate
+!
+interface GigabitEthernet0/26
+ description unused
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface GigabitEthernet0/27
+ description unused
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface GigabitEthernet0/28
+ description unused
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface Vlan1
+ no ip address
+ shutdown
+!
+interface Vlan10
+ description MGMT
+ ip address 10.14.10.2 255.255.255.0
+!
+ip default-gateway 10.14.10.1
+no ip http server
+no ip http secure-server
+!
+snmp-server community <removed> RO
+snmp-server location Nawiliwili, Kauai
+!
+tacacs server HNL-TAC
+ address ipv4 10.10.10.12
+ key 7 <removed>
+!
+line con 0
+ logging synchronous
+line vty 0 4
+ transport input ssh
+line vty 5 15
+ transport input ssh
+!
+ntp server 10.10.10.11
+!
+end
+
+NWW-SW1#show vtp status
+VTP Version capable             : 1 to 3
+VTP version running             : 1
+VTP Domain Name                 : MRD
+VTP Pruning Mode                : Disabled
+VTP Traps Generation            : Disabled
+Device ID                       : 0c27.24b5.e180
+Configuration last modified by 10.14.10.2 at 2-17-26 20:39:44
+Local updater ID is 10.14.10.2 on interface Vl10 (lowest numbered VLAN interface found)
+
+Feature VLAN:
+--------------
+VTP Operating Mode                : Server
+Maximum VLANs supported locally   : 1005
+Number of existing VLANs          : 11
+Configuration Revision            : 12
+MD5 digest                        : 0x5E 0x1B 0x90 0xC4 0x37 0xA2 0x0D 0x68
+
+NWW-SW1#show vlan brief
+
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    
+10   MGMT                             active    Gi0/17, Gi0/18
+20   OFFICE-VOICE                     active    Gi0/7, Gi0/8, Gi0/9, Gi0/10
+                                                Gi0/11
+30   RADIO                            active    Gi0/2, Gi0/3, Gi0/4
+40   AIS                              active    Gi0/5, Gi0/6, Gi0/19
+50   CCTV                             active    Gi0/12, Gi0/13, Gi0/14, Gi0/15
+                                                Gi0/16
+999  UNUSED                           active    Gi0/20, Gi0/21, Gi0/22, Gi0/23
+                                                Gi0/24, Gi0/26, Gi0/27, Gi0/28
+1002 fddi-default                     act/unsup 
+1003 token-ring-default               act/unsup 
+1004 fddinet-default                  act/unsup 
+1005 trnet-default                    act/unsup 
+
+NWW-SW1#show interfaces status | include connected
+Gi0/1     NWW-R1 Gi0/0/1     connected    trunk      a-full a-1000 10/100/1000BaseTX
+Gi0/2     CONSOLE-1 local ra connected    30         a-full a-1000 10/100/1000BaseTX
+Gi0/3     CONSOLE-2 local ra connected    30         a-full a-1000 10/100/1000BaseTX
+Gi0/4     RECORDER voice log connected    30         a-full  a-100 10/100/1000BaseTX
+Gi0/5     AIS-HOST receiver  connected    40         a-full a-1000 10/100/1000BaseTX
+Gi0/6     AIS-DISP wall disp connected    40         a-full a-1000 10/100/1000BaseTX
+Gi0/7     PHONE x4401 equipm connected    20         a-full  a-100 10/100/1000BaseTX
+Gi0/8     PHONE x4402 front  connected    20         a-full  a-100 10/100/1000BaseTX
+Gi0/9     OFFICE-PC1         connected    20         a-full a-1000 10/100/1000BaseTX
+Gi0/10    OFFICE-PC2         connected    20         a-full a-1000 10/100/1000BaseTX
+Gi0/11    PRINTER            connected    20         a-full  a-100 10/100/1000BaseTX
+Gi0/12    CCTV-NVR           connected    50         a-full a-1000 10/100/1000BaseTX
+Gi0/13    CAM1 gate          connected    50         a-full  a-100 10/100/1000BaseTX
+Gi0/14    CAM2 berth 1       connected    50         a-full  a-100 10/100/1000BaseTX
+Gi0/15    CAM3 berth 2       connected    50         a-full  a-100 10/100/1000BaseTX
+Gi0/16    CAM4 fuel manifold connected    50         a-full  a-100 10/100/1000BaseTX
+Gi0/17    UPS mgmt card      connected    10         a-full  a-100 10/100/1000BaseTX
+Gi0/18    SITE-ALARM control connected    10         a-full  a-100 10/100/1000BaseTX
+Gi0/19    WX station         connected    40         a-full  a-100 10/100/1000BaseTX
+Gi0/25    NWW-SW2 RF hut, MM connected    trunk      a-full a-1000 1000BaseSX SFP
+
+NWW-SW1#show ip igmp snooping vlan 30 | begin Vlan 30
+Vlan 30:
+--------
+IGMP snooping                       : Enabled
+IGMPv2 immediate leave              : Disabled
+Multicast router learning mode      : pim-dvmrp
+CGMP interoperability mode          : IGMP_ONLY
+Robustness variable                 : 2
+Last member query count             : 2
+Last member query interval          : 1000
+
+NWW-SW1#show ip igmp snooping querier
+Vlan      IP Address               IGMP Version   Port
+-------------------------------------------------------------
+30        10.14.30.1               v2            Gi0/1
+
+NWW-SW1#show ip igmp snooping mrouter
+Vlan    ports
+----    -----
+  30    Gi0/1(dynamic)
+
+NWW-SW1#show ip igmp snooping groups vlan 30
+Vlan      Group                    Type        Version     Port List
+-----------------------------------------------------------------------
+30        239.192.14.1             igmp        v2          Gi0/1, Gi0/2, Gi0/3, Gi0/4, Gi0/25
+30        239.192.14.2             igmp        v2          Gi0/1, Gi0/2, Gi0/3, Gi0/4, Gi0/25
+
+NWW-SW1#show cdp neighbors | begin Device
+Device ID        Local Intrfce     Holdtme    Capability  Platform  Port ID
+NWW-SW2.net.mamalaradio.com
+                 Gig 0/25          151             S I    WS-C2960C Gig 0/10
+NWW-R1.net.mamalaradio.com
+                 Gig 0/1           138            R S I   ISR4321/K Gig 0/0/1
+
+NWW-SW1#show power inline | include Available|^Module|auto  *on
+Module   Available     Used     Remaining
+1           435.0      41.2       393.8
+Gi0/7     auto   on         6.3     IP Phone 8841       2     30.0
+Gi0/8     auto   on         6.3     IP Phone 8841       2     30.0
+Gi0/13    auto   on         7.0     Ieee PD             3     30.0
+Gi0/14    auto   on         7.2     Ieee PD             3     30.0
+Gi0/15    auto   on         7.2     Ieee PD             3     30.0
+Gi0/16    auto   on         7.2     Ieee PD             3     30.0
+NWW-SW1#exit
+
+==============================================================================
+NWW-SW2   (RF hut, in service, NOT being replaced)
+==============================================================================
+NWW-SW2#terminal length 0
+NWW-SW2#show version | include Version|uptime|Model number
+Cisco IOS Software, C2960CX Software (C2960CX-UNIVERSALK9-M), Version 15.2(7)E8, RELEASE SOFTWARE (fc1)
+NWW-SW2 uptime is 1 year, 11 weeks, 4 days, 2 hours, 20 minutes
+Model number                    : WS-C2960CX-8PC-L
+
+NWW-SW2#show running-config | section interface|igmp|spanning|vtp
+spanning-tree mode pvst
+spanning-tree extend system-id
+interface GigabitEthernet0/1
+ description RADIO-1 gateway, Ch 10
+ switchport access vlan 30
+ switchport mode access
+ spanning-tree portfast
+interface GigabitEthernet0/2
+ description RADIO-2 gateway, Ch 14
+ switchport access vlan 30
+ switchport mode access
+ spanning-tree portfast
+interface GigabitEthernet0/3
+ description AIS antenna unit
+ switchport access vlan 40
+ switchport mode access
+ spanning-tree portfast
+interface GigabitEthernet0/4
+ description CAM5 hut door
+ switchport access vlan 50
+ switchport mode access
+ spanning-tree portfast
+interface GigabitEthernet0/5
+ description RF rectifier controller
+ switchport access vlan 10
+ switchport mode access
+ spanning-tree portfast
+interface GigabitEthernet0/6
+ shutdown
+interface GigabitEthernet0/7
+ shutdown
+interface GigabitEthernet0/8
+ shutdown
+interface GigabitEthernet0/9
+ shutdown
+interface GigabitEthernet0/10
+ description NWW-SW1 main switch, MM fibre
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,40,50
+ switchport mode trunk
+ switchport nonegotiate
+interface GigabitEthernet0/11
+ shutdown
+interface GigabitEthernet0/12
+ shutdown
+interface Vlan1
+ no ip address
+ shutdown
+interface Vlan10
+ ip address 10.14.10.4 255.255.255.0
+
+NWW-SW2#show vtp status
+VTP Version capable             : 1 to 3
+VTP version running             : 1
+VTP Domain Name                 : MRD
+VTP Pruning Mode                : Disabled
+VTP Traps Generation            : Disabled
+Device ID                       : 2c5a.0f77.3a80
+Configuration last modified by 10.14.10.2 at 2-17-26 20:39:44
+
+Feature VLAN:
+--------------
+VTP Operating Mode                : Client
+Maximum VLANs supported locally   : 1005
+Number of existing VLANs          : 11
+Configuration Revision            : 12
+MD5 digest                        : 0x5E 0x1B 0x90 0xC4 0x37 0xA2 0x0D 0x68
+
+NWW-SW2#show ip igmp snooping mrouter
+Vlan    ports
+----    -----
+  30    Gi0/10(dynamic)
+
+NWW-SW2#show ip igmp snooping groups vlan 30
+Vlan      Group                    Type        Version     Port List
+-----------------------------------------------------------------------
+30        239.192.14.1             igmp        v2          Gi0/1, Gi0/10
+30        239.192.14.2             igmp        v2          Gi0/2, Gi0/10
+NWW-SW2#exit
+
+[end of log]

@@ -1,0 +1,167 @@
+!============================================================================
+! 4. GSO-CORE1   Catalyst 9300 stack. FIRST box in the window, Sunday July 26
+!============================================================================
+! Why: interface Vlan80 (CHG-1187) gives the switch its own address on the plant floor network.
+! Office PCs and servers have been going straight across it, round the firewall. That is why the
+! 2023 rule "no office access to plant floor" has never had a single hit, and why Gatewood could
+! open SCADA1 from the front office. Closing it puts the firewall in the middle.
+!
+! It also affects: SCADA1's clock (file 3, step 2), thin client addresses (file 5, B1) and the
+! three ovens (file 5, B1). DO NOT START unless file 3 step 2 and file 5 parts A0 to A5 are done.
+!
+! Work from JB-ADM. It does not use Vlan80, so you stay connected.
+
+! STEP C1  BACKUP   (any day before the 26th)
+! >>>>>>>> PASTE
+terminal length 0
+copy running-config flash:gso-core1-before-july26.cfg
+show ip interface brief | exclude unassigned
+show running-config interface Vlan80
+! <<<<<<<< END
+
+! STEP C2  START OF THE WINDOW   (04:10, after Triad has put the site on test)
+! Go straight on to file 5, step B1. Until B1 is done the ovens and thin clients have no way out of
+! the plant floor network. The lines are down and nothing on the floor itself stops.
+! >>>>>>>> PASTE
+configure terminal
+interface Vlan80
+ shutdown
+end
+! <<<<<<<< END
+
+! CHECK
+show ip interface brief | include Vlan80
+show ip cef 10.20.80.10
+show vlan id 80
+! Expect: Vlan80 "administratively down". Next hop for 10.20.80.10 is 10.20.254.1 (the firewall).
+! VLAN 80 itself still "active": the plant floor machines still talk to each other.
+! The engine room is not touched: it has never had an address on this switch.
+!
+! Nothing is saved yet. A power cut brings the old set-up back.
+
+! BACK OUT   (if file 5 B1 or B2 fails; first do their back-outs on the firewall)
+! >>>>>>>> PASTE
+configure terminal
+interface Vlan80
+ no shutdown
+end
+! <<<<<<<< END
+! CHECK: Vlan80 up/up. Historian reads all 13 PLCs within 5 minutes.
+
+! STEP C3  SAVE   (07:15, only after stop point 2 in file 5)
+! >>>>>>>> PASTE
+write memory
+! <<<<<<<< END
+
+! STEP C4  TIDY UP   (Thursday July 30, with file 5 part C)
+! Takes the interface out altogether, so nobody can bring the side road back with one command.
+! >>>>>>>> PASTE
+configure terminal
+no interface Vlan80
+end
+write memory
+copy running-config flash:gso-core1-approved-july30.cfg
+! <<<<<<<< END
+! CHECK: "show ip interface brief" has no Vlan80 and no Vlan81. This is part of the monthly check.
+!
+! ALSO ASK KWAME: this switch accepts SSH from the jump host (10.20.50.20). With planners on the
+! jump host that is worth closing. If nobody uses it:
+!   configure terminal
+!   ip access-list standard ACL-VTY
+!   no 20
+!   end
+
+!============================================================================
+! PLAN B   ONLY IF THE REHEARSAL IN FILE 5, STEP A3, FAILED
+!============================================================================
+! Keeps Vlan80 up for the three oven PLCs alone and sends everything else through the firewall.
+! The switch checks addresses but does not track connections, so it is not a "stateful firewall":
+! statement 2 is then "No" for the ovens until Labor Day. Use INSTEAD of C2 and file 5 B1.
+! >>>>>>>> PASTE
+configure terminal
+ip access-list extended OVENS-FROM-PLC
+ permit tcp host 10.20.80.31 eq 44818 host 10.20.20.35 established
+ permit tcp host 10.20.80.31 eq 44818 host 10.20.50.11 established
+ permit tcp host 10.20.80.31 eq 44818 host 10.20.50.12 established
+ permit tcp host 10.20.80.31 eq 44818 host 10.20.50.13 established
+ permit tcp host 10.20.80.31 eq 44818 host 10.20.50.14 established
+ permit tcp host 10.20.80.31 eq 44818 host 10.20.50.20 established
+ permit tcp host 10.20.80.32 eq 44818 host 10.20.20.35 established
+ permit tcp host 10.20.80.32 eq 44818 host 10.20.50.11 established
+ permit tcp host 10.20.80.32 eq 44818 host 10.20.50.12 established
+ permit tcp host 10.20.80.32 eq 44818 host 10.20.50.13 established
+ permit tcp host 10.20.80.32 eq 44818 host 10.20.50.14 established
+ permit tcp host 10.20.80.32 eq 44818 host 10.20.50.20 established
+ permit tcp host 10.20.80.33 eq 44818 host 10.20.20.35 established
+ permit tcp host 10.20.80.33 eq 44818 host 10.20.50.11 established
+ permit tcp host 10.20.80.33 eq 44818 host 10.20.50.12 established
+ permit tcp host 10.20.80.33 eq 44818 host 10.20.50.13 established
+ permit tcp host 10.20.80.33 eq 44818 host 10.20.50.14 established
+ permit tcp host 10.20.80.33 eq 44818 host 10.20.50.20 established
+ permit icmp 10.20.80.32 0.0.0.1 10.20.90.0 0.0.0.255 echo-reply
+ permit icmp host 10.20.80.31 10.20.90.0 0.0.0.255 echo-reply
+ deny ip any any log
+ip access-list extended OVENS-TO-PLC
+ permit tcp host 10.20.20.35 host 10.20.80.31 eq 44818
+ permit tcp host 10.20.50.11 host 10.20.80.31 eq 44818
+ permit tcp host 10.20.50.12 host 10.20.80.31 eq 44818
+ permit tcp host 10.20.50.13 host 10.20.80.31 eq 44818
+ permit tcp host 10.20.50.14 host 10.20.80.31 eq 44818
+ permit tcp host 10.20.50.20 host 10.20.80.31 eq 44818
+ permit tcp host 10.20.20.35 host 10.20.80.32 eq 44818
+ permit tcp host 10.20.50.11 host 10.20.80.32 eq 44818
+ permit tcp host 10.20.50.12 host 10.20.80.32 eq 44818
+ permit tcp host 10.20.50.13 host 10.20.80.32 eq 44818
+ permit tcp host 10.20.50.14 host 10.20.80.32 eq 44818
+ permit tcp host 10.20.50.20 host 10.20.80.32 eq 44818
+ permit tcp host 10.20.20.35 host 10.20.80.33 eq 44818
+ permit tcp host 10.20.50.11 host 10.20.80.33 eq 44818
+ permit tcp host 10.20.50.12 host 10.20.80.33 eq 44818
+ permit tcp host 10.20.50.13 host 10.20.80.33 eq 44818
+ permit tcp host 10.20.50.14 host 10.20.80.33 eq 44818
+ permit tcp host 10.20.50.20 host 10.20.80.33 eq 44818
+ permit icmp 10.20.90.0 0.0.0.255 10.20.80.32 0.0.0.1 echo
+ permit icmp 10.20.90.0 0.0.0.255 host 10.20.80.31 echo
+ deny ip any any log
+ip route 10.20.80.0 255.255.255.240 10.20.254.1
+ip route 10.20.80.16 255.255.255.248 10.20.254.1
+ip route 10.20.80.24 255.255.255.252 10.20.254.1
+ip route 10.20.80.28 255.255.255.254 10.20.254.1
+ip route 10.20.80.30 255.255.255.255 10.20.254.1
+ip route 10.20.80.34 255.255.255.254 10.20.254.1
+ip route 10.20.80.36 255.255.255.252 10.20.254.1
+ip route 10.20.80.40 255.255.255.248 10.20.254.1
+ip route 10.20.80.48 255.255.255.240 10.20.254.1
+ip route 10.20.80.64 255.255.255.192 10.20.254.1
+ip route 10.20.80.128 255.255.255.128 10.20.254.1
+interface Vlan80
+ no ip helper-address 10.20.20.11
+ ip access-group OVENS-FROM-PLC in
+ ip access-group OVENS-TO-PLC out
+end
+! <<<<<<<< END
+! On the firewall, instead of B1, only:   configure terminal / dhcprelay enable ot /
+! dhcprelay setroute ot / end.   Every other box must be on gateway 10.20.80.1 first (file 3, step 1).
+! CHECK: historian reads all 13 PLCs. "show ip cef 10.20.80.10" goes to 10.20.254.1.
+! BACK OUT
+! >>>>>>>> PASTE
+configure terminal
+interface Vlan80
+ no ip access-group OVENS-FROM-PLC in
+ no ip access-group OVENS-TO-PLC out
+ ip helper-address 10.20.20.11
+no ip route 10.20.80.0 255.255.255.240 10.20.254.1
+no ip route 10.20.80.16 255.255.255.248 10.20.254.1
+no ip route 10.20.80.24 255.255.255.252 10.20.254.1
+no ip route 10.20.80.28 255.255.255.254 10.20.254.1
+no ip route 10.20.80.30 255.255.255.255 10.20.254.1
+no ip route 10.20.80.34 255.255.255.254 10.20.254.1
+no ip route 10.20.80.36 255.255.255.252 10.20.254.1
+no ip route 10.20.80.40 255.255.255.248 10.20.254.1
+no ip route 10.20.80.48 255.255.255.240 10.20.254.1
+no ip route 10.20.80.64 255.255.255.192 10.20.254.1
+no ip route 10.20.80.128 255.255.255.128 10.20.254.1
+no ip access-list extended OVENS-FROM-PLC
+no ip access-list extended OVENS-TO-PLC
+end
+! <<<<<<<< END

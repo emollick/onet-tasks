@@ -1,0 +1,447 @@
+openapi: 3.0.3
+info:
+  title: StockLine Rental API
+  version: "2.8"
+  description: |
+    REST API for StockLine Rental, cloud edition.
+
+    Transport
+      HTTPS only, TLS 1.2 or 1.3. JSON request and response bodies, UTF-8.
+
+    Authentication
+      OAuth 2.0 client credentials. Request a token from /oauth/token and send it
+      as "Authorization: Bearer <token>". Tokens last 3600 seconds. There is no
+      refresh token; ask for a new one. Scopes are set on the client record.
+
+    Dates and times
+      Rental dates (out_date, due_date) are plain calendar dates, YYYY-MM-DD, in
+      the account's local time zone. All timestamps are UTC, ISO 8601, with a
+      trailing Z, e.g. 2026-04-02T21:00:00Z.
+
+    Money
+      Integers, US cents.
+
+    Rate limit
+      60 requests per minute per client. Over the limit you get 429 with a
+      Retry-After header in seconds.
+
+    Sandbox
+      Same API, separate data, reset every Sunday at 04:00 UTC. Sandbox and live
+      use different client IDs, secrets and webhook signing keys.
+  contact:
+    name: StockLine Integrations
+    email: integrations@stocklinerental.com
+servers:
+  - url: https://halloran.api.stocklinerental.com/v2
+    description: Live
+  - url: https://halloran-sandbox.api.stocklinerental.com/v2
+    description: Sandbox
+security:
+  - oauth: []
+
+paths:
+  /oauth/token:
+    post:
+      summary: Get an access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, client_id, client_secret]
+              properties:
+                grant_type: {type: string, enum: [client_credentials]}
+                client_id: {type: string}
+                client_secret: {type: string}
+                scope: {type: string, example: "items:read holds:write customers:write"}
+      responses:
+        "200":
+          description: Token issued
+          content:
+            application/json:
+              example: {access_token: "eyJhbGciOi...", token_type: Bearer, expires_in: 3600}
+        "401": {$ref: "#/components/responses/Error"}
+
+  /items:
+    get:
+      summary: List items, for catalog sync
+      description: Scope items:read. Cursor paging, 500 items per page.
+      parameters:
+        - {name: updated_since, in: query, schema: {type: string, format: date-time}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: A page of items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: "#/components/schemas/Item"}}
+                  next_cursor: {type: string, nullable: true}
+
+  /availability:
+    post:
+      summary: Check availability for a set of items on one pair of dates
+      description: |
+        Scope items:read. Read only, nothing is reserved. Up to 50 items per call.
+        Results come back in the order sent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [out_date, due_date, items]
+              properties:
+                out_date: {type: string, format: date}
+                due_date: {type: string, format: date}
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [item_id, qty]
+                    properties:
+                      item_id: {type: integer}
+                      qty: {type: integer, minimum: 1}
+            example:
+              out_date: "2026-04-14"
+              due_date: "2026-04-28"
+              items: [{item_id: 884120, qty: 10}, {item_id: 771034, qty: 1}]
+      responses:
+        "200":
+          description: One result per item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items: {$ref: "#/components/schemas/AvailabilityResult"}
+              example:
+                results:
+                  - {item_id: 884120, qty: 10, state: PARTIAL, qty_free: 6}
+                  - {item_id: 771034, qty: 1, state: HELD, qty_free: 0}
+        "422": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+
+  /calendar:
+    get:
+      summary: Closed days for the account
+      description: Scope items:read. Weekdays the house is closed. Weekends are not listed.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        "200":
+          description: Closed days in the range
+          content:
+            application/json:
+              example:
+                closed:
+                  - {date: "2026-05-25", name: Memorial Day}
+                  - {date: "2026-06-19", name: Juneteenth}
+
+  /customers:
+    get:
+      summary: Find customers by email
+      description: |
+        Scope customers:write. Exact match, not case sensitive. Returns an empty
+        list if there is no match. More than one customer record can share an email.
+      parameters:
+        - {name: email, in: query, required: true, schema: {type: string, format: email}}
+      responses:
+        "200":
+          description: Matching customers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customers: {type: array, items: {$ref: "#/components/schemas/Customer"}}
+    post:
+      summary: Create a customer
+      description: Scope customers:write. Customers made through the API are always type PROSPECT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact_name, email, phone]
+              properties:
+                company: {type: string, maxLength: 80}
+                contact_name: {type: string, maxLength: 80}
+                email: {type: string, format: email, maxLength: 120}
+                phone: {type: string, maxLength: 20}
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Customer"}
+        "422": {$ref: "#/components/responses/Error"}
+
+  /holds:
+    post:
+      summary: Create a hold
+      description: |
+        Scope holds:write. All or nothing: if any line cannot be placed at the
+        position asked for, the call returns 409, no hold is made, and the body
+        gives the current state of the lines that failed.
+
+        Send an Idempotency-Key header (a UUID). Repeating a call with the same
+        key within 24 hours returns the first result and does not make a second
+        hold.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HoldCreate"}
+      responses:
+        "201":
+          description: Hold created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Hold"}
+        "409":
+          description: One or more lines cannot be placed
+          content:
+            application/json:
+              example:
+                error: {code: LINES_UNAVAILABLE, message: "1 line could not be placed"}
+                lines:
+                  - {item_id: 771034, qty: 1, state: BLOCKED, qty_free: 0}
+        "422": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+
+  /holds/{hold_id}:
+    get:
+      summary: Get a hold
+      description: Scope holds:write.
+      parameters:
+        - {$ref: "#/components/parameters/HoldId"}
+      responses:
+        "200":
+          description: The hold
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Hold"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /holds/{hold_id}/lines/{line_no}:
+    patch:
+      summary: Change the expiry of one line
+      description: |
+        Scope holds:write. StockLine lapses a line by itself when expires_at
+        passes. A line keeps its old expires_at when it is promoted; the caller
+        sets a new one if it wants one.
+      parameters:
+        - {$ref: "#/components/parameters/HoldId"}
+        - {name: line_no, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expires_at]
+              properties:
+                expires_at: {type: string, format: date-time}
+      responses:
+        "200":
+          description: The hold after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Hold"}
+        "409": {$ref: "#/components/responses/Error"}
+
+  /holds/{hold_id}/release:
+    post:
+      summary: Release every active line on a hold
+      description: Scope holds:write. Safe to repeat. Confirmed lines cannot be released here (409).
+      parameters:
+        - {$ref: "#/components/parameters/HoldId"}
+      responses:
+        "200":
+          description: The hold after release
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Hold"}
+        "409": {$ref: "#/components/responses/Error"}
+
+# ---------------------------------------------------------------------------
+# WEBHOOKS
+# StockLine posts JSON to one HTTPS URL per account (Settings > Integrations).
+#
+#   hold.promoted    one or more lines moved from position 2 to position 1
+#   hold.lapsed      one or more lines passed expires_at
+#   hold.confirmed   the desk turned the hold into a rental contract
+#   hold.released    the active lines were released
+#   hold.updated     anything else on the hold changed (lines, dates, expiry)
+#
+# Headers
+#   X-StockLine-Timestamp   Unix seconds when the call was sent
+#   X-StockLine-Signature   hex HMAC-SHA256 of "<timestamp>.<raw body>" using
+#                           the webhook signing key
+#
+# Delivery
+#   Answer with any 2xx within 10 seconds. Otherwise StockLine tries again after
+#   1 min, 5 min, 30 min, 3 h and 12 h, then stops. The same event can arrive
+#   more than once, and events can arrive out of order. Use event_id to spot
+#   repeats and hold.updated_at to spot stale ones. No client certificate.
+#   See components/schemas/WebhookEvent for the body.
+# ---------------------------------------------------------------------------
+
+components:
+  securitySchemes:
+    oauth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://halloran.api.stocklinerental.com/v2/oauth/token
+          scopes:
+            items:read: Items, availability and calendar
+            holds:write: Read, create, change and release holds
+            customers:write: Find and create customers
+  parameters:
+    HoldId:
+      name: hold_id
+      in: path
+      required: true
+      schema: {type: integer}
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          example: {error: {code: VALIDATION, message: "phone is too long", field: phone}}
+  schemas:
+    Item:
+      type: object
+      properties:
+        item_id: {type: integer}
+        sku: {type: string}
+        name: {type: string}
+        category: {type: string}
+        weekly_rate: {type: integer, description: Cents. 0 means price on application.}
+        qty_owned: {type: integer}
+        hold_mode: {type: string, enum: [ONLINE, DESK]}
+        updated_at: {type: string, format: date-time}
+    AvailabilityResult:
+      type: object
+      properties:
+        item_id: {type: integer}
+        qty: {type: integer}
+        qty_free: {type: integer}
+        state:
+          type: string
+          enum: [FREE, PARTIAL, HELD, BLOCKED]
+          description: |
+            FREE     the full quantity is free on these dates
+            PARTIAL  some are free but fewer than asked for, see qty_free
+            HELD     none free, but the full quantity can take a second hold
+            BLOCKED  none free and no second hold possible (on contract, already
+                     has a second hold, or out for repair)
+    Customer:
+      type: object
+      properties:
+        customer_id: {type: integer}
+        type: {type: string, enum: [ACCOUNT, PROSPECT]}
+        company: {type: string, nullable: true}
+        contact_name: {type: string}
+        email: {type: string}
+        phone: {type: string}
+        last_rental_on: {type: string, format: date, nullable: true}
+    HoldCreate:
+      type: object
+      required: [customer_id, production_name, production_type, out_date, due_date, lines]
+      properties:
+        customer_id: {type: integer}
+        production_name: {type: string, maxLength: 60}
+        production_type: {type: string, enum: [FILM, TV, COMM, THTR, PHOTO, EVENT, EDU]}
+        job_no: {type: string, maxLength: 30}
+        notes: {type: string, maxLength: 500}
+        source_ref: {type: string, maxLength: 40, description: Your own reference for the request}
+        web_estimate: {type: integer, description: "Cents. Shown to the desk, not used in billing."}
+        out_date: {type: string, format: date}
+        due_date: {type: string, format: date}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [item_id, qty, position, expires_at]
+            properties:
+              item_id: {type: integer}
+              qty: {type: integer, minimum: 1}
+              position: {type: integer, enum: [1, 2]}
+              expires_at: {type: string, format: date-time}
+    Hold:
+      type: object
+      properties:
+        hold_id: {type: integer}
+        hold_no: {type: string, example: H-26-00417}
+        status: {type: string, enum: [OPEN, CONFIRMED, RELEASED, LAPSED]}
+        customer_id: {type: integer}
+        production_name: {type: string}
+        out_date: {type: string, format: date}
+        due_date: {type: string, format: date}
+        source_ref: {type: string, nullable: true}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              line_no: {type: integer}
+              item_id: {type: integer}
+              qty: {type: integer}
+              position: {type: integer, enum: [1, 2]}
+              status: {type: string, enum: [ACTIVE, CONFIRMED, RELEASED, LAPSED]}
+              expires_at: {type: string, format: date-time}
+      description: A hold is OPEN while any line is ACTIVE.
+    WebhookEvent:
+      type: object
+      properties:
+        event_id: {type: string, format: uuid}
+        type: {type: string, enum: [hold.promoted, hold.lapsed, hold.confirmed, hold.released, hold.updated]}
+        occurred_at: {type: string, format: date-time}
+        source:
+          type: string
+          enum: [desk, api, system]
+          description: Who caused it. "api" means your own call.
+        line_nos:
+          type: array
+          items: {type: integer}
+          description: The lines this event is about
+        hold: {$ref: "#/components/schemas/Hold"}
+      example:
+        event_id: 6f0d2c0e-52b1-4b0f-9a35-0f7d7f1f2a11
+        type: hold.promoted
+        occurred_at: "2026-04-09T18:22:41Z"
+        source: system
+        line_nos: [2]
+        hold:
+          hold_id: 90417
+          hold_no: H-26-00417
+          status: OPEN
+          customer_id: 20816
+          production_name: The Understudy
+          out_date: "2026-04-21"
+          due_date: "2026-04-28"
+          source_ref: 3d1c9b7e-8a44-4f6b-b1ce-2c6a0a9e5f10
+          created_at: "2026-04-07T15:03:12Z"
+          updated_at: "2026-04-09T18:22:41Z"
+          lines:
+            - {line_no: 1, item_id: 884120, qty: 6, position: 1, status: ACTIVE, expires_at: "2026-04-10T21:00:00Z"}
+            - {line_no: 2, item_id: 771034, qty: 1, position: 1, status: ACTIVE, expires_at: "2026-04-20T21:00:00Z"}

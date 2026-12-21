@@ -1,0 +1,114 @@
+' sheet-title: The order is not found, is not available, or the patient stops
+' sheet-purpose: Everything on this sheet happens before a card is approved. No bay has opened and nobody has been charged.
+' sheet-layout: 1.12 a | 1.25 b | .84 c d
+
+@startuml a
+!include style.iuml
+title 4A  Code or date of birth is wrong
+' lanes: 1 1.05 1.1
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+autonumber 4.1
+P -> K : Code (**S-02**) and date of birth (**S-04**)
+K -> C : find_order
+opt the code is already locked (ScriptLedger is not asked)
+C --> K : code_locked
+K -> P : **S-06** Code locked
+end
+C -> S : GET /pickups
+alt no order has this code
+S --> C : 404 code_unknown
+C --> K : code_unknown
+K -> P : **S-03** Code not found
+P -> K : Try again. Back to **S-02**
+note over K,C : Not counted as a failed try. There is no order behind the code to protect.
+else wrong date of birth, 1st or 2nd failed try on this code
+S --> C : 422 dob_mismatch. Cloud adds one failed try
+C --> K : dob_mismatch
+K -> P : **S-05** Date of birth wrong
+P -> K : Try again. Back to **S-04**
+else wrong date of birth, 3rd failed try
+S --> C : 422 dob_mismatch
+C -> C : Locks the code until the pharmacy next opens (R-03)
+C --> K : code_locked
+K -> P : **S-06** Code locked
+note over C #E9E2F2 : **MORNING LIST** code locked: order number, time
+end
+note over K,C : Failed tries are kept in Cloud and carry over from one session to the next.
+@enduml
+
+@startuml b
+!include style.iuml
+title 4B  The order cannot be handed over tonight
+' lanes: .95 1 1.12 .8
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "ScriptLedger" as S
+actor "On-call\npharmacist" as H
+autonumber 4.31
+alt the order is not ready in will-call
+C -> S : GET order, or POST lock
+S --> C : Not in_will_call, or 409 order_changed
+C --> K : not_available
+K -> P : **S-20** Not available
+C -[#A03325]> H : **Page** order number, reason
+else the order is locked by someone else
+C -> S : POST lock
+S --> C : 423 already_locked
+note over K,S : Tries every <back:#FFDF94>5 s for 30 s</back>, then 4.33 to 4.35. If the lock is our own from an earlier session, Cloud releases it first with the saved token.
+else the amount due is $0.01 to $0.49
+note over K,S : As 4.33 to 4.35. Tillbridge takes nothing under 50 cents, and R-10 allows no release without a card approval. Checked at step 2.8.
+else bags or amounts changed since **S-07**
+C -> S : DELETE lock
+C --> K : order_changed
+K -> P : **S-07** new total
+note over P,S : The patient sees the new amount and signs again.
+else ScriptLedger is closed, <back:#FFDF94>02:00 to 02:20</back>, or does not answer
+C -> S : Any call before the card
+S --> C : 503 maintenance
+K -> P : **S-21** Out of service
+note over K,S : Cloud asks again every <back:#FFDF94>60 s</back>. The kiosk returns to **S-01** by itself when calls are answered. Nobody is paged.
+end
+@enduml
+
+@startuml c
+!include style.iuml
+title 4C  The patient stops touching the screen
+' lanes: 1 1.1
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+autonumber 4.51
+note over P,C : Nobody touches the screen for <back:#FFDF94>$idle s</back>
+K -> P : **S-19** More time
+alt patient touches "Yes, keep going"
+K -> P : The same screen
+else no answer in <back:#FFDF94>$idle_answer s</back>
+K -> C : end_idle
+K -> P : **S-01** Start
+note over K,C : Cloud releases the lock if one is on (DELETE).
+end
+note over P,C
+**Runs on** S-02, S-03, S-04, S-05, S-07, S-08, S-10 (after a call: 5A), S-13, S-23.
+**Does not run on** S-09 (on the phone), S-11 and S-12 (at the reader), S-14, S-15, S-16 and S-22 (at the locker).
+**End screens** S-06, S-17, S-18, S-20 and S-24 go to S-01 after <back:#FFDF94>45 s</back> without asking. A handset call is not cut off.
+end note
+@enduml
+
+@startuml d
+!include style.iuml
+title 4D  The patient presses Cancel on S-07 or S-13
+' lanes: 1 1.1
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+autonumber 4.71
+P -> K : Cancel
+K -> C : cancel
+C --> K : canceled
+K -> P : **S-18** Canceled
+note over P,C : Cloud releases the lock if one is on (DELETE). Nobody is paged. The order stays in will-call and the same code works again. Cancel on **S-09**: Sheet 5B. On **S-11**: Sheet 6B.
+@enduml

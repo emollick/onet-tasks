@@ -1,0 +1,165 @@
+==============================================================================
+aec config pull   K. Burns   2026-03-04    web01, app01, ing01
+(app02 is the same as app01 except LW_NODE=app02, I diffed them)
+==============================================================================
+
+------------------------------------------------------------------ aec-web01: /etc/nginx/nginx.conf
+user nginx;
+worker_processes 2;
+events { worker_connections 4096; }
+
+http {
+    include       /etc/nginx/mime.types;
+    sendfile      on;
+    gzip          on;
+    gzip_types    application/json text/css application/javascript;
+    keepalive_timeout 65;
+    server_tokens off;
+
+    log_format lw '$remote_addr [$time_iso8601] "$request" $status $body_bytes_sent '
+                  '$request_time $upstream_addr $upstream_response_time';
+    access_log /var/log/nginx/lw_access.log lw;
+
+    limit_req_zone  $binary_remote_addr zone=member:10m rate=5r/s;
+    limit_conn_zone $binary_remote_addr zone=perip:10m;
+
+    upstream linewatch {
+        least_conn;
+        server 10.60.8.11:8080 max_fails=3 fail_timeout=10s;
+        server 10.60.8.12:8080 max_fails=3 fail_timeout=10s;
+        keepalive 64;
+    }
+
+    server { listen 80; server_name outages.aravaipaelectric.coop; return 301 https://$host$request_uri; }
+
+    server {
+        listen 443 ssl http2;
+        server_name outages.aravaipaelectric.coop;
+        ssl_certificate     /etc/pki/tls/certs/outages.crt;
+        ssl_certificate_key /etc/pki/tls/private/outages.key;
+        ssl_protocols       TLSv1.2 TLSv1.3;
+
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 60s;
+
+        location /portal/ {
+            limit_req  zone=member burst=20 nodelay;
+            limit_conn perip 12;
+            proxy_pass http://linewatch;
+        }
+        location /api/map/ {
+            limit_req  zone=member burst=20 nodelay;
+            limit_conn perip 12;
+            proxy_pass http://linewatch;
+        }
+        location /api/outage/ {
+            limit_req  zone=member burst=20 nodelay;
+            proxy_pass http://linewatch;
+        }
+        location /ivr/ {                      # call-center vendor, two addresses
+            allow 198.51.100.40; allow 198.51.100.41; deny all;
+            proxy_pass http://linewatch;
+        }
+        location /api/dispatch/ {
+            allow 10.60.0.0/16; allow 10.61.0.0/16; deny all;
+            proxy_pass http://linewatch;
+        }
+        location /api/crew/ {                 # trucks come in over the VPN
+            allow 10.62.0.0/16; deny all;
+            proxy_pass http://linewatch;
+        }
+    }
+}
+
+------------------------------------------------------------------ aec-app01: /etc/linewatch/application.yml
+linewatch:
+  site: aravaipa
+  node: ${LW_NODE}
+  timezone: America/Phoenix
+server:
+  port: 8080
+  tomcat:
+    threads: { max: 200, min-spare: 20 }
+    accept-count: 100
+spring:
+  datasource:
+    url: jdbc:postgresql://10.60.8.21:5432/linewatch?ApplicationName=lw_app&prepareThreshold=5
+    username: lw_app
+    password: "Saguaro-7714-Bloom"
+    hikari:
+      maximum-pool-size: 40
+      minimum-idle: 10
+      connection-timeout: 10000
+map:
+  cache-ttl-seconds: 20          # per node
+  client-poll-seconds: 30        # what we tell the browsers
+dispatch:
+  board-refresh-seconds: 5       # not cached, dispatch wants it live
+crew:
+  position-seconds: 10
+notify:
+  enabled: true
+  worker-threads: 24
+  max-per-second: 40             # both nodes share a lock, so this is the total
+  retry: { attempts: 4, backoff-seconds: 5 }
+  gateway:
+    base-url: https://api.copperlinetext.com/v2
+    account: AEC-4471
+    api-key: "clt_live_9fK2mWq7TzB41xNvR8sd"
+    connect-timeout-ms: 2000
+    read-timeout-ms: 10000
+mail:
+  host: smtp.aravaipaelectric.coop
+  from: outages@aravaipaelectric.coop
+heartbeat:
+  url: https://status.pantanogridsystems.com/ping/aec-prod
+  every-seconds: 60
+
+------------------------------------------------------------------ aec-app01: /etc/sysconfig/linewatch
+JAVA_OPTS="-Xms12g -Xmx12g -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -Xlog:gc*:file=/var/log/linewatch/gc.log"
+LW_NODE=app01
+
+------------------------------------------------------------------ aec-ing01: /etc/linewatch/ingest.yml
+ingest:
+  amqp:
+    uri: amqp://lw_ingest:Ocotillo-2290-Wash@127.0.0.1:5672/%2F
+    exchange: ami.events          # topic, durable
+    queue: ami.events.ingest      # durable, bound to sub.*
+    consumers: 4
+    prefetch: 50
+  db:
+    url: jdbc:postgresql://10.60.8.21:5432/linewatch?ApplicationName=lw_ingest
+    username: lw_ingest
+    password: "Ocotillo-2290-Wash"
+    pool-size: 8
+  transaction: per-message        # look up meter, insert ami_event, update meter_status, commit, then ack
+  unknown-meter: ack-and-drop     # serials not in lw.meter
+  predictor:
+    interval-seconds: 10
+  interval-load:
+    cron: "0 0/15 * * * *"        # file from head-end, one row per AMI meter
+    path: /var/spool/linewatch/interval
+
+JAVA_OPTS="-Xms3g -Xmx3g -XX:+UseG1GC"
+
+------------------------------------------------------------------ aec-ing01: rabbitmq
+/etc/rabbitmq/rabbitmq.conf
+    vm_memory_high_watermark.relative = 0.4
+    disk_free_limit.absolute = 5GB
+    collect_statistics_interval = 10000
+classic queue, durable, messages published persistent. no TTL, no max-length.
+
+one message off the queue, routing key sub.SMN :
+    {"serial":"L3A0417720","type":"LAST_GASP","ts":"2025-07-15T00:45:22.418Z","volts":0.0,"rssi":-91,"seq":3}
+
+------------------------------------------------------------------ sample request bodies (from the browser)
+POST /api/outage/report   {"phone":"5205550142","comment":"whole street is dark"}
+POST /ivr/report          {"from":"5205550142","menu":"1","callId":"b7e1-40c2"}
+POST /api/crew/position   {"crewId":14,"lat":32.609812,"lon":-110.631207}
+POST /portal/login        form: member_no, pin
+text gateway, what we send:     POST /v2/messages  {"to":"+15205550142","body":"...","clientRef":"N88120344"}
+text gateway, what comes back:  202 {"id":"...","status":"queued"}     or 429 {"error":"rate"}  with Retry-After: 5
+end

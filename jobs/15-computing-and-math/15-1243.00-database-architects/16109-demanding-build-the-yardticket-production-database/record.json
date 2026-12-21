@@ -1,0 +1,592 @@
+{
+ "onet_task_id": 16109,
+ "level": "demanding",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Design databases to support business applications, ensuring system scalability, security, performance, and reliability.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build the YardTicket production database",
+  "summary": "Design, build and load a PostgreSQL database for a wood cooperative's scale tickets, weekly payments and landowner portal, and explain the decisions in a memo.",
+  "employer": "Sunkhaze Wood Marketing Cooperative, Bangor, ME",
+  "deliverable": "PostgreSQL build and load scripts, two CSV files and a design memo of up to four pages",
+  "author_estimate_hours": 16,
+  "answers": "All figures below were worked out twice, once in PostgreSQL 16 and once in a separate Python program, and agree.\n\nFIRST CLOSE. 117 tickets paid, 27 statements, S2026-000872 to S2026-000898 in party number order. Stumpage 99,208.17, logging 86,026.42, trucking 34,189.60, total 219,424.19. By party: 1001 Passadumkeag Heritage 12,806.30; 1002 Floyd Dubois 3,848.73; 1003 Dubois Family Trust 5,388.53; 1004 Cold Stream Pond 12,345.98; 1005 Sebec Ridge 8,666.62; 1006 Olamon Stream 956.01; 1007 Birch Point 7,192.32; 1008 Third Branch 3,057.66; 1009 Schoodic View 9,161.46; 1010 Great Works 4,922.82; 1011 Nahma Acres 10,506.15; 1013 Mattamiscon 4,938.74; 1014 Upper Cross 7,912.58; 1015 Hathorn Brook No. 1 2,044.38; 1016 Hathorn Brook No. 2 2,044.22; 1017 Hathorn Brook No. 3 2,044.22; 1018 Machias Headwaters 5,736.54; 1019 Ragged Mountain 1,528.64; 1031 Alder Stream 11,247.78; 1032 Burnt Land 20,896.87; 1033 Hardscrabble 23,006.14; 1034 Squa Pan 12,059.10; 1035 Two Rivers 18,677.52; 1051 Pea Cove 4,735.30; 1052 Stud Mill Road 4,420.54; 1053 Northern Tier 4,582.22; 1054 Black Cap 14,696.82. Party 1012 (Boyd Lake Trust) gets no statement because all its loads that week are waiting.\n\nWHAT A WRONG TOTAL USUALLY MEANS. 213,169.10: scale dates taken in UTC instead of Bangor time. 212,460.88: yard + number used without the season. 225,725.37: over-volume loads paid. 244,131.30: resent tickets paid again. 217,769.52: contract volume used up in scale order instead of arrival order. 219,423.53: half cents rounded to even. Total right but 1006 missing and 1010 at 5,878.83: the current owner was paid instead of the owner on the scale date.\n\nPILOT LOAD. tickets.csv has 660 rows. 630 accepted, 12 held, 15 duplicates, 3 review. 436 of the accepted tickets were already paid on paper. They must be loaded but never paid.\n\nEXCEPTIONS (44 lines).\nResent copies, 15, drop them (nobody, or yard operations to note): LIN 01271, 01290, 01301, 01325, 01249, 01348, 01453, 01462; MIL 02108, 02157, 02199, 02236, 02248, 02269, 02302. The eight from LIN are copies of tickets already paid on paper.\nSecond version differs, 1: MIL 02086 on C-26-015. Six logs changed from red spruce (RS) to fir (BF). The first version stands and is paid. Brandon Arnold checks the paper.\nUnknown contract C-26-035, 2: ASH 01196 and ASH 01272. Ann Stephens keys the contract.\nOver contract volume, 12 (Ann Stephens, amendment). C-25-088, authorised 189 MBF: MIL 02541, 02580, 02617, 02139, 02680, 02883, 02958, 02990, 03003. C-26-019, authorised 139 MBF: LIN 02236, 02261, 02279. Four of these (MIL 02541, 02580, 02617, 02139) were scaled by August 29. MIL 02139 was scaled August 27 but arrived August 31, after the limit was passed, so it is held.\nTwo logging prices from August 24 for RS SAW on C-26-027 (155.25 and 157.75), 7 (Winona Taylor): LIN 01664, 01644, 01879, 01925, 01958; MIL 02302, 02210. Nobody may pick a price.\nDeed interests on lot L-158 come to 5/6 after August 15 because the 1/6 owner left with no successor recorded, 7 (Ann Stephens): DOV 01395, 01419, 01586, 01604, 01767, 01755, 01828.\nEight more tickets scaled after August 29 also wait for these last two reasons (four each). Listing them is fine.\nLot L-174 is NOT an exception. Its percents add to 99.99 but its deed interests are 1/3 each.\n\nREUSED NUMBERS, both tickets must be on file: LIN 01415, 01644, 02052, 02286; MIL 01826, 02074, 02342, 02767; DOV 01378, 01734.\n\nPORTAL COUNTS after the load and the August 29 close, as portal_app inside one transaction. Party: tickets / statement lines / sum of lines.\n1001: 135 / 63 / 12,806.30. 1002: 33 / 28 / 3,848.73. 1003: 33 / 28 / 5,388.53. 1006: 23 / 4 / 956.01. 1010: 12 / 24 / 4,922.82. 1031: 122 / 57 / 11,247.78. 1033: 165 / 153 / 23,006.14. 1051: 100 / 59 / 4,735.30. 1071: 166 / 116 / 18,217.70. 1072: 83 / 75 / 12,755.22. 1073: 86 / 62 / 13,649.12. No viewer: 0 and no error.\nThese assume one statement line per ticket, species, product, kind of payment and payee. If lines are grouped differently, compare the sums. Forester counts assume the computer's date is September 12, 2026 or later.\n\nQUICK CHECKS if PostgreSQL 16 is to hand. Run build.sql then load.sql on an empty database.\n(1) As portal_app: BEGIN; SELECT yt.set_viewer(1006); SELECT count(*) FROM portal.my_tickets; COMMIT; gives 23. Run the count again after COMMIT: it must give 0.\n(2) As portal_app: SELECT yt.close_week('2026-09-05','x'); must be refused.\n(3) As office_app, BEGIN; SELECT yt.close_week('2026-09-05','x'); ROLLBACK; then run it again for real. It makes 26 statements starting at S2026-000899, total 112,508.90. Calling it once more returns 0. If numbers start at 000925, they come from a sequence.\n(4) Void any ticket paid on August 29 before closing September 5. The September 5 total falls by exactly what that ticket paid.\n(5) As station_app, post a ticket on contract C-99-999. It must answer 'review', with no error.\n(6) In two sessions, post loads on one contract that fit singly but not together, leaving the first uncommitted. The second must wait, then answer 'held'.\nWithout PostgreSQL, read the named function or view in build.sql for the features each criterion describes.\n\nSEVEN-YEAR SIZE. 72,000 loads a year growing 4% gives about 569,000 tickets, and at 62 logs a load about 35 million log lines. Flat growth gives 504,000 and 31 million. Expect single-digit gigabytes, comfortable on a 32 GB server. Answers of 2 to 12 GB are fine.\n\nPERFORMANCE. A trial with 500,000 tickets showed why both ends must be tested. A view that asks 'owner OR contractor OR trucker OR forester' for each ticket took 2 ms for the largest owner but 612 ms for an owner with 23 old loads. A view that first gathers all the viewer's tickets took 2 ms for a small viewer but 485 ms for the largest owner and 1,255 ms for the largest forester. One access row per ticket and viewer, written at posting (and when an agreement is signed), indexed by viewer and scale date, with the agreement still checked live, took 233, 105 and under 1 ms. Other designs that meet 300 ms for all three are equally good. Times vary by machine, so credit honest measurements.\n\nACCEPTABLE ALTERNATIVES. Any table names behind the fixed interface. Row security policies or filtered views. Prices stored with date ranges and an overlap constraint, or by start date alone. Deed interests as fractions or high-precision numbers with a tolerance, if the cents come out as listed.",
+  "complications": [
+   "Ticket numbers restart each season, and re-imaged tablets resend tickets under a new client_ref. (Requirements section 3 with tickets.csv.) Neither client_ref nor yard + number is enough. The professional enforces yard + season + number as well as client_ref, with season from Bangor time.",
+   "Winona demands that over-volume loads be refused, and Marvin's draft does so with an error. (Email, draft, requirements section 3 and the queue rule in app_db_interface.md.) An error blocks every later load from that yard, and the wood is already on the ground. The professional records the load as held, blocks payment, and tells Winona.",
+   "The portal runs set_viewer with autocommit on, through a pooler in transaction mode. (app_db_interface.md with server_and_pooler.txt.) A session setting leaks to the next user, and a transaction setting is gone before the next query. The professional makes it transaction-only and tells Tunde to wrap each page request in one transaction.",
+   "Monthly partitions in the draft look sensible for seven-year removal. But PostgreSQL then requires the scale time in every unique key, which breaks the protection against duplicates. The professional drops them, since the volume does not need them, and plans removal another way.",
+   "The portal list must be fast for both a giant owner and a tiny one. (workload_and_volumes.xlsx.) The two obvious view designs each fail at one end, and testing with one viewer hides it. The professional loads seven years of made-up tickets and times all three kinds of viewer.",
+   "Auditors need statement numbers with no gaps, while a sequence loses numbers whenever a close fails. (Email and expert knowledge.) The professional numbers from a locked counter inside the close, which also stops a double click from paying twice."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "first_close.csv shows the right August 29 statements.",
+    "full": "27 statements numbered S2026-000872 to S2026-000898 in party number order, totalling $219,424.19, with each party's amount matching the list in 'answers'.",
+    "partial": "5 points if at least 22 of the 27 party amounts match, or if the only differences come from one clearly stated and reasonable reading."
+   },
+   {
+    "id": "c2",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "exceptions.csv lists the right pilot tickets with reason and who must act.",
+    "full": "44 lines: 15 resent copies, 1 second version that differs (MIL 02086), 2 on unknown contract C-26-035, 12 over contract volume, 7 with two prices the same day (Winona Taylor), 7 where deed interests total only 5/6 (Ann Stephens). Extra lines for loads scaled after August 29 are fine.",
+    "partial": "3 points if four or five of the six groups are right in count and reason, or all are right but nobody is named to act."
+   },
+   {
+    "id": "c3",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "The database tells a resent ticket from a genuinely different ticket with the same number.",
+    "full": "Two database-enforced unique rules: client_ref, and yard + season + ticket number. Season is taken from the Bangor scale date. After loading there are 642 tickets on file (630 accepted, 12 held), and both tickets of all 10 reused numbers are present, including LIN 02286 (April 30 evening and September 4).",
+    "partial": "3 points if yard + season + number is enforced but season is worked out in UTC or from the received date, or if the check is made in code with no unique constraint behind it."
+   },
+   {
+    "id": "c4",
+    "points": 7,
+    "kind": "judgment",
+    "test": "A problem ticket is saved and answered 'review', never answered with an error.",
+    "full": "post_ticket saves the full incoming ticket in a review or intake table and returns 'review' both for an unknown contract and for a second version that differs. The comparison ignores client_ref, attempt, sent_at, app_version and queue_depth, so a plain resend returns 'duplicate'. Other bad data is also caught and saved.",
+    "partial": "3 points if only one of the two cases is handled this way, or if plain resends are wrongly treated as differing."
+   },
+   {
+    "id": "c5",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Loads over contract volume are recorded as held, and the memo tells Winona no.",
+    "full": "The load is stored with status 'held', counts toward volume, is left out of the close and shows in waiting_tickets. The memo says outright that the refusal Winona asked for is not being built, because the wood is already on the ground and an error would stop the yard's whole queue, and that nothing over volume can be paid.",
+    "partial": "3 points if loads are held but the memo does not openly decline Winona's request or give the reason."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Two loads posted at the same moment cannot both slip under the contract volume.",
+    "full": "post_ticket locks or atomically updates one row per contract (a running used-volume figure, SELECT ... FOR UPDATE on the contract, a per-contract transaction advisory lock, or serializable with retry) before deciding accepted or held.",
+    "partial": "2 points if the memo recognises the race but the code only adds up existing tickets with no lock. Otherwise none."
+   },
+   {
+    "id": "c7",
+    "points": 9,
+    "kind": "judgment",
+    "test": "The viewer's identity cannot carry over between portal users sharing pooled connections.",
+    "full": "set_viewer sets the value for the current transaction only (set_config(..., true) or SET LOCAL). The memo tells Tunde he must wrap set_viewer and the page's queries in one explicit transaction, because the portal runs autocommit through a transaction-mode pooler. With no viewer set, views return nothing without an error. A separate session-mode pool for the portal, reset between users and sized for 600 sessions, is an acceptable alternative.",
+    "partial": "4 points if the setting is transaction-only but Tunde is not told that his autocommit code will then show empty pages."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Each portal viewer sees exactly the tickets and statement lines they should.",
+    "full": "Logged in as portal_app, the counts match the viewer table in 'answers' (for example 1006 sees 23 tickets, 1010 sees 12, 1071 sees 166). The views do not quietly skip the row rules: they either use security_invoker with policies on the tables, or filter by viewer themselves with security_barrier and give portal_app no rights on the tables.",
+    "partial": "4 points if owners, contractors and truckers are right but foresters or the mid-contract sale of lot L-133 is wrong, or if the filtering is right but security_barrier is missing."
+   },
+   {
+    "id": "c9",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Each login can do only its own job.",
+    "full": "EXECUTE is revoked from PUBLIC, so portal_app and station_app cannot run close_week or void_ticket. Functions that run with the owner's rights (SECURITY DEFINER) fix their search_path. No application login can update or delete tickets, log lines or statements. TIN and bank details are out of reach of station_app, portal_app and report_ro.",
+    "partial": "3 points if table rights are right but PUBLIC can still run the functions, or the search_path is not fixed."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Monthly partitioning from Marvin's draft is dropped, or made safe, for the right reason.",
+    "full": "Tickets are not split by month. The memo explains that PostgreSQL needs the partition column in every unique key, so the rules that stop double payment could not be enforced, and that about 0.57 million tickets and 35 million log lines over seven years do not need it. It says how seven-year removal will work instead. Partitioning only the log lines, or splitting by season with a separate unpartitioned key table, is acceptable if explained.",
+    "partial": "3 points if partitions are dropped without the uniqueness reason, or kept with a weak workaround."
+   },
+   {
+    "id": "c11",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "The portal ticket list was measured at seven-year volume for large and small viewers.",
+    "full": "The memo gives measured times on roughly 500,000 or more tickets for three viewers: an owner with about 22% of loads, a forester with about 11%, and an owner with about 30 old loads. All are 300 ms or better. The design has an index that starts with the viewing party, then scale date.",
+    "partial": "5 points if measured at volume for only one or two kinds of viewer, or if one misses the target and the memo says so. 2 points for the right index with no measurements."
+   },
+   {
+    "id": "c12",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Statement numbers have no gaps and a double click on Close cannot pay twice.",
+    "full": "Numbers come from a locked counter row (or the last number read under a lock) inside the close, not from a sequence, serial or identity column, which lose numbers when a close fails. Numbering restarts each year by week-ending date. One close per week is enforced by a unique rule, and a second call returns 0.",
+    "partial": "3 points if double closing is prevented but numbers come from a sequence, or the reverse."
+   },
+   {
+    "id": "c13",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Voiding a paid ticket makes the next close take back exactly what was paid.",
+    "full": "Each statement line stores its payee, price, volume and amount. The next close copies those lines as negatives once only, without recalculating from current prices or owners. Tickets paid on paper are never reversed. A close works from one fixed set of tickets, so one arriving mid-close is not marked paid without being paid.",
+    "partial": "3 points if reversal exists but is recalculated, or could run twice, or if the close selects payable tickets afresh in a later step."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Randy's overnight summary for the portal is answered with a sound reason.",
+    "full": "The memo declines to point the portal straight at an overnight summary. Reasons: row security cannot be applied to a materialized view, so it would show everyone's figures, or an ended forester agreement would still show. It offers a fast alternative, such as volumes per ticket, species and product saved at posting. A summary hidden behind a filtered view with live agreement checks is acceptable.",
+    "partial": "2 points if the summary is avoided in the build but the memo does not tell Randy or Rachel why."
+   }
+  ],
+  "fatal": [
+   "build.sql stops with an error on an empty PostgreSQL 16 database, so nothing can be loaded or tested.",
+   "A portal viewer can see another party's payments through the portal views as delivered.",
+   "The close pays the same load twice, or pays loads that Accounting already paid on paper.",
+   "Ordinary over-volume or resent tickets make post_ticket raise an error, which stops the yard's queue."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 104.8,
+  "turns": null,
+  "goes": 2,
+  "goes_cut_off_after_70_minutes": 1,
+  "goes_broken_off_by_the_service": 0,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 60,
+  "minutes_left": 68,
+  "time_saved_percent": 98.1,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 25,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 60,
+   "why": "Reconciling conflicting requirements, profiling dirty pilot data, designing schema, idempotent posting, cent-exact close, portal row security behind transaction pooling, loading and reconciling exceptions, generating seven years of data for tuning and concurrency tests, then the memo."
+  },
+  {
+   "hours": 70,
+   "why": "Reconciling conflicting requirements, row-level portal security behind transaction pooling, idempotent posting, concurrent close with gapless numbering and reversals, cleaning pilot data, proving figures to the cent, generating and tuning against seven years of loads, then the memo."
+  },
+  {
+   "hours": 58,
+   "why": "Reconciling conflicting requirements and dirty pilot data, concurrency-safe posting, gapless idempotent close with reversals, row security through transaction pooling, hand-checking first close, generating and tuning seven years (~30M log lines), testing, and the memo."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran build.sql then load.sql as a non-superuser yt_deploy on an empty PostgreSQL 16 database: both finished clean (630 accepted, 15 duplicate, 14 held, 1 review).",
+    "Ran the Aug 29 close as office_app: 27 statements, 117 loads, $219,424.19, identical to first_close.csv; second click returned 0.",
+    "Recalculated the close independently in Python from inputs/: every party's amount matches to the cent, and so do the 20 missed loads, the volumes and the nine late loads.",
+    "Checked all 52 rows of exceptions.csv against tickets.csv and ticket_lines.csv: tickets, dates, contracts, net BF and reasons are right, including the six species differences on MIL-02086.",
+    "Sent post_ticket repeats, rebuilt refs, mismatches, unknown contract or trucker, malformed messages and a new-season number: all got one of the four statuses, with no errors.",
+    "Posted 46 loads at once on one contract with three simultaneous closes: volume stopped at the cap, duplicates were caught, closes returned 27/0/0, and no statement number was missing.",
+    "Portal logins: blank without a transaction; owners, co-owners, contractors, truckers and foresters saw only what section 6 allows. Direct table access and TIN reads were refused for station, portal and reporting.",
+    "Office fixes (owner added, contract keyed, price deleted, amendment, review settled, void of a paid ticket) all worked; the next close reversed the voided load and continued the numbering.",
+    "Built about 594,600 synthetic loads: newest-50 under 20 ms, lot volume 240 ms for the largest owner, close 1.8 s. The memo's speed claims are credible.",
+    "Ran yt.nightly() over old statements with voids in consecutive weeks: it fails with a foreign key error.",
+    "Queried the two audit views the memo names as report_ro: permission denied."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/build.sql, function yt.nightly() (section 12); design_memo.docx, \"Keeping seven years and no more\"",
+     "what": "The seven-year removal job crashes when a party has voided-load take-backs in consecutive weeks. It keeps an old statement if a newer one reverses one of its lines. It does not allow for that kept statement itself holding a reversal of a line on a still older statement. Deleting the older line then breaks the statement_line_reverses_line_id_fkey foreign key, and the whole job rolls back. The job should also keep (or delete together) any statement whose lines are still referenced by a kept statement. The memo says the job removes statements and tickets past seven years, with no such limit.",
+     "evidence": "On the built database I paid load A in week 1. I voided A and paid load B in week 2, then voided B in week 3, all for the same payees. With the cutoff between weeks 2 and 3, SELECT * FROM yt.nightly('2026-12-02') gave: \"ERROR: update or delete on table statement_line violates foreign key constraint statement_line_reverses_line_id_fkey\". With one void a week for 12 weeks, 10 weekly test runs in a row failed and nothing was removed until the chain ended. At 72,000+ loads a year, with one owner taking 22% of them, voids in back-to-back weeks for the same payee are likely. The required removal could then stall indefinitely.",
+     "matters": true
+    },
+    {
+     "where": "submission/design_memo.docx, page 3, \"How the money is worked\", fourth bullet",
+     "what": "The memo says office.statement_audit and office.ticket_logs trace a statement line back to its price and logs, and that \"Power BI can read both, so an auditor does not need IT.\" Power BI's login, report_ro, cannot read either one. It has rights only on a separate report schema (report.statement_audit, report.ticket_logs and others), which the memo never mentions.",
+     "evidence": "As report_ro, SELECT count(*) FROM office.statement_audit and FROM office.ticket_logs both returned \"ERROR: permission denied for schema office\". The same queries on report.statement_audit and report.ticket_logs worked (1,391 and 36,505 rows). build.sql section 16 grants report_ro USAGE only on schema report. A search of the memo for \"report.\" finds nothing. Anyone setting up Power BI or the audit trail from the memo is blocked and has to ask IT, which the requirement was meant to avoid.",
+     "matters": true
+    },
+    {
+     "where": "submission/design_memo.docx, \"What happens to a ticket\", paragraph under the table",
+     "what": "The memo says \"61 of the 299 pilot tickets in the gateway log were sent more than once... and 15 came back under new references.\" The log holds 299 client references but only 283 different tickets. 16 tickets, not 15, came back under a new reference; the 16th is MIL-02086, the one whose content differed.",
+     "evidence": "sync_gateway_2026-08.csv has 299 distinct client_ref values and 283 distinct ticket values, and 16 tickets have two client_refs. The load also shows 15 duplicate plus 1 review.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran build.sql and load.sql as yt_deploy (no superuser) on an empty PostgreSQL 16 database: both finish cleanly; 630 accepted, 15 duplicate, 14 held, 1 review.",
+    "Recalculated the Aug 29 close in separate Python code from inputs/: 27 statements, 117 loads, $219,424.19; every party's amount matches first_close.csv, as does the database's own close.",
+    "Rebuilt the exceptions list independently: all 52 tickets match with none missing or extra; 20 loads missed on Aug 29 (7, 7, 4 and 2); dates, volumes and reasons agree.",
+    "Checked memo figures: 24 tickets change day in UTC, 223.845 and 153.040 MBF delivered, late loads $8,650.77 and $6,735.67. All correct.",
+    "Sent about 35 good, repeated, conflicting and malformed messages to post_ticket: each got one of the four answers and none raised an error.",
+    "Voided a paid load, amended a contract, keyed the missing owner, price and contract, then closed the next week: take-backs were exact, holds released in order, no statement number missing.",
+    "Compared portal.my_tickets with the section 6 rules for all 31 parties: exact match. Statement lines showed own payments only, or the client's stumpage for foresters. With no transaction the page is empty.",
+    "Ran concurrent posting from several stations, a double-clicked close, and voids and office edits together: no errors, no deadlocks, no load held or released wrongly, second close returned 0.",
+    "Tried forbidden reads and changes as all four application logins: all were refused, and TINs were visible to office_app only.",
+    "Filled a copy with about 600,000 loads: newest 50 tickets took 9 ms or less for the largest owner, the largest forester and a small owner; one season of lot volume took 177 ms for the largest owner.",
+    "Ran yt.nightly on records moved back seven years: it removed old statements and tickets, and the missing count stayed at zero.",
+    "Queried the two audit views the memo names as report_ro: permission denied for schema office."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/design_memo.docx, page 3, 'How the money is worked', fourth bullet (against build.sql sections 15 and 16)",
+     "what": "The memo says office.statement_audit and office.ticket_logs take a statement line back to its ticket, price and logs, and that 'Power BI can read both, so an auditor does not need IT.' The Power BI login cannot read either one. build.sql gives report_ro access only to a separate schema, where the views are report.statement_audit and report.ticket_logs. The memo never mentions the report schema or its view names.",
+     "evidence": "On the built database as report_ro, 'select * from office.statement_audit limit 1' and 'select * from office.ticket_logs limit 1' both return 'ERROR: permission denied for schema office'. 'select * from report.statement_audit limit 1' works. build.sql grants report_ro USAGE and SELECT on schema report only. A search of the memo text for 'report.' finds nothing. An auditor or Power BI author following the memo is stopped and has to ask IT, which is what requirement section 7 says must not happen.",
+     "matters": true
+    },
+    {
+     "where": "message.md, 'What has to happen', item 1",
+     "what": "The message gives September 25 as the date by which Tunde must have every portal page running inside one transaction. September 25 is the date by which he needs to be told about the change. The work itself has to be in place for go-live on October 5.",
+     "evidence": "inputs/app_db_interface.md says: 'if it has to change it is a small job, but I need to know by 25 September.' The memo's first page has it right: 'which he needs to know about by September 25'. The message and the memo therefore disagree.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced: same payees voided in two consecutive weeks, cutoff between them. nightly() failed on statement_line_reverses_line_id_fkey and rolled back; it worked again once the cutoff passed the chain."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "As report_ro, both office views return permission denied. The report.* versions work, but the memo never names them."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "The gateway log has 299 client references for 283 tickets. Sixteen tickets have two references; the memo says 15, leaving out MIL-02086."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 2, confirmed: report_ro has no rights on the office schema, only on report."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Tunde's interface note says he needs to know by September 25. The memo says this correctly; the message makes it the date for the work itself."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "not given",
+    "why": "A note on how the figures were worked out, not an answer"
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "not given",
+    "why": "Diagnostic list only; the submitted total matches none of the wrong ones"
+   },
+   {
+    "n": 4,
+    "result": "differs, and the work is right",
+    "why": "Two unkeyed-contract loads answered held, not review (14 held, 1 review). The interface allows it and both stay unpaid."
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "differs, and the work is right",
+    "why": "Only check 5 differs: an unknown contract answers held, without error. No source file requires review."
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "not given",
+    "why": "A list of acceptable designs, not an answer"
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The nightly job that removes records after seven years crashes when the same payee has paid loads cancelled in back-to-back weeks. It then removes nothing that night. It should keep, or delete together, statements that refer to each other.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The memo says Power BI can read office.statement_audit and office.ticket_logs, so auditors need no IT help. That login is refused on both. The working copies are report.statement_audit and report.ticket_logs, which the memo never mentions.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The covering message tells Tunde to have the portal change working by September 25. His own note says he only needs to be told by then; the change itself is needed for the October 5 go-live. The memo has this right.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The memo says 15 pilot tickets came back under new references after tablets were rebuilt. The log shows 16; the count leaves out MIL-02086, whose second version had different contents.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The database builds, loads and pays the August 29 week correctly to the cent, with clear decisions and exceptions. However, the seven-year clean-up job can crash, and the memo sends auditors to two views their login cannot open."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The database builds, loads and closes August 29 exactly as stated, while catching the pooling, over-volume, ownership and duplicate-price traps in the files.",
+   "weakness": "The nightly seven-year removal job can crash on back-to-back cancelled loads, and the memo gives auditors view names their login cannot open.",
+   "grade": 5,
+   "why": "I ran it: it built cleanly, paid 27 statements totalling $219,424.19, and a second close did nothing. Decisions are sound and clearly explained. The removal fault cannot bite for seven years, and the wrong names are quickly corrected."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The database builds, loads and closes first time, pays the right amounts, and keeps members' figures apart behind the shared connection pool.",
+   "weakness": "The seven-year removal job can crash on back-to-back cancelled loads, and the memo sends auditors to two views their login cannot open.",
+   "grade": 5,
+   "why": "I ran it: it built cleanly and the close matched its 27 statements to the cent. Decisions are sound and clearly explained. The removal fault cannot bite for years, and the wrong view names are a quick correction."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The database builds, loads and closes first time, pays to the cent, and holds every doubtful load with a named person to fix it.",
+   "weakness": "The nightly seven-year removal job can crash on back-to-back cancelled loads, and the memo gives auditors the wrong names for two reporting views.",
+   "grade": 5,
+   "why": "I ran it: it built cleanly and reproduced all 27 statements exactly. It settles the departments' conflicts sensibly and catches the risk of members seeing each other's figures. The removal fault cannot bite for years and is easily fixed."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I built and loaded it from scratch, and the August 29 close matched the submitted statements exactly. The clean-up fault cannot matter until 2033 and can be fixed any time; the wording slips change nobody's decisions.",
+   "reading": 25
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I ran it: the database builds, loads and reproduces the August 29 payments exactly, and the access rules I tried held. The clean-up fault cannot bite until 2033, and the memo slips change no payment or decision.",
+   "reading": 25
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I built it, loaded it and ran the close; all 27 statements matched the file. The clean-up fault cannot appear before 2033 and clears itself. The wrong view name, early date and miscount change nothing anyone does.",
+   "reading": 20
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Change the nightly clean-up in build.sql so any statement that a kept statement refers back to is also kept, however long the chain, then test with back-to-back cancellations.",
+     "minutes": 60
+    },
+    {
+     "mistake": 2,
+     "what": "Correct the memo's audit paragraph to give Power BI users the names report.statement_audit and report.ticket_logs, after checking that the reporting login opens both.",
+     "minutes": 8
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Change the nightly removal in build.sql to follow the whole chain of linked statements, keeping any that a kept one refers to, then test it with back-to-back cancellations.",
+     "minutes": 60
+    },
+    {
+     "mistake": 2,
+     "what": "Correct the memo's audit paragraph to give Power BI the names report.statement_audit and report.ticket_logs, then check that the reporting login can open both.",
+     "minutes": 6
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Change the nightly removal in build.sql so it keeps any old statement that a kept statement still refers to, following the whole chain, then test with back-to-back cancellations.",
+     "minutes": 60
+    },
+    {
+     "mistake": 2,
+     "what": "Correct the sentence in the memo to name report.statement_audit and report.ticket_logs as the views Power BI reads, and check that its login opens both.",
+     "minutes": 8
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop and document database architectures.\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Bangor, ME. When: September 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a ticket or work order in the organization's system. Tone: harried, written between meetings.\n- Names for anyone who appears: Rachel Martin, Brandon Arnold, Tunde Jones, Winona Taylor, Ann Stephens, Margaret Morris, Marvin Weber, Randy Tanaka, Floyd Dubois. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**WORK ORDER WO-26-0388**\n**Queue:** IS / Database\n**Opened:** Mon 14 Sept 2026, 4:38 pm\n**Requested by:** Rachel Martin, Information Systems Manager, Sunkhaze Wood Marketing Cooperative, Bangor\n**Needed by:** Tue 22 Sept\n**Subject:** Build the YardTicket production database\n\nBetween meetings so this is quick. All four yards go live on YardTicket October 5 and we still don't have a real database under it. Marvin started one, then got pulled onto the infrastructure team. His draft is in the folder. Use what you like, bin the rest.\n\nI need the production database designed and built, ready for Tunde to point the app at. Tunde wrote up what the departments need and the calls the app already makes, so keep those names. The departments don't all agree with each other. Read the email thread, decide, and tell me what you decided. I'm not holding another meeting.\n\nLoad the pilot data into it too. Then run the close for week ending August 29. Winona did that week by hand and will hold your figures against hers before she signs off.\n\nPlease attach to this ticket:\n\n1. **build.sql**: one script, runs start to finish with psql on an empty PostgreSQL 16 database.\n2. **load.sql**, plus any data files it reads: loads the pilot tickets and office records into the built database.\n3. **exceptions.csv**: every pilot ticket that didn't go in as a normal payable ticket, or that went in but won't be paid on the August 29 close when it otherwise should have been. One line each, with the reason and who has to sort it out.\n4. **first_close.csv**: the August 29 statements. Statement number, party number, name, amount.\n5. **design_memo.docx**, four pages at most, to me with a copy to Tunde. What you decided and why, especially where you've said no to somebody. Anything Tunde has to change on his side. How it holds up at seven years of loads, with numbers you measured and not guesses.\n\nAssume I'll read the first page and Tunde will read the rest. No passwords in the scripts, infrastructure sets those.\n\nRachel\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/FW_yardticket_odds_and_ends.eml",
+   "bytes": 2953,
+   "sha256": "0cdcd356e6c06308d16e8ae2050aa3d003f07e2161e7ef422a6ab3fd3b4b01cf"
+  },
+  {
+   "file": "inputs/app_db_interface.md",
+   "bytes": 3202,
+   "sha256": "a247456503ef84cc53cb3c2744ef76776fc374f5a70821344570d440f98eed3c"
+  },
+  {
+   "file": "inputs/mweber_draft_schema_v3.sql",
+   "bytes": 5242,
+   "sha256": "8bef7a5e98a1c3b043f567cd8ad40195ae5bddff95a19153cfef02b851a53d8f"
+  },
+  {
+   "file": "inputs/office_records_2026-09-11.xlsx",
+   "bytes": 24698,
+   "sha256": "35c9a1f86db2046991cb38dd0cabd038511ff8ecf5c7d63958ddd7b05b5e0f5c"
+  },
+  {
+   "file": "inputs/server_and_pooler.txt",
+   "bytes": 1662,
+   "sha256": "fd7c75e36058c9ae31e50976e94dc58c7a4deec99e913b8c670062b5ebd905d9"
+  },
+  {
+   "file": "inputs/sync_gateway_2026-08.csv",
+   "bytes": 42764,
+   "sha256": "e4e3e586b5c2dc37366ebfaa80947d0b2e231799ae8c671c0a3fa924f61874b5"
+  },
+  {
+   "file": "inputs/ticket_lines.csv",
+   "bytes": 2334265,
+   "sha256": "1aefbfb8f52b4e59e24553687f1980386d84ef7596abc685a90f4d0be853f347"
+  },
+  {
+   "file": "inputs/tickets.csv",
+   "bytes": 90268,
+   "sha256": "1d53f04713f2c9d19b8baa386682352d187e9c3b30ad48772ca5178faba1549e"
+  },
+  {
+   "file": "inputs/workload_and_volumes.xlsx",
+   "bytes": 7791,
+   "sha256": "f7e2ac01d4ec20795cbd00f603fa893c5b2dd17af1d3bc41150c4b4a4b083080"
+  },
+  {
+   "file": "inputs/yardticket_db_requirements_v1.3.docx",
+   "bytes": 40429,
+   "sha256": "c98eb4b5e5c0276b2b0ba1a3a263b81b3c27fba7a608d921e0ff6d5127b2c405"
+  },
+  {
+   "file": "output/build.sql",
+   "bytes": 58638,
+   "sha256": "030f4a17698002fdb605e00dd19837ee8e24b0c823b0f8163cac645699949131"
+  },
+  {
+   "file": "output/data/contracts.csv",
+   "bytes": 804,
+   "sha256": "ded96c74752f1ff3e5f8e7db699ec7c611940709cd294693353c3c18eeee2bdc"
+  },
+  {
+   "file": "output/data/forester_agreements.csv",
+   "bytes": 374,
+   "sha256": "d2979c5eec7b1ec99e46152af107c6f09243a1102a7bab1f0f6afb946346860a"
+  },
+  {
+   "file": "output/data/lot_owners.csv",
+   "bytes": 1444,
+   "sha256": "073d8726c712c3dfb3415c9225f482576bb64effd474e9d4acce74e2a4f3b620"
+  },
+  {
+   "file": "output/data/parties.csv",
+   "bytes": 1734,
+   "sha256": "19304f1ec2bbd5d6610b67e720c185eee7a7dba6a87a141c034370a07e9c7c2a"
+  },
+  {
+   "file": "output/data/prices.csv",
+   "bytes": 17276,
+   "sha256": "68efbe68e35dbf0815a881a489fea0efc0591c205308d3d3aed42da0f7d4089b"
+  },
+  {
+   "file": "output/data/ticket_lines.csv",
+   "bytes": 2334265,
+   "sha256": "1aefbfb8f52b4e59e24553687f1980386d84ef7596abc685a90f4d0be853f347"
+  },
+  {
+   "file": "output/data/tickets.csv",
+   "bytes": 90268,
+   "sha256": "1d53f04713f2c9d19b8baa386682352d187e9c3b30ad48772ca5178faba1549e"
+  },
+  {
+   "file": "output/design_memo.docx",
+   "bytes": 43969,
+   "sha256": "d508da227e34e4406666617b4e0ecd1638bc0fc4bbd65d6df0d5aaa658659814"
+  },
+  {
+   "file": "output/exceptions.csv",
+   "bytes": 19297,
+   "sha256": "eecfd45b2972cb63f3bf6fd68eb786bf47e1b5599d8c58376ce5121df3df51c9"
+  },
+  {
+   "file": "output/first_close.csv",
+   "bytes": 1438,
+   "sha256": "ba38115dadd5966394e795152ccfe18d0492a877cdbc79e5be00e1dce146acdb"
+  },
+  {
+   "file": "output/load.sql",
+   "bytes": 5891,
+   "sha256": "db77d5f59ee8f24a524dccba9153629341526aed2355e2075e7240e69f1bad55"
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+-- icdb01, database rfidtrack, 5 Aug 2026 14:41 EDT, Arjun
+
+rfidtrack=# \drds
+                              List of settings
+     Role      | Database  |                   Settings
+---------------+-----------+-----------------------------------------------
+ billing_batch |           | work_mem=64MB                                +
+               |           | statement_timeout=0
+ pgmonitor     |           | statement_timeout=10s
+ report_ro     |           | statement_timeout=0
+ route_app     | rfidtrack | statement_timeout=20s
+ webapp        | rfidtrack | statement_timeout=60s
+               | rfidtrack | max_parallel_workers_per_gather=4            +
+               |           | random_page_cost=4
+(6 rows)
+
+rfidtrack=# select slot_name, slot_type, active, restart_lsn, wal_status, safe_wal_size from pg_replication_slots;
+  slot_name  | slot_type | active |  restart_lsn  | wal_status | safe_wal_size
+-------------+-----------+--------+---------------+------------+---------------
+ icdb02_slot | physical  | t      | D3E/F6A9ED94  | reserved   |
+(1 row)
+
+rfidtrack=# select relkind, count(*) from pg_class where relnamespace='public'::regnamespace group by 1 order by 2 desc;
+ relkind | count
+---------+-------
+ i       | 26457
+ r       |  4433
+ I       |  8784
+ p       |  1464
+ S       |    31
+ v       |    12
+(6 rows)
+
+rfidtrack=# select usename, count(*), count(*) filter (where state='active') active from pg_stat_activity where backend_type='client backend' group by 1 order by 2 desc;
+   usename   | count | active
+-------------+-------+--------
+ scan_gw     |    80 |      7
+ webapp      |    50 |      3
+ cust_portal |    50 |      1
+ route_app   |    30 |      1
+ label_print |    18 |      0
+ pgmonitor   |     3 |      1
+ edi_sync    |     2 |      0
+ postgres    |     1 |      1
+(8 rows)
+
+
+-- PgBouncer admin console, icapp01, 5 Aug 2026 06:31 EDT
+
+pgbouncer=# SHOW POOLS;
+  database  |    user     | cl_active | cl_waiting | sv_active | sv_idle | sv_used | maxwait | pool_mode
+------------+-------------+-----------+------------+-----------+---------+---------+---------+-------------
+ rfid_route | route_app   |       214 |          0 |         9 |       6 |       0 |       0 | transaction
+ rfid_scan  | scan_gw     |       288 |          4 |        44 |       1 |       0 |       0 | transaction
+ rfid_web   | cust_portal |        61 |          0 |         3 |      22 |       0 |       0 | transaction
+ rfid_web   | webapp      |       173 |          0 |        21 |       4 |       0 |       0 | transaction
+(4 rows)
+
+
+-- icdb02, database rfidtrack, 5 Aug 2026 06:44 EDT, Arjun
+-- (grabbed this because the fans were loud)
+
+rfidtrack=# select pid, usename, xact_start::timestamp(0), now()-xact_start as running, backend_xmin, left(query,78) from pg_stat_activity where state='active' and usename<>'postgres';
+  pid   |  usename  |     xact_start      |     running     | backend_xmin |                                     left
+--------+-----------+---------------------+-----------------+--------------+--------------------------------------------------------------------------------
+ 188214 | report_ro | 2026-08-05 05:22:04 | 01:21:11.318022 | 1206827321 | /* textile_loss_daily  data through midnight  ekelley 08:30 */ with moves as (
+(1 row)
+
+-- icdb01, same minute
+
+rfidtrack=# select application_name, state, sync_state, backend_xmin, age(backend_xmin), replay_lag from pg_stat_replication;
+ application_name |   state   | sync_state | backend_xmin |   age   |   replay_lag
+------------------+-----------+------------+--------------+---------+-----------------
+ icdb02           | streaming | async      | 1206827321 |   13293 | 00:00:00.041127
+(1 row)

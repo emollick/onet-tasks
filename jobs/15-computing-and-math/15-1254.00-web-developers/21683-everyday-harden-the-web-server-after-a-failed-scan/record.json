@@ -1,0 +1,469 @@
+{
+ "onet_task_id": 21683,
+ "level": "everyday",
+ "job": {
+  "code": "15-1254.00",
+  "title": "Web Developers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Design and implement Web site security measures, such as firewalls and message encryption.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Harden the web server after a failed scan",
+  "summary": "Rewrite a small online store's web server, PHP and firewall configuration to fix a failed card security scan, enforce a content policy and limit login attempts.",
+  "employer": "Cache River Well & Irrigation Supply, Jonesboro, AR",
+  "deliverable": "Zip of four server configuration files and a one-page install note",
+  "author_estimate_hours": 7.0,
+  "answers": [
+   "Firewall: default-drop inbound covering IPv4 and IPv6 (table inet; the current table is IPv4 only and web1 has a public IPv6 address). Open to all: TCP 80, TCP 443, UDP 51820, ping and IPv6 neighbor discovery. SSH 22 only from 198.51.100.23 (office), 192.0.2.200 (Midsouth SFTP) and WireGuard 10.8.0.0/24. 8080 only from office and WireGuard. 3306 only from 198.51.100.23. 10000 (Webmin) closed. No special opening for scanner range 192.0.2.64/27. Clears V-01, V-02, V-11, V-12.",
+   "TLS: only TLS 1.2 and 1.3, with ECDHE AES-GCM/ChaCha20 suites, no SECLEVEL=0, no DHE with the 1024-bit group. Clears V-03, V-13, V-14. The log shows no client on TLS 1.0/1.1; every TLS 1.2 client used ECDHE-RSA-AES128-GCM-SHA256, so that suite must stay (ParcelBench uses it).",
+   "HTTP: port 80 redirects to HTTPS but still serves /.well-known/acme-challenge/ from /var/www/letsencrypt. HSTS on every HTTPS response, without includeSubDomains or preload, because gauge. is http only and staging. is http on 8080. Headers must also reach locations with their own add_header (the static files block), because nginx does not inherit them there. Clears V-04, V-05, V-16.",
+   "App exposure: .git and other dotfiles blocked, info.php and any PHP file except index.php blocked, autoindex off in /uploads/ with direct PDF links still working, /nginx_status limited to 127.0.0.1 for munin, server_tokens off and X-Powered-By hidden. Session cookie CRWSESS gets Secure, HttpOnly and SameSite=Lax in the shop pool only. Clears V-06 to V-10 and V-15.",
+   "CSP enforced, keeping the two existing script hashes and report-uri /csp-report. Allow: Stripe (script js.stripe.com; frame js.stripe.com and hooks.stripe.com; connect api.stripe.com), Google tag and analytics (including region1.google-analytics.com), Google Fonts (fonts.googleapis.com styles, fonts.gstatic.com fonts), www.youtube-nocookie.com frames and i.ytimg.com images, www.google.com map frame, and Chart.js from cdn.jsdelivr.net for /admin/reports. Do not allow widget.chatperch.io (dropped in April), browser extension schemes, dealdrawer-cdn.net or eval.",
+   "Framing: frame-ancestors 'self' everywhere except /tools/pump-sizing, which must also allow https://www.blackriverfarmerscoop.com and must not send X-Frame-Options SAMEORIGIN or DENY.",
+   "Login limit: per-IP limit on POST /account/login. In the log, 24 addresses sent 3,237 failed POSTs from 22:52 to 01:34, peaking at 18 to 21 per minute each, none successful. The busiest legitimate source was the office with 7 in one minute (about 7:01 am); customers peaked at 4. Example that works: 5 per minute, burst 5, nodelay, status 429. Replaying the log rejects no legitimate attempts and about 2,050 of the attack's. Exempting the office address is also acceptable.",
+   "/admin allowed only from 198.51.100.23 and 10.8.0.0/24, with the rule still holding after the rewrite to index.php. /webhooks/stripe, /api/orders/export and /healthz stay reachable."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 38.8,
+  "turns": 38,
+  "tries": 1,
+  "internet_blocked": false
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "maybe",
+  "words": "If you add a file, say where it goes."
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 10,
+  "minutes_left": 0,
+  "time_saved_percent": 100.0,
+  "no_human_effort_needed": true,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 20,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 10,
+   "why": "Mapping 16 scan items to fixes, sorting CSP reports into a working policy, analysing the login attack for rate limits, rewriting nginx and dual-stack firewall without breaking integrations, testing on a throwaway box, writing the install/rollback note."
+  },
+  {
+   "hours": 9,
+   "why": "Cross-reading scan, notes and configs; mining the log for attack and shared-office login patterns; sorting CSP reports; rewriting four interdependent configs with IPv6, header-inheritance and webhook traps; testing in a VM; writing the install and rollback note."
+  },
+  {
+   "hours": 10,
+   "why": "Cross-checking scan, notes and logs; building an enforced CSP from reports; designing login limits around the shared office address; nginx header inheritance, IPv6 firewall and frame exceptions; testing in a Debian VM; one-page install and rollback note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Loaded the submitted nginx.conf and site file on nginx 1.24 with PHP 8.3 (IPv6 listen lines removed, sessions kept in files instead of redis). Config syntax was accepted. The only warning was the 'ssl_stapling ignored' one that the install note predicts.",
+    "Requested the failing paths as a customer. /.git/HEAD, /info.php, /uploads/, /uploads/spec-sheets/ and /index.php/admin gave 404. /admin (also //admin, /%61dmin, /Admin/) and /nginx_status gave 403. Spec sheet PDF, search, /api/orders/export, calculator and /healthz gave 200.",
+    "/admin/reports opened from 198.51.100.23 and 10.8.0.3. /nginx_status opened from 127.0.0.1, so munin keeps working.",
+    "Port 80 redirected to https with the query string kept. The certbot challenge file was still served over http, and the fallback for other names went to www.",
+    "HSTS, enforced CSP, nosniff, Referrer-Policy and frame headers were present on pages, static files and 404s. The frame exception applied only to /tools/pump-sizing and jsDelivr only to /admin/reports. The Server header had no version and X-Powered-By was absent.",
+    "Session cookie came back with Secure, HttpOnly and SameSite=Lax.",
+    "Compared the CSP with all 59 report rows. Every Stripe, YouTube, Maps, Analytics, Fonts and Chart.js source is allowed. ChatPerch, injected scripts, browser extensions and the single eval stay blocked. The two original hashes are unchanged.",
+    "Login limit: a customer address got 6 tries then 429, the shop got 21 then 429, the scanner range was not limited, and IPv6 addresses were grouped by /64 as described.",
+    "Replayed the access log against the limits. No customer or staff sign-in was blocked. The attack's 3,237 tries dropped to about 432, against 'roughly 450' in the message.",
+    "Log claims confirmed: 24 attacking addresses, 10:52 pm to 1:34 am, all answered 422. 198.19.201.17 fetched .git/config and info.php at 6:04 am. ParcelBench uses ECDHE-RSA-AES128-GCM-SHA256, and nothing used TLS older than 1.2.",
+    "nftables.conf loaded cleanly. Read rule by rule, it matches Jesse's table: SSH for shop, Midsouth, Julia and Jesse; staging for shop and the three laptops; 3306 for the shop only; default drop on IPv4 and IPv6.",
+    "Staging on 8080 gave 403 to an outside address and a password prompt to the shop.",
+    "Read through the install note. Paths, load order, timed firewall undo, checks and back-out steps are consistent with the files and the server notes. The zip holds the four files under the same names plus the note."
+   ],
+   "mistakes": []
+  },
+  {
+   "tests": [
+    "nginx config: loaded and ran on nginx 1.24 with PHP 8.3. This sandbox has no IPv6, so I removed the [::] listen lines for the run. `nginx -t` passes, and the ssl_stapling warning is the one INSTALL.txt calls harmless.",
+    "Scan items over HTTPS: TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted with ECDHE/GCM. `.git`, `info.php` and folder lists return 404. `/nginx_status` gives 403 to outsiders and 200 to munin on 127.0.0.1. Port 80 redirects with 301, and the certbot path still works. Versions are hidden.",
+    "Response headers: HSTS, CSP, nosniff, Referrer-Policy and X-Frame-Options are sent on pages, static files, 404s and the 429 page. The session cookie is Secure, HttpOnly and SameSite=Lax.",
+    "CSP against all 60 report rows: every wanted source is allowed (Stripe including 3-D Secure, YouTube, Maps, Analytics including region1, Fonts). Chart.js is allowed on /admin/reports only. Black River may frame only /tools/pump-sizing. ChatPerch, extensions and injected scripts stay blocked. I compared the policy by reading it, not with live third-party pages.",
+    "Login limit, run live: a customer gets 6 tries and then 429. IPv6 addresses are grouped by /64. Staff get 21. The scanner range is not limited.",
+    "Replay of the log's sign-in POSTs through the limit: no customer or staff sign-in is blocked. The attack is 3,237 tries from 24 addresses, 22:52 to 01:34, all 422, and about 456 would get through. This matches the message.",
+    "/admin: 403 from a public address, including case, encoded, double-slash and dot-dot variants. `/index.php/admin` returns 404. It opens from 198.51.100.23 and 10.8.0.3.",
+    "Firewall: the ruleset loads in nft, and its rules match Jesse's table for IPv4 and IPv6. I checked it by loading and reading it, not by sending packets.",
+    "Compatibility with the access log: no URL that legitimately returned 200 is newly blocked. ParcelBench's TLS 1.2 cipher is still offered, and Stripe webhooks already arrive over https.",
+    "INSTALL.txt: I read the paths, load order, rollback timer and back-out steps, and they are consistent. The expected codes 200, 403, 403, 404, 404, 404 match what I got. It is 53 lines, so one page.",
+    "Message claims: the 6:04 am download of `.git/config` and `info.php` by 198.19.201.17, and the three ChatPerch pages, are both confirmed in the inputs.",
+    "Test environment: other activity I did not start appeared on the same sandbox, so I ran the final tests in a private network and mount namespace. My earlier nginx, PHP-FPM and redis processes are still running in the shared sandbox."
+   ],
+   "mistakes": []
+  }
+ ],
+ "check": {
+  "rulings": [],
+  "answers": [
+   {
+    "n": 1,
+    "result": "differs, and the work is right",
+    "why": "SSH over WireGuard is limited to Julia and Jesse; Jesse's table gives Monique no SSH. Everything else matches."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [],
+  "verdict": "The files fix every scan item, close the server to all but the listed users, and slow password guessing without blocking any real sign-in in the log. They loaded and behaved as described when run, and the install note is clear. No mistakes found."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Every scan item is closed without breaking checkout, the calculator frame, the demo gauge, monitoring or supplier access, and the firewall step undoes itself if it fails.",
+   "weakness": "The install note is dense, and real Stripe payments could not be tested before Thursday night.",
+   "grade": 5,
+   "why": "All five requests are met with files ready to load. It avoids traps most people would miss, such as open IPv6 and shared office logins, and it flags a real theft of files found in the log."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The login limit is built from the real attack pattern in the log, slowing attackers sharply without blocking any genuine customer or staff sign-in.",
+   "weakness": "The install note is dense, and the real Stripe payment path is left for Jesse to prove on Thursday night.",
+   "grade": 5,
+   "why": "Every scan item is fixed, the firewall matches Jesse's table, and checkout, videos and map stay allowed. It avoids traps most would hit, such as breaking the gauge or the partner's calculator, and includes a safe rollback."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Every scan item is closed without breaking checkout, the partner's calculator, staff sign-ins or monitoring, and the limits were checked against the real log.",
+   "weakness": "The install note is dense, with packed commands and checks that Jesse must read carefully on a late-night change.",
+   "grade": 5,
+   "why": "The files loaded and behaved as promised when I ran them. They avoid traps most people would hit, include a firewall that undoes itself if Jesse is locked out, and flag stolen files Cheryl didn't know about."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The files load cleanly and did what was asked when I ran them: private pages blocked, sign-in tries limited, content policy enforced. The firewall matches Jesse's table, and the install note has clear checks and a way back.",
+   "reading": 20
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "All four files are complete, cover every scan item, and allow everything the reports and Jesse's notes say must keep working. The one-page note gives order, checks and a safe way back. Jesse can load it Thursday.",
+   "reading": 20
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The files load and behave as asked: scan items closed, firewall matches Jesse's table, content policy enforced with needed services allowed, logins limited, admin restricted. The install note gives order, checks and back-out steps.",
+   "reading": 15
+  }
+ ],
+ "judges_from_other_companies": [
+  {
+   "judge": "GPT-6.1 Terra",
+   "company": "OpenAI",
+   "list_of_mistakes": "from the graders whose answers count",
+   "hours_from_scratch": 20,
+   "left": "nothing",
+   "minutes_left": 0,
+   "todo": [],
+   "why": "The package addresses the scan findings and requested access controls, with an installation, verification and rollback plan. The remaining live checks are part of deployment.",
+   "minutes_to_read": 18,
+   "saw_the_covering_note": true
+  },
+  {
+   "judge": "Muse Ember",
+   "company": "Meta",
+   "list_of_mistakes": "from the graders whose answers count",
+   "hours_from_scratch": 16,
+   "left": "nothing",
+   "minutes_left": 0,
+   "todo": [],
+   "why": "Configs fix all 12 scan items plus low/info, firewall matches Jesse's table including IPv6, enforced CSP preserves checkout/videos/map/analytics, login limits and /admin restrictions work as claimed, and INSTALL gives order, checks and rollback. Minor ambiguities would not change use.",
+   "minutes_to_read": 15,
+   "saw_the_covering_note": true
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design and implement Web site security measures, such as firewalls and message encryption.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Write supporting code for Web applications or Web sites.\n- Design, build, or maintain Web sites, using authoring or scripting languages, content creation tools, management tools, and digital media.\n- Back up files from Web sites to local directories for instant recovery in case of problems.\n- Select programming languages, design tools, or applications.\n- Evaluate code to ensure that it is valid, is properly structured, meets industry standards, and is compatible with browsers, devices, or operating systems.\n- Develop databases that support Web applications and Web sites.\n- Perform Web site tests according to planned schedules, or after any Web site or product revision.\n- Analyze user needs to determine technical requirements.\n- Respond to user email inquiries, or set up automated systems to send responses.\n- Renew domain name registrations.\n- Communicate with network personnel or Web site hosting agencies to address hardware or software issues affecting Web sites.\n- Document test plans, testing procedures, or test results.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Jonesboro, AR. When: July 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: plain and specific.\n- Names for anyone who appears: Omar Wood, Lauren Rios, Folake Ward, Monique Ross, Randy Woods, Jesse Lopez, Cheryl Romero, Julia Lucas, Fatima Huang. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Developers. Develop and implement websites, web applications, application databases, and interactive web interfaces. Evaluate code to ensure that it is properly structured, meets industry standards, and is compatible with browsers and devices. Optimize website performance, scalability, and server-side code and processes. May develop website infrastructure and integrate websites with other computer applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Cheryl Romero <cheryl@cacheriverwellsupply.com>\n**To:** Web desk <web@cacheriverwellsupply.com>\n**Cc:** Jesse Lopez <jesse@cacheriverwellsupply.com>\n**Date:** Tuesday, July 21, 2026, 8:52 AM\n**Subject:** Failed card scan - need new web1 config files by Wednesday\n\nWe failed the quarterly card security scan yesterday with 12 items. The report is attached. The rescan is booked for 1 am Friday, and Jesse will load the changes Thursday night after Lauren's QuickBooks sync finishes.\n\nPlease rewrite the config files for web1 so that:\n\n1. All 12 failing items are fixed. Take care of the low and info items too.\n2. The firewall lets in only what is in the table in Jesse's notes and blocks the rest.\n3. The content security policy is really on. It has been report-only since July 1. Use the reports to work out what to allow. Checkout, the install videos, the contact map and the analytics all have to keep working.\n4. Login attempts are limited. Somebody pounded on the login page for almost three hours Thursday night. It doesn't look like they got in. A customer who gets the password wrong three or four times should still be able to sign in, and so should all of us when we start at 7.\n5. /admin opens only from the shop and over WireGuard.\n\nSend one zip with:\n\n- nginx.conf, cacheriver-shop.conf, shop-pool.conf and nftables.conf, complete and ready to drop in under the same names. If you add a file, say where it goes.\n- A one-page install note for Jesse (.txt or .md): what order to load things, what to check after each step, and how to back out.\n\nAttached are the scan report, the four current files, Jesse's notes on the server, the policy reports for July 1 to 20, and the access log from Thursday 6 pm to Friday 10 am.\n\nI need it by 5 pm Wednesday so Jesse can read it first.\n\nCheryl\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 10,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 15,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Zip contents: all four config files, under the same names, plus a one-page INSTALL.txt. No extra files were added that would need a location.",
+     "Ran the nginx and PHP files on nginx 1.24 and PHP-FPM 8.3 (IPv6 listen lines removed, because the test box has no IPv6). Both load, with only the harmless stapling warning the note mentions.",
+     "V-03, V-13, V-14: TLS 1.0 and 1.1 refused. 1.2 and 1.3 accepted. Plain RSA, DHE and CBC suites refused. ParcelBench's cipher from the log still works.",
+     "V-04: HTTP redirects to HTTPS. The certbot path is still served on port 80. The old domain name redirects correctly.",
+     "V-05, V-15, V-16: HSTS, nosniff, Referrer-Policy and frame headers are present on app pages, static files, uploads, 404, 429 and healthz. No version banners.",
+     "V-06: CRWSESS cookie comes back Secure, HttpOnly, SameSite=Lax.",
+     "V-07 to V-10: .git, info.php and folder listings return 404. Direct PDF links work. nginx_status is open to 127.0.0.1 only.",
+     "/admin, with case, double-slash, percent-encoded and /index.php/admin variants: customer address gets 403 or 404. The shop and WireGuard addresses get through.",
+     "Staging on 8080: 403 from a customer address, password prompt from the shop and WireGuard.",
+     "CSP checked against every row of the reports export. Stripe including 3-D Secure, YouTube, Maps, Analytics including region1, Fonts and Chart.js on /admin/reports are all allowed. Only ChatPerch, browser extensions, adware and one eval are left out, as the file says.",
+     "Calculator page: frame-ancestors names the Black River site and X-Frame-Options is absent. Other pages allow only self.",
+     "Login limit, live: a customer address gets 6 tries and then 429. IPv6 is counted per /64. Staff get 21. The scanner range is not limited. Path variants do not get around it.",
+     "Login limit, replayed against the July 16-17 log with a model: no real customer or staff sign-in is blocked, and about 2,780 of 3,237 attack tries are. The comment's figures (24 addresses, turns of about 4 minutes) match the log.",
+     "nftables.conf passes the syntax check and loads. Every rule compared with the table in Jesse's notes: ports, sources, wg0 users, ping and IPv6 all match, with default drop.",
+     "INSTALL.txt: read through the commands, expected codes, 5-minute firewall auto-undo and back-out order. The six expected HTTP codes match what the config returned. The systemd and nc steps were read, not run."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Contents: the zip has all four files under the same names plus a one-page install note (53 lines).",
+     "Syntax: ran the nginx files on nginx 1.24 (box has 1.22.1) with the IPv6 listen lines removed, because the test kernel has no IPv6. They loaded and served. The pool file ran on PHP-FPM 8.3 (box has 8.2) with file sessions instead of redis. nftables.conf loaded cleanly over the old ruleset.",
+     "TLS (V-03, V-13, V-14): 1.0 and 1.1 refused, 1.2 and 1.3 accepted. DHE, RSA key exchange and CBC suites refused. ParcelBench's logged cipher still works.",
+     "HTTP (V-04): the shop and the old domain return 301 to https. The certbot challenge file is still served on port 80.",
+     "Headers (V-05, V-15, V-16): HSTS, CSP, nosniff and Referrer-Policy were on app pages, static files, /healthz, 404 and 429 responses. No nginx version or X-Powered-By shown.",
+     "Session cookie (V-06): sent with Secure, HttpOnly and SameSite=Lax.",
+     "Blocked paths (V-07 to V-10): .git, info.php and the /uploads/ folder listings return 404, and /nginx_status returns 403 except from 127.0.0.1. A spec sheet PDF still opens.",
+     "/admin: 403 from a customer address, including case, encoded, double-slash and dot-dot variants. /index.php/admin returns 404. 200 from the shop and WireGuard.",
+     "CSP: compared every row of the July 1-20 reports with the policy. Stripe including 3-D Secure, YouTube, Maps, Analytics including region1, Fonts and Chart.js on /admin/reports are all allowed. Only ChatPerch, the injected script, browser extensions and one eval are left out. Both hashes match the original.",
+     "Framing: /tools/pump-sizing allows the Black River site and sends no X-Frame-Options, with or without a query string. Other pages allow only the site itself.",
+     "Sign-in limit: a customer address gets 6 tries, then 429. The shop and WireGuard get 21. The scanner range is not limited. IPv6 is counted per /64 (tested by simulating client addresses).",
+     "Access log: 24 attacking addresses made 3,237 tries from 22:52 to 01:34, all answered 422, at a pace below 20 a minute. The config comments match. The shop's busiest sign-in stretch was 9 POSTs in about 10 minutes, well inside the staff limit.",
+     "Access log: no legitimate request that succeeded in the log would be blocked by the new 404 and /admin rules.",
+     "Firewall: read rule by rule against the table in Jesse's notes. 80/443, ping, WireGuard, SSH/SFTP, staging and MariaDB sources all match, with default drop for IPv4 and IPv6. Live packets were not tested.",
+     "Staging on 8080: 403 from a customer address, password prompt from the shop and WireGuard.",
+     "Install note: the step 1 expected codes (200, 403, 403, 404, 404, 404, and 301) match what the server returned. Read through the load order, the 5-minute firewall auto-undo and the back-out commands and found no fault. Did not run the systemd commands."
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [],
+   "answers": [
+    {
+     "n": 1,
+     "result": "differs, and the work is right",
+     "why": "SSH over WireGuard is limited to Julia and Jesse; Jesse's table gives Monique no SSH. The rest agrees."
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [],
+   "verdict": "The files load cleanly and, when tested, fix every scan item. The login limit would have stopped most of the July attack without blocking any real customer or staff member. The install note is clear and includes a safe way back. No mistakes found."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Fixes every scan item while keeping checkout, videos, map, partner frame, staff logins and the overnight supplier and QuickBooks jobs working.",
+    "weakness": "The install note is tightly packed, and the reasons for what was blocked sit in file comments rather than a short summary for Cheryl.",
+    "grade": 5,
+    "why": "The web and firewall files passed syntax checks, and blocking, redirects, security headers and the login limit worked when run. It avoids traps most would hit, and the firewall step undoes itself if Jesse is locked out."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The sign-in limit is built from the real attack pattern, slowing attackers while leaving room for customers, the shared shop address and the rescan.",
+    "weakness": "The install note is dense, and nothing summarises for Cheryl how each scan item was closed or that attackers had already fetched the exposed files.",
+    "grade": 5,
+    "why": "The files loaded and behaved correctly when tested: every scan item is addressed, and checkout, videos, map and analytics are allowed. It avoids traps most would hit, and the rollback plan protects Jesse from lockout."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Every scan item and access rule is handled, with login limits set from how the attack behaved and separate room for staff and the scanner.",
+    "weakness": "The install note is tightly packed, and choices such as leaving out the old chat widget are explained only in config comments.",
+    "grade": 5,
+    "why": "The files fix all the scan failures without breaking checkout, videos, the partner's calculator or staff sign-in. The firewall step undoes itself if Jesse gets locked out. Most professionals would miss at least one of these traps."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "In a test setup the web server files blocked and allowed what was asked, and the sign-in limits held. The firewall file passed its syntax check and matches Jesse's table. The install note covers order, checks and back-out.",
+    "reading": 15
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The web server and firewall files load, and on a test server unsafe pages were blocked, login limits worked and normal pages opened. Every scan item is covered, and Jesse's note gives order, checks and a way back.",
+    "reading": 20
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "All four files are complete and the web server and firewall rules loaded in a trial. They close every scan item, keep checkout, videos, map and analytics allowed, and limit sign-ins sensibly. Jesse's note covers checks and backing out.",
+    "reading": 15
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/access-2026-07-16_17.log",
+   "bytes": 1896939,
+   "sha256": "58cfd0b837c858aa21dff0927645dcb5a521d58ce0e31d5f69ce26d0f31c3e56"
+  },
+  {
+   "file": "inputs/asv-scan-TSS-26Q3-004417.pdf",
+   "bytes": 11931,
+   "sha256": "17fa60130cba49d1061e8d6c7e6f86cc6b31f445654c0eb41e4e10796ca7c7a5"
+  },
+  {
+   "file": "inputs/cacheriver-shop.conf",
+   "bytes": 2977,
+   "sha256": "bd4a51d751d6437b71d258418d40efdfc1668955dbdd5866981322c865624869"
+  },
+  {
+   "file": "inputs/csp-reports-2026-07-01_20.csv",
+   "bytes": 7833,
+   "sha256": "565164253968798c02c1166ee09a125bb752e582c7e710254c846a28c1f3416f"
+  },
+  {
+   "file": "inputs/nftables.conf",
+   "bytes": 815,
+   "sha256": "bcaaf9f7e81220fa19e2c8f1df0af30c3365b56acfb8b4e814f4a099795a0d41"
+  },
+  {
+   "file": "inputs/nginx.conf",
+   "bytes": 1482,
+   "sha256": "0c884742a9d369d07ed8468c1df503d5fc8ec3280e190675a0df043ba1c4ed27"
+  },
+  {
+   "file": "inputs/server-notes.md",
+   "bytes": 5048,
+   "sha256": "a86828b1414d546d75fc84bbee92629a4742c5901b8e875670138be887a3940c"
+  },
+  {
+   "file": "inputs/shop-pool.conf",
+   "bytes": 846,
+   "sha256": "a2cdde178e3418c5dd227a7d90ad82c2ece241fdc8e726cbb7b36b902ecbcd6c"
+  },
+  {
+   "file": "output/web1-config-2026-07-23.zip",
+   "bytes": 7789,
+   "sha256": "c34d77ffe243e136050797de83acb7f8c94892ea89d816a7c281ab4edd1ebed3"
+  }
+ ]
+}

@@ -1,0 +1,91 @@
+; Halyard PACS 7.4.2  -  routing and storage settings export
+; host BRIERPACS01   exported 2026-01-06 14:22:07 by kbaker
+; read-only copy. Edit in the console, not here.
+
+[server]
+ae_title = BRIERPACS
+address = 10.20.4.10
+port = 11112
+max_inbound_associations = 24
+timezone = America/New_York
+
+[receive]
+accept_syntaxes = 1.2.840.10008.1.2, 1.2.840.10008.1.2.1, 1.2.840.10008.1.2.4.57, 1.2.840.10008.1.2.4.70, 1.2.840.10008.1.2.4.90, 1.2.840.10008.1.2.4.91
+reject_unknown_ae = yes
+duplicate_sop_instance = keep_first
+
+[storage]
+volume.1 = E:\archive       ; 72.0 TB usable
+write_syntax = 1.2.840.10008.1.2.4.90
+write_syntax_applies_to = uncompressed, 1.2.840.10008.1.2.4.70
+store_as_received = 1.2.840.10008.1.2.4.90, 1.2.840.10008.1.2.4.91
+index_sizes_from = file_on_disk
+
+[study_complete]
+method = idle
+idle_seconds = 300           ; no new image for this long, then the study is complete
+idle_seconds_min_allowed = 30
+idle_per_modality = not set
+
+[node.READSTATION]
+ae_title = BRIERVIEW
+address = 10.20.4.15:104
+enabled = yes
+
+[node.REFPORTAL]
+ae_title = BRPORTAL
+address = 10.20.4.22:104
+enabled = yes
+
+[node.FCRAD]
+ae_title = FCRAD_GW
+address = 172.22.10.5:11112  ; by VPN, Fourth Creek Radiology
+enabled = yes
+associations = 1
+async_operations = no
+send_syntax = as_stored
+bandwidth_limit_mbps = 0     ; 0 = none
+query_before_send = yes      ; C-FIND at the node, skip studies it already holds
+
+[rule.03]
+name = Portal copy
+trigger = report_signed
+source = any
+destination = REFPORTAL
+priors = 0
+window = always
+enabled = yes
+
+[rule.07]
+name = Present readers
+trigger = study_complete
+source = any
+destination = READSTATION
+priors = 2
+prior_match = patient + body_part
+window = always
+enabled = yes                ; to be switched off when Fourth Creek begins
+
+[rule.12]
+name = Forward to Fourth Creek
+trigger = study_complete
+scan_interval_seconds = 60
+source = any
+destination = FCRAD
+priors = 2
+prior_match = patient + body_part
+priors_sent = with_study, before_study
+queue_order = received
+use_study_priority = no
+window = always              ; or HH:MM-HH:MM, per rule
+enabled = no                 ; tested 2025-12-18, off until start
+
+[priority]
+; used only where use_study_priority = yes
+high = order.priority == "S"
+normal = everything else
+
+[jobs]
+integrity_check = Sun 02:00
+index_backup = daily 21:30
+retention_cleanup = 2026-01-31 20:00, criteria file retention_2026.csv, status SCHEDULED

@@ -1,0 +1,234 @@
+Production checks for the August change packet
+Server: scc-db01   Database: wms   Pulled: Mon 2026-08-17, 10:05 am   By: T. Shaw
+(psql session as wms_owner, pasted; my notes start with --)
+
+wms=> \timing on
+Timing is on.
+wms=> SELECT current_setting('server_version') AS version, current_setting('TimeZone') AS tz;
+                version                |       tz        
+---------------------------------------+-----------------
+ 16.14 (Ubuntu 16.14-0ubuntu0.24.04.1) | America/Chicago
+(1 row)
+
+wms=> SELECT name, setting, unit FROM pg_settings
+wms-> WHERE name IN ('lock_timeout','statement_timeout','maintenance_work_mem','max_parallel_maintenance_workers',
+wms->                'work_mem','idle_in_transaction_session_timeout','autovacuum') ORDER BY 1;
+                name                 | setting | unit 
+-------------------------------------+---------+------
+ autovacuum                          | on      | 
+ idle_in_transaction_session_timeout | 300000  | ms
+ lock_timeout                        | 0       | ms
+ maintenance_work_mem                | 1048576 | kB
+ max_parallel_maintenance_workers    | 2       | 
+ statement_timeout                   | 0       | ms
+ work_mem                            | 16384   | kB
+(7 rows)
+
+
+-- sizes. temp_reading is the total of all its partitions
+
+wms=> SELECT table_name, est_rows, table_size, index_size FROM wms_sizes;   -- my temp view over pg_class
+   table_name   | est_rows  | table_size | index_size 
+----------------+-----------+------------+------------
+ temp_reading   | 179206193 | 10 GB      | 7161 MB
+ scan_event     |  17893880 | 1171 MB    | 1001 MB
+ temp_hourly    |   3104778 | 178 MB     | 89 MB
+ pallet         |    912406 | 80 MB      | 74 MB
+ order_line     |    688120 | 34 MB      | 14 MB
+ asn_line       |    231904 | 13 MB      | 4982 kB
+ order_hdr      |    142377 | 12 MB      | 8342 kB
+ appointment    |    118262 | 12 MB      | 6005 kB
+ lot            |     96318 | 6772 kB    | 6396 kB
+ asn            |     61940 | 4718 kB    | 1331 kB
+ location       |     14208 | 777 kB     | 722 kB
+ item           |      2317 | 217 kB     | 181 kB
+ temp_excursion |      1466 | 128 kB     | 64 kB
+ employee       |       188 | 40 kB      | 32 kB
+ sensor         |       118 | 16 kB      | 32 kB
+ customer       |        61 | 16 kB      | 32 kB
+ temp_zone      |         5 | 8192 bytes | 16 kB
+(17 rows)
+
+
+-- temp_reading by month
+
+wms=> SELECT c.relname, pg_get_expr(c.relpartbound, c.oid) AS bound, c.reltuples::bigint AS est_rows,
+wms->        pg_size_pretty(pg_total_relation_size(c.oid)) AS total
+wms-> FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+wms-> WHERE i.inhparent = 'wh.temp_reading'::regclass ORDER BY 1;
+        relname        |                                  bound                                   | est_rows | total  
+-----------------------+--------------------------------------------------------------------------+----------+--------
+ temp_reading_y2023m05 | FOR VALUES FROM ('2023-05-01 00:00:00-05') TO ('2023-06-01 00:00:00-05') |  4276751 | 419 MB
+ temp_reading_y2023m06 | FOR VALUES FROM ('2023-06-01 00:00:00-05') TO ('2023-07-01 00:00:00-05') |  4141657 | 406 MB
+ temp_reading_y2023m07 | FOR VALUES FROM ('2023-07-01 00:00:00-05') TO ('2023-08-01 00:00:00-05') |  4273185 | 419 MB
+ temp_reading_y2023m08 | FOR VALUES FROM ('2023-08-01 00:00:00-05') TO ('2023-09-01 00:00:00-05') |  4278558 | 420 MB
+ temp_reading_y2023m09 | FOR VALUES FROM ('2023-09-01 00:00:00-05') TO ('2023-10-01 00:00:00-05') |  4142447 | 406 MB
+ temp_reading_y2023m10 | FOR VALUES FROM ('2023-10-01 00:00:00-05') TO ('2023-11-01 00:00:00-05') |  4273062 | 419 MB
+ temp_reading_y2023m11 | FOR VALUES FROM ('2023-11-01 00:00:00-05') TO ('2023-12-01 00:00:00-06') |  4124086 | 405 MB
+ temp_reading_y2023m12 | FOR VALUES FROM ('2023-12-01 00:00:00-06') TO ('2024-01-01 00:00:00-06') |  4264174 | 418 MB
+ temp_reading_y2024m01 | FOR VALUES FROM ('2024-01-01 00:00:00-06') TO ('2024-02-01 00:00:00-06') |  4264960 | 418 MB
+ temp_reading_y2024m02 | FOR VALUES FROM ('2024-02-01 00:00:00-06') TO ('2024-03-01 00:00:00-06') |  4001126 | 392 MB
+ temp_reading_y2024m03 | FOR VALUES FROM ('2024-03-01 00:00:00-06') TO ('2024-04-01 00:00:00-05') |  4270052 | 419 MB
+ temp_reading_y2024m04 | FOR VALUES FROM ('2024-04-01 00:00:00-05') TO ('2024-05-01 00:00:00-05') |  4137915 | 406 MB
+ temp_reading_y2024m05 | FOR VALUES FROM ('2024-05-01 00:00:00-05') TO ('2024-06-01 00:00:00-05') |  4278163 | 420 MB
+ temp_reading_y2024m06 | FOR VALUES FROM ('2024-06-01 00:00:00-05') TO ('2024-07-01 00:00:00-05') |  4141592 | 406 MB
+ temp_reading_y2024m07 | FOR VALUES FROM ('2024-07-01 00:00:00-05') TO ('2024-08-01 00:00:00-05') |  4277233 | 420 MB
+ temp_reading_y2024m08 | FOR VALUES FROM ('2024-08-01 00:00:00-05') TO ('2024-09-01 00:00:00-05') |  4261343 | 418 MB
+ temp_reading_y2024m09 | FOR VALUES FROM ('2024-09-01 00:00:00-05') TO ('2024-10-01 00:00:00-05') |  4469840 | 438 MB
+ temp_reading_y2024m10 | FOR VALUES FROM ('2024-10-01 00:00:00-05') TO ('2024-11-01 00:00:00-05') |  4619372 | 453 MB
+ temp_reading_y2024m11 | FOR VALUES FROM ('2024-11-01 00:00:00-05') TO ('2024-12-01 00:00:00-06') |  4470505 | 438 MB
+ temp_reading_y2024m12 | FOR VALUES FROM ('2024-12-01 00:00:00-06') TO ('2025-01-01 00:00:00-06') |  4634176 | 455 MB
+ temp_reading_y2025m01 | FOR VALUES FROM ('2025-01-01 00:00:00-06') TO ('2025-02-01 00:00:00-06') |  4631365 | 454 MB
+ temp_reading_y2025m02 | FOR VALUES FROM ('2025-02-01 00:00:00-06') TO ('2025-03-01 00:00:00-06') |  4176254 | 410 MB
+ temp_reading_y2025m03 | FOR VALUES FROM ('2025-03-01 00:00:00-06') TO ('2025-04-01 00:00:00-05') |  4621177 | 453 MB
+ temp_reading_y2025m04 | FOR VALUES FROM ('2025-04-01 00:00:00-05') TO ('2025-05-01 00:00:00-05') |  4469238 | 438 MB
+ temp_reading_y2025m05 | FOR VALUES FROM ('2025-05-01 00:00:00-05') TO ('2025-06-01 00:00:00-05') |  4617600 | 453 MB
+ temp_reading_y2025m06 | FOR VALUES FROM ('2025-06-01 00:00:00-05') TO ('2025-07-01 00:00:00-05') |  4832347 | 474 MB
+ temp_reading_y2025m07 | FOR VALUES FROM ('2025-07-01 00:00:00-05') TO ('2025-08-01 00:00:00-05') |  4979929 | 488 MB
+ temp_reading_y2025m08 | FOR VALUES FROM ('2025-08-01 00:00:00-05') TO ('2025-09-01 00:00:00-05') |  4978217 | 488 MB
+ temp_reading_y2025m09 | FOR VALUES FROM ('2025-09-01 00:00:00-05') TO ('2025-10-01 00:00:00-05') |  4821799 | 473 MB
+ temp_reading_y2025m10 | FOR VALUES FROM ('2025-10-01 00:00:00-05') TO ('2025-11-01 00:00:00-05') |  4991058 | 490 MB
+ temp_reading_y2025m11 | FOR VALUES FROM ('2025-11-01 00:00:00-05') TO ('2025-12-01 00:00:00-06') |  4822613 | 473 MB
+ temp_reading_y2025m12 | FOR VALUES FROM ('2025-12-01 00:00:00-06') TO ('2026-01-01 00:00:00-06') |  4993357 | 490 MB
+ temp_reading_y2026m01 | FOR VALUES FROM ('2026-01-01 00:00:00-06') TO ('2026-02-01 00:00:00-06') |  4971382 | 488 MB
+ temp_reading_y2026m02 | FOR VALUES FROM ('2026-02-01 00:00:00-06') TO ('2026-03-01 00:00:00-06') |  4491903 | 441 MB
+ temp_reading_y2026m03 | FOR VALUES FROM ('2026-03-01 00:00:00-06') TO ('2026-04-01 00:00:00-05') |  4981442 | 489 MB
+ temp_reading_y2026m04 | FOR VALUES FROM ('2026-04-01 00:00:00-05') TO ('2026-05-01 00:00:00-05') |  4826975 | 473 MB
+ temp_reading_y2026m05 | FOR VALUES FROM ('2026-05-01 00:00:00-05') TO ('2026-06-01 00:00:00-05') |  4972051 | 488 MB
+ temp_reading_y2026m06 | FOR VALUES FROM ('2026-06-01 00:00:00-05') TO ('2026-07-01 00:00:00-05') |  4820128 | 473 MB
+ temp_reading_y2026m07 | FOR VALUES FROM ('2026-07-01 00:00:00-05') TO ('2026-08-01 00:00:00-05') |  4972741 | 488 MB
+ temp_reading_y2026m08 | FOR VALUES FROM ('2026-08-01 00:00:00-05') TO ('2026-09-01 00:00:00-05') |  2634420 | 258 MB
+(40 rows)
+
+wms=> SELECT partdefid::regclass AS default_partition FROM pg_partitioned_table WHERE partrelid = 'wh.temp_reading'::regclass;
+ default_partition 
+-------------------
+ -
+(1 row)
+
+
+-- no default partition. If a month is missing the gateway inserts just fail
+
+
+-- 26-028 lot numbers
+
+wms=> SELECT max(length(customer_lot_no)) AS longest, count(*) FILTER (WHERE length(customer_lot_no) = 15) AS at_15 FROM wh.lot;
+ longest | at_15 
+---------+-------
+      15 |  1204
+(1 row)
+
+Time: 41.882 ms
+
+
+-- 26-029 pallets on recall
+
+wms=> SELECT status, count(*) FROM wh.pallet
+wms-> WHERE hold_note ILIKE 'RECALL%' GROUP BY 1;
+ status  | count 
+---------+-------
+ qa_hold |    43
+(1 row)
+
+Time: 388.107 ms
+
+wms=> SELECT count(*) AS qa_hold_all FROM wh.pallet WHERE status = 'qa_hold';
+ qa_hold_all 
+-------------
+         131
+(1 row)
+
+Time: 2.310 ms
+
+
+-- 26-030 scans with no pallet. Zero since the June cleanup (26-021)
+
+wms=> SELECT count(*) AS total, count(*) FILTER (WHERE pallet_id IS NULL) AS no_pallet FROM wh.scan_event;
+  total   | no_pallet 
+----------+-----------
+ 17906412 |         0
+(1 row)
+
+Time: 26911.440 ms (00:26.911)
+
+
+-- 26-031 scans whose employee is not in the employee table
+
+wms=> SELECT s.employee_id, count(*), min(s.scanned_at)::date AS first_scan, max(s.scanned_at)::date AS last_scan
+wms-> FROM wh.scan_event s LEFT JOIN wh.employee e USING (employee_id)
+wms-> WHERE e.employee_id IS NULL GROUP BY 1 ORDER BY 1;
+ employee_id | count | first_scan | last_scan  
+-------------+-------+------------+------------
+        2031 |   611 | 2022-06-13 | 2022-08-26
+        2044 |   498 | 2022-06-20 | 2022-08-26
+        2052 |   209 | 2022-07-11 | 2022-08-12
+(3 rows)
+
+Time: 31027.915 ms (00:31.028)
+
+wms=> SELECT employee_id, badge_no, full_name, left_on FROM wh.employee WHERE employee_id BETWEEN 900 AND 909;
+ employee_id | badge_no |        full_name        | left_on 
+-------------+----------+-------------------------+---------
+         900 | X900     | TEMP LABOR - UNASSIGNED | 
+         901 | X901     | SYSTEM / CONVERSION     | 
+(2 rows)
+
+
+-- 26-032 scan_event indexes. Stats last reset 2025-09-14
+
+wms=> SELECT indexrelname, idx_scan, pg_size_pretty(pg_relation_size(indexrelid)) AS size
+wms-> FROM pg_stat_user_indexes WHERE relname = 'scan_event' ORDER BY 1;
+       indexrelname       | idx_scan |  size  
+--------------------------+----------+--------
+ ix_scan_event_device     |        0 | 117 MB
+ ix_scan_event_pallet     |  2418806 | 116 MB
+ ix_scan_event_scanned_at |    60412 | 384 MB
+ scan_event_pkey          |     3377 | 384 MB
+(4 rows)
+
+
+-- general health
+
+wms=> SELECT count(*) AS invalid_indexes FROM pg_index WHERE NOT indisvalid;
+ invalid_indexes 
+-----------------
+               0
+(1 row)
+
+wms=> SELECT count(*) AS unvalidated FROM pg_constraint WHERE NOT convalidated;
+ unvalidated 
+-------------
+           0
+(1 row)
+
+wms=> SELECT usename, state, count(*), max(now() - xact_start) AS oldest_xact
+wms-> FROM pg_stat_activity WHERE datname = 'wms' GROUP BY 1, 2 ORDER BY 1, 2;
+   usename    | state  | count |   oldest_xact   
+--------------+--------+-------+-----------------
+ temp_gateway | idle   |     2 | 
+ wms_app      | active |     1 | 00:00:00.004118
+ wms_app      | idle   |    11 | 
+ wms_owner    | active |     1 | 00:00:00
+ wms_portal   | idle   |     3 | 
+ wms_report   | idle   |     1 | 
+(6 rows)
+
+wms=> \dt archive.*
+Did not find any relation named "archive.*".
+
+-- disk
+tshaw@scc-db01:~$ df -h /var/lib/postgresql
+Filesystem                    Size  Used Avail Use% Mounted on
+/dev/mapper/vg0-pgdata        118G   38G   75G  34% /var/lib/postgresql
+
+-- cron for postgres
+tshaw@scc-db01:~$ sudo crontab -u postgres -l
+30 23 * * *  /opt/scc/bin/pg_dump_nightly.sh wms       # takes about 1h05, done by 00:40
+10 *  * * *  /opt/scc/bin/roll_temp_hourly.sh          # under 10 seconds
+20 5  * * 0  /opt/scc/bin/vacuum_report.sh
+
+-- how long things took last time, from my old run sheets
+scan_event   CREATE INDEX CONCURRENTLY ix_scan_event_device (Nov 2025, 1 column)     2 min 50
+scan_event   VALIDATE fk_scan_event_pallet (June, 26-021)                            48 sec
+temp_reading one month, REINDEX CONCURRENTLY read_at index (Feb)                     35 sec
+temp_reading DETACH ... CONCURRENTLY (May, one month)                                under 1 sec

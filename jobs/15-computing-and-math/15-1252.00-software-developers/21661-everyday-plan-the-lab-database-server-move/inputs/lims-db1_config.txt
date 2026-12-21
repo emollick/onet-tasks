@@ -1,0 +1,71 @@
+lims-db1 : PostgreSQL settings and access rules, copied off the box 10 Dec 2026, JI
+
+===== settings =====
+# /etc/postgresql/12/main/conf.d/lims.conf   (lims-db1)
+# everything we changed from the packaged defaults. the main postgresql.conf is untouched.
+# last edit 2024-02-11 JI
+
+listen_addresses = '*'
+port = 5432
+max_connections = 200
+
+# memory - sized for the old VM (16 GB)
+shared_buffers = 4GB
+effective_cache_size = 11GB
+work_mem = 24MB
+maintenance_work_mem = 1GB
+
+# WAL
+wal_level = replica
+max_wal_size = 8GB
+min_wal_size = 1GB
+wal_keep_segments = 64                  # for base backups
+checkpoint_completion_target = 0.9
+archive_mode = off
+
+# planner
+random_page_cost = 1.2
+jit = off                               # batch screen went from 0.3s to 4s with it on, 2020-06
+
+# vacuum
+autovacuum_max_workers = 4
+autovacuum_vacuum_scale_factor = 0.05
+vacuum_cleanup_index_scale_factor = 0.05   # raw_result, see 2021 ticket
+
+# stats
+shared_preload_libraries = 'pg_stat_statements'
+pg_stat_statements.max = 5000
+stats_temp_directory = '/run/postgresql/12-main.pg_stat_tmp'
+
+# logging
+log_min_duration_statement = 2000
+log_line_prefix = '%m [%p] %q%u@%d %h '
+log_lock_waits = on
+
+# locale and time - the LIMS stores local time with no zone, so this matters
+timezone = 'America/New_York'
+log_timezone = 'America/New_York'
+datestyle = 'iso, mdy'
+
+
+===== access rules =====
+# /etc/postgresql/12/main/pg_hba.conf   (lims-db1)
+# TYPE  DATABASE   USER        ADDRESS            METHOD
+
+local   all        postgres                       peer
+local   all        all                            md5
+host    all        all         127.0.0.1/32       md5
+host    all        all         ::1/128            md5
+
+# servers
+host    all        all         10.20.1.0/24       md5
+# lab bench
+host    lims       instr_loader 10.20.3.0/24      md5
+host    lims       temp_gw     10.20.3.40/32      md5
+# office and receiving
+host    lims       all         10.20.4.0/24       md5
+
+# old label printer PC, gone 2022
+#host   lims       all         10.20.4.60/32      trust
+
+local   replication all                           peer

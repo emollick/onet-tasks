@@ -1,0 +1,87 @@
+' sheet-title: The connection is lost, or the power fails
+' sheet-purpose: In the February survey the router dropped nine times in fourteen days: six under 30 seconds, the longest 11 minutes. The kiosk writes every step to its encrypted drive before acting on it (R-18).
+' sheet-layout: 1.05 a | .95 b | 1 c
+
+@startuml a
+!include style.iuml
+title 9A  Connection lost before any bay is released
+' lanes: .85 1.35 .9
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+participant "Tillbridge /\nScriptLedger" as T
+autonumber 9.1
+K ->x C : ping every <back:#FFDF94>5 s</back>
+note over P,C : No answer for <back:#FFDF94>10 s</back> means the connection is down. The present screen stays up and the kiosk tries again every <back:#FFDF94>5 s</back>.
+alt back within <back:#FFDF94>60 s</back>
+K -> C : resume (session, last event number)
+C --> K : session_state. The kiosk goes to that step: approved, declined, or release
+else still down after <back:#FFDF94>60 s</back>
+K -> K : Writes "session closed, nothing opened" to the drive
+K -> P : **S-21** Out of service
+note over P,C : **S-21** stays until the connection is back. From now on the kiosk refuses any release for that session. A bay never opens for a patient who has left.
+== Meanwhile in Cloud ==
+note over K,T : Card approved, but no release_received in <back:#FFDF94>60 s</back>: **page** the pharmacist, patient at kiosk without medicine, kiosk offline. Do not void yet. Card not read yet: cancel the payment.
+== When the connection returns ==
+K -> C : resume (session closed, nothing opened)
+C -> T : POST .../void (or cancel)
+C -> T : DELETE checkout-lock
+C -> P : Text, if a card was approved: you have not been charged
+K -> P : **S-01** Start
+end
+note over P,T : Exception: on **S-09** there is no <back:#FFDF94>60 s</back> limit. Nothing is locked or charged there.
+@enduml
+
+@startuml b
+!include style.iuml
+title 9B  Connection lost after the bays are released
+' lanes: .85 1.35 .95
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "NightShelf Cloud" as C
+actor "On-call\npharmacist" as H
+autonumber 9.31
+C -> K : release for each bay
+K --> C : release_received
+K ->x C : Connection lost
+note over P,C : The kiosk already holds every release it needs. It opens the bays as on Sheet 3. The patient sees no difference.
+K -> K : Writes each step to the drive with its time and event number
+K -> P : **S-17** or **S-24**
+alt connection back within <back:#FFDF94>15 min</back> of the last message
+K -> C : Every event not yet answered, in order, with the original times
+C --> K : event_saved, one by one
+note over K,H : Repeats are dropped by session and event number. Charge, sale and receipt as Sheet 3B. The receipt is late. Nobody is paged.
+else silent for <back:#FFDF94>15 min</back>
+C -[#A03325]> H : **Page** kiosk silent
+note over K,H : The page gives bays, bags, and the time of the last event. <back:#FFDF94>15 min</back> is longer than the longest outage in the survey (11 min). From here see Sheet 10D.
+end
+@enduml
+
+@startuml c
+!include style.iuml
+title 9C  Power cut while bays are being opened
+' lanes: .85 1.3 1.1
+actor "Patient" as P
+participant "Kiosk App" as K
+participant "LBC-24\nlocker bank" as L
+participant "NightShelf Cloud" as C
+autonumber 9.51
+note over P,L : The screen goes dark. Latches stay locked. An open door stays open. The controller forgets its events.
+K -> K : Restarts and reads the drive: release, bay, txid, last step written
+K -> L : HELLO, then STATUS? bay=0
+L --> K : Door and bay state of all 24 bays
+alt "about to open" was written, and no result
+note over P,C
+**CLOSED, CLEAR**  taken
+**CLOSED, OCCUPIED**  not taken, held
+**OPEN, UNREAD**  S-15, then read the bay once it is closed (8B)
+end note
+else no OPEN was sent for a bay
+note over P,C : Not taken, held.
+end
+note over P,C : **The kiosk never repeats an OPEN after a restart.** A door that opened before the cut could open twice, or open for nobody.
+K -> C : resume, then every event not yet answered, then release_done
+K -> P : **S-17** or **S-24**
+note over P,C : **S-17** if every bag was taken. Otherwise **S-24** with the handset line, and Cloud **pages** the pharmacist. Cloud then settles as Sheet 10A.
+note over P,C : **No open session on the drive:** straight to **S-01**. **Cut before any release:** the kiosk reports "session closed, nothing opened", as 9.6. If Cloud hears nothing for <back:#FFDF94>15 min</back> after a release, it pages as 9B.
+@enduml

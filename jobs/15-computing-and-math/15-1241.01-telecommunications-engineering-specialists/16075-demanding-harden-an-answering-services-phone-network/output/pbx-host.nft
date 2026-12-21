@@ -1,0 +1,79 @@
+#!/usr/sbin/nft -f
+#
+# Host firewall for pbx1 AND pbx2.  Same file on both.  nftables 1.0.6, Debian 12.
+# Exhibit C 4.3.  Load pbx2 first, then pbx1 (change-plan.docx steps 2 and 3).  Nothing to fill in.
+#
+#   check only:   nft -c -f pbx-host.nft
+#   load:         nft -f pbx-host.nft
+#   keep it:      install -m 600 pbx-host.nft /etc/nftables.conf && systemctl enable nftables
+#
+# Inbound and forwarded traffic is refused unless listed.  Outbound from the PBX is left open here:
+# edge1 limits what leaves the segment, and the PAGEGW port filter on the switch protects that box.
+# Both real addresses and the shared one are listed, so nothing changes when the pair swaps over.
+
+flush ruleset
+
+define PBX_VIP  = 10.40.30.10
+define PBX_PAIR = { 10.40.30.11, 10.40.30.12 }
+define PBX_ALL  = { 10.40.30.10, 10.40.30.11, 10.40.30.12 }
+define EDGE1    = 10.40.30.1
+define MSGDESK  = 10.40.30.20
+define LOG1     = 10.40.30.40
+define JUMP1    = 10.40.99.10
+define PHONES   = { 10.40.10.50-10.40.10.199, 10.40.10.240, 10.40.10.241 }   # desk phones, ATA1, break room
+define REMOTE   = 10.40.80.101-10.40.80.112                                  # remote agents on the VPN
+define SBCS     = { 192.0.2.10, 192.0.2.74 }
+define MEDIA    = { 192.0.2.32/27, 192.0.2.96/27, 192.0.2.160/27 }           # .160/27 live 28 April
+
+table inet filter {
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		iifname "lo" accept
+		ct state established accept
+		ct state related meta l4proto icmp accept
+
+		# The pair's heartbeat.  Without this both boxes go live at once.
+		ip saddr $PBX_PAIR ip daddr 224.0.0.18 ip protocol 112 accept
+
+		# SIP: carrier, phones, remote agents
+		ip saddr $SBCS   ip daddr $PBX_VIP udp dport 5060 accept
+		ip saddr $PHONES ip daddr $PBX_VIP udp dport 5060 accept
+		ip saddr $REMOTE ip daddr $PBX_VIP udp dport 5060 accept
+
+		# Audio, ports from rtp.conf
+		ip saddr $MEDIA  ip daddr $PBX_VIP udp sport 20000-45000 udp dport 10000-14999 accept
+		ip saddr $PHONES ip daddr $PBX_VIP udp dport 10000-14999 accept
+		ip saddr $REMOTE ip daddr $PBX_VIP udp dport 10000-14999 accept
+
+		# Phone provisioning
+		ip saddr $PHONES ip daddr $PBX_VIP tcp dport 443 accept
+
+		# CallScribe manager login (Patch button, screen pop)
+		ip saddr $MSGDESK ip daddr $PBX_VIP tcp dport 5038 accept
+
+		# SSH: JUMP1 to administer, edge1 for wan-failover, the pair for the 5-minute copy
+		ip saddr $JUMP1    ip daddr $PBX_ALL  tcp dport 22 accept
+		ip saddr $EDGE1    ip daddr $PBX_VIP  tcp dport 22 accept
+		ip saddr $PBX_PAIR ip daddr $PBX_PAIR tcp dport 22 accept
+
+		# Database copy between the pair.  Metrics to LOG1.
+		ip saddr $PBX_PAIR ip daddr $PBX_PAIR tcp dport 3306 accept
+		ip saddr $LOG1     ip daddr $PBX_PAIR tcp dport 9100 accept
+
+		# Ping
+		ip saddr { $EDGE1, $LOG1, $JUMP1, 10.40.30.11, 10.40.30.12 } icmp type echo-request accept
+
+		# Everything else, IPv6 included
+		limit rate 100/second burst 500 packets log prefix "nft-pbx-in " level info
+		counter drop
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+	}
+}

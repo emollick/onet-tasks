@@ -1,0 +1,614 @@
+{
+ "onet_task_id": 16115,
+ "level": "everyday",
+ "job": {
+  "code": "15-1243.00",
+  "title": "Database Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop and document database architectures.",
+ "kind_of_work": "writing",
+ "simulated": true,
+ "assignment": {
+  "title": "Write version 3.0 of the database architecture document",
+  "summary": "Bring a trucking company's database architecture document up to date from a server inventory, and add the design for a new telemetry history database.",
+  "employer": "Gypsum Creek Refrigerated Lines, Inc., Salina, KS",
+  "deliverable": "Word architecture document with diagram",
+  "author_estimate_hours": 14.0,
+  "answers": [
+   "Current production is three servers, not four: GCSQLP01 (SQL Server 2022, was 2019), GCSQLP02 (2022) and GCSQLP03 (2019). GCSQLP04 was retired 2025-09-27 (CHG-1379). Database moves since v2.2: PayrollHR retired, ODS_Staging moved P01 to P02, FleetMaint moved P04 to P03, SafetyMart added on P02 (Tier 3, Confidential), YardCheck added on P03 (Tier 2, Internal).",
+   "TelemetryHist belongs on GCSQLP02: the standard puts history there and bars it from instances hosting Tier 1 databases (P01, P03); SSRS and the FleetDW load and stop times are also there. It is Tier 2 (cannot be rebuilt once the 90-day source is purged), so FULL recovery with log backups at least hourly; it is Confidential (driver ID with location), so TDE is on.",
+   "TelemetryHist at full retention, for 210 tractors and 330 trailers, PAGE compressed with indexes, is about 139 GB: PositionPing 36 months about 44 GB (579M rows), EngineReading 18 months about 89 GB (435M rows), TempReading 24 months about 6 GB (81M rows). Uncompressed it is about 273 GB.",
+   "Disk to order for D: volumes: GCSQLP02 750 GB ((719 used + 449 growth + 139 new) / 0.8 = about 1,633 against 1,024, short about 609); GCSQLP01 250 GB ((1,231 + 293) / 0.8 = about 1,905 against 1,750, short about 155); GCSQLP03 none ((199 + 40) / 0.8 = about 298 against 768). Log volumes are all under 70% used, so none.",
+   "Flows: 18 existing flows are active today. DF-07 (Settlements to PayrollHR) is retired and its number not reused; DF-11 and DF-14 now involve FleetMaint on P03. Four unlisted flows need new numbers: Settlements to hosted payroll file, ReeferMon to CustomerPortal, YardCheck to TMS_Prod, and FleetDW/ODS_Staging to SafetyMart. The TelemetryHist loads from Telematics and ReeferMon are added as planned.",
+   "The TelemetryHist load fits on GCSQLP02 between 04:41 and 05:15, for example a 04:45 start: SafetyMart can finish as late as 04:26, the report packs start at 05:30, 15 minutes clear is required on each side, and the load is allowed 20 minutes. The 23:35 to 00:00 slot also has room but runs before the day is over, so it misses the end of yesterday.",
+   "TelemetryHist layout and controls: monthly partitions on event time (PingUTC or ReadingUTC), expiry by truncating or switching partitions after 36, 18 and 24 months. Incremental load keyed on ReceivedUTC to catch readings up to 72 hours late, rerunnable, with a recorded high-water mark that the P03 purge jobs check before deleting. Rows on legal hold are copied to a hold area, or otherwise protected, before a partition is dropped. Separate AD groups and roles for Safety, Operations and Shop, with driver ID visible only to Safety.",
+   "Deviations: D-1, D-2 and D-3 are closed (CHG-1234, CHG-1217, CHG-1379); D-4 (FuelCards log on D:) is still open. New: FleetMaint is in SIMPLE recovery though Tier 2, at compatibility 120 with no exception, on TORN_PAGE_DETECTION and not owned by sa; SafetyMart is Confidential without TDE; LNK_P01 on GCSQLP03 uses the fixed SQL login tms_link; LNK_P04 on GCSQLP02 still points to the retired server; portal_app is db_owner on CustomerPortal. TMS_Prod at compatibility 150 is an approved exception (CHG-1305), not a deviation."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 11.5,
+  "turns": 34,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 22,
+  "minutes_left": 20,
+  "time_saved_percent": 98.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 20,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 45,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 24,
+   "why": "Reconciling the inventory and change log against v2.2, auditing settings against standards, designing TelemetryHist (load, partitions, holds, access), computing capacity for three servers, redrawing the diagram, then writing and cross-checking an 11-section Word document."
+  },
+  {
+   "hours": 22,
+   "why": "Reconciling inventory, change log and old document; checking every database against standards; designing TelemetryHist (load, partitioning, purge, holds, access); three-server capacity calculations; redrawing the diagram; rewriting all eleven sections consistently and proofreading."
+  },
+  {
+   "hours": 22,
+   "why": "Reconciling inventory, change log and the old document; checking standards for deviations; designing TelemetryHist (load slot, late data, purge gate, holds, access); compression and 24-month capacity sums for three servers; new diagram; updating and proofing every section."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Capacity (6.2) reworked from SizeHistory, Volumes and the DB-STD-004 section 7 rule: P01 needs 1,905 GB, P02 1,642 and P03 298, so the order is 250 / 750 / none. Matches.",
+    "TelemetryHist size reworked from the PAGE estimates, 210/330 fleet and 36/18/24 months: 44.1 + 89.3 + 5.6 = 139.0 GB. Matches; the 146 GB plan figure with the month in progress is sound.",
+    "Sensitivity figures (80% full dates, 13% faster growth, columnstore saving of 52 GB, 1,080 GB backup warning) reworked. All hold.",
+    "Catalogue, servers, sizes, owners, tiers and classes checked against the inventory and change log. All agree.",
+    "All 21 flows checked against AgentJobs. Schedules, job names, retired DF-07 and new DF-16 to DF-19 are right.",
+    "Nightly window reworked from 30-day maximum finishes: the open slot after SafetyMart is 04:41 to 05:15, so 04:45 to 05:05 fits.",
+    "Deviations rebuilt independently from the inventory: D-4 to D-13 are all real and D-1 to D-3 are properly closed. One further departure (TMS_Prod filegroups) is not listed.",
+    "Access, linked servers, SQL logins and service accounts checked against DbAccess and LinkedServers. All agree.",
+    "TelemetryHist design checked against the October 7 notes (retention, late data, purge gate, driver visibility, legal holds, start date, first clear-down dates). All met.",
+    "Diagram checked against table 5.1. One source arrow is missing for DF-17; everything else matches and is legible.",
+    "Sections cross-checked against each other. The start of the purge gate is stated differently in section 8 and section 12."
+   ],
+   "mistakes": [
+    {
+     "where": "DB-ARCH-001 v3.0, section 10 (intro, 10.1 and 10.4) and section 6.1",
+     "what": "Section 10 says the inventory was checked against every section of DB-STD-004 and lists ten open deviations. It leaves out TMS_Prod's file layout. The standard says databases over 250 GB split large tables or images into their own filegroups. TMS_Prod is 438 GB and has only PRIMARY and an index filegroup. It should be listed as a deviation with a suggested fix (or a vendor exception), or at least appear under the rules that could not be confirmed.",
+     "evidence": "DB-STD-004 section 5: 'Databases over 250 GB split large tables or images into their own filegroups.' Inventory, Files sheet: TMS_Prod has PRIMARY at 278,080 MB (about 272 GB) and FG_INDEX at 170,432 MB, with no filegroup for large tables. TMS_Docs (FG_DOCS) and FleetDW (FG_DIM, FG_FACT) do comply. Section 6.1 notes that 'TMS_Prod keeps indexes in FG_INDEX' but does not comment on it. The only approved exception for TMS_Prod, CHG-1305, covers compatibility level only. Neither 10.1, 10.3 nor 10.4 mentions the layout.",
+     "matters": true
+    },
+    {
+     "where": "DB-ARCH-001 v3.0, section 8, paragraph under the retention table, against sections 12.3 and 12.8",
+     "what": "Section 8 says the two 90-day purges start waiting for confirmation 'From TelemetryHist go-live', which is January 4. Section 12 says the purge gate must be on before the first load, which runs on December weekends. Section 8 should say from before the first load in December.",
+     "evidence": "Section 8: 'From TelemetryHist go-live, the two 90-day purges will also wait until a reading has been confirmed in history'. Section 12.3: first load 'on December weekends... The purge gate must be on before this begins.' Section 12.8: both purge jobs changed, 'This comes before the first load'.",
+     "matters": false
+    },
+    {
+     "where": "DB-ARCH-001 v3.0, Figure 1 (section 2), arrow DF-17",
+     "what": "The diagram shows SafetyMart fed only from FleetDW. DF-17 also reads ODS_Staging, so an arrow from ODS_Staging is missing.",
+     "evidence": "Table 5.1 gives DF-17 as from 'FleetDW and ODS_Staging'. The inventory job SM_100_Load_SafetyMart says 'reads FleetDW and ODS_Staging'. The figure has a single DF-17 arrow, from FleetDW to SafetyMart.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Capacity section 6.2 recalculated from Volumes and SizeHistory using the DB-STD-004 section 7 rule: growth 12.2 / 18.7 / 1.65 GB per month, needed 1,905 / 1,642 / 298 GB, order 250 / 750 / none. All match.",
+    "TelemetryHist size rebuilt from CompressionEstimate and TelemetryTables at 210 tractors and 330 trailers: 82 / 221 / 75 bytes per row, 139.0 GB at retention, 145.4 GB with the month in progress, about 17 GB at go-live. All match.",
+    "Side claims on capacity checked: GCSQLP02 at 80% in February 2027, GCSQLP01 about December 2027, 500 GB needed without TelemetryHist, 13% faster growth leaves the order unchanged, log volume percentages. All hold.",
+    "Section 10 deviations rebuilt from the inventory against every section of the standard: the same ten open items, D-1 to D-3 correctly closed, TMS_Prod correctly treated as an exception.",
+    "Catalogue, servers, flows, access, service accounts, SQL logins and linked servers compared line by line with the inventory and change log: they match.",
+    "Nightly window recalculated from 30-day averages and maximums: latest finishes correct, and the 04:45 slot with a 20-minute allowance meets the 15-minute clearance on both sides.",
+    "Retention and first clear-down dates (May 1, 2028; November 1, 2028; November 1, 2029) and the October 6, 2026 history start recalculated: correct.",
+    "TelemetryHist design compared with the October 7 notes on retention, late data, rerun safety, purge gate, driver visibility, legal holds and SSRS access: all covered.",
+    "Page images and the full-size diagram inspected: readable with no overlaps. One flow source is missing from the diagram.",
+    "Sections 8 and 12 compared for consistency: the purge gate start date differs."
+   ],
+   "mistakes": [
+    {
+     "where": "DB-ARCH-001 v3.0, section 8, paragraph under the retention table, against sections 12.3 (First load) and 12.8",
+     "what": "Section 8 says the two 90-day purges will wait for confirmation \"From TelemetryHist go-live\", which is January 4. Section 12 says the purge gate must already be on before the first load starts in December. Section 8 should say the gate starts before the December first load.",
+     "evidence": "Section 8: \"From TelemetryHist go-live, the two 90-day purges will also wait until a reading has been confirmed in history\". Section 12.3: the first load runs \"on December weekends\" and \"The purge gate must be on before this begins.\" Section 12.8 also puts the purge job change \"before the first load\". The harm is small, because readings from October 6 do not pass 90 days until about January 4 and the build checklist has the right order.",
+     "matters": false
+    },
+    {
+     "where": "DB-ARCH-001 v3.0, section 2, Figure 1, flow DF-17",
+     "what": "The diagram shows SafetyMart fed only by FleetDW. DF-17 also reads ODS_Staging, so an arrow from ODS_Staging to SafetyMart is missing.",
+     "evidence": "In the figure the only arrow into SafetyMart is DF-17 from FleetDW. The section 5.1 table gives the DF-17 source as \"FleetDW and ODS_Staging\", and the inventory job SM_100_Load_SafetyMart says \"reads FleetDW and ODS_Staging\". The table and the catalogue entry are correct, so only the picture is incomplete.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "TMS_Prod is 438 GB with only PRIMARY (272 GB) and FG_INDEX. Standard section 5 wants large tables split out. Neither listed, excepted nor noted as uncheckable."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Section 8 starts the purge gate at go-live. Sections 12.3 and 12.8 require it before the December first load. Minor contradiction."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Figure 1 has one arrow into SafetyMart, from FleetDW. Table 5.1 and the inventory job both say ODS_Staging is read too."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same point as report 2: section 8 says go-live, section 12 says before the December load. Build checklist is right, so harm is small."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same point as report 3: the ODS_Staging to SafetyMart arrow is missing from the picture. The table and catalogue are correct."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The list of departures from company standards claims a full check but omits one. The main order database, TMS_Prod (438 GB), does not keep its large tables in separate file groups, as required above 250 GB. It should be listed with a fix or exception.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The retention section says the nightly deletions start waiting for confirmed history copies at go-live on January 4. The design section correctly says this safeguard must be on before the first load in December.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The diagram shows the safety database, SafetyMart, fed only by the warehouse. It also reads the staging database, as the document's own flow table says, so one arrow is missing.",
+    "kind": "layout or craft",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, accurate update: the server facts, disk order and telemetry history design all hold up against the source files. The standards check misses one departure, the main order database's file layout, and there are two small internal inconsistencies."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The disk order is correct for all three servers, and the history database design covers loading, late data, clear-down, access and legal holds in workable detail.",
+   "weakness": "The deviations list says every standard was checked, yet misses that the main order database does not split its large tables into separate file groups.",
+   "grade": 5,
+   "why": "The disk figures can be ordered from as they stand, and the new design is thorough and practical. One missed standards departure and two small inconsistencies are easily fixed and fewer than most professionals would leave."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The disk order is right, shown step by step for all three servers, and tested against fleet growth so Tamika can order from it.",
+   "weakness": "It claims a check against every standard but never lists TMS_Prod's large tables sitting outside their own filegroups.",
+   "grade": 5,
+   "why": "The disk order is correct, the new history database is thoroughly designed, and ten rule breaches come with workable fixes. One missed breach and two small inconsistencies are easily corrected. Most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The disk order is correct, fully worked and traceable, and the history database design covers loading, clearing, access and legal holds in workable detail.",
+   "weakness": "It claims a full standards check but misses that the main order database does not keep its large tables in separate file groups.",
+   "grade": 5,
+   "why": "Disk can be ordered from it, ten real standards breaches come with fixes, and the new database is thoroughly designed. One missed breach and two small inconsistencies are easily corrected. Most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add the main order database's missing separation of large tables to the list of departures from standards, with a suggested fix or exception, and correct the counts.",
+     "minutes": 20
+    }
+   ],
+   "why": "The disk order is correct, and the new history design is complete and clear. But Sharon and the auditors will rely on the departures list as a full check, and it misses one on the company's main database.",
+   "reading": 45
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add the main order database's missing file-group separation to the list of departures from standards, with a suggested fix or vendor exception, and correct the counts.",
+     "minutes": 20
+    }
+   ],
+   "why": "The disk order, server descriptions and new database design are sound. But Sharon works from the departures list and auditors will read it; it claims a full check yet misses one on the main order database.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add the main order database's missing separate file groups to the deviations list, with a suggested fix or exception and priority, and correct the counts of open items.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the retention section to say nightly deletions must wait for confirmed history copies before the first December load, not from January 4.",
+     "minutes": 5
+    }
+   ],
+   "why": "The disk order and history design are sound and ready to use. But Sharon works from the deviations list and auditors will read it; it claims a full check yet misses one on the main order database.",
+   "reading": 50
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop and document database architectures.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Develop database architectural strategies at the modeling, design and implementation stages to address business or industry requirements.\n- Design databases to support business applications, ensuring system scalability, security, performance, and reliability.\n- Develop data models for applications, metadata tables, views or related database structures.\n- Design database applications, such as interfaces, data transfer mechanisms, global temporary tables, data partitions, and function-based indexes to enable efficient access of the generic database structure.\n- Develop methods for integrating different products so they work properly together, such as customizing commercial databases to fit specific needs.\n- Document and communicate database schemas, using accepted notations.\n- Develop data model describing data elements and their use, following procedures and using pen, template or computer software.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Set up database clusters, backup, or recovery processes.\n- Develop load-balancing processes to eliminate down time for backup processes.\n- Plan and install upgrades of database management system software to enhance database performance.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Salina, KS. When: October 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: warm.\n- Names for anyone who appears: Patricia Thomas, Christine King, Lorraine Owens, Sergio Sullivan, Carmen Brooks, Janet Lewis, Bryan Burke, Sharon Austin, Tamika OBrien. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Architects. Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimize data models for warehouse infrastructure and workflow. Integrate new systems with existing warehouse structure and refine system performance and functionality.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Patricia Thomas <pthomas@gypsumcreeklines.com>\n**To:** Bryan Burke <bburke@gypsumcreeklines.com>\n**Date:** Wednesday, October 14, 2026, 8:52 AM\n**Subject:** Database architecture document, version 3.0\n\nGood morning Bryan,\n\nThank you for steering the telemetry meeting last week. Carmen told me it was the first IT meeting she'd left with no questions.\n\nIt's time to bring the database architecture document up to date. The last issue, 2.2, is from May 2024, and a lot has moved since then. Could you write version 3.0 for me? I'd like it as a Word document with the same sections as 2.2 and a new diagram.\n\nIt should do two things:\n\n- Describe production as it stands today. Sharon pulled a full inventory on Monday. Where it and the old document disagree, go with the inventory. The change log will tell you when and why things moved.\n- Add the design for TelemetryHist. Please give it a section of its own covering where it lives, how it's loaded, how it's laid out and cleared down, who can see what, and how legal holds work. Then carry it through the rest of the document (catalogue, flows, capacity, security, retention, decisions), marked as planned for January 4. I don't need table scripts yet.\n\nTwo people will lean on particular parts. Tamika will order disk straight from the capacity section, so please cover all three production servers. Sharon will work from the deviations list, so please check the inventory against our standards, close what's been fixed and add whatever is new, with a suggested fix for each.\n\nThe auditors get a copy in November as well, so it needs to make sense to someone who has never seen our servers.\n\nCould I have it by end of day Wednesday the 21st? The review group meets Thursday morning and I'd love to approve it there.\n\nI've attached version 2.2, the standards, Janet's notes from the 7th, the inventory and the change log.\n\nThanks so much, Bryan. I really appreciate the care you put into this.\n\nPatricia\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 22,
+   "minutes_left": 20,
+   "time_saved_percent": 98.5,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 20,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 45,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 2,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Capacity rule reworked from SizeHistory and Volumes: P01 1,905 GB needed, add 250; P02 1,642 GB needed, add 750; P03 298 GB needed, add none. All match.",
+     "TelemetryHist sizing reworked at PAGE compression, with indexes, for 210 tractors and 330 trailers: 44.1 + 89.3 + 5.6 = 139.0 GB, plus the month in progress = about 145.4 GB. Matches.",
+     "Sensitivity claims (13% faster growth, no TelemetryHist, 80% full dates, columnstore saving of 52 GB, 17 GB at go-live): all reproduce.",
+     "Log and tempdb percentages, and the projected 43% and 38%: correct.",
+     "Catalogue, servers, sizes, tiers, classes and owners checked against the inventory and change log: correct.",
+     "All 19 current flows checked against AgentJobs (times, names, retired DF-07, repointed DF-11 and DF-14): correct.",
+     "Nightly finish times and the 04:45 slot tested against the 15-minute rule: the 04:41 to 05:15 gap is right, and the 23:35 slot is rightly rejected.",
+     "Retention dates: October 6, 2026 start and first clear-downs on May 1, 2028, Nov 1, 2028 and Nov 1, 2029 are correct.",
+     "Deviations checked against each DB-STD-004 section: D-1 to D-3 rightly closed, D-4 rightly open, D-5 to D-13 all supported by the inventory. One further departure (TMS_Prod filegroups) is not listed.",
+     "Access, service accounts, SQL logins and linked servers compared with DbAccess and LinkedServers: correct.",
+     "TelemetryHist design compared with the October 7 notes (late data, purge gate, holds, driver visibility, response times): requirements covered.",
+     "Page images 1 to 13 and the full-size diagram viewed: legible, no overlaps. The DF-17 source is incomplete in the diagram."
+    ],
+    "mistakes": [
+     {
+      "where": "Section 10.1 (open deviations) and 10.4, with section 6.1",
+      "what": "The document says the inventory was checked against every section of DB-STD-004, but it misses a departure from section 5 on TMS_Prod. At 438 GB, TMS_Prod is over the 250 GB threshold, yet its large tables are not split into their own filegroups. Only its indexes are. This should be an open deviation with a suggested fix (or a vendor exception), or at least appear in 10.4. Section 6.1 describes the layout without comment.",
+      "evidence": "DB-STD-004 section 5: \"Databases over 250 GB split large tables or images into their own filegroups.\" The inventory Files sheet shows only two data files for TMS_Prod: PRIMARY (TMS_Prod.mdf, 278,080 MB, about 272 GB) and FG_INDEX (170,432 MB). There is no table filegroup, whereas FleetDW has FG_DIM and FG_FACT and TMS_Docs has FG_DOCS. The only exception recorded for TMS_Prod, CHG-1305, covers compatibility level only. D-4 to D-14, 10.3 and 10.4 do not mention it.",
+      "matters": true
+     },
+     {
+      "where": "Section 2, Figure 1, flow DF-17",
+      "what": "The diagram draws DF-17 into SafetyMart from FleetDW only. SafetyMart is also loaded directly from ODS_Staging, so a second source line is missing and the figure disagrees with the document's own flow table.",
+      "evidence": "Section 5.1 lists DF-17 as from \"FleetDW and ODS_Staging\". The AgentJobs step for SM_100_Load_SafetyMart says \"reads FleetDW and ODS_Staging\". In the figure the only line out of ODS_Staging is DF-13 to FleetDW.",
+      "matters": false
+     },
+     {
+      "where": "Section 8, closing paragraph, against sections 12.3 and 12.8",
+      "what": "The document gives two different start times for the purge gate. Section 8 says the 90-day purges wait for confirmation from TelemetryHist go-live (January 4). Section 12 says the gate must be on before the first load, which runs in December. Section 8 should say from before the first load.",
+      "evidence": "Section 8: \"From TelemetryHist go-live, the two 90-day purges will also wait until a reading has been confirmed in history\". Section 12.3: first load is \"on December weekends... The purge gate must be on before this begins.\" Section 12.8: both purge jobs changed \"before the first load\".",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Capacity rule re-worked from SizeHistory and Volumes: P01 1,905 GB needed (+250), P02 1,642 GB (+750), P03 298 GB (none). All match.",
+     "TelemetryHist sizing re-worked from the PAGE estimates, 210/186 and 330/292 scaling and 36/18/24 months: 139.0 GB, or 145.4 GB with the month in progress. Matches.",
+     "Capacity side claims (80% full dates, 13% faster growth, no TelemetryHist, TMS_Docs 11 GB add-back, backup reaching 00:00 at about 1,080 GB, log volume percentages) all reproduce.",
+     "Nightly window on GCSQLP02 re-worked from job maximums: open slots are 23:35 to 00:00 and 04:41 to 05:15, so 04:45 plus 20 minutes is compliant.",
+     "Catalogue, server table, tiers, classes, owners and sizes checked against the inventory and change log: no errors found.",
+     "All DF flows checked against AgentJobs: names, times and retired or new numbers are right.",
+     "Inventory checked against DB-STD-004: the ten open deviations listed are all real. One further candidate, the TMS_Prod filegroups, is not listed.",
+     "Closed deviations, the CHG-1305 exception, linked servers, SQL logins and role grants match the inventory and change log.",
+     "Retention and first clear-down dates (May 1, 2028; Nov 1, 2028; Nov 1, 2029) and the October 6 start date recalculated: correct.",
+     "TelemetryHist design checked against the October 7 notes (access, holds, late data, purge gate, SSRS only): all requirements covered.",
+     "Diagram compared with the flow table: every flow is present, but DF-17 is missing one of its two sources.",
+     "The 14 page images were viewed: no overlaps or unreadable parts. The rest of section 12 was read from the Word file."
+    ],
+    "mistakes": [
+     {
+      "where": "Section 10 (intro, 10.1 and 10.4) and section 6.1",
+      "what": "The document says the inventory was checked against every section of DB-STD-004 and that ten deviations are open. It does not list or mention that TMS_Prod, at 438 GB, has no separate filegroup for its large tables. Section 5 of the standard requires databases over 250 GB to split large tables or images into their own filegroups. This should be a listed deviation with a suggested fix or a vendor exception, or at least be noted in 10.4.",
+      "evidence": "The inventory Files sheet shows only two data files for TMS_Prod: PRIMARY (278,080 MB, about 272 GB) and FG_INDEX (170,432 MB). Only indexes are split out, so all table data sits in PRIMARY. By contrast, TMS_Docs has FG_DOCS and FleetDW has FG_DIM and FG_FACT. Section 6.1 records that 'TMS_Prod keeps indexes in FG_INDEX' without comment. The only exception in the change log for TMS_Prod is CHG-1305, which covers compatibility level only. Sharon works from this list.",
+      "matters": true
+     },
+     {
+      "where": "Figure 1, section 2 (arrow DF-17)",
+      "what": "The diagram shows SafetyMart loaded from FleetDW only. DF-17 also reads ODS_Staging, so an arrow from ODS_Staging to SafetyMart is missing.",
+      "evidence": "The section 5.1 table gives DF-17 as 'FleetDW and ODS_Staging' to SafetyMart. The inventory job SM_100_Load_SafetyMart says 'reads FleetDW and ODS_Staging'. The only DF-17 arrow in the figure runs from FleetDW to SafetyMart.",
+      "matters": false
+     },
+     {
+      "where": "Section 8, paragraph under the retention table, against sections 12.3 and 12.8",
+      "what": "The document gives two different start times for the purge gate. Section 8 says the two 90-day purges wait for confirmation 'from TelemetryHist go-live' (January 4). Section 12 says the gate must be on before the first load, which runs in December. Section 8 should say the gate starts before the December first load.",
+      "evidence": "Section 8: 'From TelemetryHist go-live, the two 90-day purges will also wait until a reading has been confirmed in history'. Section 12.3: first load runs 'on December weekends' and 'The purge gate must be on before this begins'. Section 12.8: both purge jobs changed, 'This comes before the first load'.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Files sheet shows TMS_Prod with only PRIMARY (272 GB) and FG_INDEX. Standard section 5 applies over 250 GB; section 10 never mentions it."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Figure 1 draws DF-17 from FleetDW only; section 5.1 and the job step both say FleetDW and ODS_Staging."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Section 8 says from go-live; 12.3 and 12.8 say before the December first load. The two timings conflict."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Same gap as report 1: no table filegroup on a 438 GB database, no exception logged, and nothing in 10.1, 10.3 or 10.4."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Same as report 2: the page image shows no line from ODS_Staging to SafetyMart."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Same as report 3: section 8's start time for the purge change disagrees with sections 12.3 and 12.8."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The deviations list claims a check against every section of the standards but omits one. TMS_Prod, at 438 GB, does not keep its large tables in separate file groups, as required above 250 GB. It needs an entry with a fix or an approved exception.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "Section 8 says the nightly deletions start waiting for confirmed history copies at go-live on January 4. Section 12 says this safeguard must be on before the first load in December. Section 8 should match section 12.",
+     "kind": "fact or figure",
+     "matters": false
+    },
+    {
+     "what": "The main diagram shows the safety scorecard database, SafetyMart, fed only from the warehouse. It also reads the staging database, as the document's own flow table says, so one arrow is missing.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "A thorough, clear document: the disk order, the current server picture and the telemetry history design all hold up against the source files. Its deviations list misses one storage-layout breach on the main dispatch database, and there are two small internal inconsistencies."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The disk order is correct, fully worked and stated up front, and the telemetry history design is complete, reasoned and carried through every section.",
+    "weakness": "It claims a check against every standard but misses that TMS_Prod's large tables lack their own file groups, so Sharon's deviations list is one short.",
+    "grade": 5,
+    "why": "Tamika can order disk from it safely, and the new database design handles late data, deletions, privacy and legal holds well. One missed deviation and two small inconsistencies are quick fixes; most professionals would miss more."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The disk order is correct, worked step by step from the inventory, and stated in one line that Tamika can buy from.",
+    "weakness": "The deviations list says every standard was checked, yet misses that TMS_Prod does not split its large tables into separate file groups.",
+    "grade": 5,
+    "why": "Disk figures are right, production matches the inventory, and the new history database is thoroughly designed, including late data and legal holds. One missed deviation and two small inconsistencies are quick fixes; most professionals would miss more."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The disk order is stated up front, worked correctly by the company rule, and backed by growth figures for every database.",
+    "weakness": "The deviations list claims a check against every standard but misses that TMS_Prod's large tables lack their own filegroups.",
+    "grade": 5,
+    "why": "The disk order is right, ten real rule breaches are listed with workable fixes, and the new database is designed thoroughly in plain language. One missed breach and two small inconsistencies are quick to correct."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Add the main order database, TMS_Prod, to the list of rule breaches for not separating its large tables, with a suggested fix or exception, and correct the stated totals.",
+      "minutes": 20
+     },
+     {
+      "what": "Change the retention section to say the deletion safeguard must be on before the first December load, matching the detailed design section.",
+      "minutes": 3
+     }
+    ],
+    "why": "The inventory, disk order and new database design are sound and usable. But the list Sharon works from, which auditors also see, claims a full check yet misses one breach on a critical database.",
+    "reading": 40
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Add the order system's main database to the list of broken rules, because its large tables are not stored separately, with a suggested fix or exception, and correct the count.",
+      "minutes": 20
+     }
+    ],
+    "why": "The disk order figures, server descriptions and new database design are sound and usable. But the rule-breach list, which Sharon works from and auditors will read, claims to be complete and misses one.",
+    "reading": 45
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Add the main order database's missing large-table file separation to the list of rule breaches, with a suggested fix or exception, and correct the counts that mention it.",
+      "minutes": 15
+     }
+    ],
+    "why": "The disk order, new database design and description of today's servers are sound. But the list of rule breaches, which staff and auditors will rely on as complete, misses one on the company's main order database.",
+    "reading": 45
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/CHG-1470_Telemetry_History_Requirements_Notes.docx",
+   "bytes": 39271,
+   "sha256": "3ffca15427079a771dd5e56ef9283ab4945322f84edbee188508947426321edf"
+  },
+  {
+   "file": "inputs/DB-ARCH-001_Database_Architecture_v2.2.docx",
+   "bytes": 224202,
+   "sha256": "82e43a17304dab7bc93794436cb2124520b63e87628d9b5c7675a877c64092b2"
+  },
+  {
+   "file": "inputs/DB-STD-004_Database_Platform_Standards_rev5.pdf",
+   "bytes": 6520,
+   "sha256": "b04cf824bb66a62b612a6b2bc91137eff0f067fefd938a6c845cdf5ebc828de0"
+  },
+  {
+   "file": "inputs/DB_Change_Log_2024-05_to_2026-10.csv",
+   "bytes": 4550,
+   "sha256": "8d7191e6c796207dd194edb250742443d88ac138a55a67618c702508295a8e62"
+  },
+  {
+   "file": "inputs/SQL_Inventory_2026-10-12.xlsx",
+   "bytes": 29159,
+   "sha256": "5278159ff95a71cb09eee0c8ea88c1f46be477dd1517853dc324ed34d1dec8fa"
+  },
+  {
+   "file": "output/DB-ARCH-001_Database_Architecture_v3.0.docx",
+   "bytes": 546372,
+   "sha256": "3ec9b116ef58703e4d173a180920a607834eade68e31722b28a4d5263504a477"
+  }
+ ]
+}
