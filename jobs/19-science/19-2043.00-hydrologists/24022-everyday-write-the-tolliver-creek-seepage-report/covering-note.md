@@ -1,0 +1,32 @@
+Abigail,
+
+RFH 2026-01 is ready for your review: 20 pages, as a Word file and a matching PDF. The computations follow section 5 of the work plan and the contents follow section 6. The one-page summary answers Jonathan's four questions using road names.
+
+**What it says**
+
+| | March | September |
+|---|---|---|
+| Loss, S 560 Rd to S 540 Rd (cfs) | 4.13 ± 0.97 | 2.34 ± 0.24 |
+| Loss, S 540 Rd to the S 520 Rd ford (cfs) | 0.50 ± 0.84, within error | 0.55 ± 0.12 |
+| Total inflow, S 520 Rd ford to S 500 Rd, including Blue Hole (cfs) | 12.5 ± 1.34 | 6.42 ± 0.36 |
+
+- **The pump:** It took 0.67 cfs, or 22 percent of the September drop between S 560 Rd and S 540 Rd. Seepage was the other 78 percent. The same reach lost water in March with no pump in the creek.
+- **Blue Hole:** The inflow there is about three times the upstream loss in March and 2.2 times in September. The report says the lost water can't account for all of it, and that we can't tell whether any of it is the same water.
+- **Summer:** The loss from S 560 Rd to S 540 Rd is smaller in cfs but a larger share of the creek, 54 percent against 25 percent.
+
+**Please check these**
+1. **S 540 Rd to S 520 Rd:** This reach shows a loss only in September, but the March number is nearly the same. The report says March couldn't resolve a loss that small, not that the loss starts in summer.
+2. **Shale edge:** The work plan puts the upstream edge of the exposed shale near river mile 6.5, but the map layer draws it near 6.8. I left both and said so in the text.
+3. **Gage times:** The TC-8 record is in standard time and the field sheets are in daylight time, so I shifted the field times an hour. Flow at TC-8 varied 2.6 and 3.7 percent during the runs, so both pass the 5 percent test.
+4. **Beyond section 5:** I added the share percentages and the combined totals for Blue Hole. Table D3 shows the formulas.
+5. **Not checked against sources:** I took the geology and the references from the work plan. The flume equation under table B2 is the standard one, from memory. It gives 0.279 cfs against the 0.28 recorded.
+
+No landowner is named, including the pump owner. Sven and Yuki are listed as crew in Appendix B. Yuki's field notes do name two people, so please don't send those along with the report.
+
+If you edit the Word file, update the contents page before making a new PDF.
+
+Virginia
+
+Files are in output/:
+- RFH_2026-01_Tolliver_Creek_Seepage_Report.docx
+- RFH_2026-01_Tolliver_Creek_Seepage_Report.pdf
