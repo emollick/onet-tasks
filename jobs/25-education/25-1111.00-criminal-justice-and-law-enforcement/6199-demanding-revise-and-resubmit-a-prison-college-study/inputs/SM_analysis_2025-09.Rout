@@ -1,0 +1,141 @@
+> # SJC-25-041  analysis for submission
+> # S. Murphy  9/2025
+> options(width=96, digits=4)
+> rel <- read.csv("releases.csv", stringsAsFactors=FALSE)
+> ev  <- read.csv("returns_arrests.csv", stringsAsFactors=FALSE)
+> cr  <- read.csv("course_records.csv", stringsAsFactors=FALSE)
+> rel$release_date <- as.Date(rel$release_date)
+> ev$event_date    <- as.Date(ev$event_date)
+> 
+> # credits -> participant = 12 or more, everyone else 0
+> cred <- aggregate(credits_earned ~ study_id, data=cr, sum)
+> d <- merge(rel, cred, by="study_id", all.x=TRUE)
+> d$credits_earned[is.na(d$credits_earned)] <- 0
+> d$participant <- as.integer(d$credits_earned >= 12)
+> nrow(d); table(d$participant)
+[1] 4564
+
+   0    1 
+4385  179 
+> 
+> # return to custody within 36 mo. No event on file = not returned
+> rt <- ev[ev$event_code != "ARR", ]
+> rt <- rt[order(rt$event_date), ]
+> rt <- rt[!duplicated(rt[, c("study_id","release_no")]), c("study_id","release_no","event_date")]
+> d <- merge(d, rt, by=c("study_id","release_no"), all.x=TRUE)
+> d$days <- as.numeric(d$event_date - d$release_date)
+> d$ret36 <- as.integer(!is.na(d$days) & d$days <= 1096)
+> 
+> # Table 1
+> aggregate(cbind(age_at_reception, prior_arrests, lsi_r) ~ participant, data=d, FUN=mean)
+  participant age_at_reception prior_arrests lsi_r
+1           0            33.72         5.820 25.41
+2           1            34.06         5.086 22.21
+> round(100*prop.table(table(d$race_eth, d$participant), 2), 1)
+   
+       0    1
+  B 32.3 29.1
+  H 11.0  9.5
+  O  3.0  3.9
+  W 53.6 57.5
+> round(100*prop.table(table(d$offense_group, d$participant), 2), 1)
+      
+          0    1
+  DRUG 29.0 24.6
+  OTH  10.5 14.5
+  PO   13.4  8.9
+  PROP 19.8 23.5
+  VIO  27.3 28.5
+> round(100*prop.table(table(d$facility, d$participant), 2), 1)
+   
+       0    1
+  N 56.2 58.1
+  S 43.8 41.9
+> 
+> # Table 2
+> table(d$participant, d$ret36)
+   
+       0    1
+  0 2398 1987
+  1  133   46
+> round(100*prop.table(table(d$participant, d$ret36), 1), 1)
+   
+       0    1
+  0 54.7 45.3
+  1 74.3 25.7
+> chisq.test(table(d$participant, d$ret36), correct=FALSE)
+
+	Pearson's Chi-squared test
+
+data:  table(d$participant, d$ret36)
+X-squared = 27, df = 1, p-value = 2e-07
+
+> 
+> # Table 3.  lsi_r left out, loses too many rows
+> d$offense_group <- relevel(factor(d$offense_group), ref="PROP")
+> d$race_eth <- relevel(factor(d$race_eth), ref="W")
+> m1 <- glm(ret36 ~ participant + age_at_reception + prior_arrests + race_eth + offense_group + facility,
++           data=d, family=binomial)
+> summary(m1)
+
+Call:
+glm(formula = ret36 ~ participant + age_at_reception + prior_arrests + 
+    race_eth + offense_group + facility, family = binomial, data = d)
+
+Coefficients:
+                  Estimate Std. Error z value Pr(>|z|)    
+(Intercept)        0.32309    0.14420    2.24   0.0250 *  
+participant       -0.85866    0.17514   -4.90  9.5e-07 ***
+age_at_reception  -0.02396    0.00343   -6.99  2.8e-12 ***
+prior_arrests      0.02658    0.00672    3.96  7.6e-05 ***
+race_ethB         -0.01087    0.06708   -0.16   0.8713    
+race_ethH         -0.28639    0.10161   -2.82   0.0048 ** 
+race_ethO          0.08069    0.17626    0.46   0.6471    
+offense_groupDRUG  0.18396    0.08853    2.08   0.0377 *  
+offense_groupOTH   0.22140    0.11505    1.92   0.0543 .  
+offense_groupPO    0.32395    0.10709    3.03   0.0025 ** 
+offense_groupVIO   0.24255    0.08935    2.71   0.0066 ** 
+facilityS         -0.03345    0.06088   -0.55   0.5827    
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 6272.6  on 4563  degrees of freedom
+Residual deviance: 6156.7  on 4552  degrees of freedom
+AIC: 6181
+
+Number of Fisher Scoring iterations: 4
+
+> round(exp(cbind(OR=coef(m1), suppressWarnings(confint.default(m1)))), 2)
+                    OR 2.5 % 97.5 %
+(Intercept)       1.38  1.04   1.83
+participant       0.42  0.30   0.60
+age_at_reception  0.98  0.97   0.98
+prior_arrests     1.03  1.01   1.04
+race_ethB         0.99  0.87   1.13
+race_ethH         0.75  0.62   0.92
+race_ethO         1.08  0.77   1.53
+offense_groupDRUG 1.20  1.01   1.43
+offense_groupOTH  1.25  1.00   1.56
+offense_groupPO   1.38  1.12   1.71
+offense_groupVIO  1.27  1.07   1.52
+facilityS         0.97  0.86   1.09
+> 
+> # Table 4  dose
+> d$dose <- cut(d$credits_earned, c(-1,11,17,23,99), labels=c("0-11","12-17","18-23","24+"))
+> aggregate(ret36 ~ dose, data=d, FUN=function(x) c(n=length(x), pct=round(100*mean(x),1)))
+   dose ret36.n ret36.pct
+1  0-11  4385.0      45.3
+2 12-17    69.0      33.3
+3 18-23    56.0      26.8
+4   24+    54.0      14.8
+> m2 <- glm(ret36 ~ I(credits_earned/3) + age_at_reception + prior_arrests + race_eth + offense_group + facility,
++           data=d[d$participant==1,], family=binomial)
+> round(exp(cbind(OR=coef(m2), confint.default(m2)))[2,,drop=FALSE], 2)
+                      OR 2.5 % 97.5 %
+I(credits_earned/3) 0.82  0.69   0.97
+> round(summary(m2)$coefficients[2,,drop=FALSE], 4)
+                    Estimate Std. Error z value Pr(>|z|)
+I(credits_earned/3)  -0.1969     0.0859  -2.292   0.0219
+> 

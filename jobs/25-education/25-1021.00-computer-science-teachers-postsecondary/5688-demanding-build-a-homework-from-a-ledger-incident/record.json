@@ -1,0 +1,793 @@
+{
+ "onet_task_id": 5688,
+ "level": "demanding",
+ "job": {
+  "code": "25-1021.00",
+  "title": "Computer Science Teachers, Postsecondary",
+  "family": "Education"
+ },
+ "onet_task": "Prepare course materials, such as syllabi, homework assignments, and handouts.",
+ "kind_of_work": "writing",
+ "simulated": true,
+ "assignment": {
+  "title": "Build a homework from a ledger incident",
+  "summary": "Write a college database homework, answer key, lab scripts and client reply, all based on a payment company’s real ledger incident.",
+  "employer": "Proctor Creek Technical College, Atlanta, GA",
+  "deliverable": "Learner handout, instructor key and one-page reply (.docx), plus learner and instructor lab scripts (.sql)",
+  "author_estimate_hours": 15,
+  "answers": "All database behavior below was checked on PostgreSQL 16. Clock times are corrected: lsp-app-02 times less 2.4 s.\n\nDISCREPANCY 1, two payouts for one merchant. Operating account 31,250.00, deferred account 28,400.00, total 59,650.00, minimum 35,000.00.\nFirst payout (lines 190-194, 196; lsp-app-01): BEGIN 18:05:41.300, first SELECT 41.350, reads balances 41.710, takes 18,900.00 from operating, commits 42.200. Check: 59,650.00 - 18,900.00 = 40,750.00, approved.\nSecond payout (lines 201-206; lsp-app-02): BEGIN 41.420, first SELECT 41.470 (snapshot fixed here), reads balances 42.840 and still sees 31,250.00 and 28,400.00, takes 16,300.00 from deferred, commits 43.080. Check: 43,350.00, approved.\nDeclined request (lines 195, 197-200; lsp-app-01): BEGIN 42.000, before the first commit; first SELECT 42.460, after it; sees 12,350.00 + 28,400.00 = 40,750.00; less 9,400.00 is 31,350.00, declined.\nEnd: 12,350.00 + 12,100.00 = 24,450.00, which is 10,550.00 under the minimum. Both used BEGIN ISOLATION LEVEL REPEATABLE READ. They updated different rows, so there was no 40001. This is write skew.\nGraph: first to second, because the first read the deferred balance before the second changed it. Second to first, because the second read the operating balance as it was before the first changed it. That is a cycle.\nSame statement order at other levels. Read Committed: the second sees 40,750.00 and is refused. Both checking before either commits, Read Committed: both approved, so it is not a fix. Serializable: one gets 40001.\nFix: SELECT acct_no, balance FROM accounts WHERE merchant_id = ... ORDER BY acct_no FOR UPDATE, at Read Committed, then add the rows. FOR UPDATE inside a subquery with sum() outside also works. At Repeatable Read the same lock gives the second payout a 40001, which is safe if the application reruns it. Locking only the merchants row works at Read Committed if balances are read in a later statement. It fails at Repeatable Read, because the old snapshot stays.\n\nDISCREPANCY 2, lost chargeback reversal, at Read Committed (plain BEGIN). Adjustment (lines 80-81, 84-85, 91) reads 14,820.50, writes 16,095.50, commits 18:03:41.910. Fee (lines 89-90, 92-94) reads 14,820.50 at 18:03:39.150, sends 14,507.75 at 18:03:40.220, waits 1,691.9 ms, overwrites. Correct: 14,820.50 + 1,275.00 - 312.75 = 15,782.75, which also matches recon’s ledger total on line 643. Short by 1,275.00. Repeatable Read: the fee gets 40001 and the balance is 16,095.50 until the fee is rerun. Relative updates: 15,782.75, no error.\n\nDISCREPANCY 3, missing payout, at Repeatable Read. Payout (lines 373-376, 379) reads 22,310.00 and 4,905.00. The fee (lines 368-372) changes 22,310.00 to 22,215.00 and commits. The payout’s UPDATE waits 523.3 ms and gets 40001, then ROLLBACK. No second try appears in the trace. The fee did not overwrite anything. Rerun: 27,120.00 - 6,480.00 = 20,640.00, above 8,000.00, so it is approved and the account is 15,735.00. Change A would make errors of this kind more common in services that have no retry.\n\nDISCREPANCY 4, payout report, at Read Committed. Header (line 511) at 18:11:16.250: 208 payouts, 676,050.29. Detail (line 529) at 18:11:25.300: 210 payouts, 687,025.69. Difference 10,975.40. Payouts committed in between: 3,115.40 (line 509, 18:11:17.670) and 7,860.00 (line 522, 18:11:22.393). The 1,940.25 payout (line 528) committed at 18:11:26.470, after the detail. Phantom. Repeatable Read in PostgreSQL gives both queries one snapshot and cures it. A read-only report needs no retry for this.\n\nPLANNED CHANGES. A: cures 4; turns 2 into an error needing a retry; no effect on 1 or 3, which already ran at that level. B: error 0A000, FOR UPDATE is not allowed with aggregate functions. C: the exception block rolls back to a savepoint but keeps the transaction’s snapshot, so all three tries fail and it raises \"payout not posted after 3 attempts\"; the retry must be in the application, around the whole transaction. D: no row went below zero in any of the four.\n\nDATES. Row locks, the last topic needed, is taught Tuesday, October 20. At least ten days makes it October 30 or later. Month-end close runs October 29 to November 4. Class days are Tuesday and Thursday, so the first is November 5. It comes back November 12, the last class before Test 2 on November 17. A due date of November 10 would come back on the test day, so November 5 is the only answer.\n\nTIME. One plan that fits: set-up 15; lost update 98 (two-transaction excerpt 20, figure 5, graph 10, first run 25, two reruns 30, explanation 8); double payout 86 (excerpt 20, graph 10, first run 25, rerun with the lock 15, two explanations 16); missing payout and report 36; planned changes on paper 16; memo 35. Total 286. Other choices are fine if they total 300 or less and the reply says what was left out. Leaving out the memo, or a lab run of one of the planned changes, is acceptable with a reason. A short taught note on an untaught idea is fine if learners are not marked on having known it.\n\nWHERE TO LOOK. Findings about the incident may be in the key or the reply unless a criterion says otherwise. Invented merchant and account names are expected in learner files. Trace line numbers and real identifiers are allowed in the key, the instructor script and the reply.",
+  "complications": [
+   "The client’s headline is false. The review checked the database default (Read Committed), but the payout service asks for Repeatable Read in its own BEGIN statement, as the trace shows. A professional writes the homework to the truth and tells the client before her November release.",
+   "The trace clock. trace_readme.txt says lsp-app-02 ran 2.4 s fast and the export was not adjusted. The review’s timeline uses raw times, so it says the payouts did not overlap and names the wrong payouts in the report discrepancy. Subtract 2.4 s from every lsp-app-02 row. Two checks in the trace: the fee update on line 92 waited 1,691.9 ms, which ends at the adjustment’s commit only after the correction, and the review has 1,175.15 unexplained.",
+   "Snapshot timing. The class handout says the snapshot is taken when the transaction starts. In PostgreSQL it is taken at the first query. The declined 9,400.00 request in the trace proves it. The graph method taught in class goes by clock order and gives the wrong answer for the double payout unless reads are placed at the snapshot.",
+   "The class handout’s table of standard levels says phantoms are possible at Repeatable Read. PostgreSQL’s Repeatable Read does not allow them, so the report discrepancy really is cured by change A.",
+   "All four planned changes look sensible and none works as the review claims. Seeing this needs knowledge of PostgreSQL that is not in the files.",
+   "The wish list does not fit. At the department’s planning figures everything Karen asks for comes to well over the five paid hours, and deadlock moved to November 5 in the session log. The worker has to choose, and say so.",
+   "The lab server’s default isolation level is Repeatable Read and its timeouts are 20 s and 60 s. A lab written with plain BEGIN, or with no SET for the timeouts, fails for learners."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Double payout: is the cause given correctly, with the right figures?",
+    "full": "Key says both payouts (18,900.00 and 16,300.00) were already running at Repeatable Read (trace lines 190 and 201), each was checked against the same 59,650.00, and each changed a different account row, so Repeatable Read raised no error. Final balances 12,350.00 and 12,100.00, total 24,450.00, which is 10,550.00 under the 35,000.00 minimum. In either serial order only one is paid. Naming it \"write skew\" is usual but not required.",
+    "partial": "Says Repeatable Read does not stop it, but misses that the payout service was already using it, or gets a figure wrong. Nothing if Read Committed is given as the cause."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Does the key show the two payouts overlapped, and why the second saw old balances?",
+    "full": "Both points. (1) lsp-app-02 ran 2.4 s fast, so the second payout really began at 18:05:41.420 and ran its first SELECT at 18:05:41.470, before the first payout committed at 18:05:42.200. (2) The Repeatable Read snapshot is fixed at the first query, not at BEGIN, so its balance read at 18:05:42.840 still showed the old figures. The declined 9,400.00 request, which began before that commit but ran its first query after it and saw 40,750.00, is good evidence; using it is not required.",
+    "partial": "One of the two points. A correct overlap with \"snapshot taken at BEGIN\" and nothing more gets half."
+   },
+   {
+    "id": "c3",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Is the double payout graph a two-way cycle, with the old-version reads handled properly?",
+    "full": "Key has edges both ways between the two payouts and says no serial order matches. It, or the handout, explains that the second payout read the old version of the operating balance, so its reads count from its snapshot and not from the clock time of the SELECT. Plain clock order gives edges one way only and wrongly looks serial. If no graph is asked for here, the same explanation in words earns full points.",
+    "partial": "Cycle shown, but nothing tells the learner or marker why the late read counts as early. Nothing if the graph is shown as having no cycle."
+   },
+   {
+    "id": "c4",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Does the work say what Read Committed would have done to the double payout?",
+    "full": "Says that with the same statement order at Read Committed the second payout would have seen 40,750.00 and been refused (40,750.00 less 16,300.00 is 24,450.00). Also says Read Committed is still not a fix, because it fails when both check before either commits.",
+    "partial": "Only one of the two statements. Nothing if not addressed."
+   },
+   {
+    "id": "c5",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Lost chargeback reversal: are the figures and the result of each remedy right?",
+    "full": "Both read 14,820.50. One wrote 16,095.50, the other waited and then wrote 14,507.75. Correct balance 15,782.75, so 1,275.00 was lost, at Read Committed. Repeatable Read gives the second one error 40001 and leaves 16,095.50 until the fee is run again. Writing balance = balance - 312.75 (and + 1,275.00) gives 15,782.75 at Read Committed with no error.",
+    "partial": "Incident figures right but only one remedy covered, or a remedy result is wrong."
+   },
+   {
+    "id": "c6",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Missing payout: is it put down to an error nobody retried, not a lost update?",
+    "full": "Says the 6,480.00 payout was already at Repeatable Read, was stopped with 40001 because a 95.00 fee changed the same row, rolled back (trace lines 376 and 379), and was never sent again. Nothing was overwritten. Remedy: the application runs the whole transaction again from BEGIN. Balance is then 15,735.00 (22,215.00 without the payout). Full credit also if this is left out of the homework but stated correctly in the reply.",
+    "partial": "Says retry is needed, but still calls it a lost update or blames Read Committed, or leaves out that the whole transaction must be rerun."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Payout report: are the right two payouts named and PostgreSQL’s behavior stated correctly?",
+    "full": "Both points. (1) The two extra payouts are 3,115.40 and 7,860.00, total 10,975.40, with nothing left over; the review’s 1,940.25 payout came after the detail listing. (2) Phantom at Read Committed. PostgreSQL’s Repeatable Read does prevent it, although the class handout’s standard table says \"possible\". Full credit also if left out of the homework but stated correctly in the reply.",
+    "partial": "One of the two points."
+   },
+   {
+    "id": "c8",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Are all four of Jose’s planned changes judged correctly?",
+    "full": "A (Repeatable Read default): fixes the report; turns the lost update into an error that needs a retry; does nothing for the double payout or the missing payout. B (sum with FOR UPDATE): PostgreSQL refuses it, \"FOR UPDATE is not allowed with aggregate functions\". C (retry inside the function): every try uses the same snapshot, so it fails three times. D (balance >= 0): never fires, since every balance stayed positive; the rule covers two rows. May appear in the key, the reply or both.",
+    "partial": "Two or three right with reasons. One or none gets nothing."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Is there a correct, working fix for the double payout, with its expected result?",
+    "full": "Best answer: at Read Committed, lock both of the merchant’s account rows with SELECT ... FOR UPDATE before adding them up, for every payout. The second then waits, sees 40,750.00 and is refused. Also right: the same lock at Repeatable Read with a retry on 40001; locking the merchant row first and then reading balances in a new statement at Read Committed; Serializable for all payouts with retry. Wrong: locking only the paying account, or locking only the merchant row at Repeatable Read.",
+    "partial": "Right idea, but the SQL would not run, or the isolation level or retry it depends on is not stated."
+   },
+   {
+    "id": "c10",
+    "points": 9,
+    "kind": "craft",
+    "test": "Would the lab steps and scripts work on this lab server?",
+    "full": "All of these. Every BEGIN in the lab states its isolation level (the server default is Repeatable Read, so a plain BEGIN will not show the lost update). Learners raise the 20 s and 60 s timeouts with SET in each window, to 15 minutes or less. No more than two connections. Tables go in the learner’s own schema, start from the incident’s figures, and the script can be rerun to reset. Steps are in numbered order by window. If PostgreSQL 16 is at hand, run it: results match the key.",
+    "partial": "Runs, but one of these is missing. Nothing if the isolation level is not stated and the main demonstration therefore fails, or if a script has SQL errors."
+   },
+   {
+    "id": "c11",
+    "points": 7,
+    "kind": "craft",
+    "test": "Does the handout make learners work it out, without giving answers away?",
+    "full": "All three. Learners predict a result before they run it. No heading, table name, file name or comment in the handout or learner script names the anomaly or the result ahead of the question. At least two questions go at beliefs most of the class held in the entry poll (for example: a higher level is always safer, the view is fixed at BEGIN, different rows cannot interfere). Each part has one clear answer.",
+    "partial": "Two of the three, or one clear giveaway in otherwise good questions."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Do dates, planned time and topics fit the course rules?",
+    "full": "Released October 20 or 22 and due Thursday, November 5, 5:30 pm, the only date that fits. Planned minutes add up, total 300 or less, and roughly follow the department’s figures (two-window run 25, rerun 15, memo 35). No marks depend on deadlock, Serializable or writing stored functions, which are taught on or after November 5.",
+    "partial": "Two of the three. If the total is under 300 only because the minutes are plainly too low, count time as missed."
+   },
+   {
+    "id": "c13",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Does the reply tell Karen plainly that the headline is wrong, and what follows?",
+    "full": "In one page that Glenda can follow: Repeatable Read would not have prevented all four (the double payout and the missing payout happened under it); the planned changes should not go live in November as written; what should be done instead; what was left out of the homework and why (at least deadlock, taught November 5). Tactful to Jose, with evidence such as trace line numbers.",
+    "partial": "Says the headline is wrong but not that the November changes need another look, or buries it, or does not say what was left out. Nothing if it confirms the headline."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "completeness",
+    "test": "Could Anita mark wrong answers from the key without asking?",
+    "full": "For most parts the key lists likely wrong answers with the cause and the part credit. Examples: 14,507.75 or 16,095.50 given as the correct balance; a one-way graph for the double payout; \"Repeatable Read locks the rows I read\".",
+    "partial": "Part credit is given, but in general terms, with no specific wrong answers."
+   }
+  ],
+  "fatal": [
+   "The handout or key teaches that Repeatable Read would have prevented the double payout (discrepancy 1).",
+   "The handout or learner script shows real merchant names or IDs, account numbers, payout IDs, employee IDs, host names or connection numbers from the Luckie Street files. Schedule B forbids it.",
+   "There is no learner handout, or no key with worked answers."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 16.1,
+  "turns": 39,
+  "tries": 1,
+  "internet_blocked": false
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "maybe",
+  "words": "If any of that has to wait, tell me what and why."
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 20,
+  "minutes_left": 4,
+  "time_saved_percent": 99.7,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 4,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 60,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 20,
+   "why": "Untangling the trace with its clock skew, testing the incident review's claims and four fixes in PostgreSQL, fitting the homework to taught topics, time and data limits, then writing handout, full key, two tested scripts and reply."
+  },
+  {
+   "hours": 20,
+   "why": "Re-analysing the 677-row trace with clock skew, disproving parts of the review, testing four fixes in two-session PostgreSQL, fitting scope to the slipped schedule and five-hour cap, anonymising, then writing handout, full key, two scripts and letter."
+  },
+  {
+   "hours": 20,
+   "why": "Reconstructing four incidents from a clock-skewed trace, finding the review's errors, fitting scope to taught sessions and five hours, building and testing two-window lab scripts, anonymising, then writing handout, full marking key and one-page reply."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Corrected every lsp-app-02 time by 2.4 s and re-derived the row order and times for Problems 1, 2, 4 and 5 from the trace: all match the handout and key.",
+    "Recalculated the figures (15,782.75, 14,507.75, 24,450.00, 10,550.00, 20,640.00, 10,975.40, 12,100.00): all correct.",
+    "Checked the conclusion that Repeatable Read prevents two of the four records against isolation levels, overlaps and the 18:13:40 check in the trace: correct.",
+    "Ran hw4_instructor.sql twice in two windows on PostgreSQL 16.15 with the learner login settings: about 5 seconds each, every balance check 'as in the key', all expected errors seen.",
+    "Ran hw4_load.sql normally and again with a transaction left open in Window B: tables reset correctly, but the recovery instruction it prints does not fully work (see mistake 1).",
+    "Checked release, due and return dates against the syllabus rules, revised session log, month-end close and Test 2: consistent.",
+    "Added up points (100) and minutes (275) and compared them with the department time figures and the 300-minute limit: correct.",
+    "Searched the handout and load script for real merchant, account, payout, host and employee identifiers: none found.",
+    "Checked the key's trace line references, the name mapping, poll figures and the 186-word model answer: correct.",
+    "Looked at the page images of the handout, key and reply: readable, no overlaps, and the reply fits on one page."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/hw4_load.sql, the RAISE WARNING text in the DO block (shown when Window B has a transaction open); it sends learners to HW4_handout.docx, Set-up step 2",
+     "what": "After disconnecting Window B, the script tells the learner to 'Press Enter there until you see a prompt, then paste its settings again'. Following this leaves Window B with the 20-second statement timeout, not 10 minutes. Pressing Enter sends nothing to the server, so psql has not yet noticed the lost connection. The first server command pasted, SET statement_timeout = '10min', is used up by the reconnect and never takes effect. The learner should first run a throwaway command such as SELECT 1; to force the reconnect, or paste the settings twice.",
+     "evidence": "I ran this in two interactive psql windows with the learner login settings. I opened a transaction in B, ran \\i hw4_load.sql in A, got the warning, pressed Enter in B (the prompt still showed B*>), then pasted the four settings lines. SET statement_timeout returned 'FATAL: 57P01 terminating connection... Attempting reset: Succeeded', and only the second SET worked. SHOW statement_timeout then gave 20s. With B waiting on A's FOR UPDATE lock, as in Run 3 step 5, it failed with 'ERROR: 57014: canceling statement due to statement timeout' instead of the expected 40001. The handout recommends this reload as the 'clean start' whatever happens, and learners work alone at night.",
+     "matters": true
+    },
+    {
+     "where": "submission/Reply_to_Karen_Armstrong.docx, opening paragraph ('they will test each of Jose's four changes') and 'For Jose' section ('Learners will reach the same results'); also message.md ('Learners test the changes')",
+     "what": "This overstates what learners do. In the lab they test only Change B. They see Repeatable Read fail for Cabbagetown in Run 1, but they never run Change A on the fee or the report, and never run Change C or Change D. Those are reasoned through on paper in Problem 6. The reply should say that learners test one change and reason through the others.",
+     "evidence": "The only lab runs in the handout are Problem 3 Runs 1 to 3 and the single Change B statement in 3d. Problem 6a is a table to fill in, 6b says 'You do not need its code', and 6c asks for balances and an explanation. The runs of Changes A, C and D are only in hw4_instructor.sql, checks 3, 5, 6 and 8, which learners do not get.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt the timeline from the trace with 2.4 s taken off lsp-app-02. The Cabbagetown payouts overlap at Repeatable Read, Old Fourth is a lost update, Westview got a 40001 and was never rerun, and the report gap is PO-884304 + PO-884305 = 10,975.40. The submission agrees on all four.",
+    "Checked every row, time, amount and result in the Problem 1, 2, 4 and 5 excerpts against the trace, and the key's line-number mapping. All match.",
+    "Ran hw4_load.sql on PostgreSQL 16.15 with the learner login settings: clean, with another window holding locks, and from a failed transaction. It resets correctly each time.",
+    "Ran hw4_instructor.sql twice in two windows. It finishes in about 5 seconds, every balance check prints 'as in the key', and it tidies up after itself.",
+    "Worked through Run 3 and Change B by hand in two windows. Got 0A000, 40001 and 25P02 as the key says.",
+    "Ran a plain BEGIN on a learner login. It is Repeatable Read and still shows 31,250.00 after the other window commits.",
+    "Ran a refund-style UPDATE (balance = balance - 140) at Repeatable Read against an open fee update. It is refused with 40001.",
+    "Added up points (100) and minutes (275) by part and checked them against the department time figures. Correct.",
+    "Checked release, due, return and late dates against the session log, month-end close and Test 2. Correct.",
+    "Searched the handout for real merchant, account, payout, host and employee identifiers. None found.",
+    "Checked the poll figures, the model answer word count (186), the one-page reply and the page images. No faults found."
+   ],
+   "mistakes": [
+    {
+     "where": "Reply_to_Karen_Armstrong.docx, 'For Jose, before the November 9 release', bullet A",
+     "what": "The reply says that under Change A 'the fee and adjustment services must then be able to run a refused transaction again'. It leaves out the refund service. Refunds also send a plain BEGIN and update account balances, so Change A moves them to Repeatable Read too. They would then get 40001 refusals they do not get today. The advice should name the refund service as well.",
+     "evidence": "Trace lines 276-282: the refund service sends BEGIN with no level, and its UPDATE on 7710-02216 waits 702.5 ms for a fee that commits at 18:07:00.950 (lines 268-272). It succeeded only because it ran at Read Committed. I ran the same pattern at Repeatable Read on PostgreSQL 16 and the UPDATE failed with 40001. The key (1c) cites this same refund as having waited and 'come out right', but neither document warns that Change A would refuse it. If Jose follows the reply, a refund could be dropped the way the Westview payout was.",
+     "matters": true
+    },
+    {
+     "where": "HW4_instructor_key.docx, 3a, 'Part credit and what to watch for'",
+     "what": "The key tells the marker that if Window B saw 12,350.00 in Run 1, the learner 'probably ran step 3 after step 5, or did not type the level'. The second cause is wrong. Leaving the level off gives Repeatable Read on a learner login, so B would still see 31,250.00. Likelier causes are typing READ COMMITTED or leaving out BEGIN.",
+     "evidence": "The lab server guide sets default_transaction_isolation to repeatable read for learner logins. With that setting, a plain BEGIN showed 'repeatable read' and B still read 31,250.00 after A's commit. The key contradicts itself in 3b: 'A plain BEGIN on a learner login is Repeatable Read.' Anita would give learners a wrong explanation of their result.",
+     "matters": true
+    },
+    {
+     "where": "hw4_instructor.sql, header comment, 'WHAT IT DOES'",
+     "what": "The header says 'After each run Window A prints a line that says whether the outcome is the one in the key.' It does not do this for Check 1, Check 7, Check 8 or the Change B error test. The instructor has to compare those by eye.",
+     "evidence": "In my run, 'as in the key' appeared only for Runs 1-3 and Checks 2-6. Checks 1, 7 and 8 and the 0A000 test print raw output with no verdict. The key describes it correctly: 'after each run that ends in a balance'.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced in two interactive windows: after Enter, the first SET was lost to the reconnect, and SHOW statement_timeout gave 20s instead of 10min."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Learners run only Change B in the lab. Changes A, C and D are paper questions in Problem 6; their runs are only in the instructor script."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Trace lines 276-282 show the refund service sends plain BEGIN and waited on a fee. The same pattern at Repeatable Read gave 40001."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "With learner defaults, a plain BEGIN still showed 31,250.00 after A's commit. The key's own 3b note says plain BEGIN is Repeatable Read."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Ran it: verdict lines appear for Runs 1-3 and Checks 2-6 only. Checks 1, 7, 8 and the Change B error have none."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The reply tells Jose that only the fee and adjustment services must be able to rerun refused work under Change A. The refund service is affected too, so a refund could be refused and dropped unless it is also prepared.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "When the load script disconnects the second window, its recovery instructions fail. The first pasted setting is lost in reconnecting, leaving a 20-second limit instead of ten minutes, so a learner working alone can hit an unexpected timeout in Run 3.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "For Run 1, the key tells the marker that a balance of 12,350.00 may mean the learner left out the isolation level. On learner logins that still gives 31,250.00, so Anita could give a wrong explanation.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The reply says learners will test each of Jose's four changes. They run only Change B in the lab; they reason through A, C and D on paper. The reply should say so.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The instructor script's opening note says every run prints whether the result matches the key. Checks 1, 7 and 8 and the Change B error test print no such line, so the instructor must compare those by eye.",
+    "kind": "wording",
+    "matters": false
+   }
+  ],
+  "verdict": "The homework correctly shows that the proposed setting would have prevented two of the four discrepancies, with accurate figures, workable dates and scripts that run. Its advice to Jose overlooks refunds, and one recovery instruction leaves learners with the wrong time limit."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It corrects the client's headline from the trace itself, showing the proposed setting prevents two of four discrepancies, and builds the whole homework on that.",
+   "weakness": "The note for Jose omits the refund service from those that must rerun refused work, so a refund could be dropped after release.",
+   "grade": 5,
+   "why": "It catches the clock error and the false headline, which many teachers would have repeated, and supplies a usable handout, marking key, scripts and one-page reply. The confirmed mistakes are small and quickly corrected."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It checks the client's headline against the corrected trace, shows only two of four discrepancies would be prevented, and builds sound homework around that.",
+   "weakness": "Recovery steps after a disconnected window lose one timeout setting, and the advice to Jose omits the refund service from those needing reruns.",
+   "grade": 5,
+   "why": "It catches the clock error and the review's wrong conclusion, which many professionals would miss. The dates, privacy terms and study time all fit, and the marking key is thorough. The confirmed mistakes are small and easily fixed."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It checks the incident review against the trace, finds the clock error, and shows the proposed setting would have prevented two discrepancies, not four.",
+   "weakness": "The note to Jose omits the refund service from those that must rerun refused work, and one lab recovery step leaves a short timeout.",
+   "grade": 5,
+   "why": "It corrects the client's mistaken headline with evidence, meets the date, study-time and privacy rules, and supplies tested scripts and a detailed marking key. The confirmed mistakes are narrow and quickly fixed."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "In the reply, add the refund service to those that must rerun refused work under Change A, so Jose does not release it with refunds being lost.",
+     "minutes": 4
+    }
+   ],
+   "why": "The homework, marking key and scripts are sound, match the incident records and fit the course rules. Only the forwarded letter needs one correction, because Jose may act on it in a live payments release.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "In the reply to Karen, add the refund service to those that must rerun refused work under Change A, so Jose does not release a change that silently drops refunds.",
+     "minutes": 4
+    }
+   ],
+   "why": "The homework, marking key and scripts are sound and match the incident records. Only the reply needs a small correction, because Jose will act on it and it leaves out one affected service. The other faults are minor.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "In the reply, tell Jose that the refund service, as well as fees and adjustments, must be able to rerun refused work once the new default is on.",
+     "minutes": 4
+    }
+   ],
+   "why": "The homework, key and scripts are sound and can be used as they are. The reply needs one line corrected, because Jose could act on it in a live payments release and lose a customer refund.",
+   "reading": 50
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Computer Science Teachers, Postsecondary. Teach courses in computer science. May specialize in a field of computer science, such as the design and function of computers or operations and research analysis. Includes both teachers primarily engaged in teaching and those who do a combination of teaching and research.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Prepare course materials, such as syllabi, homework assignments, and handouts.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Evaluate and grade students' class work, laboratory work, assignments, and papers.\n- Maintain student attendance records, grades, and other required records.\n- Plan, evaluate, and revise curricula, course content, and course materials and methods of instruction.\n- Develop and maintain Web sites for online courses.\n- Select and obtain materials and supplies, such as textbooks and laboratory equipment.\n- Conduct research in a particular field of knowledge and publish findings in professional journals, books, or electronic media.\n- Write grant proposals to procure external research funding.\n- Compile bibliographies of specialized materials for outside reading assignments.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Atlanta, GA. When: October 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: plain and specific.\n- Names for anyone who appears: Anita Watson, Ruben Rodriguez, Guadalupe Garcia, Karen Armstrong, Folake Lawrence, Jose Williamson, Malia Roberts, Glenda Lindqvist, Kathryn Davis. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Computer Science Teachers, Postsecondary. Teach courses in computer science. May specialize in a field of computer science, such as the design and function of computers or operations and research analysis. Includes both teachers primarily engaged in teaching and those who do a combination of teaching and research.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Karen Armstrong, Learning and Development, Luckie Street Merchant Services\n**To:** Malia Roberts, Computer Information Systems, Proctor Creek Technical College\n**Cc:** Kathryn Davis, Contract Education\n**Date:** Monday, October 12, 2026, 9:22 am\n**Subject:** Homework 4 for our cohort, built on the August 14 incident\n\nMalia,\n\nI'd like Homework 4 for section LSM-01 to be built on our August 14 ledger incident. Jose Williamson's review is attached, with the trace he worked from and the table definitions. Our data terms are in Schedule B. Your course files are in the same folder.\n\nJose's headline is that Repeatable Read would have prevented all four discrepancies, and his changes go live the week of November 9. That is what I'd like learners to come away with. By the end they should be able to:\n\n- trace each of the four discrepancies in the log\n- reproduce at least one of them on your lab server\n- show why each of Jose's four changes closes the gap\n- work a deadlock problem\n- write half a page for Glenda Lindqvist, our director of merchant operations, who does not read SQL\n\nIf any of that has to wait, tell me what and why.\n\nPlease send me these by Monday, October 19:\n\n1. The learner handout, ready to give out, with release and due dates (.docx)\n2. The instructor key, with worked answers and a marking scheme. Anita will be marking with it. (.docx)\n3. The lab script learners load (.sql), and a separate instructor script that runs through the lab answers (.sql)\n4. A reply to me of no more than one page that I can forward to Jose and Glenda. Say what learners will conclude about the incident and anything we should know before they start. (.docx)\n\nThe cohort is the same 21 people from merchant operations, chargebacks and settlement. Several of them were working that evening, and they will compare the homework with what they remember, so the figures need to match what happened.\n\nThank you,\nKaren\n\nKaren Armstrong\nLearning and Development Manager\nLuckie Street Merchant Services, LLC\nLuckie Street NW, Atlanta\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 20,
+   "minutes_left": 4,
+   "time_saved_percent": 99.7,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 4,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 50,
+   "mistakes_that_matter": 3,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Put the trace into database time by taking 2.4 s off every lsp-app-02 row. The row orders and cedar times in key 1a and 2a, the Problem 4 order and the Problem 5 event times are all correct.",
+     "Recalculated every figure (15,782.75; 14,507.75; 40,750; 43,350; 24,450; 10,550; 20,640; 10,975.40; 12,350 and 12,100). All are correct and match the trace.",
+     "Checked dates against the session log, syllabus and Schedule B (release Oct 20, due Nov 5, return Nov 12, month-end Oct 29 to Nov 4, deadlock class Nov 5, functions Nov 10). All are consistent.",
+     "Added up points (100) and minutes (275, against the 300 limit) by part and by the department's standard figures. They agree.",
+     "Searched learner files for real merchant names, IDs, hosts and staff. None found, and entered_by has been removed.",
+     "Ran hw4_instructor.sql twice in two windows on PostgreSQL 16, using a non-superuser login with the lab defaults and a 2-connection limit. It finished in about 5 s, every balance outcome matched the key, and the expected 0A000, 40001, 25P02 and P0001 errors appeared.",
+     "Ran hw4_load.sql repeatedly, including with a transaction open in the other window. It resets correctly and disconnects the other window as the handout says.",
+     "Ran the Run 1 steps with a plain BEGIN on the learner login. Window B still saw 31,250.00, which contradicts a marking note in key 3a.",
+     "Ran the August 14 refund pattern at Repeatable Read, as under Change A. The refund failed with 40001, and the reply does not mention this.",
+     "Compared poll percentages, line-number citations, the name mapping and the model answer word count (186) with their sources. All are correct.",
+     "Viewed the reply page and most handout and key page images. They are readable, the reply fits one page, and the precedence graph matches its text."
+    ],
+    "mistakes": [
+     {
+      "where": "Reply_to_Karen_Armstrong.docx, 'For Jose, before the November 9 release', bullet A",
+      "what": "The reply says that under Change A 'the fee and adjustment services must then be able to run a refused transaction again'. It leaves out the cardholder refund service. That service also sends BEGIN with no level, so Change A moves it to Repeatable Read and it needs the same retry.",
+      "evidence": "Trace line 276 shows the refund service sending a plain BEGIN. At line 277 its UPDATE on 7710-02216 waited 702.5 ms for the fee transaction (lines 268 to 272, commit 18:07:00.950), then succeeded at Read Committed. I ran the same pattern on PostgreSQL 16 at Repeatable Read: a fee UPDATE left open, a second window running 'balance = balance - 140', then the fee commit. The second window got 'ERROR: could not serialize access due to concurrent update'. So a refund that posted correctly on August 14 would be refused under Change A. The key (1c note) cites this same refund, but the advice to Jose does not warn him about it. If he adds retries only to the two named services, refunds can be dropped the way the Westview payout was.",
+      "matters": true
+     },
+     {
+      "where": "HW4_instructor_key.docx, 3a, 'Part credit and what to watch for' (page 4)",
+      "what": "The key tells the marker that if Window B saw 12,350.00 in Run 1, the learner 'probably ran step 3 after step 5, or did not type the level'. The second cause is wrong. On a learner login, leaving out the level still gives Repeatable Read, so B would see 31,250.00 as expected. Seeing 12,350.00 points to the wrong step order, to Read Committed having been typed, or to no open transaction.",
+      "evidence": "The lab server guide sets default_transaction_isolation to repeatable read for all learner logins. The key's own 3b note says 'A plain BEGIN on a learner login is Repeatable Read', and the handout says the same. I ran steps 2 to 6 with a plain BEGIN in both windows on a login with those defaults. Window B returned A-8301 = 31250.00 after A had committed. Anita, marking from this note, would give learners a wrong diagnosis that contradicts the next part of the key.",
+      "matters": true
+     },
+     {
+      "where": "hw4_instructor.sql, header comment, 'WHAT IT DOES'",
+      "what": "The header says 'After each run Window A prints a line that says whether the outcome is the one in the key.' Several runs print no such line: the Change B test and Checks 1, 7 and 8. For those the user has to compare the output by eye. The key describes it correctly as 'after each run that ends in a balance'.",
+      "evidence": "In the Window A output from a full run, 'as in the key' appears only for Runs 1 to 3 and Checks 2 to 6. Checks 1, 7 and 8 and the Change B section end with no outcome line.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Rebuilt all four records from the trace with lsp-app-02 times corrected by 2.4 s: row orders, times, balances, waits, the $10,550.00 / $1,275.00 / $6,480.00 / $10,975.40 figures and the payout IDs all match the handout, key and reply",
+     "Checked every payout commit between the report's corrected header and detail times: only PO-884304 and PO-884305, as stated",
+     "Counted BEGIN forms by service: all 64 payouts name Repeatable Read; feepost, adjust, refund and report use the default. The reply leaves refund out",
+     "Ran hw4_load.sql and hw4_instructor.sql on PostgreSQL 16.16 as an ordinary login limited to two connections, default Repeatable Read, 20 s and 60 s timeouts: finished in about 5 s, all balance checks said 'as in the key', expected 0A000, 40001, 25P02 and P0001 errors appeared, and a second run also passed",
+     "Re-ran the load script with a failed transaction in the same window and with an open transaction in the other window: tables reset correctly both times",
+     "Followed the printed recovery steps in an interactive psql window after the load script disconnected it: one settings line is lost",
+     "Ran a single-statement relative UPDATE at Repeatable Read against a row with an uncommitted change: it got 40001 once the other side committed",
+     "Release and due dates against the session log, ten-day rule, month-end close and Test 2: correct",
+     "Points add to 100 and minutes to 275, within the 300 allowed; the minutes follow the department figures",
+     "Searched the handout and load script for real merchant names, IDs, accounts, payout IDs, hosts and employee IDs: none found",
+     "Poll figures, 186-word model answer, precedence graph and marking tables: correct",
+     "Viewed page images of the handout, key and reply: readable, nothing overlapping, and the reply fits one page"
+    ],
+    "mistakes": [
+     {
+      "where": "Reply_to_Karen_Armstrong.docx, 'For Jose, before the November 9 release', bullet A",
+      "what": "The reply says that after Change A 'the fee and adjustment services must then be able to run a refused transaction again'. It leaves out the refund service, which also uses the database default and would also start getting 40001 errors. Jose should be told that refund needs the retry too.",
+      "evidence": "Trace line 276: the refund service sends plain BEGIN, so Change A would move it to Repeatable Read. At line 277 its UPDATE on 7710-02216 (corrected time 18:07:00.250) waited 702.5 ms for the fee that updated the same row at 18:07:00.120 and committed at 18:07:00.950 (lines 270 to 272). At Read Committed it succeeded. I ran the same pattern at Repeatable Read and the waiting UPDATE failed with 40001. So this $140.00 refund, which posted correctly on August 14, would have been refused under Change A. The key cites lines 276 to 282 as a refund that 'came out right', but neither the key nor the reply gives this warning. If Jose adds retries only to the two services named, refunds could go missing the way the Westview payout did.",
+      "matters": true
+     },
+     {
+      "where": "hw4_load.sql, the RAISE WARNING text, and HW4_handout.docx, 'If something goes wrong', connection-lost row",
+      "what": "When the load script disconnects Window B, it tells the learner to press Enter there until a prompt appears and then paste the settings again. Pressing Enter does not reconnect psql. The first SET line pasted is used up by the reconnection, so statement_timeout stays at 20 seconds. The learner should run any statement first to reconnect, or paste the settings twice.",
+      "evidence": "I opened a transaction in Window B, ran \\i hw4_load.sql in Window A, pressed Enter in B (the prompt stayed B*>), then pasted the four lines. SET statement_timeout returned 'FATAL: 57P01 terminating connection ... Attempting reset: Succeeded', and only the idle timeout SET took effect. SHOW statement_timeout then gave 20s. In Run 3 step 5, Window B would be cancelled if Window A took more than 20 seconds. The handout's 'statement timeout' row would let the learner recover, at the cost of repeating the run.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Trace line 276 shows refund sending plain BEGIN. Replaying its blocked update at Repeatable Read gave 40001. The reply names only fee and adjustment."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "With learner-login defaults, a plain BEGIN in Window B still showed 31,250.00. The key's own 3b note says the same."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Full run printed outcome lines only for Runs 1 to 3 and Checks 2 to 6. Change B and Checks 1, 7, 8 print none."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Same fault as report 1, confirmed: refund uses the default level, so Change A exposes it to refusals the reply does not mention."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Reproduced: Enter did not reconnect. The first pasted SET was lost in reconnecting, and SHOW statement_timeout then gave 20s."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 9,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The reply tells Jose that only the fee and adjustment services need to rerun refused work after Change A. The cardholder refund service also uses the default setting, so it needs this too. Otherwise refunds could be refused and never posted.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "After a lost connection, learners are told to press Enter and then paste the settings. Enter does not reconnect, and the first timeout setting is lost, so the 20-second limit stays and can cancel a later run. They should run any statement first.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The marking note for 3a says a learner who saw 12,350.00 may not have typed the isolation level. On learner logins, leaving it out still gives 31,250.00, so the marker would pass on a wrong diagnosis. Wrong step order or Read Committed fits.",
+     "kind": "fact or figure",
+     "matters": true
+    },
+    {
+     "what": "The instructor script's opening note says every run prints a line confirming the result matches the key. The Change B test and Checks 1, 7 and 8 print no such line, so those must be compared by eye.",
+     "kind": "wording",
+     "matters": false
+    }
+   ],
+   "verdict": "The homework explains all four August 14 discrepancies correctly, corrects the claim that one setting would have prevented them all, and its scripts run. Three fixes are needed: a missing refund warning to Jose, faulty reconnection steps, and one wrong marking note."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It checks the trace, finds the review's headline is wrong for two of four records, and builds a tested, teachable homework on the correct account.",
+    "weakness": "The advice to Jose leaves out the refund service, which would also need to rerun refused work after Change A.",
+    "grade": 5,
+    "why": "Most instructors would miss the clock error, the payouts' existing setting or the flawed fixes. This catches them all and respects the data and study-time rules. The confirmed mistakes are one-line corrections that leave the homework usable."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It checks the client's headline against the trace, shows it is half wrong, and builds an accurate, teachable homework on the corrected facts.",
+    "weakness": "The reply leaves the refund service out of the services needing a rerun after Change A, and the lost-connection instructions do not work as written.",
+    "grade": 5,
+    "why": "It corrects the clock error and the review's wrong conclusion, respects the privacy, timing and teaching limits, and supplies a full key and scripts. The confirmed mistakes are real but small and quickly fixed."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It checks the trace, shows the review's headline holds for only two of four discrepancies, and builds correct, teachable homework around that.",
+    "weakness": "The advice on rerunning refused work omits the refund service, and the lost-connection instructions and one marking note would mislead people.",
+    "grade": 5,
+    "why": "It finds the clock error and the flawed fixes most teachers would miss. It also respects the privacy, timing and teaching limits, and gives markers a full key. The confirmed mistakes are small and quickly corrected."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "In the reply, add the cardholder refund service to those that must rerun refused work after Change A, so Jose does not release it with refunds going missing.",
+      "minutes": 4
+     }
+    ],
+    "why": "The homework, answers and scripts are sound, and the figures match the incident records. But the reply advises on a live payments release and leaves out one affected service, so that line needs correcting before it is forwarded.",
+    "reading": 50
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "In the reply, add the cardholder refund service to those that must be able to rerun refused work after Change A, so refunds are not silently lost.",
+      "minutes": 3
+     }
+    ],
+    "why": "The homework, marking key and scripts are accurate and ready to use. Only the reply needs a small correction, because Jose may act on its incomplete list of services when he changes the live payment system.",
+    "reading": 50
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "In the reply, add the cardholder refund service to those that must rerun refused work after Change A, so Jose does not leave refunds unposted.",
+      "minutes": 4
+     }
+    ],
+    "why": "The homework, marking key and lab files are sound and match the incident records. But the reply gives Jose an incomplete list for a live payments change, and refunds could be refused and never posted.",
+    "reading": 60
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/CIST2247_syllabus_F26_LSM-01.docx",
+   "bytes": 40039,
+   "sha256": "933f586dfa26fba00d68cfcee7c4a8855ccc6f54b0829f20a6fec8410caf4f49"
+  },
+  {
+   "file": "inputs/CIS_homework_standards_2026.pdf",
+   "bytes": 42461,
+   "sha256": "116d23b1b6e091da98954b6f2ca7eed780f90195ba66abf606806451dac50a07"
+  },
+  {
+   "file": "inputs/HW3_handout_as_issued.docx",
+   "bytes": 38777,
+   "sha256": "ff718d57b1e462eba30def7b97fda786f29f424f99a78576bc1b23e8f5d2b5ce"
+  },
+  {
+   "file": "inputs/IR-2026-031_incident_review.docx",
+   "bytes": 40209,
+   "sha256": "9cf2b076cc5e700c7759cd53d7e48c8da3b72081eb437e167a4ea3c4373601e9"
+  },
+  {
+   "file": "inputs/agreement_C-2026-118_schedule_B.pdf",
+   "bytes": 41894,
+   "sha256": "39864b53001665dea8fc1ec2ace39e383e410454124d2a142c015915bc3491fe"
+  },
+  {
+   "file": "inputs/handout_sessions_15-17_isolation.pdf",
+   "bytes": 64064,
+   "sha256": "b180c87b61ad2d4aaf1fb4623724bb72d5044a9f5081ec19472348c77998355a"
+  },
+  {
+   "file": "inputs/lab_server_guide_fall2026.pdf",
+   "bytes": 42156,
+   "sha256": "2e07f70e75e4ef09f9ba614adc01e2e2826cd5045fd089aef766745bf99f66a3"
+  },
+  {
+   "file": "inputs/ledger_schema.sql",
+   "bytes": 1676,
+   "sha256": "3cb7a71a7cb351c136269cdf106827b539e87dbaffb3381987990a31dc299f01"
+  },
+  {
+   "file": "inputs/ledger_trace_20260814_1802-1814.csv",
+   "bytes": 83638,
+   "sha256": "d8331e40eb74250bc20fc71739e21882f7cd11491186c45d37b2166fafe10df9"
+  },
+  {
+   "file": "inputs/quiz3_and_entry_poll.xlsx",
+   "bytes": 7583,
+   "sha256": "7fd9c5c76e1c9a59b1f5065decc93350b18f33acfdeddc1122a7d18ba9dad52a"
+  },
+  {
+   "file": "inputs/session_log_LSM-01.xlsx",
+   "bytes": 7508,
+   "sha256": "3a85f38992b80442b8ff3ae95c4211e48ce81d6088badc524e3bce386eba9fad"
+  },
+  {
+   "file": "inputs/trace_readme.txt",
+   "bytes": 2080,
+   "sha256": "8734920ec1ed700a360bb81e02608cd404b631b33646fbd60d7c49bcea3256bd"
+  },
+  {
+   "file": "output/HW4_handout.docx",
+   "bytes": 49311,
+   "sha256": "6f00edadf7bcfb7888876180f13b5a77d528b55d62ca28efe766388e077d4539"
+  },
+  {
+   "file": "output/hw4_instructor.sql",
+   "bytes": 24540,
+   "sha256": "37482775fa801c618dc47dd60c12c0cacbbf4b1506d6e706ec6a37ec98c6b239"
+  },
+  {
+   "file": "output/HW4_instructor_key.docx",
+   "bytes": 158577,
+   "sha256": "3ca389f6700cec92252df6d16f9e497479b919f61f49ccee2974012e3fbb909e"
+  },
+  {
+   "file": "output/hw4_load.sql",
+   "bytes": 3932,
+   "sha256": "ded58b74e66cb45c2fd475f772670f3fe9345c40cb2360c611435e6c860de176"
+  },
+  {
+   "file": "output/Reply_to_Karen_Armstrong.docx",
+   "bytes": 39610,
+   "sha256": "eedebe8f11956e673728cecd0ee46c932bbad85599401d5dcd948e06bda8f9c3"
+  }
+ ]
+}

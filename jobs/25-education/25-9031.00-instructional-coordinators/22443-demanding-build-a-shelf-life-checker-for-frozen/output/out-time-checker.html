@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Out-time checker</title>
+<!--
+  CONTENT DATA. Everything that changes lives in this one block.
+  Weekly freezer data: open this file on an office PC, add #update to the end of the address, and follow the screen.
+  Limits and departures: edit the rows below in a text editor, change "departures", "version" and "issued", then re-run the release check cards.
+  Times are plant local time, 24-hour.
+-->
+<script id="data" type="application/json">
+{
+ "version": "1.0",
+ "issued": "2026-04-24",
+ "owner": "Abigail Ramos, Layup Operations, ext. 4420",
+ "spec": "PS-4417 Rev K",
+ "departures": "2026-04-13",
+ "freezerFrom": "2026-01-01 00:00",
+ "freezerThrough": "2026-04-16 06:00",
+ "goodForDays": 14,
+ "materials": {
+  "21-10": {"name": "Carbon/epoxy tape", "handling": 240, "mechanical": 720, "form": "prepreg"},
+  "21-14": {"name": "Carbon/epoxy weave", "handling": 240, "mechanical": 504, "form": "prepreg"},
+  "21-30": {"name": "Glass/phenolic fabric", "handling": 120, "mechanical": 240, "form": "prepreg"},
+  "21-40": {"name": "Glass/epoxy fabric", "handling": 240, "mechanical": 480, "form": "prepreg"},
+  "21-55": {"name": "Carbon/BMI tape", "handling": 96, "mechanical": 336, "form": "prepreg"},
+  "23-05": {"name": "Film adhesive, 350\u00b0F", "handling": 240, "mechanical": 360, "form": "film", "extendedHalf": true},
+  "23-07": {"name": "Film adhesive, 250\u00b0F", "handling": 120, "mechanical": 240, "form": "film", "extendedHalf": true},
+  "23-20": {"name": "Foaming core splice", "handling": 72, "mechanical": 144, "form": "sheet", "extendedHalf": true, "noReturnOnceOpened": true},
+  "25-02": {"name": "Surfacing film, copper", "handling": 120, "mechanical": 240, "form": "film"}
+ },
+ "handlingDepartures": [
+  {"no": "K-04", "material": "21-10", "handling": 160, "batchFrom": "7F2214", "batchTo": "7F2219", "start": "2026-03-12 00:00", "end": null}
+ ],
+ "mechanicalDepartures": [
+  {"no": "K-03", "material": "21-55", "mechanical": 408, "cureOnOrBefore": "2026-04-30 23:59"}
+ ],
+ "thaw": {"roll60": 14, "roll25": 10, "roll0": 6, "kit10": 5, "kit0": 3, "film": 4, "sheet": 2},
+ "excursions": [
+  {"freezer": "F-3", "from": "2026-02-28 21:15", "to": "2026-03-01 08:30", "type": "warm"},
+  {"freezer": "F-1", "from": "2026-03-17 02:45", "to": "2026-03-17 07:00", "type": "warm"},
+  {"freezer": "F-2", "from": "2026-03-28 12:45", "to": "2026-03-28 19:15", "type": "gap"},
+  {"freezer": "F-4", "from": "2026-04-04 18:30", "to": "2026-04-05 09:15", "type": "warm"},
+  {"freezer": "F-3", "from": "2026-04-12 23:45", "to": "2026-04-13 04:15", "type": "warm"}
+ ]
+}
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#d9dde1}
+body{font-family:Roboto,"Helvetica Neue",Arial,sans-serif;color:#14181c;font-size:22px;line-height:1.3;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#app{max-width:800px;min-height:100vh;margin:0 auto;background:#f4f6f8;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#1d2b38;color:#fff;min-height:76px}
+header .t{flex:1;font-size:22px;font-weight:600}
+header .c{font-size:22px;text-align:right;white-space:nowrap}
+header button{height:60px;padding:0 22px;background:#34495c;color:#fff;border:2px solid #7c93a8;font-size:22px}
+footer{padding:7px 16px;font-size:14.5px;line-height:1.35;background:#e3e7eb;color:#37424d}
+main{flex:1;padding:14px 18px 12px;display:flex;flex-direction:column}
+button{font-family:inherit;color:inherit;border-radius:10px;border:2px solid #8796a5;background:#fff;font-size:26px;font-weight:600;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:active,button.hit{background:#cfe3f7;border-color:#0b5cab}
+button:disabled{opacity:.32}
+h1{font-size:33px;line-height:1.16;margin:2px 0 6px}
+.help{margin:0 0 10px;color:#36424d;font-size:21px}
+.err{background:#fff1c9;border-left:8px solid #d98e00;padding:10px 12px;margin:0 0 10px;font-size:21px}
+.opts{display:grid;gap:12px}
+.opts.c2{grid-template-columns:1fr 1fr}
+.opts button{min-height:98px;text-align:left;padding:12px 20px}
+.opts button small{display:block;font-weight:400;font-size:20px;color:#36424d;margin-top:2px}
+.opts button.q{min-height:176px;font-size:38px;border-width:3px;border-color:#1d2b38}
+.opts button.q small{font-size:22px}
+.unk{background:#eef1f4}
+.alts{display:grid;gap:10px;margin:0 0 10px}
+.alts.below{margin:12px 0 0}
+.alts button{min-height:84px;text-align:left;padding:8px 18px;font-size:24px}
+.alts button small{display:block;font-weight:400;font-size:19px;color:#36424d}
+.alts button.main{background:#e4f0fb;border-color:#0b5cab;border-width:3px}
+/* card picture */
+.card{background:#f7f1de;border:2px solid #4b4534;margin:0 0 12px;font-size:19px}
+.card .h{padding:4px 10px;font-weight:700;border-bottom:2px solid #4b4534;display:flex;justify-content:space-between}
+.card table{border-collapse:collapse;width:100%;table-layout:fixed}
+.card th{font-size:15.5px;background:#e2dbc3;border:1px solid #8b8469;padding:2px}
+.card td{border:1px solid #8b8469;height:37px;text-align:center;padding:0 2px;color:#1b2a78;white-space:nowrap;overflow:hidden}
+.card td.on{outline:5px solid #d6006e;outline-offset:-4px;background:#fff;font-weight:700;color:#d6006e}
+.card td.dim{color:#a79f86}
+.card td .mc{display:inline-block;border:2px solid #b3151b;color:#b3151b;border-radius:50%;width:32px;height:32px;line-height:28px;font-size:14px;font-weight:700}
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal .dow{text-align:center;font-size:17px;font-weight:600;color:#4a5661}
+.cal button{height:76px;padding:0;font-size:29px}
+.cal button.today{border:4px solid #0b5cab}
+.cal button.today:after{content:"today";display:block;font-size:14px;font-weight:600;line-height:1;color:#0b5cab}
+.mon{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+.mon b{font-size:28px}
+.mon button{width:130px;height:66px;font-size:22px}
+/* keypad */
+.disp{font-size:60px;font-weight:700;text-align:center;letter-spacing:3px;background:#fff;border:3px solid #1d2b38;border-radius:10px;height:80px;line-height:73px;margin:0 0 10px}
+.disp small{font-size:26px;font-weight:400;letter-spacing:0}
+.pad{display:grid;grid-template-columns:1fr 1fr 1fr 1.25fr;gap:10px}
+.pad button{height:90px;font-size:38px}
+.pad .z{grid-column:1/4}.pad .go{background:#0b5cab;color:#fff;border-color:#0b5cab}.pad .ok{grid-row:span 2;height:auto}
+.hrg{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.hrg i{grid-column:1/7;font-style:normal;font-weight:700;font-size:21px}
+.hrg button{height:92px;padding:0;font-size:27px}.hrg small{display:block;font-size:17px;font-weight:400;color:#36424d}
+.pad .w{font-size:26px}
+/* answer */
+.ans{margin:-14px -18px 0;padding:16px 26px 18px;color:#fff;min-height:330px}
+.ans .w{font-size:148px;font-weight:800;line-height:1;letter-spacing:-2px}
+.ans .w.s{font-size:104px}
+.ans .hl{font-size:33px;font-weight:700;line-height:1.18;margin-top:6px}
+.ans .dl{margin-top:12px;font-size:25px}
+.ans .dl b{display:block;font-size:45px;line-height:1.12}
+.ans .dl b span{font-size:29px;font-weight:600}
+.yes{background:#0a7338}.hold{background:#ad1219}.amber{background:#f7b500;color:#161000}
+.why{font-size:23px;margin:14px 0 4px}
+h2{font-size:24px;margin:14px 0 6px;border-bottom:3px solid #1d2b38;padding-bottom:3px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-size:16px;font-weight:400}
+ol.do{margin:0;padding:0;list-style:none;counter-reset:n}
+ol.do li{counter-increment:n;position:relative;padding:9px 78px 9px 50px;font-size:24px;border-bottom:1px solid #c3cad1}
+ol.do li:before{content:counter(n);position:absolute;left:2px;top:8px;width:36px;height:36px;border-radius:50%;background:#1d2b38;color:#fff;text-align:center;line-height:36px;font-size:21px;font-weight:700}
+.ref{position:absolute;right:0;top:12px;font-size:17px;color:#4a5661}
+table.hrs{border-collapse:collapse;width:100%;font-size:19px;background:#fff}
+table.hrs td,table.hrs th{border:1px solid #b7c0c9;padding:5px 8px;text-align:left;vertical-align:top}
+table.hrs th{background:#e3e7eb;font-size:17px}
+table.hrs .n{text-align:right;white-space:nowrap}
+table.hrs tr.sum td{font-weight:700;background:#eef4fa}
+.note{font-size:18px;color:#36424d;margin:8px 0}
+.bar{position:sticky;bottom:0;background:#f4f6f8;display:flex;gap:10px;padding:10px 0 6px;margin-top:auto;border-top:2px solid #8796a5}
+.bar button{flex:1;min-height:82px;font-size:23px;line-height:1.15}
+.bar .pri{background:#1d2b38;color:#fff}
+.ban{background:#fff1c9;padding:8px 16px;font-size:19px;border-bottom:2px solid #d98e00}
+.test{background:repeating-linear-gradient(135deg,#5b1a8b 0 26px,#3f0f63 26px 52px);color:#fff;padding:8px 16px;font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px}
+.test span{flex:1}.test button{font-size:18px;min-height:46px;color:#3f0f63}
+.veil{position:fixed;inset:0;background:rgba(10,16,22,.86);display:flex;align-items:center;justify-content:center;z-index:9}
+.veil div{background:#fff;border-radius:14px;padding:34px;width:620px;text-align:center;font-size:30px}
+.veil button{width:100%;height:130px;font-size:38px;margin-top:20px;background:#0b5cab;color:#fff}
+.fix button{width:100%;min-height:74px;text-align:left;margin:0 0 8px;font-size:21px;font-weight:400;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fix b{font-size:22px;text-align:right}
+.office{font-size:18px}.office textarea,.office pre{width:100%;font-size:15px;background:#fff;border:1px solid #8796a5;padding:8px;white-space:pre-wrap;user-select:text}
+.office input{font-size:20px;padding:8px}.office button{font-size:20px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+const SRC = "<!DOCTYPE html>\n" + document.documentElement.outerHTML; // pristine copy, used only by the office update page
+const DATA = JSON.parse(document.getElementById("data").textContent);
+
+/* ---------- plant time (US Eastern, real elapsed hours across clock changes) ---------- */
+const HR = 3600e3, DAY = 24*HR;
+function sunday(y,m,n){ const first=new Date(Date.UTC(y,m,1)).getUTCDay(); return 1+((7-first)%7)+7*(n-1); }
+function dstEdges(y){ return [Date.UTC(y,2,sunday(y,2,2),2), Date.UTC(y,10,sunday(y,10,1),2)]; }
+// later=true resolves the repeated hour in November to its second pass
+function abs(ds,ts,later){
+  const [y,m,d]=ds.split("-").map(Number),[h,mi]=ts.split(":").map(Number);
+  const w=Date.UTC(y,m-1,d,h,mi),[a,b]=dstEdges(y);
+  let off=(w>=a&&w<b)?4:5;
+  if(later&&w>=b-HR&&w<b) off=5;
+  return w+off*HR;
+}
+const absS=(s,later)=>abs(s.slice(0,10),s.slice(11,16),later);
+function wall(t){
+  const y=new Date(t-5*HR).getUTCFullYear(),[a,b]=dstEdges(y);
+  return new Date(t-((t>=a+5*HR&&t<b+4*HR)?4:5)*HR);
+}
+const p2=n=>String(n).padStart(2,"0");
+const dstr=t=>wall(t).toISOString().slice(0,10);
+const tstr=t=>wall(t).toISOString().slice(11,16);
+const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTH=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const fDay=ds=>{const d=new Date(ds+"T00:00Z");return DOW[d.getUTCDay()]+" "+MON[d.getUTCMonth()]+" "+d.getUTCDate();};
+const fT=t=>fDay(dstr(t))+", "+tstr(t);
+const mdy=ds=>(+ds.slice(5,7))+"/"+(+ds.slice(8,10))+"/"+ds.slice(2,4);
+function ampm(t){ const s=tstr(t),h=+s.slice(0,2); if(s==="00:00") return "midnight, the night of "+DOW[(new Date(dstr(t)+"T00:00Z").getUTCDay()+6)%7]; if(s==="12:00") return "noon"; return ((h+11)%12+1)+":"+s.slice(3)+" "+(h<12?"AM":"PM"); }
+const up=(a,b)=>Math.ceil((b-a)/HR-1e-9);
+const hm=(a,b)=>{const m=Math.round((b-a)/60e3);return Math.floor(m/60)+" h "+p2(m%60)+" min";};
+const addDay=(ds,n)=>new Date(Date.parse(ds+"T00:00Z")+n*DAY).toISOString().slice(0,10);
+
+/* ---------- rules engine. run() replays the answers and either asks for the next one or returns a result ---------- */
+function staffed(t){ const w=wall(t),m=w.getUTCHours()*60+w.getUTCMinutes(),d=w.getUTCDay(); return d>=1&&d<=5&&m>=360&&m<870; }
+function mcOpens(t){ let d=dstr(t); for(let i=0;i<9;i++){ const o=abs(d,"06:00"); if(o>t&&staffed(o)) return o; d=addDay(d,1);} }
+
+function run(A,now,D){
+  const trail=[], part=[], today=dstr(now), FROM=absS(D.freezerFrom), THRU=absS(D.freezerThrough,true);
+  let mir=null, q=null;
+  const EX=D.excursions.map(e=>({f:e.freezer,a:absS(e.from),b:absS(e.to,true),type:e.type}));
+  function need(key,spec){
+    trail.push({key,spec});
+    const v=A[key];
+    if(v!==undefined&&((spec.type==="choice"&&!spec.opts.some(x=>x.v===v))||(spec.type==="date"&&!(spec.alts||[]).some(x=>x.v===v)&&((spec.min&&v<spec.min)||(spec.max&&v>spec.max))))) delete A[key]; // left over from an answer that has since been changed
+    else if(v!==undefined){ const e=spec.check?spec.check(v):null; if(!e) return v; delete A[key]; spec.err=e; }
+    throw {need:1,key,spec,trail};
+  }
+  const stop=o=>{ throw {result:Object.assign({q,part,trail},o)}; };
+  // a date and then a time. alts are offered on the date screen.
+  function dt(key,s){
+    const d=need(key+".d",{type:"date",title:s.line?s.title+" date?":s.title+": what day?",short:s.short,help:s.help,alts:s.alts,altsFirst:s.altsFirst,min:s.min&&dstr(s.min),max:s.max&&dstr(s.max),base:s.base,mir:s.mir&&{...s.mir,col:s.mir.col+"d"}});
+    if(s.alts&&s.alts.some(a=>a.v===d)) return d;
+    const t=need(key+".t",{type:s.plan?"plan":"time",day:d,title:s.line?s.title+" time on "+fDay(d)+"?":s.title+", "+fDay(d)+": what time?",short:s.short+" time",mir:s.mir&&{...s.mir,col:s.mir.col+"t"},help:s.thelp,
+      check:v=>{const x=abs(d,v,s.later); if(s.min&&x<s.min) return s.minMsg||"That is before "+fT(s.min)+"."; if(s.max&&x>s.max) return s.maxMsg||"That is after "+fT(s.max)+".";}});
+    return abs(d,t,s.later);
+  }
+  const FRZ=["F-1","F-2","F-3","F-4"].map(f=>({v:f,label:f}));
+
+  /* one card, from its last stamp (or its first line) to now, or to the cut for a roll */
+  function walk(k,o){
+    const c={rows:[],tot:o.start||0,neverIn:true}; let prev=null,carry=null;
+    const upto=o.until||now, card=o.until?"roll card":"card";
+    const add=(txt,h,ref,raw)=>{c.tot+=h;c.rows.push({txt,h,ref,raw,tot:c.tot});};
+    mir={title:o.until?"ROLL CARD":o.kit?"KIT CARD":"HOURS CARD",rows:[]};
+    if(o.stamp!==undefined){
+      c.tot=o.stamp; c.neverIn=false;
+      const r={stamp:1,tot:o.stamp}; mir.rows.push(r);
+      c.rows.push({txt:o.until?"Roll card: total on the last stamped line":"Total on the last stamped line",h:o.stamp,ref:"6.6",tot:o.stamp});
+      const d=need(k+".sd",{type:"date",title:"Same stamped line: what is the IN date?",short:"Stamped line, in date",max:dstr(upto),min:addDay(dstr(upto),-400),mir:{m:mir,row:0,col:"id"}});
+      r.id=d;
+      const f=need(k+".sf",{type:"choice",cols:2,title:"Same stamped line: which freezer did it go into?",short:"Stamped line, freezer",mir:{m:mir,row:0,col:"f"},
+        opts:FRZ.concat([{v:"?",label:"Not written or can't read it",sub:"The longest warm time of any freezer is counted",cls:"unk"}])});
+      r.f=f; prev={d,f,a:abs(d,"00:00"),vague:true};
+      if(EX.some(e=>(f==="?"||e.f===f)&&e.a<abs(addDay(d,1),"00:00")&&e.b>abs(d,"00:00"))) exact("That freezer was warm on "+fDay(d)+", so the time matters.");
+    }
+    function exact(why){ if(!prev||!prev.vague) return;
+      const t=need(k+".st2",{type:"time",title:"Stamped line: what is the IN time?",short:"Stamped line, in time",help:why,mir:{m:mir,row:0,col:"it"},check:v=>abs(prev.d,v,true)>upto?"That is later than "+fT(upto)+".":null});
+      prev.a=abs(prev.d,t); prev.vague=false; mir.rows[0].it=t; }
+    function stay(out){ // time in a freezer, prev -> out
+      if(prev.a<FROM) stop({status:"HOLD",why:"cover",card:c,stayFrom:prev.a,frz:prev.f});
+      const hit=f=>EX.filter(e=>e.f===f).map(e=>({e,a:Math.max(prev.a,e.a),b:Math.min(out,e.b)})).filter(x=>x.b>x.a);
+      let hs=hit(prev.f);
+      if(prev.f==="?") hs=FRZ.map(f=>hit(f.v)).sort((x,y)=>y.reduce((s,z)=>s+up(z.a,z.b),0)-x.reduce((s,z)=>s+up(z.a,z.b),0))[0];
+      hs.forEach(x=>add((prev.f==="?"?"Freezer not known, longest counted: ":"")+x.e.f+(x.e.type==="gap"?" had no temperature record, ":" was warm, ")+fT(x.a)+" to "+fT(x.b),up(x.a,x.b),x.e.type==="gap"?"5.5":"5.4",hm(x.a,x.b)));
+      if(out>THRU){
+        const a=Math.max(prev.a,THRU),f=prev.f==="?"?"the freezer it was in":prev.f;
+        const h=need(k+".n"+c.rows.length+"."+prev.f,{type:"hours",max:99,title:"Yellow notice on "+f+"?",short:"Notice hours, "+f,
+          help:"Look at the door of "+f+" now. Is there a yellow notice for any time from "+fT(a)+" to "+fT(out)+"? If so, enter its hours. More than one: round each up, then add.",
+          alts:[{v:0,label:"No notice for that time",main:1}]});
+        if(h>0) add("Yellow notice on "+f+", entered from the door",h,"5.6");
+        else c.rows.push({txt:"Door of "+f+" checked, no yellow notice after "+fT(THRU),h:0,ref:"5.6",tot:c.tot});
+      }
+    }
+    for(let n=0;n<25;n++){
+      const r={}; mir.rows.push(r); const row=mir.rows.length-1; let start,known=true;
+      const base=prev?dstr(prev.a):carry?dstr(carry):o.base;
+      if(n===0&&o.firstOut){ start=o.firstOut; r.od=dstr(start); r.ot=tstr(start); r.cut=1; }
+      else{
+        const minA=carry||(prev?prev.a:undefined);
+        const v=dt(`${k}.o${n}`,{line:1,title:n===0&&o.stamp!==undefined?"Next line down: OUT":prev||carry?"Next line down: OUT":"First line on the "+card+": OUT",short:"Line "+(n+1)+(o.stamp!==undefined?" after stamp":"")+", out",
+          min:minA,max:upto,base,mir:{m:mir,row,col:"o"},minMsg:minA&&"That is before the entry above it ("+fT(minA)+"). Check AM or PM. If the card really says that, go Back and tap Not written.",
+          alts:[{v:"nw",label:"Not written, or can't read it"}]});
+        if(v==="nw"){ known=false; r.od="nw";
+          if(!carry&&!prev) stop({status:"HOLD",why:"norec",card:c});
+          if(!carry) exact("The next removal is not written, so the hours are counted from this time.");
+          start=carry||prev.a;
+        }else{ start=v; r.od=dstr(v); r.ot=tstr(v);
+          if(carry) add("Out "+fT(carry)+" to "+fT(start)+", return not written",up(carry,start),"6.3",hm(carry,start));
+          else if(prev) stay(start);
+          carry=null; }
+      }
+      const iv=dt(`${k}.i${n}`,{line:1,title:"Same line: IN",short:"Line "+(n+1)+(o.stamp!==undefined?" after stamp":"")+", in",min:start,max:upto,later:true,base:dstr(start),mir:{m:mir,row,col:"i"},altsFirst:true,
+        minMsg:"That is before it went out ("+fT(start)+"). Check AM or PM. If the card really says that, go Back and tap Blank, but there are more lines below.",
+        alts:[{v:"open",main:1,label:o.until?"Blank: roll was still out when the kit was cut":q==="slot"?"Blank: last line on the card":"Blank: last line. It is out now",},{v:"nw",label:"Blank, but there are more lines below it"}]});
+      if(iv==="open"){ c.out=start; c.outKnown=known; c.missOut=!known;
+        if(o.until){ add("Roll out "+fT(start)+" to the cut, "+fT(o.until),up(start,o.until),known?"6.4":"6.3",hm(start,o.until)); }
+        return c; }
+      if(iv==="nw"){ carry=start; r.id="nw"; prev=null; continue; }
+      r.id=dstr(iv); r.it=tstr(iv);
+      add((o.until?"Roll out ":o.firstOut&&n===0?"Kit cut ":"Out ")+(known?fT(start):"(not written, counted from last entry) "+fT(start))+" to "+fT(iv),up(start,iv),known?"6.2":"6.3",hm(start,iv));
+      r.h=up(start,iv); carry=null; c.neverIn=false;
+      const f=need(`${k}.f${n}`,{type:"choice",cols:2,title:"Same line: which freezer?",short:"Line "+(n+1)+", freezer",mir:{m:mir,row,col:"f"},opts:FRZ.concat([{v:"?",label:"Not written or can't read it",sub:"The longest warm time of any freezer is counted",cls:"unk"}])});
+      r.f=f; prev={f,a:iv};
+    }
+  }
+
+  /* one package */
+  function pack(i,laid){
+    const P="p"+i, p={i,laid,ref:[]}; part.push(p); const ord=i?"Material "+(i+1)+": which":"Which";
+    const mopts=Object.keys(D.materials).map(m=>({v:m,label:"WMS "+m,sub:D.materials[m].name})).concat([{v:"?",label:"Not listed, or can't read it",cls:"unk"}]);
+    p.mat=need(P+".mat",{type:"choice",cols:2,title:ord+" material is on the card?",short:"Material",opts:mopts});
+    if(p.mat==="?") stop({status:"HOLD",why:"nomat",p});
+    const M=D.materials[p.mat]; p.H=M.handling; p.HB=M.handling; p.M=M.mechanical; p.Href="Table 1";
+    if(q==="lay"&&i>0){ p.laid=laid=need(P+".laid",{type:"choice",title:"Is this material already on the tool?",short:"Already on the tool",opts:[{v:"n",label:"No, not laid yet"},{v:"y",label:"Yes, all of it is down"}]})==="y"; }
+    for(const h of D.handlingDepartures){
+      if(h.material!==p.mat||now<absS(h.start)||(h.end&&now>absS(h.end,true))) continue;
+      let b="y"; if(h.batchFrom) b=need(P+".batch"+h.no,{type:"choice",title:"Is the batch number "+h.batchFrom+" to "+h.batchTo+"?",short:"Batch "+h.batchFrom+" to "+h.batchTo,help:"These batches have a shorter limit. A kit has the batch of its roll.",
+        opts:[{v:"n",label:"No, a different batch"},{v:"y",label:"Yes, "+h.batchFrom+" to "+h.batchTo},{v:"?",label:"Can't read it",sub:"The shorter limit is used",cls:"unk"}]});
+      if(b!=="n"){ p.H=h.handling; p.Href=h.no; p.dep=h.no+(b==="?"?", batch not read":""); }
+    }
+    if(M.extendedHalf){ p.ext=need(P+".ext",{type:"choice",title:"Does it have a blue extension label?",short:"Blue extension label",help:"Look at the package, and at Extension label on the card.",opts:[{v:"n",label:"No blue label"},{v:"y",label:"Yes, blue label with a new date"}]})==="y";
+      if(p.ext){ p.H=p.H/2; p.Href="9.3"; } }
+    const kinds=()=>{ const K=[{v:"kit10",label:"Kit, over 10 lb"},{v:"kit0",label:"Kit, 10 lb or less"},{v:"kit?",label:"Kit, weight not written",cls:"unk"}];
+      if(M.form==="prepreg") return [{v:"roll60",label:"Roll, over 60 lb"},{v:"roll25",label:"Roll, 25 to 60 lb"},{v:"roll0",label:"Roll, under 25 lb"},{v:"roll?",label:"Roll, weight not written",cls:"unk"}].concat(K);
+      if(M.form==="film") return [{v:"film",label:"Film roll"}].concat(K); return null; };
+    const thawOf=k=>k==="roll?"?D.thaw.roll60:k==="kit?"?D.thaw.kit10:D.thaw[k];
+    const askKind=()=>{ if(p.kind) return; p.kind=M.form==="sheet"?"sheet":need(P+".kind",{type:"choice",cols:2,title:"What is the package?",short:"Package",help:"Net weight is at the top of the card.",opts:kinds()}); p.thaw=thawOf(p.kind); };
+    if(!laid) askKind();
+    /* hours */
+    const st=need(P+".st",{type:"total",max:999,title:"Find the last line with a round MC stamp. What is its TOTAL?",short:"Stamped total",help:"Ignore any total below the stamp. It has not been checked. If the stamped total can't be read, use the stamped line above it.",
+      mir:{demo:1},alts:[{v:"none",label:"No MC stamp on this card",main:0}]});
+    let kit=p.kind?p.kind.startsWith("kit"):false;
+    if(st==="none"&&!p.kind&&M.form!=="sheet"){ kit=need(P+".iskit",{type:"choice",title:"Is it a kit cut from a roll?",short:"Kit",opts:[{v:"n",label:M.form==="film"?"No, a film roll":"No, a roll"},{v:"y",label:"Yes, a kit"}]})==="y"; }
+    p.kit=kit;
+    if(st==="none"&&kit){
+      const has=need(P+".roll",{type:"choice",title:"A kit starts with the hours of its roll. Do you have the roll card?",short:"Roll card",help:"It is often stapled behind the kit card.",opts:[{v:"y",label:"Yes, I have the roll card"},{v:"n",label:"No roll card"}]});
+      if(has==="n") stop({status:"HOLD",why:"noroll",p});
+      const cut=dt(P+".cut",{line:1,title:"Kit card, top: CUT",short:"Kit cut",max:now,base:today,help:"See “Cut from roll / cut at” at the top of the kit card.",alts:[{v:"nw",label:"Not written, or can't read it"}]});
+      if(cut==="nw") stop({status:"HOLD",why:"nocut",p});
+      const rs=need(P+".rst",{type:"total",max:999,title:"ROLL card: last MC stamp before the cut. What is its TOTAL?",short:"Roll card, stamped total",help:"Use only lines before the kit was cut, "+fT(cut)+".",mir:{demo:1,roll:1},alts:[{v:"none",label:"No MC stamp on the roll card"}]});
+      p.roll=walk(P+".r",{stamp:rs==="none"?undefined:rs,until:cut,base:dstr(cut)});
+      p.roll.cut=cut;
+      p.card=walk(P+".k",{start:p.roll.tot,firstOut:cut,kit:true});
+      p.card.rows=p.roll.rows.concat(p.card.rows);
+    }else p.card=walk(P+".c",{stamp:st==="none"?undefined:st,kit,base:today});
+    const c=p.card; p.out=c.out; p.tot=c.tot; p.neverIn=kit&&c.neverIn;
+    p.tH=p.out+(p.H-p.tot)*HR; p.tM=p.out+(p.M-p.tot)*HR; p.Mused=p.M; p.Mref="Table 1";
+    for(const m of D.mechanicalDepartures) if(m.material===p.mat){
+      const end=absS(m.cureOnOrBefore,true), t=Math.min(p.out+(m.mechanical-p.tot)*HR,end);
+      if(t>p.tM){ p.tM=t; p.tMstd=p.out+(p.M-p.tot)*HR; p.Mstd=p.M; p.Mused=m.mechanical; p.Mref=m.no; p.Mcap=end; }
+    }
+    p.lastBy=p.tH; p.cureBy=p.tM;
+    const storage=()=>{ const L=dstr(p.tM), lab=p.ext?"the blue label":"the label";
+      const a=need(P+".exp."+L,{type:"choice",title:"Expiry date on "+lab+": is it "+mdy(L)+" or later?",short:"Expiry "+mdy(L)+" or later",help:p.ext?"Use the date on the blue label.":"If there is a blue extension label, use the date on that one.",
+        opts:[{v:"y",label:"Yes, "+mdy(L)+" or later"},{v:"n",label:"No, it is earlier"},{v:"?",label:"No date, or can't read it",cls:"unk"}]});
+      if(a==="?") stop({status:"HOLD",why:"nolabel",p});
+      if(a==="n"){ const d=need(P+".expd",{type:"date",title:"What is the expiry date?",short:"Expiry date",max:addDay(L,-1),min:addDay(today,-500),base:today}); p.exp=d; const e=abs(d,"23:59",true); p.cureBy=Math.min(p.tM,e); p.lastBy=Math.min(p.tH,p.cureBy); p.stor=p.cureBy===e;
+        if(now>e) stop({status:"HOLD",why:"storage",p}); } };
+    const rollThaw=()=>{ // 7.4 applies only if the roll was thawed before it was cut
+      if(!p.roll) return; if(!p.roll.outKnown) stop({status:"HOLD",why:"nothaw",p});
+      const span=p.roll.cut-p.roll.out; if(span>=14*HR) return;
+      let k="film"; if(M.form==="prepreg") k=need(P+".rk",{type:"choice",title:"What did the ROLL weigh?",short:"Roll weight",help:"The kit was cut "+hm(p.roll.out,p.roll.cut)+" after the roll came out. See net weight on the roll card.",opts:[{v:"roll60",label:"Over 60 lb"},{v:"roll25",label:"25 to 60 lb"},{v:"roll0",label:"Under 25 lb"},{v:"roll?",label:"Not written",cls:"unk"}]});
+      if(span<thawOf(k)*HR) stop({status:"HOLD",why:"rollcold",p,thaw:thawOf(k)}); };
+    const opened=()=>{ // 7.3
+      if(now<p.openAt) stop({status:"HOLD",why:"early",p});
+      const a=need(P+".op."+p.openAt,{type:"choice",title:"When was the bag opened?",short:"Bag opened",help:"The thaw was finished at "+fT(p.openAt)+" ("+p.thaw+" h after it came out).",
+        opts:[{v:"y",label:"At "+fT(p.openAt)+" or later",sub:"and the outside of the bag was dry"},{v:"n",label:"Before that, or while still wet outside"},{v:"?",label:"I can't find out",cls:"unk"}]});
+      if(a!=="y") stop({status:"HOLD",why:a==="n"?"early":"openunk",p}); };
+    p.openAt=p.thaw!==undefined?p.out+p.thaw*HR:null;
+
+    if(laid){
+      const lp=dt(P+".lp",{title:"LAST PLY of this material",short:"Last ply",help:"From the job traveler.",min:c.out,max:now,base:today,minMsg:"That is before the material came out ("+fT(c.out)+"). Check AM or PM.",alts:[{v:"nw",label:"Not written on the traveler"}]});
+      p.lp=lp;
+      if(lp==="nw"){ if(now>p.tH) stop({status:"HOLD",why:"noply",p}); }
+      else{ if(lp>p.tH) stop({status:"HOLD",why:"plylate",p});
+        if(p.neverIn) rollThaw();
+        else if(c.outKnown&&lp-c.out<14*HR){ askKind(); p.openAt=p.out+p.thaw*HR; if(lp<p.openAt) stop({status:"HOLD",why:"early",p}); } }
+      if(now>p.tM) stop({status:"HOLD",why:"mech",p});
+      storage(); return p;
+    }
+    if(now>p.tH) stop({status:"HOLD",why:"handling",p});
+    p.retBy=p.out+(p.H-p.tot-p.thaw-24)*HR;
+    if(q==="freeze"){
+      p.bag=need(P+".seal",{type:"choice",title:"Has the bag been opened?",short:"Bag",opts:[{v:"never",label:"No, never opened"},{v:"re",label:"Yes, and resealed with new desiccant"},{v:"un",label:"Yes, not resealed yet"}]});
+      p.opened=p.bag!=="never";
+    }else if(!p.neverIn){
+      if(!c.outKnown) stop({status:"HOLD",why:"nothaw",p});
+      p.bag=need(P+".bag",{type:"choice",title:"The bag: is it sealed and dry outside?",short:"Bag",help:"Feel the outside for wet. Warm is not enough.",opts:[{v:"dry",label:"Still sealed, dry outside"},{v:"wet",label:"Still sealed, wet or frosted outside"},{v:"open",label:"Already opened"}]});
+      p.opened=p.bag==="open";
+    }
+    if(p.neverIn) rollThaw();
+    else if(p.opened){ if(!c.outKnown) stop({status:"HOLD",why:"nothaw",p}); opened(); }
+    storage();
+    p.retBy=Math.min(p.retBy,p.exp?abs(p.exp,"23:59",true):Infinity);
+    p.canReturn=now<=p.retBy&&!(M.noReturnOnceOpened&&p.opened);
+    return p;
+  }
+  const PLANQ={v:"?",label:"I don't know"};
+  try{
+    q=need("q",{type:"home"});
+    if(q==="lay"){
+      let worst="YES",why=null;
+      for(let i=0;;i++){
+        const p=pack(i,false);
+        if(!p.laid){
+          const ply=dt("p"+i+".ply",{plan:1,title:"PLANNED last ply of this material",short:"Planned last ply",help:"From the job traveler or your cell lead.",thelp:"Pick the time the whole job will be down, not just your shift.",min:now,base:today,alts:[PLANQ]}); p.ply=ply;
+        }
+        const cure=dt("cure",{plan:1,title:"PLANNED start of cure",short:"Planned start of cure",help:"The autoclave slot for this part.",min:p.ply&&p.ply!=="?"?p.ply:now,minMsg:p.ply&&p.ply!=="?"?"Cure can't start before the last ply ("+fT(p.ply)+").":undefined,base:p.ply&&p.ply!=="?"?dstr(p.ply):today,alts:[PLANQ]}); p.cure=cure;
+        const lateC=cure!=="?"&&cure>p.cureBy;
+        if(p.laid){ if(lateC) stop({status:"NO",why:"laidslot",p}); if(cure==="?") stop({status:"NOTYET",why:"noplan",p}); }
+        else{
+          const lateP=p.ply!=="?"&&p.ply>p.lastBy, cold=p.openAt&&!p.opened&&!p.neverIn&&p.ply!=="?"&&p.ply<p.openAt;
+          if(lateP||lateC||cold) stop({status:"NO",why:"plan",p,lateP,lateC,cold});
+          if(p.ply==="?"||cure==="?") stop({status:"NOTYET",why:"noplan",p});
+          if(!p.opened&&!p.neverIn&&(now<p.openAt||p.bag==="wet")){ worst="NOTYET"; why="thaw"; }
+        }
+        if(A["more"+i]==="y") trail.push({key:"more"+i,spec:{short:"Next card for this part",alts:[{v:"y",label:"Added"}]}});
+        else stop({status:worst,why:worst==="YES"?"go":why,p,more:"more"+i,waits:part.filter(x=>!x.laid&&!x.opened&&!x.neverIn&&(now<x.openAt||x.bag==="wet"))});
+      }
+    }
+    if(q==="slot"){
+      for(let i=0;;i++){ pack(i,true);
+        if(need("more"+i,{type:"choice",title:"Any other material in this part?",short:"Another material after "+(i+1),help:"Check the traveler. Film adhesive, surfacing film and core splice count. Each one has its own card.",opts:[{v:"y",label:"Yes, add the next card"},{v:"n",label:"No, that is all of them"}]})==="n") break; }
+      const g=part.reduce((a,b)=>b.cureBy<a.cureBy?b:a);
+      const slot=dt("cure",{plan:1,title:"AUTOCLAVE SLOT: cure starts",short:"Autoclave slot",min:now,base:today,alts:[{v:"?",label:"No slot booked yet"}]});
+      if(slot==="?") stop({status:"NOTYET",why:"noslot",p:g});
+      stop(slot<=g.cureBy?{status:"YES",why:"slot",p:g,slot}:{status:"NO",why:"slot",p:g,slot});
+    }
+    if(q==="freeze"){
+      if(need("laid",{type:"choice",title:"Has any of it been laid on a tool?",short:"Laid on a tool",opts:[{v:"n",label:"No, none of it"},{v:"y",label:"Yes, some or all of it"}]})==="y") stop({status:"NO",why:"laid"});
+      const p=pack(0,false), M=D.materials[p.mat];
+      if(M.noReturnOnceOpened&&p.opened) stop({status:"NO",why:"opened23",p});
+      if(now>p.retBy) stop({status:"NO",why:"short",p});
+      if(p.bag==="un") stop({status:"NOTYET",why:"reseal",p});
+      stop({status:"YES",why:"return",p});
+    }
+  }catch(x){ if(x.need) return x; if(x.result){ x.result.now=now; return x.result; } throw x; }
+}
+
+/* ---------- words for the answer ---------- */
+function say(r,D){
+  const now=r.now,p=r.p,S=staffed(now),st=[],o={lines:[],dl:[]}; const add=(t,ref)=>st.push({t,ref});
+  const mc=S?"Material Control, ext. 4410":"Material Control, ext. 4410, when they open "+fT(mcOpens(now));
+  const name=p&&p.mat&&p.mat!=="?"?"WMS "+p.mat:"The material";
+  const multi=r.part.length>1;
+  o.word={YES:"YES",NO:"NO",NOTYET:"NOT YET",HOLD:"HOLD"}[r.status];
+  o.cls={YES:"yes",NO:"amber",NOTYET:"amber",HOLD:"hold"}[r.status];
+  const g=r.part.length?r.part.reduce((a,b)=>(b.cureBy||Infinity)<(a.cureBy||Infinity)?b:a):null;
+  const left=p&&p.tH?Math.floor((p.lastBy-now)/HR):0;
+  const limW=x=>x.stor?"storage life":"time to cook, mechanical life";
+  const keepOut=()=>{ add("Keep it out of the freezer. Tell "+mc+": "+left+" h are left to last ply. Do not scrap it.","8.3"); };
+  const back=()=>add("Put it back in a freezer by "+fT(p.retBy)+(p.opened?", resealed with new desiccant":"")+". Write the return on the card.","8.1");
+  const k03=()=>r.part.forEach(x=>{ if(x.tMstd&&x.tMstd<x.cureBy&&x.tMstd<x.Mcap) add("WMS "+x.mat+": the "+x.Mused+" h limit needs cure to start by "+fT(x.Mcap)+". If the slot slips past that, the "+x.Mstd+" h limit applies ("+fT(x.tMstd)+") and the part goes on hold.",x.Mref); });
+
+  if(r.status==="HOLD"){
+    const W={
+      handling:["Too late to lay this up.","The last ply of "+name+" had to be down by "+(p&&p.tH?fT(p.tH):"")+".","10.1"],
+      plylate:["The last ply went down too late.",name+": last ply "+(p&&typeof p.lp==="number"?fT(p.lp):"")+". It had to be down by "+(p&&p.tH?fT(p.tH):"")+".","6.7"],
+      noply:["Can't show the last ply was in time.",name+": the last ply time is not written, and it had to be down by "+(p&&p.tH?fT(p.tH):"")+". That has passed.","10.1"],
+      mech:["Too late to start cure.",name+": cure had to start by "+(p&&p.tM?fT(p.tM):"")+".","10.1"],
+      storage:["Storage life has ended.",name+": the label ran out at 23:59 on "+(p&&p.exp?fDay(p.exp):"")+".","5.2"],
+      early:["The bag was opened before thaw was done.",name+(p&&p.openAt?": the bag could be opened from "+fT(p.openAt)+" ("+p.thaw+" h after it came out), dry outside.":"."),"7.3"],
+      openunk:["Can't show the bag was opened after the thaw.",name+": the thaw was done at "+(p&&p.openAt?fT(p.openAt):"")+".","10.1"],
+      nothaw:["Can't show the thaw time.","The last removal is not written, so nobody can say how long it has been out to thaw.","10.1"],
+      rollcold:["The roll was cut before it was thawed.","The roll needed "+r.thaw+" h out before it was opened.","7.3"],
+      noroll:["Can't tell. The roll's hours are missing.","A kit starts with the hours of its roll. Without them no limit can be shown.","6.4"],
+      nocut:["Can't tell. The cut time is missing.","Without the cut time the roll's hours can't be carried to the kit.","6.4"],
+      norec:["Can't tell. The first removal is missing.","There is no entry to count from.","10.1"],
+      nolabel:["Can't show the storage life.","There is no expiry date to go by.","10.1"],
+      nomat:["This page has no limit for that material.","Core, dry fabric, liquid resin, sealant and paint are not on this page (see PS-4420 and PS-4431). Anything frozen that can't be identified goes on hold.","10.1"],
+      cover:["Can't tell. The freezer record here does not go back far enough.","It went into "+(r.frz==="?"?"a freezer":r.frz)+" on "+(r.stayFrom?fT(r.stayFrom).split(",")[0]:"")+". This page has freezer data from "+D.freezerFrom.slice(0,10)+" only.","10.1"]
+    }[r.why];
+    o.hl=W[0]; o.why=W[1]; o.ref=W[2];
+    const laid=p?p.laid:(r.part.length?r.part[r.part.length-1].laid:r.q==="slot");
+    const ask={noroll:"Ask for the roll's hours at the cut. Once Material Control has stamped a total on the kit card, check again from that stamp.",nocut:"Ask for the time the kit was cut.",cover:"Ask for Material Control to re-add and stamp the card. Then check again from the new stamp.",noply:"Tell them the last ply time is not on the traveler."}[r.why]||"";
+    add("Fill in a red hold tag (WA-1199) and put it on the "+(laid?"part.":"package."),"10.2");
+    add((S?"Call Material Control, ext. 4410. No answer: shift quality inspector, ext. 4475.":"Call the shift quality inspector, ext. 4475.")+(ask?" "+ask:""),"10.2");
+    if(laid) add("Leave the part on its tool, under vacuum.","10.3");
+    else add("Bag it and put it on the hold shelf in freezer F-4, so it stops aging. Write the return on the card.","10.3");
+    add("Do not cut it up, strip it or throw it away. Hold is not scrap.","10.4");
+  }
+  else if(r.why==="go"){
+    o.hl="You can lay this up now.";
+    o.dl.push([multi?"This material: last ply down by":"Last ply down by",p.laid?null:p.lastBy],[multi?"Whole part: cure started by":"Cure started by",g.cureBy]);
+    o.why="The plan fits."+(p.laid?"":" Planned last ply "+fT(p.ply)+".")+" Planned cure "+fT(p.cure)+".";
+    r.part.filter(x=>!x.laid).forEach(x=>add((multi?"WMS "+x.mat+": l":"L")+"ast ply down by "+fT(x.lastBy)+". Write the time of the last ply on the traveler.","6.7"));
+    add("Cure has to start by "+fT(g.cureBy)+(multi?" (WMS "+g.mat+" runs out first)":"")+". Tell your cell lead that date.","6.8");
+    k03();
+    add("This answer covers "+(multi?"the "+r.part.length+" cards you entered":"this card only")+". Check every other material in the part.","6.8");
+  }
+  else if(r.why==="thaw"){
+    const w=r.waits, t=Math.max(...w.map(x=>x.openAt)), wet=w.some(x=>x.bag==="wet");
+    o.hl=now<t?"Still thawing. Keep the bag sealed.":"The bag is still wet outside. Keep it sealed.";
+    o.dl.push(now<t?["Open the bag from",t]:["Open the bag","when the outside is dry"],["Then last ply down by",p.lastBy]);
+    o.why="The material and the plan are good. It only needs to finish thawing.";
+    add(now<t?"Keep the bag sealed until "+fT(t)+", and until the outside is dry. Both.":"Wait until the outside of the bag is dry.","7.1");
+    add("No heat, fans or hot tools.","7.2");
+    add("Then lay up. Last ply down by "+fT(p.lastBy)+", cure started by "+fT(g.cureBy)+".","6.5");
+    k03();
+    if(!multi) add("This answer covers this card only. Check every other material in the part.","6.8");
+  }
+  else if(r.why==="plan"||r.why==="noplan"&&!p.laid){
+    const np=r.why==="noplan", L=[];
+    if(np){ o.hl="Find out the plan before you start."; o.why="The material is good. The job has to fit inside its limits before you begin."; o.ref="6.9"; }
+    else{ o.hl="Not for this job. The material is still good."; o.ref="6.9";
+      if(r.lateP) L.push("Planned last ply is "+fT(p.ply)+". That is "+hm(p.lastBy,p.ply)+" too late.");
+      if(r.lateC) L.push("Planned cure is "+fT(p.cure)+". That is "+hm(p.cureBy,p.cure)+" too late"+(p.stor?", because storage life ends":"")+".");
+      if(r.cold) L.push("The bag can't be opened until "+fT(p.openAt)+".");
+      o.why=L.join(" "); }
+    o.dl.push(["Last ply would have to be down by",p.lastBy],["Cure would have to start by",g.cureBy]);
+    if(np) add("Ask your cell lead for the planned last ply and the autoclave slot. Both have to be inside the times above. Then check again.","6.9");
+    else{ add("Do not start this layup with it.","6.9");
+      if(S) add("Offer it to Material Control, ext. 4410, for a shorter job: last ply by "+fT(p.lastBy)+", cure by "+fT(p.cureBy)+".","6.9"); }
+    if(np){ if(p.canReturn) add("If it can't be used, it can go back in a freezer until "+fT(p.retBy)+(p.opened?", resealed with new desiccant":"")+".","8.1"); }
+    else if(p.canReturn){ if(S) add("Or put it back in a freezer by "+fT(p.retBy)+(p.opened?", resealed with new desiccant":"")+". Write the return on the card.","8.1"); else { back(); add("Tell "+mc+", that it is good for a shorter job.","6.9"); } }
+    else{ add((D.materials[p.mat].noReturnOnceOpened&&p.opened?"It has been opened, so it can't go back in the freezer. ":"Keep it out of the freezer. It is too late to go back in. ")+(S?"Tell them ":"Tell "+mc+": ")+left+" h are left to last ply.","8.3"); }
+    if(!np){ add("It is not on hold. Do not scrap it.","8.3"); }
+    if(multi) o.why=name+": "+o.why;
+  }
+  else if(r.why==="noplan"){ o.hl="Find out the cure time before you go on."; o.dl.push(["Cure has to start by",g.cureBy]); o.why=""; add("Ask Autoclave Scheduling, ext. 4432 (all shifts), for the slot. Then check again.","6.9"); }
+  else if(r.why==="laidslot"){ o.hl="The part on the tool is still good. The slot is too late for it."; o.dl.push(["Cure has to start by",p.cureBy]); o.why=name+" runs out "+hm(p.cureBy,p.cure)+" before the planned cure."; o.ref="6.8";
+    add("Do not lay more on it yet. Call Autoclave Scheduling, ext. 4432 (all shifts). Ask for a load that starts cure by "+fT(p.cureBy)+".","6.10"); add("Check again with the new slot.","6.9"); }
+  else if(r.q==="slot"){
+    const gl="WMS "+g.mat+" runs out"+(multi?" first":"")+", "+fT(g.cureBy)+" ("+limW(g)+").";
+    o.dl.push(["Cure started by",g.cureBy]);
+    if(r.status==="YES"){ o.hl="Still good for its slot."; o.why="Slot: "+fT(r.slot)+". "+gl; add("Keep it on the tool, ready for "+fT(r.slot)+".","6.8"); add("If the slot moves, cure still has to start by "+fT(g.cureBy)+". If the new slot is later than that, call Autoclave Scheduling, ext. 4432.","6.10"); }
+    else if(r.why==="noslot"){ o.hl="Still good, but it has no slot."; o.why=gl; add("Call Autoclave Scheduling, ext. 4432 (all shifts). Ask for a load that starts cure by "+fT(g.cureBy)+".","6.10"); add("Leave it on the tool. It is not on hold.","6.10"); }
+    else{ o.hl="Still good, but this slot is too late."; o.why="Slot: "+fT(r.slot)+", "+hm(g.cureBy,r.slot)+" too late. "+gl; o.ref="6.8";
+      add("Call Autoclave Scheduling, ext. 4432 (all shifts). Ask for an earlier load that starts cure by "+fT(g.cureBy)+".","6.10");
+      add("Leave the part on its tool. It is not on hold. Do not strip it.","6.10");
+      add("Check again with the new slot. If "+fT(g.cureBy)+" passes before cure starts, put it on hold.","6.10"); }
+    r.part.filter(x=>x.lp==="nw").forEach(x=>add("The last ply time of WMS "+x.mat+" is missing. Write on the traveler now that all plies were down by "+fT(now)+". After "+fT(x.tH)+" nobody can show it was in time.","6.7"));
+    k03();
+  }
+  else if(r.why==="return"){ o.hl="It can go back in the freezer."; o.dl.push(["Back in the freezer by",p.retBy]); const u=up(p.out,now),aft=p.H-p.tot-u;
+    o.why="If it goes in now, "+aft+" h of handling life are left. It needs at least "+(p.thaw+24)+" ("+p.thaw+" h thaw plus 24)."; o.ref="8.1";
+    add("Put it in a freezer by "+fT(p.retBy)+".","8.1"); add("Write the date, time and freezer on the card when it goes in."+(S?" Have Material Control stamp it.":""),S?"4.1, 6.6":"4.1");
+    add("Next time it comes out it needs the full "+p.thaw+" h thaw again.","7.1"); }
+  else if(r.why==="reseal"){ o.hl="Reseal it first."; o.dl.push(["Then back in the freezer by",p.retBy]); o.why="It has the hours to go back. The bag has to be sealed with new desiccant."; o.ref="8.1"; add("Reseal it with new desiccant.","8.1"); add("Put it in a freezer by "+fT(p.retBy)+". Write the date, time and freezer on the card.","8.1"); }
+  else if(r.why==="short"||r.why==="opened23"){ o.hl="Keep it out. The material is still good."; o.dl.push(["Last ply down by",p.lastBy],["Cure started by",p.cureBy]);
+    if(r.why==="short"){ o.why=left+" h of handling life are left. To go back it needs "+(p.thaw+24)+" ("+p.thaw+" h thaw plus 24). The last time to return it was "+fT(p.retBy)+"."; o.ref="8.1"; }
+    else{ o.why="WMS "+p.mat+" can't go back in a freezer once it has been opened."; o.ref="8.2"; }
+    keepOut(); add("Use it on a job with the last ply by "+fT(p.lastBy)+" and cure by "+fT(p.cureBy)+".","8.3"); }
+  else if(r.why==="laid"){ o.hl="It has been laid. It stays on the tool."; o.why="Nothing that has been laid on a tool goes back in a freezer."; o.ref="8.1"; add("Start over and tap “Is this laid-up part still good?” to see when cure has to start.","6.8"); add("Do not scrap it. Laid material has a longer limit than material on the bench.","3"); }
+  o.steps=st; return o;
+}
+
+/* ---------- screens ---------- */
+const $=s=>document.querySelector(s), app=$("#app");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let A={},view="q",buf="",month=null,curKey=null,fixing=false,lastErr=null,exactT=false,busyUntil=0,lastTouch=Date.now(),frozen=null,test=false,answeredAt=null;
+function now(){ if(frozen) return frozen; const d=new Date(); return abs(d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()),p2(d.getHours())+":"+p2(d.getMinutes()),true); }
+const goodUntil=()=>absS(DATA.freezerThrough,true)+DATA.goodForDays*DAY;
+function foot(){ const D=DATA; return `<footer>Version ${esc(D.version)}, ${fDay(D.issued)} ${D.issued.slice(0,4)}. Limits: ${esc(D.spec)} and departure list of ${fDay(D.departures)} ${D.departures.slice(0,4)}. Freezer record to ${fT(absS(D.freezerThrough))}. Page good until ${fT(goodUntil())}.<br>Page owner: ${esc(D.owner)}. The card is the record. This page does not replace it.</footer>`; }
+function head(t,back,over){ return (test?`<div class="test"><span>CHECK CLOCK SET TO ${fT(now())} ${dstr(now()).slice(0,4)}. NOT FOR USE ON MATERIAL.</span><button data-a="clock">Change clock</button></div>`:"")+
+  `<header>${back?`<button data-a="back">◀ Back</button>`:""}<div class="t">${t}</div><div class="c">${fT(now())}</div>${over?`<button data-a="over">Start over</button>`:""}</header>`; }
+function cardPic(m){
+  if(!m) return "";
+  if(m.demo) return `<div class="card"><div class="h"><span>${m.roll?"ROLL":"HOURS"} CARD</span></div><table><tr><th style="width:17%">Out</th><th style="width:17%">In</th><th style="width:13%">Freezer</th><th>Total, h</th><th style="width:17%">MC stamp</th><th>Remarks</th></tr>
+   ${[[1,0],[1,1],[0,0]].map((x,i)=>`<tr><td class="dim">~ ~ ~</td><td class="dim">${i<2?"~ ~ ~":""}</td><td class="dim">${i<2?"F-":""}</td><td class="${x[1]?"on":"dim"}">${x[1]?"this one":i<2?"~ ~":""}</td><td>${x[0]?'<span class="mc">MC</span>':""}</td><td class="dim">${x[1]?"◀ last stamp":!x[0]?"no stamp":""}</td></tr>`).join("")}</table></div>`;
+  const rows=m.m.rows, from=Math.max(0,m.row-2); const C=(r,i,c,v)=>`<td class="${i===m.row&&c===m.col?"on":""}">${i===m.row&&c===m.col?(v||"?"):v||""}</td>`;
+  const D=v=>v==="nw"?"blank":v?mdy(v).replace(/\/\d\d$/,""):"";
+  return `<div class="card"><div class="h"><span>${m.m.title}</span><span style="font-weight:400">read this box on the card</span></div><table><tr><th>Out date</th><th>Out time</th><th>In date</th><th>In time</th><th>Freezer</th><th>Total, h</th><th>MC stamp</th></tr>${
+   rows.slice(from,m.row+1).map((r,j)=>{const i=j+from;return `<tr>${r.stamp?'<td class="dim">~</td><td class="dim">~</td>':C(r,i,"od",r.cut?"cut "+D(r.od):D(r.od))+C(r,i,"ot",r.ot)}${C(r,i,"id",D(r.id))}${C(r,i,"it",r.it)}${C(r,i,"f",r.f)}<td>${r.stamp?r.tot:r.h?`+${r.h}`:""}</td><td>${r.stamp?'<span class="mc">MC</span>':""}</td></tr>`}).join("")}</table></div>`;
+}
+const altHtml=(s,cls)=>s.alts?`<div class="alts ${cls||""}">${s.alts.map((a,i)=>`<button data-alt="${i}" class="${a.main?"main":""}">${esc(a.label)}${a.sub?`<small>${esc(a.sub)}</small>`:""}</button>`).join("")}</div>`:"";
+function screen(x){
+  const s=x.spec; if(curKey!==x.key){ curKey=x.key; buf=""; month=null; exactT=false; if(!s.err) lastErr=null; } if(s.err){ lastErr=s.err; buf=""; }
+  if(s.type==="home"){ const late=now()>goodUntil()-4*DAY&&!test;
+    return head("Out-time checker")+(late?`<div class="ban">The weekly update of this page is late. It can be used until ${fT(goodUntil())}. Please tell ${esc(DATA.owner)}.</div>`:"")+
+    `<main><h1>Have the hours card in your hand. What do you want to know?</h1><p class="help">You need the last line with a round MC stamp and the lines below it. About a minute for one card.</p>
+    <div class="opts" style="gap:18px"><button class="q" data-v="lay">Can I lay this up now?<small>Roll, kit, film or sheet pack on the bench</small></button><button class="q" data-v="slot">Is this laid-up part still good for its autoclave slot?<small>All plies are down. Have the card for every material</small></button><button class="q" data-v="freeze">Can this go back in the freezer?<small>Left over, or not used</small></button></div>
+    <p class="help" style="margin-top:20px">If a box on the card is blank or can't be read, say so here. Never guess and never put zero.</p></main>`+foot(); }
+  const n=A.q==="lay"?"Lay up now?":A.q==="slot"?"Good for its slot?":"Back in the freezer?";
+  let b=`<h1>${esc(s.title)}</h1>`+(s.help?`<p class="help">${esc(s.help)}</p>`:"")+(lastErr?`<div class="err">${esc(lastErr)}</div>`:"")+cardPic(s.mir);
+  if(s.type==="choice") b+=`<div class="opts ${s.cols===2?"c2":""}">${s.opts.map(o=>`<button data-v="${esc(o.v)}" class="${o.cls||""}">${esc(o.label)}${o.sub?`<small>${esc(o.sub)}</small>`:""}</button>`).join("")}</div>`;
+  if(s.type==="date"){
+    if(s.altsFirst) b+=altHtml(s);
+    if(!month){ let d=s.base||dstr(now()); if(s.max&&d>s.max) d=s.max; if(s.min&&d<s.min) d=s.min; month=d.slice(0,7); }
+    const [y,m]=month.split("-").map(Number),first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),days=new Date(Date.UTC(y,m,0)).getUTCDate(),td=dstr(now());
+    const prevOff=s.min&&month<=s.min.slice(0,7),nextOff=s.max&&month>=s.max.slice(0,7);
+    b+=`<div class="mon"><button data-m="-1" ${prevOff?"disabled":""}>◀ ${MON[(m+10)%12]}</button><b>${MONTH[m-1]} ${y}</b><button data-m="1" ${nextOff?"disabled":""}>${MON[m%12]} ▶</button></div><div class="cal">${DOW.map(d=>`<div class="dow">${d}</div>`).join("")}${"<i></i>".repeat(first)}${
+      Array.from({length:days},(_,i)=>{const d=month+"-"+p2(i+1);return `<button data-d="${d}" class="${d===td?"today":""}" ${(s.min&&d<s.min)||(s.max&&d>s.max)?"disabled":""}>${i+1}</button>`}).join("")}</div>`;
+    if(!s.altsFirst) b+=altHtml(s,"below");
+  }
+  if(s.type==="time"||s.type==="plan"&&exactT){ const t=parseT(buf); const sh=buf;
+    b+=`<div class="disp">${sh?(sh.length>2?sh.slice(0,-2)+":"+sh.slice(-2):sh):"<small>as written on the card, such as 0625</small>"}</div>${pad(`<button class="go" data-ap="AM" ${t&&t.ask?"":"disabled"}>AM</button>`,`<button class="go" data-ap="PM" ${t&&t.ask?"":"disabled"}>PM</button>`)}<p class="note">Key the digits, then AM or PM. In 24-hour time 0100 to 1159 is AM and 1200 to 1259 is PM. 1300 and later goes on by itself.</p>`; }
+  if(s.type==="plan"&&!exactT) b+=`<div class="hrg"><i>AM</i>${Array.from({length:24},(_,h)=>(h===12?"<i>PM</i>":"")+`<button data-h="${p2(h)}:00">${p2(h)}:00${h>12||h===0?`<small>${h===0?"midnight":(h-12)+" PM"}</small>`:h===12?"<small>noon</small>":""}</button>`).join("")}</div><div class="alts below"><button data-a="exact">Not on the hour. Key the exact time</button></div>`;
+  if(s.type==="total"||s.type==="hours") b+=`<div class="disp">${buf||"<small>hours</small>"}</div>${pad(`<button class="go ok" data-a="ok" ${buf===""?"disabled":""}>OK</button>`,"")}`+altHtml(s,"below");
+  return head(n+(A.more0==="y"?" · card "+(1+[...Array(20).keys()].filter(i=>A["more"+i]==="y").length):""),true,true)+`<main>${b}</main>`+foot();
+}
+const pad=(g1,g2)=>{const k=n=>`<button data-k="${n}">${n}</button>`;return `<div class="pad">${k(1)+k(2)+k(3)}<button class="w" data-k="b">⌫</button>${k(4)+k(5)+k(6)}<button class="w" data-k="c">Clear</button>${k(7)+k(8)+k(9)}${g1}<button class="z" data-k="0">0</button>${g2}</div>`;};
+function parseT(b){ if(b.length<3) return null; const h=+b.slice(0,-2),m=+b.slice(-2); if(m>59||h>23) return null; return {h,m,ask:h>=1&&h<=12}; }
+const big=t=>typeof t==="number"?`${fT(t)} <span>(${ampm(t)})</span>`:esc(t);
+function hoursTable(r){
+  return r.part.filter(p=>p.card||r.card).map(p=>{ const c=p.card||r.card; let h="";
+    c.rows.forEach(w=>h+=`<tr><td>${esc(w.txt)}${w.raw?` <span style="white-space:nowrap">(${w.raw})</span>`:""}</td><td class="n">${w.h} h</td><td class="n">${w.tot} h</td><td class="n">${w.ref}</td></tr>`);
+    if(p.card){ h+=`<tr class="sum"><td>Total before it last came out${p.neverIn?" (kit counts from the cut)":""}</td><td></td><td class="n">${p.tot} h</td><td class="n">6.2</td></tr>`;
+      h+=`<tr><td>Last ply: ${p.H} − ${p.tot} = ${p.H-p.tot} h from ${fT(p.out)}${p.ext?". Extended label, half of "+p.HB+" h":p.dep?". Departure "+p.dep:""}</td><td class="n" colspan="2">by ${fT(p.tH)}</td><td class="n">6.5, ${p.Href}</td></tr>`;
+      if(!(r.status==="HOLD"&&r.why==="handling")) h+=`<tr><td>Cure start: ${p.Mused} − ${p.tot} = ${p.Mused-p.tot} h from ${fT(p.out)}${p.Mcap&&p.tM===p.Mcap?". Stops at the last day of the departure":""}</td><td class="n" colspan="2">by ${fT(p.tM)}</td><td class="n">6.5, ${p.Mref}</td></tr>`;
+      if(p.stor) h+=`<tr><td>Storage life ends first: label ${mdy(p.exp)}</td><td class="n" colspan="2">by ${fT(p.cureBy)}</td><td class="n">5.2</td></tr>`;
+      if(p.lp) h+=`<tr><td>Last ply placed${p.lp==="nw"?": not written. All plies down by now, "+fT(r.now):""}</td><td class="n" colspan="2">${p.lp==="nw"?"not written":fT(p.lp)}</td><td class="n">6.7</td></tr>`;
+      if(p.openAt&&!p.laid&&!p.neverIn) h+=`<tr><td>Thaw: ${p.thaw} h from ${fT(p.out)}</td><td class="n" colspan="2">done ${fT(p.openAt)}</td><td class="n">7.1, Table 2</td></tr>`;
+      if(p.neverIn) h+=`<tr><td>Thaw: none needed. Cut from a thawed roll, not frozen since</td><td class="n" colspan="2"></td><td class="n">7.4</td></tr>`;
+      if(r.q==="freeze"&&p.retBy) h+=`<tr><td>Return: ${p.H} − ${p.tot} − ${p.thaw} thaw − 24 = ${p.H-p.tot-p.thaw-24} h from ${fT(p.out)}</td><td class="n" colspan="2">by ${fT(p.retBy)}</td><td class="n">8.1 d</td></tr>`;
+    }
+    return `<h2>Hours: ${p.mat&&p.mat!=="?"?"WMS "+p.mat:"card"}<small>${esc(DATA.spec)}, paragraph at right</small></h2><table class="hrs"><tr><th>Line</th><th>Counts</th><th>Total</th><th>Para.</th></tr>${h}</table>`; }).join("")+
+    (r.part.some(p=>p.card)?`<p class="note">Each time out and each warm period is rounded up to a whole hour, then added (6.2). If a total below the last stamp on the card is different, correct the card: one line through it, initial, date (11.2).</p>`:"");
+}
+function answer(r){
+  const o=say(r,DATA), multi=r.part.length>1&&r.status!=="HOLD";
+  return head("Answer at "+fT(r.now),false,false)+`<main><div class="ans ${o.cls}"><div class="w ${o.word.length>4?"s":""}">${o.word}</div><div class="hl">${esc(o.hl)}</div>${r.status==="HOLD"?`<div class="dl" style="font-size:28px">${esc(o.why)}</div>`:""}${o.dl.filter(d=>d[1]!==null).map(d=>`<div class="dl">${d[0]}<b>${big(d[1])}</b></div>`).join("")}</div>
+  <p class="why">${r.status==="HOLD"?"Reason for the hold: paragraph":esc(o.why||"")}${o.ref?` <span style="font-size:17px;color:#4a5661">${o.ref}</span>`:""}</p>
+  <h2>Do this next<small>${esc(DATA.spec)}, paragraph at right</small></h2><ol class="do">${o.steps.map(s=>`<li>${esc(s.t)}<span class="ref">${s.ref}</span></li>`).join("")}</ol>
+  ${multi?`<h2>Each material</h2><table class="hrs"><tr><th>Material</th><th>Last ply by</th><th>Cure started by</th></tr>${r.part.map(p=>`<tr class="${p.cureBy===Math.min(...r.part.map(x=>x.cureBy))?"sum":""}"><td>WMS ${p.mat}</td><td>${fT(p.lastBy)}${p.lp?" (met)":""}</td><td>${fT(p.cureBy)}</td></tr>`).join("")}</table>`:""}
+  ${hoursTable(r)}
+  <div class="bar"><button data-a="fix">See or fix<br>what I entered</button>${r.more?`<button data-a="more">Add next card<br>for this part</button>`:""}<button class="pri" data-a="over">Done<br>Clear it</button></div></main>`+foot();
+}
+function showVal(t,v){ const s=t.spec; const a=(s.alts||[]).concat(s.opts||[]).find(x=>x.v===v); if(a) return a.label; if(s.type==="home") return {lay:"Lay up now?",slot:"Good for its slot?",freeze:"Back in the freezer?"}[v]; if(s.type==="date") return fDay(v)+" "+v.slice(0,4); if(s.type==="total"||s.type==="hours") return v+" h"; return v; }
+function fixView(r){ return head("What you entered",false,false)+`<main class="fix"><h1>Tap the line that is wrong</h1>${r.trail.filter(t=>A[t.key]!==undefined).map(t=>`<button data-fix="${esc(t.key)}"><span>${esc(t.spec.short||"Question")}</span><b>${esc(showVal(t,A[t.key]))}</b></button>`).join("")}<div class="bar"><button class="pri" data-a="unfix">Back to the answer</button></div></main>`+foot(); }
+function blocked(){
+  const n=now(); if(test) return null; const S=staffed(n);
+  const who=`<h2>Until it is fixed</h2><ol class="do"><li>${S?"Take the card to Material Control, ext. 4410.":"Call the shift quality inspector, ext. 4475."}</li><li>If nobody can show that a limit is met, put the material on hold. <span class="ref">10.1</span></li><li>Tell the page owner: ${esc(DATA.owner)}.</li></ol>`;
+  if(n>goodUntil()) return head("Out-time checker")+`<main><div class="ans hold"><div class="w s">OUT OF DATE</div><div class="hl">This page stopped giving answers on ${fT(goodUntil())}.</div><div class="dl">The freezer record in it is more than ${DATA.goodForDays} days old.</div></div>${who}<p class="note">Office use, on a PC: to run a check at an earlier date and time, add #setclock to the end of the file address.</p></main>`+foot();
+  if(n<absS(DATA.freezerThrough)) return head("Out-time checker")+`<main><div class="ans hold"><div class="w s">CLOCK WRONG</div><div class="hl">This tablet says it is ${fT(n)} ${dstr(n).slice(0,4)}. That can't be right, so it can't give an answer.</div></div>${who.replace("Until it is fixed","Use another tablet, or:")}</main>`+foot();
+  return null;
+}
+let cur=null;
+function draw(){
+  if(view==="clock") return drawClock(); if(view==="update") return drawUpdate();
+  const b=blocked(); if(b){ A={}; app.innerHTML=b; cur=null; return; }
+  const t=answeredAt&&!frozen?answeredAt:now(); cur=run(A,t,DATA);
+  if(cur.need){ answeredAt=null; view="q"; app.innerHTML=screen(cur); } else { if(!answeredAt) answeredAt=t; app.innerHTML=view==="fix"?fixView(cur):answer(cur); }
+  window.scrollTo(0,0);
+}
+function set(v){ A[cur.key]=v; buf=""; lastErr=null; fixing=false; draw(); }
+function back(){ const t=cur.trail.filter(x=>A[x.key]!==undefined); if(t.length) delete A[t[t.length-1].key]; curKey=null; lastErr=null; draw(); }
+function clearAll(){ A={}; view="q"; curKey=null; buf=""; month=null; lastErr=null; answeredAt=null; draw(); }
+app.addEventListener("click",ev=>{
+  const b=ev.target.closest("button"); if(!b||b.disabled) return; const t=Date.now(); if(t<busyUntil) return; // swallows glove double taps
+  const D=b.dataset; if(D.o) return office(D.o); b.classList.add("hit");
+  const wait=D.k!==undefined?60:260; busyUntil=t+(D.k!==undefined?70:420);
+  if(D.k!==undefined){ const s=cur.spec; if(D.k==="c") buf=""; else if(D.k==="b") buf=buf.slice(0,-1); else if(buf.length<(s.type==="time"||s.type==="plan"?4:String(s.max||999).length)) buf+=D.k; lastErr=null;
+    if((s.type==="time"||s.type==="plan")&&buf.length===4){ const p=parseT(buf); if(!p){ lastErr="There is no such time. Key it again."; buf=""; } else if(!p.ask){ const v=p2(p.h)+":"+p2(p.m); draw(); busyUntil=Date.now()+650; return setTimeout(()=>set(v),280); } }
+    return draw(); }
+  setTimeout(()=>{
+    if(D.v!==undefined) return set(D.v);
+    if(D.alt!==undefined) return set(cur.spec.alts[+D.alt].v);
+    if(D.d) return set(D.d);
+    if(D.h) return set(D.h);
+    if(D.m){ let [y,m]=month.split("-").map(Number); m+=+D.m; if(m<1){m=12;y--} if(m>12){m=1;y++} month=y+"-"+p2(m); return draw(); }
+    if(D.ap){ const p=parseT(buf); if(!p) return; let h=p.h; if(p.ask) h=D.ap==="AM"?h%12:h%12+12; return set(p2(h)+":"+p2(p.m)); }
+    if(D.fix){ delete A[D.fix]; if(/\.d$/.test(D.fix)) delete A[D.fix.replace(/d$/,"t")]; view="q"; curKey=null; answeredAt=null; return draw(); }
+    switch(D.a){ case "exact": exactT=true; draw(); break; case "ok": if(buf!=="") set(+buf); break; case "back": back(); break; case "over": clearAll(); break; case "fix": view="fix"; draw(); break; case "unfix": view="a"; draw(); break;
+      case "more": A[cur.more]="y"; view="q"; answeredAt=null; draw(); break; case "clock": view="clock"; draw(); break; }
+  },120);
+});
+/* Nothing is stored. An unattended screen clears itself so the next person never inherits it. */
+const LOADED=Date.now(), IDLE_Q=180e3, IDLE_A=300e3;
+["pointerdown","keydown"].forEach(e=>addEventListener(e,()=>{lastTouch=Date.now()},true));
+setInterval(()=>{
+  if(test||view==="clock"||view==="update") return; const started=Object.keys(A).length>0, idle=Date.now()-lastTouch, lim=answeredAt?IDLE_A:IDLE_Q, v=$(".veil");
+  if(started&&idle>lim+30e3){ if(v) v.remove(); return clearAll(); }
+  if(started&&idle>lim){ if(!v){ const d=document.createElement("div"); d.className="veil"; d.innerHTML=`<div>Still using this?<br>The screen clears in <b id="cd"></b> seconds.<button>Keep going</button></div>`; d.addEventListener("click",()=>{lastTouch=Date.now();d.remove()}); document.body.appendChild(d); } $("#cd").textContent=Math.max(0,Math.ceil((lim+30e3-idle)/1e3)); }
+  else if(v) v.remove();
+  if(!answeredAt){ const c=$("header .c"); if(c) c.textContent=fT(now()); }
+  if(!started){
+    if(Boolean(blocked())!==(cur===null)) draw();
+    // The page stays open for days. Reload the file from the tablet each hour while nobody is using it, so a Sunday update is picked up. Not during the push itself.
+    const w=wall(now()); if(Date.now()-LOADED>HR&&idle>60e3&&!(w.getUTCDay()===0&&w.getUTCHours()===22)) location.reload();
+  }
+},1000);
+
+/* ---------- office pages: reached only by typing #setclock or #update after the file name in a PC browser ---------- */
+function drawClock(){ const d=frozen||now();
+  app.innerHTML=`<div class="test"><span>OFFICE PAGE: SET THE CLOCK FOR A CHECK</span></div><main class="office"><h1>Check cards as of this date and time</h1><p>The clock stays at this time until you change it. A striped bar shows on every screen. Close the page to go back to the real clock.</p><p><input type="date" id="cd1" value="${dstr(d)}"> <input type="time" id="ct1" value="${tstr(d)}"> <button data-o="setclock">Set clock and start</button></p></main>`+foot(); }
+let found=null;
+function drawUpdate(){ app.innerHTML=`<div class="test"><span>OFFICE PAGE: WEEKLY FREEZER UPDATE</span></div><main class="office"><h1>Read a freezer probe export</h1>
+  <p>1. Choose the CSV from the freezer system. It has to reach back to ${fT(absS(DATA.freezerThrough))} or earlier. Warm periods come from the load probe (5.4). Gaps over 60 minutes count too (5.5).</p><p><input type="file" id="csv" accept=".csv"></p><div id="found"></div></main>`+foot();
+  $("#csv").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ found=readProbe(r.result); showFound(); }catch(x){ found=null; $("#found").innerHTML=`<div class="err">${esc(x.message||x)}</div>`; } }; r.readAsText(f); }); }
+function readProbe(txt){
+  const L=txt.replace(/^\uFEFF/,"").trim().split(/\r?\n/),h=L[0].split(",").map(s=>s.trim()),c=n=>{const i=h.indexOf(n); if(i<0) throw Error("Column "+n+" is missing from this file."); return i;};
+  const it=c("timestamp_site_local"),iz=c("freezer"),il=c("load_probe_F"),by={"F-1":[],"F-2":[],"F-3":[],"F-4":[]},bad=[];
+  L.slice(1).forEach((s,i)=>{ const r=s.split(","); if(!by[r[iz]]||!/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(r[it])) { bad.push(i+2); return; } const v=r[il].trim(); if(v===""||isNaN(+v)) return; by[r[iz]].push([r[it].slice(0,16),+v]); }); // a blank reading is no record
+  if(bad.length) throw Error("These lines can't be read: "+bad.slice(0,8).join(", ")+". Fix the export and try again.");
+  const ex=[],first=[],last=[],open=[];
+  for(const f in by){ const R=by[f]; if(!R.length) throw Error("No readings for "+f+"."); let prev=null,s=null,ps=null;
+    R.forEach(([ts,v])=>{ let t=absS(ts); if(prev!==null&&t<=prev){ const t2=absS(ts,true); if(t2>prev) t=t2; else throw Error(f+": readings are out of order at "+ts+"."); }
+      if(prev!==null&&s===null&&t-prev>HR) ex.push({freezer:f,from:ps,to:ts,type:"gap"});
+      if(v>10&&s===null) s=ts; else if(v<=10&&s!==null){ ex.push({freezer:f,from:s,to:ts,type:"warm"}); s=null; }
+      prev=t; ps=ts; });
+    first.push(R[0][0]); last.push(R[R.length-1][0]); if(s!==null){ ex.push({freezer:f,from:s,to:ps,type:"warm"}); open.push(f); } }
+  const from=first.sort().pop(),thru=last.sort()[0];
+  if(from>DATA.freezerThrough) throw Error("This export starts at "+from+". The page already in use ends at "+DATA.freezerThrough+". Run a longer export so there is no hole.");
+  if(thru<=DATA.freezerThrough&&from>=DATA.freezerFrom) throw Error("This export ends at "+thru+". The page already covers to "+DATA.freezerThrough+".");
+  // a freezer with no reading near the common end would hide a gap
+  if(absS(last[last.length-1])-absS(thru)>HR) throw Error("One freezer stops at "+thru+" but another goes on to "+last[last.length-1]+". Check the recorder before using this export.");
+  const keep=DATA.excursions.filter(e=>e.from<from), all=keep.concat(ex.filter(e=>!keep.some(k=>k.freezer===e.freezer&&k.to>=e.to))).sort((a,b)=>a.from<b.from?-1:1);
+  return {all,open,from:from<DATA.freezerFrom?from:DATA.freezerFrom,thru:thru>DATA.freezerThrough?thru:DATA.freezerThrough};
+}
+function showFound(){ const isNew=e=>!DATA.excursions.some(x=>x.freezer===e.freezer&&x.from===e.from&&x.to===e.to);
+  $("#found").innerHTML=`<p>2. Check the list with Material Control. Each one should have had a yellow notice.</p><table class="hrs"><tr><th>Freezer</th><th>From</th><th>To</th><th>Hours</th><th>Kind</th><th></th></tr>${found.all.map(e=>`<tr><td>${e.freezer}</td><td>${e.from}</td><td>${e.to}</td><td>${up(absS(e.from),absS(e.to,true))}</td><td>${e.type==="gap"?"no record":"warm"}</td><td>${isNew(e)?"<b>new</b>":""}</td></tr>`).join("")}</table>
+  ${found.open.length?`<div class="err">${found.open.join(", ")} was still warm at the end of the export. Wait until it is cold, run the export again, and use that one.</div>`:`<p>Freezer record: ${found.from} to ${found.thru}. The new page will stop giving answers on ${fT(absS(found.thru,true)+DATA.goodForDays*DAY)}.</p>
+  <p>3. New version number: <input id="ver" size="6" value="${esc(DATA.version.replace(/\d+$/,n=>+n+1))}"> Issue date: <input type="date" id="iss" value="${found.thru.slice(0,10)}"></p><p><button data-o="save">Save the new page</button></p><p>4. Send the saved file to Plant Systems by noon Friday. It goes out Sunday at 22:00.</p>`}`; }
+function newFile(){ // changes only the five weekly items, leaves every other line as it was typed
+  const open='<script id="data" type="application/json">',a=SRC.indexOf(open)+open.length,b=SRC.indexOf("</"+"script>",a); let j=SRC.slice(a,b);
+  const put=(k,v)=>{ const re=new RegExp('("'+k+'": )"[^"]*"'); if(!re.test(j)) throw Error("The data block has no "+k+"."); j=j.replace(re,(m,p)=>p+JSON.stringify(v)); };
+  put("version",$("#ver").value.trim()); put("issued",$("#iss").value); put("freezerFrom",found.from); put("freezerThrough",found.thru);
+  const row=o=>JSON.stringify(o).replace(/":/g,'": ').replace(/,"/g,', "');
+  j=j.replace(/("excursions": \[)[^\]]*\]/,(m,p)=>p+"\n"+found.all.map(e=>"  "+row({freezer:e.freezer,from:e.from,to:e.to,type:e.type})).join(",\n")+"\n ]");
+  JSON.parse(j); return SRC.slice(0,a)+j+SRC.slice(b); }
+function office(a){
+  if(a==="setclock"){ const d=$("#cd1").value,t=$("#ct1").value; if(!d||!t) return; frozen=abs(d,t,true); clearAll(); }
+  if(a==="save"){ const u=URL.createObjectURL(new Blob([newFile()],{type:"text/html"})),l=document.createElement("a"); l.href=u; l.download="out-time-checker.html"; l.click(); }
+}
+function route(){ const h=location.hash.toLowerCase(); test=h==="#setclock"; A={}; answeredAt=null; frozen=null; view=test?"clock":h==="#update"?"update":"q"; draw(); }
+addEventListener("hashchange",route); route();
+</script>
+</body>
+</html>
