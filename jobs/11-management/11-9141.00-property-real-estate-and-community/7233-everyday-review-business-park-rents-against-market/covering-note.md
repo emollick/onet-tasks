@@ -1,0 +1,1 @@
+The background command that just stopped needs no follow-up. It had already saved all three files and finished its checks, then hung on a leftover step that was waiting for input. I confirmed afterwards that the workbook and both copies of the letter are in output/. I have not changed them since, and my covering note above still stands.
