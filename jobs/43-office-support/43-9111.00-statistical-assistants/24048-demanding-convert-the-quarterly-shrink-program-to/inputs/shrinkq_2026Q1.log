@@ -1,0 +1,711 @@
+1                                                          The SAS System                              08:41 Tuesday, April 14, 2026
+
+NOTE: Copyright (c) 2016 by SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+      Licensed to FOURMILE STORES INC - CORPORATE FINANCE, Site 70118842.
+NOTE: This session is executing on the Linux 4.18.0 (LIN X64) platform.
+
+NOTE: SAS initialization used:
+      real time           0.06 seconds
+      cpu time            0.04 seconds
+
+1          /*=====================================================================
+2            SHRINKQ.SAS      Quarterly shrink estimate and inventory accrual
+3            Inventory Control Statistics               Author: L. Dubois  03/2009
+4
+5            IN    counts_&qtr..dat      shelf counts, one line per tag (flat file)
+6                  storemst_&qtr..csv    store master as of quarter end
+7                  deptsales_2026.csv    quarterly retail sales, store x dept
+8                  ratehist.csv          department rates from earlier quarters
+9            OUT   shrink_detail_&qtr..csv   one line per counted store x dept
+10                 shrink_strata_&qtr..csv   frame, sample and weight by stratum
+11                 shrink_dept_&qtr..csv     rates and accrual by department
+12                 shrink_region_&qtr..csv   rates and accrual by region
+13                 and the listing
+14
+15           TO RUN: change QTR below, submit. Nothing else should need touching.
+16           After sign-off somebody adds the new department rates to ratehist.csv
+17           by hand.
+18
+19           03/2009 LD  first version
+20           09/2011 LD  recounts: latest batch wins
+21           02/2013 LD  moved weights to the frame count, dropped the old factors
+22           05/2016 LD  caps at P5/P95 instead of throwing stores out
+23           08/2018 LD  credibility blend with the prior four quarters
+24           10/2018 LD  region table for the regional VPs
+25           04/2021 JN  paths to the Linux box
+26           03/2026 JN  dept 60 label, goes live in April
+27         =====================================================================*/
+28         options nocenter ls=132 ps=66 yearcutoff=1930 nofmterr nomprint;
+29
+30         %let qtr  = 2026Q1;                    /* <=== CHANGE EACH QUARTER */
+31         %let root = /stat/invctl/shrinkq;
+32
+33         %include "&root./pgm/shrinkq_macros.sas";
+34         %qdates(&qtr)
+
+NOTE: Format VBAND has been output.
+NOTE: Format DNAME has been output.
+
+NOTE: PROCEDURE FORMAT used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+
+SHRINKQ 2026Q1: QSTART=24107 QEND=24196 QDAYS=90 WKS=12
+35
+36         filename cnt "&root./in/counts_&qtr..dat";
+37         filename mst "&root./in/storemst_&qtr..csv";
+38         filename dsl "&root./in/deptsales_2026.csv";
+39         filename hst "&root./hist/ratehist.csv";
+40
+41         /*---------------------------------------------------------------------
+42           1. Store master: stratum for every open store, and the frame count
+43         ---------------------------------------------------------------------*/
+44         data mst;
+45           infile mst dsd missover firstobs=2;
+46           input store :$5. city :$20. state :$2. region :$2. status :$1.
+47                 opendt :mmddyy8. lastcnt :mmddyy8. awsales :8.;
+48           if status='C' then delete;
+49           agemo = intck('month',opendt,&qend);
+50           if agemo < &newmo then strat='NEW';
+51           else strat=put(awsales,vband.);
+52           if lastcnt=. then lastcnt=opendt;         /* never counted before */
+53           format opendt lastcnt date9.;
+54         run;
+
+NOTE: The infile MST is:
+      Filename=/stat/invctl/shrinkq/in/storemst_2026Q1.csv,
+      Owner Name=jnakamur,Group Name=invstat,
+      Access Permission=-rw-rw-r--,
+      File Size (bytes)=99044
+
+NOTE: 2110 records were read from the infile MST.
+      The minimum record length was 34.
+      The maximum record length was 54.
+NOTE: The data set WORK.MST has 2083 observations and 10 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds
+
+55         proc sort data=mst; by store; run;
+
+NOTE: There were 2083 observations read from the data set WORK.MST.
+NOTE: The data set WORK.MST has 2083 observations and 10 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.02 seconds
+
+56
+57         proc freq data=mst noprint;
+58           tables strat / out=frame(keep=strat count rename=(count=_total_));
+59         run;
+
+NOTE: There were 2083 observations read from the data set WORK.MST.
+NOTE: The data set WORK.FRAME has 4 observations and 2 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+
+60
+61         /*---------------------------------------------------------------------
+62           2. Counts. Book and physical are at retail.
+63         ---------------------------------------------------------------------*/
+64         data cntraw;
+65           infile cnt missover lrecl=80;
+66           input @1  store  $5.
+67                 @7  dept   2.
+68                 @10 tag    $4.
+69                 @15 batch  3.
+70                 @19 cntdt  mmddyy8.
+71                 @28 region $2.
+72                 @31 stat   $1.
+73                 @33 book   10.2
+74                 @44 phys   10.2;
+75           shr = book - phys;
+76           format cntdt date9.;
+77         run;
+
+NOTE: The infile CNT is:
+      Filename=/stat/invctl/shrinkq/in/counts_2026Q1.dat,
+      Owner Name=jnakamur,Group Name=invstat,
+      Access Permission=-rw-rw-r--,
+      File Size (bytes)=488160
+
+NOTE: 9040 records were read from the infile CNT.
+      The minimum record length was 53.
+      The maximum record length was 53.
+NOTE: The data set WORK.CNTRAW has 9040 observations and 10 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.01 seconds
+
+78
+79         /* a recounted tag comes through twice - keep the latest batch */
+80         proc sort data=cntraw; by store dept tag descending batch; run;
+
+NOTE: There were 9040 observations read from the data set WORK.CNTRAW.
+NOTE: The data set WORK.CNTRAW has 9040 observations and 10 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.06 seconds
+      cpu time            0.04 seconds
+
+81         proc sort data=cntraw out=cnt nodupkey; by store dept tag; run;
+
+NOTE: There were 9040 observations read from the data set WORK.CNTRAW.
+NOTE: 61 observations with duplicate key values were deleted.
+NOTE: The data set WORK.CNT has 8979 observations and 10 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.04 seconds
+
+82
+83         /* roll tags up to store x dept */
+84         data cntsum;
+85           set cnt;
+86           by store dept;
+87           if stat='V' then delete;                  /* voided tag */
+88           if first.dept then do;
+89             ntag=0; tbook=0; tshr=0;
+90           end;
+91           ntag+1;
+92           tbook+book;
+93           tshr+shr;
+94           if last.dept then output;
+95           keep store dept region cntdt ntag tbook tshr;
+96         run;
+
+NOTE: There were 8979 observations read from the data set WORK.CNT.
+NOTE: The data set WORK.CNTSUM has 2302 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.02 seconds
+
+97
+98         /*---------------------------------------------------------------------
+99           3. Put the pieces together. Shrink builds up from one count to the
+100             next, so the sales it is measured against have to cover the same
+101             stretch of weeks.
+102        ---------------------------------------------------------------------*/
+103        data est0;
+104          merge cntsum(in=a)
+105                mst(in=b keep=store state region strat lastcnt);
+106          by store;
+107          if a and b;
+108          wksince = intck('week',lastcnt,cntdt);
+109        run;
+
+NOTE: There were 2302 observations read from the data set WORK.CNTSUM.
+NOTE: There were 2083 observations read from the data set WORK.MST.
+NOTE: The data set WORK.EST0 has 2302 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.04 seconds
+
+110
+111        data dsales;
+112          infile dsl dsd missover firstobs=2;
+113          input qtr :$6. store :$5. dept sales :12.;
+114          if qtr="&qtr";
+115        run;
+
+NOTE: The infile DSL is:
+      Filename=/stat/invctl/shrinkq/in/deptsales_2026.csv,
+      Owner Name=jnakamur,Group Name=invstat,
+      Access Permission=-rw-rw-r--,
+      File Size (bytes)=485790
+
+NOTE: 22263 records were read from the infile DSL.
+      The minimum record length was 19.
+      The maximum record length was 22.
+NOTE: The data set WORK.DSALES has 22263 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.03 seconds
+
+116        proc sort data=dsales; by store dept; run;
+
+NOTE: There were 22263 observations read from the data set WORK.DSALES.
+NOTE: The data set WORK.DSALES has 22263 observations and 4 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.02 seconds
+
+117
+118        data est1;
+119          merge est0(in=a) dsales(keep=store dept sales);
+120          by store dept;
+121          if a;
+122          cvsales = sales/&wks*wksince;
+123          if cvsales > 0 then pct = tshr/cvsales;
+124          else delete;
+125        run;
+
+NOTE: There were 2302 observations read from the data set WORK.EST0.
+NOTE: There were 22263 observations read from the data set WORK.DSALES.
+NOTE: The data set WORK.EST1 has 2302 observations and 14 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.04 seconds
+
+126
+127        /* pull the tails in to P5/P95, department by department */
+128        proc means data=est1 noprint nway;
+129          class dept;
+130          var pct;
+131          output out=caps(drop=_type_ _freq_) p5=p5 p95=p95;
+132        run;
+
+NOTE: There were 2302 observations read from the data set WORK.EST1.
+NOTE: The data set WORK.CAPS has 11 observations and 3 variables.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.01 seconds
+
+133        proc sort data=est1; by dept store; run;
+
+NOTE: There were 2302 observations read from the data set WORK.EST1.
+NOTE: The data set WORK.EST1 has 2302 observations and 14 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.04 seconds
+
+134        data est2;
+135          merge est1 caps;
+136          by dept;
+137          capped=0;
+138          shrink=tshr;
+139          if pct > p95 then do; shrink=p95*cvsales; capped=1;  end;
+140          if pct < p5  then do; shrink=p5*cvsales;  capped=-1; end;
+141        run;
+
+NOTE: There were 2302 observations read from the data set WORK.EST1.
+NOTE: There were 11 observations read from the data set WORK.CAPS.
+NOTE: The data set WORK.EST2 has 2302 observations and 18 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.04 seconds
+
+142
+143        /*---------------------------------------------------------------------
+144          4. Weights
+145        ---------------------------------------------------------------------*/
+146        proc sql;
+147          create table nh as
+148            select strat, count(distinct store) as nstores,
+149                   sum(ntag) as ntag, sum(tshr) as tshr, sum(cvsales) as cvsales
+150            from est2
+151            group by strat
+152            order by strat;
+153          select count(distinct store) - count(distinct strat)
+154            into :df trimmed from est2;
+155        quit;
+
+NOTE: Table WORK.NH created, with 4 rows and 5 columns.
+
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.04 seconds
+
+156        data strata;
+157          merge nh(in=a) frame;
+158          by strat;
+159          if a;
+160          wt = _total_/nstores;
+161        run;
+
+NOTE: There were 4 observations read from the data set WORK.NH.
+NOTE: There were 4 observations read from the data set WORK.FRAME.
+NOTE: The data set WORK.STRATA has 4 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.03 seconds
+
+162        proc sort data=est2; by strat store dept; run;
+
+NOTE: There were 2302 observations read from the data set WORK.EST2.
+NOTE: The data set WORK.EST2 has 2302 observations and 18 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.03 seconds
+
+163        data est3;
+164          merge est2 strata(keep=strat wt);
+165          by strat;
+166        run;
+
+NOTE: There were 2302 observations read from the data set WORK.EST2.
+NOTE: There were 4 observations read from the data set WORK.STRATA.
+NOTE: The data set WORK.EST3 has 2302 observations and 19 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.03 seconds
+
+167
+168        /*---------------------------------------------------------------------
+169          5. Estimate: chain, department, region
+170        ---------------------------------------------------------------------*/
+171        title "Shrink estimate &qtr";
+172        proc surveymeans data=est3 total=frame nobs mean stderr clm;
+173          strata strat;
+174          cluster store;
+175          weight wt;
+176          var shrink cvsales;
+177          ratio shrink / cvsales;
+178          domain dept region;
+179          ods output Ratio=rall DomainRatio=rdom;
+180        run;
+
+NOTE: The data set WORK.RALL has 1 observations and 7 variables.
+NOTE: The data set WORK.RDOM has 17 observations and 10 variables.
+NOTE: There were 2302 observations read from the data set WORK.EST3.
+NOTE: There were 4 observations read from the data set WORK.FRAME.
+NOTE: PROCEDURE SURVEYMEANS used (Total process time):
+      real time           0.21 seconds
+      cpu time            0.12 seconds
+
+181
+182        data rdept rregion;
+183          set rdom;
+184          if dept ne . then output rdept;
+185          else output rregion;
+186        run;
+
+NOTE: There were 17 observations read from the data set WORK.RDOM.
+NOTE: The data set WORK.RDEPT has 11 observations and 10 variables.
+NOTE: The data set WORK.RREGION has 6 observations and 10 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+
+187
+188        /*---------------------------------------------------------------------
+189          6. Credibility blend with the prior four quarters.  Full credibility
+190             when the 90% interval is inside +/-10% of the rate.
+191        ---------------------------------------------------------------------*/
+192        data hist;
+193          infile hst dsd missover firstobs=2;
+194          input qtr :$6. dept rate;
+195          if qtr < "&qtr";
+196        run;
+
+NOTE: The infile HST is:
+      Filename=/stat/invctl/shrinkq/hist/ratehist.csv,
+      Owner Name=jnakamur,Group Name=invstat,
+      Access Permission=-rw-rw-r--,
+      File Size (bytes)=1598
+
+NOTE: 88 records were read from the infile HST.
+      The minimum record length was 17.
+      The maximum record length was 17.
+NOTE: The data set WORK.HIST has 88 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds
+
+197        data stack;
+198          set hist rdept(in=c keep=dept n ratio stderr lowercl uppercl
+199                         rename=(ratio=rate));
+200          if c then qtr="&qtr";
+201          rate=round(rate,.00001);
+202        run;
+
+NOTE: There were 88 observations read from the data set WORK.HIST.
+NOTE: There were 11 observations read from the data set WORK.RDEPT.
+NOTE: The data set WORK.STACK has 99 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds
+
+203        proc sort data=stack; by dept qtr; run;
+
+NOTE: There were 99 observations read from the data set WORK.STACK.
+NOTE: The data set WORK.STACK has 99 observations and 7 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds
+
+204        data blend;
+205          set stack;
+206          l1=lag1(rate); l2=lag2(rate); l3=lag3(rate); l4=lag4(rate);
+207          if qtr="&qtr";
+208          prior = mean(of l1-l4);
+209          z     = min(1, .10*rate/(1.645*stderr));
+210          brate = round(z*rate + (1-z)*prior, .00001);
+211        run;
+
+NOTE: There were 99 observations read from the data set WORK.STACK.
+NOTE: The data set WORK.BLEND has 11 observations and 14 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.03 seconds
+
+212
+213        /*---------------------------------------------------------------------
+214          7. Accrual on the stores that were not counted
+215        ---------------------------------------------------------------------*/
+216        proc sql;
+217          create table unc as
+218            select s.dept, m.region, s.sales
+219            from dsales s, mst m
+220            where s.store=m.store
+221              and s.store not in (select store from cntsum);
+222          create table udept as
+223            select dept, sum(sales) as usales from unc group by dept;
+224          create table uregion as
+225            select region, sum(sales) as usales from unc group by region;
+226        quit;
+
+NOTE: Table WORK.UNC created, with 19843 rows and 3 columns.
+NOTE: Table WORK.UDEPT created, with 11 rows and 2 columns.
+NOTE: Table WORK.UREGION created, with 6 rows and 2 columns.
+
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.09 seconds
+      cpu time            0.08 seconds
+
+227
+228        data deptout;
+229          merge blend udept end=eof;
+230          by dept;
+231          accr   = round(brate*usales, 1);
+232          accrhi = round((brate + tinv(.95,&df)*z*stderr)*usales, 1);
+233          totacc + accr;
+234          tothi  + accrhi;
+235          totus  + usales;
+236          if eof then call symputx('totacc',totacc);
+237          output;
+238          if eof then do;
+239            set rall(keep=n ratio stderr lowercl uppercl rename=(ratio=rate));
+240            dept=99; prior=.; z=.; brate=.;
+241            usales=totus; accr=totacc; accrhi=tothi;
+242            output;
+243          end;
+244        run;
+
+NOTE: There were 1 observations read from the data set WORK.RALL.
+NOTE: There were 11 observations read from the data set WORK.BLEND.
+NOTE: There were 11 observations read from the data set WORK.UDEPT.
+NOTE: The data set WORK.DEPTOUT has 12 observations and 20 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.04 seconds
+
+245
+246        proc sort data=rregion; by region; run;
+
+NOTE: There were 6 observations read from the data set WORK.RREGION.
+NOTE: The data set WORK.RREGION has 6 observations and 10 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.05 seconds
+
+247        data regraw;
+248          merge rregion uregion end=eof;
+249          by region;
+250          raw = ratio*usales;
+251          totraw + raw;
+252          if eof then call symputx('totraw',put(totraw,best32.));
+253        run;
+
+NOTE: There were 6 observations read from the data set WORK.RREGION.
+NOTE: There were 6 observations read from the data set WORK.UREGION.
+NOTE: The data set WORK.REGRAW has 6 observations and 13 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.02 seconds
+
+254        data regout;
+255          set regraw end=eof;
+256          alloc = round(&totacc*raw/&totraw, 1);
+257          if eof then alloc = &totacc - cum;        /* last region takes the rounding */
+258          cum + alloc;
+259        run;
+
+NOTE: There were 6 observations read from the data set WORK.REGRAW.
+NOTE: The data set WORK.REGOUT has 6 observations and 15 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.05 seconds
+
+260
+261        /*---------------------------------------------------------------------
+262          8. Files and listing
+263        ---------------------------------------------------------------------*/
+264        proc sort data=est3; by store dept; run;
+
+NOTE: There were 2302 observations read from the data set WORK.EST3.
+NOTE: The data set WORK.EST3 has 2302 observations and 19 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.06 seconds
+      cpu time            0.04 seconds
+
+265        data detail;
+266          set est3;
+267          tbook=round(tbook,.01); tshr=round(tshr,.01);
+268          cvsales=round(cvsales,.01); pct=round(pct,.00001); wt=round(wt,.0001);
+269        run;
+
+NOTE: There were 2302 observations read from the data set WORK.EST3.
+NOTE: The data set WORK.DETAIL has 2302 observations and 19 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.03 seconds
+
+270        %outcsv(detail,detail,store dept state region strat wt ntag tbook tshr wksince cvsales pct capped)
+
+NOTE: There were 2302 observations read from the data set WORK.DETAIL.
+NOTE: The data set WORK._CSV has 2302 observations and 13 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.04 seconds
+
+NOTE: The file '/stat/invctl/shrinkq/out/shrink_detail_2026Q1.csv' is:
+      Filename=/stat/invctl/shrinkq/out/shrink_detail_2026Q1.csv,
+      Owner Name=jnakamur,Group Name=invstat,
+      Access Permission=-rw-rw-r--
+
+NOTE: 2303 records were written to the file '/stat/invctl/shrinkq/out/shrink_detail_2026Q1.csv'.
+NOTE: There were 2302 observations read from the data set WORK._CSV.
+2302 records created in /stat/invctl/shrinkq/out/shrink_detail_2026Q1.csv from WORK._CSV.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.03 seconds
+
+271
+272        data strata;
+273          set strata;
+274          tshr=round(tshr,.01); cvsales=round(cvsales,.01); wt=round(wt,.0001);
+275        run;
+
+NOTE: There were 4 observations read from the data set WORK.STRATA.
+NOTE: The data set WORK.STRATA has 4 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+
+276        %outcsv(strata,strata,strat _total_ nstores wt ntag tshr cvsales)
+
+NOTE: There were 4 observations read from the data set WORK.STRATA.
+NOTE: The data set WORK._CSV has 4 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.06 seconds
+      cpu time            0.03 seconds
+
+NOTE: The file '/stat/invctl/shrinkq/out/shrink_strata_2026Q1.csv' is:
+      Filename=/stat/invctl/shrinkq/out/shrink_strata_2026Q1.csv,
+      Owner Name=jnakamur,Group Name=invstat,
+      Access Permission=-rw-rw-r--
+
+NOTE: 5 records were written to the file '/stat/invctl/shrinkq/out/shrink_strata_2026Q1.csv'.
+NOTE: There were 4 observations read from the data set WORK._CSV.
+4 records created in /stat/invctl/shrinkq/out/shrink_strata_2026Q1.csv from WORK._CSV.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.04 seconds
+
+277
+278        data deptout;
+279          set deptout;
+280          rate=round(rate,.00001);       stderr=round(stderr,.000001);
+281          lowercl=round(lowercl,.00001); uppercl=round(uppercl,.00001);
+282          prior=round(prior,.00001);     z=round(z,.0001);
+283        run;
+
+NOTE: There were 12 observations read from the data set WORK.DEPTOUT.
+NOTE: The data set WORK.DEPTOUT has 12 observations and 20 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds
+
+284        %outcsv(deptout,dept,dept n rate stderr lowercl uppercl prior z brate usales accr accrhi)
+
+NOTE: There were 12 observations read from the data set WORK.DEPTOUT.
+NOTE: The data set WORK._CSV has 12 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+
+NOTE: The file '/stat/invctl/shrinkq/out/shrink_dept_2026Q1.csv' is:
+      Filename=/stat/invctl/shrinkq/out/shrink_dept_2026Q1.csv,
+      Owner Name=jnakamur,Group Name=invstat,
+      Access Permission=-rw-rw-r--
+
+NOTE: 13 records were written to the file '/stat/invctl/shrinkq/out/shrink_dept_2026Q1.csv'.
+NOTE: There were 12 observations read from the data set WORK._CSV.
+12 records created in /stat/invctl/shrinkq/out/shrink_dept_2026Q1.csv from WORK._CSV.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.04 seconds
+
+285
+286        data regout;
+287          set regout;
+288          rate=round(ratio,.00001);      stderr=round(stderr,.000001);
+289          lowercl=round(lowercl,.00001); uppercl=round(uppercl,.00001);
+290        run;
+
+NOTE: There were 6 observations read from the data set WORK.REGOUT.
+NOTE: The data set WORK.REGOUT has 6 observations and 16 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+
+291        %outcsv(regout,region,region n rate stderr lowercl uppercl usales alloc)
+
+NOTE: There were 6 observations read from the data set WORK.REGOUT.
+NOTE: The data set WORK._CSV has 6 observations and 8 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+
+NOTE: The file '/stat/invctl/shrinkq/out/shrink_region_2026Q1.csv' is:
+      Filename=/stat/invctl/shrinkq/out/shrink_region_2026Q1.csv,
+      Owner Name=jnakamur,Group Name=invstat,
+      Access Permission=-rw-rw-r--
+
+NOTE: 7 records were written to the file '/stat/invctl/shrinkq/out/shrink_region_2026Q1.csv'.
+NOTE: There were 6 observations read from the data set WORK._CSV.
+6 records created in /stat/invctl/shrinkq/out/shrink_region_2026Q1.csv from WORK._CSV.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.03 seconds
+
+292
+293        title2 'Strata';
+294        proc print data=strata noobs;
+295          var strat _total_ nstores wt ntag tshr cvsales;
+296        run;
+297        title2 'Departments (99 = all)';
+298        proc print data=deptout noobs;
+299          var dept n rate stderr lowercl uppercl prior z brate usales accr accrhi;
+300          format dept dname. usales accr accrhi comma14.;
+301        run;
+302        title2 'Regions';
+303        proc print data=regout noobs;
+304          var region n rate stderr lowercl uppercl usales alloc;
+305          format usales alloc comma14.;
+306        run;
+307        title2 'Store x department detail - first 60';
+308        proc print data=detail(obs=60) noobs;
+309          var store dept state region strat wt ntag tbook tshr wksince cvsales pct capped;
+310        run;
+311        title;
+
+NOTE: There were 4 observations read from the data set WORK.STRATA.
+NOTE: There were 12 observations read from the data set WORK.DEPTOUT.
+NOTE: There were 6 observations read from the data set WORK.REGOUT.
+NOTE: There were 60 observations read from the data set WORK.DETAIL.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.04 seconds
+
+312
+
+NOTE: SAS Institute Inc., SAS Campus Drive, Cary, NC USA 27513-2414
+NOTE: The SAS System used:
+      real time           2.17 seconds
+      cpu time            1.44 seconds
