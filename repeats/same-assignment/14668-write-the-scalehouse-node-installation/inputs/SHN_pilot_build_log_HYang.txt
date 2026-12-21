@@ -1,0 +1,226 @@
+SHN PILOT - BUILD LOG                                             H. Yang, Infrastructure Engineering
+unit: shn-mid-01  (Midlothian Quarry, site 12)                    CHG0048817
+Running notes, newest at the bottom. Not a procedure. Detours left in on purpose so we know why.
+=====================================================================================================
+
+Mon 09/14/2026  bench, Irving Blvd shop
+---------------------------------------
+09:10  Unit 1 out of the box. Corvane EB-310, s/n CV3107714. 2x LAN, 2x COM (DB9 male), 4x USB, HDMI.
+       8 GB / 240 GB SSD. Clipped to bench rail with its 24 V supply. HDMI monitor + USB keyboard.
+       LAN1 patched to bench drop B-07 (bench VLAN, DHCP 10.1.90.x, sees mirror / NTP / hub).
+
+09:25  Boot menu is F11, setup is DEL. Made the installer stick from ubuntu-24.04.3-live-server-amd64.iso,
+       label UBUNTU-SHN. Picked the "UEFI:" entry for the stick.
+
+09:30  Installer answers:
+         Language             English (it offers an installer update - "Continue without updating")
+         Keyboard             English (US)
+         Type of installation Ubuntu Server (not minimized), third-party drivers unticked
+         Network              enp1s0 got 10.1.90.143 by DHCP, left alone. enp2s0 not connected, fine
+         Proxy                blank
+         Mirror               http://mirror.corp.chalkhillmaterials.com/ubuntu   (tests OK on screen)
+         Storage              Use an entire disk, LVM ticked, LUKS not ticked, /dev/sda 223.570G
+         Profile              Your name: SHN Admin   server name: shn-test   username: shnadmin
+                              password: made an entry in the vault first, SHN/shn-mid-01, used that
+         Ubuntu Pro           Skip for now
+         SSH                  Install OpenSSH server TICKED, no key import
+         Snaps                none
+       11 min to "Reboot now". Pull the stick when it says remove the medium, Enter.
+
+09:52  enp1s0 = LAN1 on the case. enp2s0 = LAN2. Checked with a cable, ip -br link:
+         lo       UNKNOWN  00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
+         enp1s0   UP       00:1b:e7:40:9a:12 <BROADCAST,MULTICAST,UP,LOWER_UP>
+         enp2s0   DOWN     00:1b:e7:40:9a:13 <BROADCAST,MULTICAST>
+
+10:00  Tools stick: label CHM-TOOLS.
+         $ sudo mount -L CHM-TOOLS /mnt
+         $ sudo install -m 644 /mnt/apt/chm-archive.gpg /etc/apt/keyrings/
+         $ sudo install -m 644 /mnt/apt/chm.sources /etc/apt/sources.list.d/
+         $ sudo apt update
+         E: Release file for http://mirror.corp.chalkhillmaterials.com/ubuntu/dists/noble-updates/InRelease
+            is not valid yet (invalid for another 1347d 9h 2min 14s). Updates for this repository will
+            not be applied.
+       date says 2023-01-05. Units ship with the clock in January 2023.
+10:15  Rebooted into setup, Main > System Date / System Time, set to today, UTC not local
+       (Ubuntu reads the hardware clock as UTC). F10 save. apt update clean after that:
+         Reading package lists... Done
+         37 packages can be upgraded. Run 'apt list --upgradable' to see them.
+10:20    $ sudo apt full-upgrade -y        about 4 min
+         $ sudo reboot
+       up again in 40 s.
+
+10:40  Time:
+         $ sudo timedatectl set-timezone America/Chicago
+         $ sudo apt install -y chrony          (takes out systemd-timesyncd, that is expected)
+         $ sudo install -m 644 /mnt/chrony/chm.sources /etc/chrony/sources.d/
+         $ sudo sed -i 's/^pool /#pool /' /etc/chrony/chrony.conf      (sites cannot reach the public pools)
+         $ sudo systemctl restart chrony
+         $ chronyc sources
+         MS Name/IP address         Stratum Poll Reach LastRx Last sample
+         ===============================================================================
+         ^* ntp1.corp.chalkhillmater>     2   6    17     4    +41us[ +118us] +/-   12ms
+         ^+ ntp2.corp.chalkhillmater>     2   6    17     4   -203us[ -203us] +/-   14ms
+       the ^* takes maybe 30 s to turn up.
+
+11:05  df -h / says 98G. The installer only gives the root volume 100G of the disk whatever you have.
+         $ sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
+         ... Logical volume ubuntu-vg/ubuntu-lv successfully resized.
+         $ df -h /
+         Filesystem                         Size  Used Avail Use% Mounted on
+         /dev/mapper/ubuntu--vg-ubuntu--lv  217G  6.1G  202G   3% /
+
+11:20  Company root CA (needed before anything talks to the hub):
+         $ sudo install -m 644 /mnt/pki/chm-root-ca.crt /usr/local/share/ca-certificates/
+         $ sudo update-ca-certificates
+         1 added, 0 removed; done.
+
+11:30  Management key for us, log forwarding:
+         $ install -m 600 /mnt/ssh/ie_mgmt.pub ~/.ssh/authorized_keys        (no sudo on this one)
+         $ sudo install -m 644 /mnt/rsyslog/60-chm.conf /etc/rsyslog.d/
+         $ sudo systemctl restart rsyslog
+
+13:15  Application.
+         $ sudo apt install -y scaleticket=4.2.0-1
+         $ sudo apt-mark hold scaleticket
+         scaleticket set on hold.
+       Config goes in /etc/scaleticket/scaleticket.toml, owner root:scaleticket mode 640.
+       sudo scaleticketctl check-config  ->  OK: site MID, 1 scale, printer, hub
+
+14:00  Token from the IE service desk (single use, dies after 72 h). Enrolled:
+         $ sudo scaleticketctl enroll --site MID --token <from desk>
+         Requesting certificate for shn-test.corp.chalkhillmaterials.com ... issued
+       Damn. It takes the name from the OS hostname. I typed shn-test in the installer and forgot.
+
+Tue 09/15/2026  bench
+---------------------
+08:20  Desk revoked the shn-test certificate and gave me a new token.
+         $ sudo hostnamectl set-hostname shn-mid-01     + fixed the 127.0.1.1 line in /etc/hosts
+         $ sudo scaleticketctl enroll --site MID --token <from desk>
+         Requesting certificate for shn-mid-01.corp.chalkhillmaterials.com ... issued
+         Valid until 2027-09-15 (renews itself 30 days before)
+         Hub registration: OK
+       Lesson: give the box its real name on the Profile screen, then none of this.
+
+08:40  First load of customers / products / open orders:
+         $ sudo scaleticketctl sync --full
+         customers 3812  products 96  orders 1204  tax tables 41 ... done in 3m 48s
+       On the bench that is gigabit. Over a plant WAN it is a different story (see 09/29, Chico). Do it here.
+         $ sudo systemctl enable --now scaleticket
+
+09:10  Site address. Edited /mnt/netplan/60-shn.yaml for Midlothian, copied to /etc/netplan, netplan apply.
+       Warning: "Permissions for /etc/netplan/60-shn.yaml are too open" - needs mode 600.
+       Looked right. Rebooted: both 10.12.40.10 AND a bench DHCP address on enp1s0. The installer leaves
+       its own file, 50-cloud-init.yaml, and the two get merged.
+         $ sudo install -m 644 /mnt/netplan/99-disable-network-config.cfg /etc/cloud/cloud.cfg.d/
+         $ sudo rm /etc/netplan/50-cloud-init.yaml
+         $ sudo netplan apply
+       Rebooted again, one address only:
+         $ ip -br addr
+         lo       UNKNOWN  127.0.0.1/8 ::1/128
+         enp1s0   UP       10.12.40.10/24 fe80::21b:e7ff:fe40:9a12/64
+         enp2s0   DOWN
+       From here the bench network is gone for this box (wrong subnet), so this has to be the LAST network
+       thing you do on the bench. Leave the LAN1 cable in for the check: with no link the address
+       does not show at all.
+
+09:50  Firewall:
+         $ sudo ufw default deny incoming
+         $ sudo ufw default allow outgoing
+         $ sudo ufw allow from 10.1.20.0/24 to any port 22 proto tcp comment 'IE mgmt ssh'
+         $ sudo ufw allow in on enp2s0 to any port 22 proto tcp comment 'service port ssh'
+         $ sudo ufw allow from 10.12.40.0/24 to any port 443 proto tcp comment 'operator UI'
+         $ sudo ufw enable          (asks "may disrupt existing ssh connections" - y)
+       Third allow is the scalehouse subnet, changes per site.
+
+10:10  Service port: laptop on LAN2, laptop set by hand to 192.168.250.2 / 255.255.255.0, no gateway.
+       ssh shnadmin@192.168.250.1 works. This is how we get in at site, no monitor needed there.
+10:20  sudo poweroff. Label on the front: host name + address. Boxed with the supply.
+
+Sat 09/19/2026  Midlothian, cutover.   With me: V. Foster (Field Services)
+--------------------------------------------------------------------------
+12:30  Scale closed at 12:00. Cabinet and UPS already up and live (Facilities). WeighPoint showed 2 open
+       tickets - two trucks still in the pit. Waited for them to weigh out. 0 open at 12:55.
+13:00  WeighPoint end-of-day run. Last ticket 418236.
+13:10  Wrote down the indicator's Port 1 settings before touching them: 1200, 7 data, even, 1 stop, DEMAND.
+       WeighPoint PC: pulled its serial plug, left it switched on where it is, tag "BACK-OUT - DO NOT REMOVE".
+       Old cable: off the TB3 terminals, conductors tagged 1/2/3, coiled.
+13:25  Node on the cabinet rail. W1 to the UPS, W2 LAN1 to switch port Gi1/0/11, W3 to COM1.
+       Printer on the counter, W5 to Gi1/0/12. Its status sheet (button next to the LAN jack, 3 s) shows
+       10.12.40.20, so Henry's DHCP reservation works.
+13:40  Indicator Port 1 now 9600 / 8 / NONE / 1 / STREAM / CRLF. Comms menu only. Did not go near the
+       calibration side, seal intact.
+13:50  scaleticketctl status: hub connected, printer ready, scale "no data".
+       Stopped the service (if it is running it eats half the characters and you see garbage), listened raw:
+         $ sudo systemctl stop scaleticket
+         $ sudo stty -F /dev/ttyS0 9600 cs8 -parenb -cstopb -crtscts raw -echo
+         $ sudo timeout 5 cat -v /dev/ttyS0
+       Nothing at all. COM1 = ttyS0, COM2 = ttyS1, so not that.
+14:05  Swapped 2 and 3 on W3 in case. Still nothing. Swapped back.
+14:20  Monitor and keyboard out of the truck. Setup > Advanced > Serial Port 1 Mode: ships as RS-485!
+       Set to RS-232, F10. Should have been done on the bench. Same for Serial Port 2.
+       While in there: Power > Restore on AC Power Loss was "Last State", set to "Power On".
+14:35  Raw listen again:
+         ^B      20LG ^M
+         ^B       0LG ^M
+         ^B       0LG ^M
+       Good. STX, sign, 7 of weight, L, G, blank status, CR.
+14:40  Started the service. status: scale "permission denied". Service account is not in the dialout group.
+         $ sudo usermod -aG dialout scaleticket ; sudo systemctl restart scaleticket
+       OK now. (Raised with the app team. FIXED in 4.2.1, see 09/28.)
+14:50  Ticket number. 418236 -> next whole thousand:
+         $ sudo scaleticketctl set-next-ticket 419000
+         Next ticket for site 12: 12-419000
+15:00    $ scaleticketctl status
+         scaleticket 4.2.0   site MID   host shn-mid-01
+         service    running
+         hub        connected     last sync 6 s ago    queue 0
+         scale      MID-S1  /dev/ttyS0   streaming      0 lb  stable
+         printer    10.12.40.20:9100    ready
+         cert       valid until 2027-09-15
+         next       12-419000
+15:10  Acceptance list, AT-1 to AT-8. Used Vincent's F-250 for AT-1: indicator 7,380, screen 7,380.
+       Operator PC opened https://shn-mid-01.corp.chalkhillmaterials.com with no certificate warning.
+       AT-5: scaleticketctl offline on / offline off. Queue went 0 - 1 - 0, about 20 s.
+       AT-6: UPS off at its own button, 10 s, on. Back with no hands in under 2 min.
+       Test tickets on customer 999999 (TEST - DO NOT BILL), voided all of them from the ticket screen after.
+16:20  All pass. Scalehouse signed. First live ticket Monday 04:52, 12-419004.
+
+Mon 09/28/2026  bench + remote
+------------------------------
+09:00  scaleticket 4.2.1-1 is in our repo. Puts the service account in dialout by itself.
+       shn-mid-01 upgraded from here (unhold, install scaleticket=4.2.1-1, hold again). Clean.
+11:00  Fresh bench unit 2 from nothing with 4.2.1-1: id scaleticket shows dialout, scale reads first time, no
+       usermod. 4.2.1-1 is the version for wave 1.
+13:30  Put the finished file templates on CHM-TOOLS. Site values are @@LIKE_THIS@@. Copied into the capture
+       file as well. One-scale and two-scale versions of the toml.
+         /mnt/apt/       chm-archive.gpg  chm.sources
+         /mnt/chrony/    chm.sources
+         /mnt/netplan/   60-shn.yaml  99-disable-network-config.cfg
+         /mnt/pki/       chm-root-ca.crt
+         /mnt/rsyslog/   60-chm.conf
+         /mnt/ssh/       ie_mgmt.pub
+         /mnt/ticket/    scaleticket-1scale.toml  scaleticket-2scale.toml
+       Copy first, edit the copy, never the file on the stick:
+         $ sudo install -m 640 -o root -g scaleticket /mnt/ticket/scaleticket-1scale.toml /etc/scaleticket/scaleticket.toml
+         $ sudo nano /etc/scaleticket/scaleticket.toml
+         $ sudo grep @@ /etc/scaleticket/scaleticket.toml       (prints nothing when you have got them all)
+         $ sudo install -m 600 /mnt/netplan/60-shn.yaml /etc/netplan/60-shn.yaml
+
+Tue 09/29/2026  bench, unit 2
+-----------------------------
+09:00  The long runs. 200 ft spool of the 485 cable, shop 820, Port 2 set TYPE RS485, 9600/8/NONE/1/STREAM/CRLF.
+       Node Serial Port 2 Mode = RS-485. Wired A(-) to pin 1, B(+) to pin 2, 120 ohm in the plug shell
+       across 1 and 2, J4 fitted at the indicator. Clean for an hour on ttyS1. Same stty and cat lines,
+       just ttyS1. Nothing changes in the toml, the app does not care.
+       A/B reversed gives rubbish characters, not silence. Silence = mode in setup, or the port is on DEMAND.
+10:30  Shop 720 on COM1, RS-232. Came out as one endless line: default end-of-line is CR only. F24 = 1, good.
+       toml wants indicator = "HW720" for that one.
+11:15  Two-scale toml with both on at once: both streaming. ok.
+13:00  Pulled LAN1 and rebooted to see. Sits about 2 minutes at "Wait for Network to be Configured", then
+       carries on normally. With LAN1 connected, 40 s to login.
+14:00  Chico: Henry throttled my port to the radio link figure. sync --full took 52 min. Bench it.
+
+Tue 10/06/2026
+--------------
+10:00  Captured configs from shn-mid-01 (separate file). 17 days live, 4,106 tickets, queue never above 3.
+       Handing over. I am out from the 9th.

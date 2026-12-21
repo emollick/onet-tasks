@@ -1,0 +1,230 @@
+# shn-mid-01 configuration capture, 2026-10-06 10:04 CDT, H. Yang
+# PART 1: files as running on shn-mid-01 (tail -n +1).  PART 2: templates on the CHM-TOOLS stick.
+# Keys and certificates left out.
+
+########## PART 1 - shn-mid-01 ##########
+
+==> /etc/hostname <==
+shn-mid-01
+
+==> /etc/hosts <==
+127.0.0.1 localhost
+127.0.1.1 shn-mid-01
+
+# The following lines are desirable for IPv6 capable hosts
+::1     ip6-localhost ip6-loopback
+fe00::0 ip6-localnet
+ff00::0 ip6-mcastprefix
+ff02::1 ip6-allnodes
+ff02::2 ip6-allrouters
+
+==> /etc/netplan/60-shn.yaml <==
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    enp1s0:                      # LAN1 - scalehouse VLAN
+      dhcp4: false
+      dhcp6: false
+      addresses:
+        - 10.12.40.10/24
+      routes:
+        - to: default
+          via: 10.12.40.1
+      nameservers:
+        search: [corp.chalkhillmaterials.com]
+        addresses: [10.1.10.11, 10.1.10.12]
+    enp2s0:                      # LAN2 - service port, laptop only
+      dhcp4: false
+      addresses:
+        - 192.168.250.1/24
+      optional: true
+
+==> /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg <==
+network: {config: disabled}
+
+==> /etc/apt/sources.list.d/chm.sources <==
+Types: deb
+URIs: http://mirror.corp.chalkhillmaterials.com/chm
+Suites: noble
+Components: main
+Signed-By: /etc/apt/keyrings/chm-archive.gpg
+
+==> /etc/chrony/sources.d/chm.sources <==
+server ntp1.corp.chalkhillmaterials.com iburst
+server ntp2.corp.chalkhillmaterials.com iburst
+
+==> /etc/rsyslog.d/60-chm.conf <==
+# forward everything to the Dallas log host, hold on disk if the WAN is down
+*.* action(type="omfwd" target="loghost.corp.chalkhillmaterials.com" port="514" protocol="tcp"
+           queue.type="LinkedList" queue.filename="chm_fwd" queue.maxDiskSpace="500m"
+           queue.saveOnShutdown="on" action.resumeRetryCount="-1")
+
+==> /etc/scaleticket/scaleticket.toml <==
+# /etc/scaleticket/scaleticket.toml
+[site]
+code = "MID"
+number = 12
+name = "Midlothian Quarry"
+timezone = "America/Chicago"
+
+[hub]
+url = "https://tickethub.corp.chalkhillmaterials.com:8443"
+ca = "/usr/local/share/ca-certificates/chm-root-ca.crt"
+cert = "/etc/scaleticket/pki/client.crt"
+key = "/etc/scaleticket/pki/client.key"
+sync_interval_s = 15
+
+[[scale]]
+id = "MID-S1"
+label = "Truck scale"
+direction = "both"            # in, out or both
+indicator = "HW820"          # HW820 or HW720
+device = "/dev/ttyS0"
+baud = 9600
+format = "8N1"
+capacity_lb = 120000
+division_lb = 20
+
+[printer]
+host = "10.12.40.20"
+port = 9100
+copies = 2
+
+==> command: ls -l /etc/netplan /etc/scaleticket <==
+/etc/netplan:
+total 4
+-rw------- 1 root root 517 Sep 15 09:24 60-shn.yaml
+
+/etc/scaleticket:
+total 8
+drwxr-x--- 2 root scaleticket 4096 Sep 15 08:22 pki
+-rw-r----- 1 root scaleticket  631 Sep 14 13:31 scaleticket.toml
+
+==> command: sudo ufw status verbose <==
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    10.1.20.0/24               # IE mgmt ssh
+22/tcp on enp2s0           ALLOW IN    Anywhere                   # service port ssh
+443/tcp                    ALLOW IN    10.12.40.0/24              # operator UI
+22/tcp (v6) on enp2s0      ALLOW IN    Anywhere (v6)              # service port ssh
+
+==> command: dpkg -l scaleticket chrony | tail -2 ; apt-mark showhold ; id scaleticket <==
+ii  chrony         4.5-1ubuntu4.2 amd64        Versatile implementation of the Network Time Protocol
+hi  scaleticket    4.2.1-1        amd64        Scalehouse ticketing node service and operator UI
+scaleticket
+uid=997(scaleticket) gid=985(scaleticket) groups=985(scaleticket),20(dialout)
+
+==> command: scaleticketctl status <==
+scaleticket 4.2.1   site MID   host shn-mid-01
+service    running
+hub        connected     last sync 11 s ago    queue 0
+scale      MID-S1  /dev/ttyS0   streaming  48260 lb  stable
+printer    10.12.40.20:9100    ready
+cert       valid until 2027-09-15
+next       12-423110
+
+
+########## PART 2 - CHM-TOOLS templates ##########
+
+==> /mnt/netplan/60-shn.yaml <==
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    enp1s0:                      # LAN1 - scalehouse VLAN
+      dhcp4: false
+      dhcp6: false
+      addresses:
+        - @@NODE_CIDR@@
+      routes:
+        - to: default
+          via: @@GATEWAY@@
+      nameservers:
+        search: [corp.chalkhillmaterials.com]
+        addresses: [10.1.10.11, 10.1.10.12]
+    enp2s0:                      # LAN2 - service port, laptop only
+      dhcp4: false
+      addresses:
+        - 192.168.250.1/24
+      optional: true
+
+==> /mnt/ticket/scaleticket-1scale.toml <==
+# /etc/scaleticket/scaleticket.toml
+[site]
+code = "@@CODE@@"
+number = @@NUMBER@@
+name = "@@SITE_NAME@@"
+timezone = "America/Chicago"
+
+[hub]
+url = "https://tickethub.corp.chalkhillmaterials.com:8443"
+ca = "/usr/local/share/ca-certificates/chm-root-ca.crt"
+cert = "/etc/scaleticket/pki/client.crt"
+key = "/etc/scaleticket/pki/client.key"
+sync_interval_s = 15
+
+[[scale]]
+id = "@@CODE@@-S1"
+label = "@@S1_LABEL@@"
+direction = "@@S1_DIRECTION@@"            # in, out or both
+indicator = "@@S1_MODEL@@"          # HW820 or HW720
+device = "/dev/ttyS0"
+baud = 9600
+format = "8N1"
+capacity_lb = @@S1_CAPACITY@@
+division_lb = @@S1_DIVISION@@
+
+[printer]
+host = "@@PRINTER_IP@@"
+port = 9100
+copies = 2
+
+==> /mnt/ticket/scaleticket-2scale.toml <==
+# /etc/scaleticket/scaleticket.toml
+[site]
+code = "@@CODE@@"
+number = @@NUMBER@@
+name = "@@SITE_NAME@@"
+timezone = "America/Chicago"
+
+[hub]
+url = "https://tickethub.corp.chalkhillmaterials.com:8443"
+ca = "/usr/local/share/ca-certificates/chm-root-ca.crt"
+cert = "/etc/scaleticket/pki/client.crt"
+key = "/etc/scaleticket/pki/client.key"
+sync_interval_s = 15
+
+[[scale]]
+id = "@@CODE@@-S1"
+label = "@@S1_LABEL@@"
+direction = "@@S1_DIRECTION@@"            # in, out or both
+indicator = "@@S1_MODEL@@"          # HW820 or HW720
+device = "/dev/ttyS0"
+baud = 9600
+format = "8N1"
+capacity_lb = @@S1_CAPACITY@@
+division_lb = @@S1_DIVISION@@
+
+[[scale]]
+id = "@@CODE@@-S2"
+label = "@@S2_LABEL@@"
+direction = "@@S2_DIRECTION@@"            # in, out or both
+indicator = "@@S2_MODEL@@"          # HW820 or HW720
+device = "/dev/ttyS1"
+baud = 9600
+format = "8N1"
+capacity_lb = @@S2_CAPACITY@@
+division_lb = @@S2_DIVISION@@
+
+[printer]
+host = "@@PRINTER_IP@@"
+port = 9100
+copies = 2
+
+# All other files on the stick are identical to the running copies in Part 1.

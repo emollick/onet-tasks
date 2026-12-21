@@ -1,0 +1,231 @@
+LANE 6.2 BENCH BUILD - running notes
+Sanjay Franklin
+Bench unit: kiosk K6-001, PC S/N FX31-20884, named LANE-BNCH-1
+Indicator: 920i off the demo cart with the load cell simulator on it (200,000 x 20 lb)
+Started 11/3/2026, last edit 11/13/2026
+
+Passwords: everything is in the vault, folder "Lane Standard". Same list for every
+site. Don't write them in here or in the guide, just point at the vault entry.
+
+
+=== Tue 11/3 ===
+Unpacked PC. 24 VDC in, two NICs, Win 11 IoT Enterprise LTSC 2024 already loaded
+(build 26100), time zone already Central.
+
+BIOS: Del at power up > Power > "Restore on AC Power Loss" ships as Last State.
+Set it to Power On. Save with F10. Otherwise somebody has to open the kiosk and
+push the button after a long outage.
+
+Windows first run: local account only, no network plugged in, user tssadmin
+(vault: Lane PC admin).
+
+Screwed two NICs up for a while because they both just say "Ethernet". Left one
+looking at the back of the PC is the lane side, right one is the office side.
+Rename in Network Connections: LANE and OFFICE, all caps. Script looks for those
+names. Put a label on the ports too.
+
+
+=== Wed 11/4 ===
+Stick is E: on the bench PC. Everything is under E:\LANE62:
+   Install-TicketLane.ps1     the main one
+   Set-LaneBackup.ps1         nightly backup + copy to the office
+   Set-LaneKiosk.ps1          locks it down to the kiosk screen
+   media\                     SQL 2022 Express, .NET 8, TicketLane msi, blank database
+   config\                    config template, lane_prox.hwg+
+   tools\                     Moxa DSU, Adam/Apax .NET Utility, EpsonNet Config,
+                              Epson APD6 driver, pcProxConfig, PuTTY
+
+Running it: PowerShell as administrator, then
+   Set-ExecutionPolicy -Scope Process Bypass -Force
+   cd E:\LANE62
+   .\Install-TicketLane.ps1 -SiteCode BNCH -LaneNumber 1
+
+Run 1: stopped, code 13. PC still had the factory name. Computer name has to be
+   LANE-<site code>-<lane number> BEFORE SQL goes on. SQL remembers the name it was
+   installed under and it's a pain to fix after. Renamed, rebooted.
+Run 2: code 14, reboot pending. Windows was sitting on something. Rebooted again.
+Run 3: good. Codes are all listed at the top of the script.
+Safe to run again, it skips what's already done.
+
+Script sets the LANE address (10.20.30.10, no gateway) so don't do that by hand.
+It does not touch OFFICE. No gateway on LANE is on purpose, the office side is the
+only way out.
+
+Log is C:\ProgramData\TicketLane\Logs\install.log
+Service is TicketLaneSvc, its log is lane.log in the same folder.
+
+
+=== Thu 11/5 ===
+SCALE INPUT. Indicator stays in the scale house, NPort 5110 sits next to it, Cat6
+out to the kiosk. No more serial run across the yard like v5.
+
+920i side - used Port 3 and left Port 1 alone so a laptop can still get on it.
+SERIAL menu, PORT 3:
+   BAUD   9600
+   BITS   8NONE
+   TERMIN CR/LF
+   EOLDLY 0
+   ECHO   OFF
+   STREAM LFT
+Need setup mode for this, so the seal comes off. Same routine as always, the sealing
+section in Rev B still covers it.
+
+NPort: factory address is 192.168.127.254. Put the laptop on 192.168.127.10, browse to
+it, change the IP to 10.20.30.21 / 255.255.255.0, gateway blank, save/restart, put the
+laptop back on 10.20.30.200 and do the rest from there.
+   Name              NPORT-LANE1  (lane number on the end)
+   Serial            9600, 8, 1, None, flow control None, FIFO on, RS-232
+   Operating mode    TCP Server
+   TCP alive check   1 min
+   Inactivity time   0
+   Max connection    2
+   Delimiter 1       0D, enabled
+   Delimiter 2       0A, enabled
+   Delimiter process Do nothing
+   Force transmit    0
+   Local TCP port    4001
+
+How I got there:
+ - Ships at 115200. Got garbage characters until I set 9600.
+ - Then nothing at all. Had TxD and RxD swapped at the indicator. Indicator TxD goes to
+   pin 2 on the NPort. Terminations tab is right.
+ - Then weights came in but lane.log kept saying "partial frame". NPort was chopping the
+   string in the middle. Turning on the two delimiters fixed it.
+ - Max connection ships at 1. I had PuTTY open on 4001 to watch the string and the
+   service couldn't get on. Set to 2 so you can look without knocking the lane down.
+
+What a good string looks like in PuTTY (Raw, 10.20.30.21, port 4001), STX on the front:
+     34560LG
+     34560LG
+     34540LGM
+14 characters counting the STX and CR LF. L = lb, G = gross, then blank = good,
+M = motion, I = invalid, O = over/under range. Comes in 4 a second with the display rate
+at 250 ms. Lane wants 8 good ones in a row before it takes a weight, so 2 seconds.
+
+
+=== Fri 11/6 ===
+I/O. ADAM-6060, factory address 10.0.0.1. Found it with the Adam/Apax utility with the
+laptop on 10.0.0.10. Set 10.20.30.22 / 255.255.255.0, no gateway. Modbus TCP 502, unit 1,
+all stock.
+   RL0 red, RL1 green, RL2 gate open pulse. RL3-5 spare.
+   DI0 entry eye, DI1 exit eye, DI2 gate closed limit, DI3 kiosk door. DI4-5 spare.
+Eyes are wired so the contact is CLOSED when the beam is clear. DI reads 1 = clear,
+0 = blocked. Broken wire looks like a blocked eye, which is what we want.
+
+Fail-safe on the ADAM: host idle timeout 30 sec, fail-safe value RL0 ON, RL1 OFF, RL2 OFF.
+If the PC dies the light goes red by itself and the gate stays put. Without it the light
+just sat there green with the PC off, so don't skip this one.
+
+Gate is a dry contact, 0.75 sec pulse, we never put voltage on the gate operator. If
+they've got no gate, gate.enabled = false in the config and leave TB1 4 thru 7 empty. The
+kiosk quits looking for the limit switch.
+
+What the light does:
+   nobody on            green
+   over 1,000 lb        red
+   ticket printed       stays red, gate pulses open
+   under 500 lb, both eyes clear, 3 sec      back to green
+   any fault            red
+
+
+=== Mon 11/9 ===
+PRINTER. TM-T88VI. Hold Feed while turning it on, it prints a sheet with the address.
+192.168.192.168 out of the box. EpsonNet Config to set 10.20.30.23 / 255.255.255.0, manual,
+no gateway. Then APD6 driver on the PC, TCP port 9100 to that address.
+Queue has to be named LANE_TICKET exactly. I left it as "EPSON TM-T88VI Receipt" first and
+the kiosk said ticket printed, nothing came out, lane.log had "printer LANE_TICKET not
+found". 80 mm paper.
+
+READER. pcProx USB. Open pcProxConfig, load config\lane_prox.hwg+, write to reader. Sends
+the card number and an Enter. Check it in Notepad, test card 1 gives 00001.
+Two test cards go in every kit, 00001 and 00002, already in the blank database as TEST
+TRUCK 1 and TEST TRUCK 2.
+
+
+=== Tue 11/10 ===
+CAMERAS. Both Axis. 192.168.0.90 out of the box and both the same, so plug them in ONE AT
+A TIME.
+   plate      10.20.30.31   switch port 5
+   overhead   10.20.30.32   switch port 6
+   mask 255.255.255.0, no router. Set the root password (vault: Lane cameras).
+   Add a second user lanesnap, Viewer role (vault: Lane camera snapshot). That's the one
+   TicketLane logs in with. Got 401 in lane.log until I added it.
+   Date and time: NTP server 10.20.30.10 (the lane PC hands out time), zone US Central.
+   They come up in UTC so pictures were 6 hours off.
+   1280x720.
+Aiming is an on-site thing. Plate camera 4-5 ft off the ground, 20-30 ft from where the
+bumper stops, so you get a plate and not a grille. Overhead looks down in the bed.
+
+Dennis dropped off 6.2.1 this afternoon, fixes the double header on the ticket. It's on the
+stick now, 6.2.0 is gone.
+
+CONFIG: C:\ProgramData\TicketLane\lane.config.json. Notepad as administrator, save,
+Restart-Service TicketLaneSvc. Per site you only touch:
+   siteName
+   scale.capacityLb and scale.divisionLb   (off the indicator data plate)
+   gate.enabled
+   ticket.headerLines                      (three lines, name / address / phone)
+siteCode and laneNumber come from the install script, backup.copyTo comes from the backup
+script. Leave everything else alone. Dropped a comma once and the service wouldn't start,
+lane.log says "config parse error, line nn".
+
+LICENSE: Dennis makes one per lane, <site code>-<lane>.lic. Copy to
+C:\ProgramData\TicketLane\License and restart the service. Until then tickets print
+UNLICENSED across the bottom.
+
+
+=== Wed 11/11 ===
+Wiped the PC and did the whole thing start to finish off my own notes with 6.2.1. Clean.
+Install script took 14 minutes. Whole shop side about 3-1/2 hours with the devices.
+
+KIOSK LOCKDOWN: .\Set-LaneKiosk.ps1
+Makes the "lane" user, asks for its password (vault: Lane kiosk user), logs it on
+automatically, starts the kiosk in place of the desktop, turns off sleep. Reboot after.
+DO THIS LAST, on site, after everything tests out. I did it too early the first go round
+and had no desktop to fix the printer from.
+Getting back in: USB keyboard, Ctrl+Alt+Del, Sign out, hold Shift while it signs out, log
+in as tssadmin. .\Set-LaneKiosk.ps1 -Undo takes it all back off.
+
+TLDiag: C:\Program Files\TicketLane\TLDiag.exe. Best thing on the box. Six tiles, scale / I/O
+/ printer / plate cam / overhead cam / database, green or red. Buttons to work the
+red, the green, the gate, print a test ticket, grab pictures. Screen shot in the folder.
+
+
+=== Thu 11/12 ===
+Ryan ran the bench test (FT-022). One miss, #15, backup didn't copy.
+
+BACKUP: .\Set-LaneBackup.ps1 -CopyTo \\SERVER\Share
+Asks for a user and password that can get to the share. Sets up the nightly task, 1:30 AM,
+to C:\TicketLane\Backup, keeps 14, then copies to the share. Task name is "TicketLane Nightly
+Backup", run it by hand from Task Scheduler to test. Use the script, don't type the path in
+the config yourself (backslashes have to be doubled in there).
+The miss was the share. Account had Read. Needs Modify on both the share and the folder.
+Fixed, Ryan re-ran it Friday and it passed.
+
+OFFICE SIDE: set OFFICE by hand with whatever the customer's IT gives us: address, mask,
+gateway, DNS. Fixed address, the office PCs find the lane by it. Office opens
+https://<office address>:8443 in Edge or Chrome. First time it complains about the
+certificate. Install C:\ProgramData\TicketLane\Cert\lane.cer on that PC under Trusted Root
+and it quits. Only port they need to let in is TCP 8443. Clock comes off the internet, so let
+UDP 123 out, or point it at their own time server with w32tm.
+Their network can't be 10.20.30.x. If it is, call the shop before doing anything, the lane
+side has to be renumbered and that's on us.
+
+Products, customers, trucks and prices are Dennis's, he loads those remotely after. Installer
+is done when the login page opens from an office PC.
+
+
+=== Fri 11/13 ===
+Odds and ends before I head to Arkansas:
+ - Cat6 over 300 ft: fiber converter pair, TS-6172. Two runs from the scale house, one LANE
+   (to the NPort), one OFFICE (to their switch). Mark both ends. Mixing them up gives you a
+   dead scale and an office that can't log in.
+ - Surge protectors on both ends of both yard runs and on the kiosk end of each camera. Six.
+   Ground them to the kiosk ground bar / scale house ground.
+ - UPS feeds the 24 V supply, the PoE switch and the printer. Heater/fan plugs straight in the
+   wall side. Leave the UPS switched off and battery lead off for the truck ride.
+ - Customer has to have ready: 120 V 20 A circuit on its own breaker at the pad, two conduits
+   back to the scale house, a live network jack, the OFFICE address info, a shared folder and
+   a login for it, gate dry contact landed if there's a gate.
+ - Do all the device addresses in the shop. Nobody wants to do that on a tailgate.
+ - Site side is a one day job for two guys if the conduit's in.

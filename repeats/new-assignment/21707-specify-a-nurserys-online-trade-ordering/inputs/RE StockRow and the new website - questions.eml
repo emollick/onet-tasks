@@ -1,0 +1,158 @@
+From: Joseph McCoy <jmccoy@plainfieldnurserysystems.com>
+To: Jessica Russell <jessica@kearneystreetprintweb.com>
+Cc: Karen Goldberg <karen@finleybendnursery.com>, Igor Mensah <igor@kearneystreetprintweb.com>
+Subject: RE: StockRow and the new website - questions
+Date: Mon, 13 Apr 2026 15:42:10 -0500
+Message-ID: <5c1f09b2.20260413@plainfieldnurserysystems.com>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Jessica,
+
+Good talking to you and Igor on Friday. Karen asked me to get our side down in
+writing. Your questions first, then the file layouts. Nothing on our end gets
+started until I have your written spec in hand, so once it's signed send me the
+final and I'll put it in the queue. I have about two weeks of work here.
+
+> 1. What is StockRow running on over there, and how does it talk to the web?
+
+StockRow 8.4, on a Windows Server 2019 box in the nursery office. It does not
+take inbound connections, and we don't have a web API in 8.4. It makes outbound
+SFTP connections only, port 22, SSH key login (Ed25519 or RSA 4096). It will
+always come from 203.0.113.48, so you can lock it down to that address. You
+host the SFTP side, we connect to you. I'll send Igor our public key when
+we start.
+
+> 2. How often can it push availability?
+
+As often as every 15 minutes. Karen's note said every 30, that's fine. Every
+file is a full file, never just the changes. We write it to your server as
+.tmp and rename it to .csv when it's finished, so ignore anything .tmp.
+Same thing going the other way please.
+
+> 3. How do orders get back in?
+
+You drop one file per order in a folder on your server. We look every 10
+minutes, around the clock. When we've read one we move it to a "done" folder
+next to it, so you can tell it was picked up. It lands in Lori's import queue
+in StockRow. Nothing is committed against stock until she accepts it.
+
+> 4. How does the site find out what Lori did with it?
+
+We send an ORDSTAT file. It goes in the same run as AVAIL, right before it, and
+only when there is something to report. The AVAIL that follows already has
+those orders taken out of the counts. So: hold web orders off your number
+until you see the ORDSTAT for them, then drop your hold when you load the
+AVAIL behind it.
+
+FILES IN GENERAL
+All four are comma separated, header row first, quotes only where needed,
+Windows-1252 (not UTF-8, watch the =C3=97 and the =C2=AE), CRLF line ends. Dates are
+YYYYMMDD. Times are Springfield local time. No thousands separators or dollar
+signs. Empty means empty, we don't write NULL.
+
+File name                       Direction         When
+AVAIL_YYYYMMDD_HHMM.csv         StockRow > site   every 30 min, 6:00 am to
+                                                  6:00 pm, Mon-Sat
+CUST_YYYYMMDD_HHMM.csv          StockRow > site   daily, 4:00 am
+ORDSTAT_YYYYMMDD_HHMM.csv       StockRow > site   just ahead of AVAIL, if any
+WEBORD_<web order no>.csv       site > StockRow   one per order, when submitted
+
+AVAIL  (one row per item per location)
+Field      Type        What it is
+ITEM_NO    char 12     our item number. With LOC it makes the row unique
+DESC_BOT   char 60     botanical name
+DESC_COM   char 40     common name
+CATG       char 3      category, codes below
+SIZE_CD    char 4      size, codes below
+LOC        char 1      R =3D Rogersville yard, F =3D Fordland farm
+AVAIL      integer     plants not committed. Can be 0, can go negative when
+                       they've oversold
+PACK       integer     plants per pack. Same at both locations
+STAT       char 1      status, codes below
+READY_DT   date        filled in only when STAT is F
+PRICE_1    decimal 8,2 each, price level 1
+PRICE_2    decimal 8,2 each, price level 2
+PRICE_3    decimal 8,2 each, price level 3
+HARDY      char 4      USDA hardiness zones
+NOTE       char 40     whatever the yard typed
+UPD_TS     date/time   YYYY-MM-DD HH:MM, last time that row changed
+
+STAT: A =3D active, for sale. F =3D future crop, not ready until READY_DT, and
+AVAIL is the expected count. H =3D on hold, quality or inspection. C =3D contract
+grown, belongs to somebody. X =3D discontinued, selling down. A, H and C are set
+per row, so one location can be on hold while the other sells. X is set on the
+item and goes on both. A future crop always gets its own item number (ends in
+F), so you won't see F mixed with the others on one item.
+
+CATG: SHD shade trees, ORN ornamental trees, EVG evergreens, SHR shrubs,
+PER perennials, GRS grasses, VIN vines.
+
+SIZE_CD: QT quart. 1G #1 container, and so on for 2G 3G 5G 7G 15G 25G.
+B175 =3D B&B 1.75 in. caliper, B200 =3D 2 in., B250 =3D 2.5 in.
+H56 =3D B&B 5-6 ft., H67 =3D B&B 6-7 ft.
+
+CUST  (one row per account)
+CUST_NO    char 6      account number, keep the leading zeros
+CUST_NAME  char 40
+ADDR1      char 40
+CITY       char 25
+ST         char 2
+ZIP        char 5
+COUNTY     char 25
+PHONE      char 12
+WEB_EMAIL  char 60     main contact. May be empty
+PRICE_LVL  integer     1, 2 or 3
+DLV_ZONE   char 1      A, B, C or D, for the address on file
+TERMS      char 3      N30, N15, COD, PPD (prepaid)
+CREDIT     char 4      OK or HOLD
+TAX_EX     char 1      Y =3D resale certificate on file
+ACTIVE     char 1      Y or N. Accounts are never dropped from the file, they
+                       go to N
+
+WEBORD  (one row per order line, order fields repeated on every row)
+WEB_ORD_NO char 10     yours. Letters and digits only, never reused
+LINE_NO    integer     1, 2, 3...
+CUST_NO    char 6
+ORD_TS     date/time   YYYY-MM-DD HH:MM
+ENT_BY     char 30     person who placed it
+PO_NO      char 15     can be empty
+SHIP_VIA   char 1      P =3D pickup, D =3D our truck
+REQ_DT     date        pickup or truck date asked for
+DLV_ZONE   char 1      empty for pickup
+SHIP_NAME  char 30     site contact  } all SHIP_ address fields are
+SHIP_PHONE char 12                   } empty for pickup
+SHIP_ADDR  char 40                   }
+SHIP_CITY  char 25                   }
+SHIP_ST    char 2                    }
+SHIP_ZIP   char 5                    }
+FRT_AMT    decimal 8,2 0.00 for pickup or free freight. Empty if freight
+                       is to be quoted
+SUBS       char 1      Y or N
+TAGS       char 1      Y or N
+ITEM_NO    char 12
+QTY        integer     plants, NOT packs. Has to be a multiple of PACK or the
+                       line kicks out
+UNIT_PRICE decimal 8,2 we keep what you send, so send the price they saw
+ORD_NOTE   char 120
+
+ORDSTAT  (one row per order line)
+WEB_ORD_NO char 10
+SO_NO      char 8      StockRow sales order number, empty if REJ
+STAT_CD    char 3      ACC =3D accepted as sent, CHG =3D accepted with changes,
+                       REJ =3D declined. Same on every row of the order
+CONF_DT    date        confirmed pickup or truck date, empty if REJ
+LINE_NO    integer
+ITEM_NO    char 12     the sub's number if Lori subbed the line
+QTY_CONF   integer     0 =3D line cancelled
+FRT_AMT    decimal 8,2 final freight, including quoted ones
+MSG        char 120    note to the customer from Lori, can be empty
+
+Samples: one real AVAIL from this morning at 6:00 and a cut-down CUST. The
+full AVAIL is bigger in season, figure 650 rows at the most. CUST is 214
+accounts, the sample is 32 of them, and I swapped out the phone numbers and
+emails.
+
+Joseph McCoy
+Integrations, Plainfield Nursery Systems

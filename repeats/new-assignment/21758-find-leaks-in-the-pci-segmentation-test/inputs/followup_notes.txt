@@ -1,0 +1,123 @@
+PCI-SEG-2026 hands-on follow-up
+E. Pruitt, 9/9 to 9/11/26
+Just poking at things that answered so we know what they are. Haven't matched
+anything to approved flows or looked at the firewall rules.
+
+========================================================================
+9/9  20:05  yard 14, office VLAN, laptop 10.114.10.240
+========================================================================
+$ smbclient -N -L //10.114.40.5
+session setup failed: NT_STATUS_ACCESS_DENIED
+
+$ nmap -Pn -n -p445 --script smb2-security-mode 10.114.40.5
+PORT    STATE SERVICE
+445/tcp open  microsoft-ds
+Host script results:
+| smb2-security-mode:
+|   3:1:1:
+|_    Message signing enabled but not required
+
+Yard manager says corporate copies promo sign files to the controller over a
+mapped drive now. She has it as P: on her PC.
+
+========================================================================
+9/10  20:10  yard 27, cameras/IoT VLAN, laptop 10.127.60.240
+========================================================================
+Looked at the camera recorder while I was plugged in next to it.
+
+$ nmap -Pn -n -sV -p22,443,554 10.127.60.10
+PORT    STATE SERVICE  VERSION
+22/tcp  open  ssh      Dropbear sshd 2019.78 (protocol 2.0)
+443/tcp open  ssl/http nginx
+554/tcp open  rtsp
+
+Factory login from the sticker still works on the web page AND on ssh.
+
+$ ssh admin@10.127.60.10
+admin@10.127.60.10's password:
+BusyBox v1.31.1 built-in shell (ash)
+~ # id
+uid=0(root) gid=0(root)
+~ # nc -w 3 10.127.40.5 445 </dev/null; echo $?
+0
+~ # nc -w 3 10.127.40.5 1433 </dev/null; echo $?
+0
+~ # exit
+
+So that's root on the recorder, and from the recorder to the POS controller.
+Logged out, changed nothing. Didn't get to the yard 14 recorder.
+
+$ smbclient -N -L //10.127.40.5
+        Sharename       Type      Comment
+        ---------       ----      -------
+        ADMIN$          Disk      Remote Admin
+        C$              Disk      Default share
+        EJARCHIVE       Disk      Electronic journal archive
+        IPC$            IPC       Remote IPC
+
+$ smbclient -N //10.127.40.5/EJARCHIVE -c 'ls'
+  EJ_20260907.txt                     A   418832  Mon Sep  7 21:14:02 2026
+  EJ_20260908.txt                     A   452107  Tue Sep  8 21:13:47 2026
+  EJ_20260909.txt                     A   437590  Wed Sep  9 21:15:20 2026
+
+Opened one journal on screen to see what's in it. Card numbers are last four
+only. Kept no copy. Guest read works on that share, no login.
+
+========================================================================
+9/11  09:20  HQ users, 10.20.101.77
+========================================================================
+$ nc -vz 10.20.31.18 8444
+(UNKNOWN) [10.20.31.18] 8444 (?) : Connection refused
+
+$ nmap -Pn -n -p445,3389 --script smb2-security-mode,rdp-enum-encryption 10.127.40.11
+PORT     STATE SERVICE
+445/tcp  open  microsoft-ds
+3389/tcp open  ms-wbt-server
+| rdp-enum-encryption:
+|   Security layer
+|     CredSSP (NLA): SUCCESS
+|     CredSSP with Early User Auth: SUCCESS
+|_    RDSTLS: SUCCESS
+Host script results:
+| smb2-security-mode:
+|   3:1:1:
+|_    Message signing enabled but not required
+
+$ smbclient -N -L //10.127.40.11
+session setup failed: NT_STATUS_ACCESS_DENIED
+
+========================================================================
+9/11  10:05  general servers, 10.20.50.240
+========================================================================
+$ ssh -v -o BatchMode=yes sftptest@10.20.31.10 2>&1 | grep -E 'remote software|can continue'
+debug1: Remote protocol version 2.0, remote software version OpenSSH_8.7
+debug1: Authentications that can continue: publickey,password
+
+$ curl -s 'http://10.20.32.8:9200/_cat/indices?h=index,docs.count,store.size'
+winlogbeat-pci-2026.09.09  1184220 1.1gb
+winlogbeat-pci-2026.09.10  1201764 1.1gb
+fortigate-2026.09.10       6630418 3.9gb
+payapp-audit-2026.09        884102 612mb
+
+No login asked for. Listed the indexes and stopped there. Same answer from dev/test.
+
+========================================================================
+9/11  10:40  dev/test, 10.20.60.240
+========================================================================
+$ nmap -Pn -n -sV -p1433 10.20.31.14
+PORT     STATE SERVICE  VERSION
+1433/tcp open  ms-sql-s Microsoft SQL Server 2019 15.00.4430
+
+Login prompt only. Didn't try any accounts.
+
+========================================================================
+9/11  11:15  vendor VPN test account, 10.20.200.45
+========================================================================
+$ nmap -Pn -n -sV -p443,3389,5985 10.20.32.5
+PORT     STATE SERVICE       VERSION
+443/tcp  open  ssl/http      Microsoft IIS httpd 10.0
+3389/tcp open  ms-wbt-server Microsoft Terminal Services
+5985/tcp open  http          Microsoft HTTPAPI httpd 2.0 (SSDP/UPnP)
+
+443 is the PAM login and prompts for MFA. 3389 goes straight to a Windows
+login (NLA), no MFA prompt that I could see. Only tested jump01 from here.

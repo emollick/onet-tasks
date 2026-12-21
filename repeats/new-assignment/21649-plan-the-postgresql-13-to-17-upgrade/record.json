@@ -1,0 +1,423 @@
+{
+ "onet_task_id": 21649,
+ "level": "everyday",
+ "second_time": {
+  "what": "second assignment for the same O*NET task",
+  "first": "jobs/15-computing-and-math/15-1242.00-database-administrators/21649-everyday-plan-the-postgresql-17-production-upgrade"
+ },
+ "job": {
+  "code": "15-1242.00",
+  "title": "Database Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Plan and install upgrades of database management system software to enhance database performance.",
+ "kind_of_work": null,
+ "simulated": true,
+ "assignment": {
+  "title": "Plan the PostgreSQL 13 to 17 upgrade",
+  "summary": "Write the cutover runbook, new server configuration and updated maintenance scripts for upgrading a small water-monitoring company's PostgreSQL database in one overnight window.",
+  "employer": "Kannah Creek Flow Services, Grand Junction, CO",
+  "deliverable": "Word runbook, postgresql.conf for version 17, and three updated shell scripts",
+  "author_estimate_hours": 7.0,
+  "answers": [
+   "Upgrade method: pg_upgrade in hard-link mode (--link, or pg_upgradecluster -m upgrade --link). Copy mode cannot fit: the 13 data directory is 224 GB, only 149 GB is free on the pgdata volume, and even adding all 62.69 GB free in vg0 gives about 212 GB; ext4 has no reflink so --clone is out. Dump and restore is a poor fit for the same disk reason and the 6 hour window.",
+   "Blocker the check found: aggregate public.array_accum(anyelement), used by exactly one object, view v_station_channels. Fix ahead of time on 13 by CREATE OR REPLACE VIEW using array_agg (same output type, so ownership and grants to portal_rw and portal_ro stay), then DROP AGGREGATE; or drop both and recreate after with anycompatible/anycompatiblearray and re-grant. Rerun --check until it says the clusters are compatible.",
+   "Second blocker not yet reached by the check: package postgresql-17-postgis-3 is not installed (apt shows Installed: none) while flowdata uses postgis 3.4.2. Install it before rerunning the check, and after the upgrade run postgis_extensions_upgrade() and ALTER EXTENSION ... UPDATE for pg_stat_statements and pg_trgm.",
+   "Settings that stop 17 from starting if carried over: stats_temp_directory (removed in 15) and vacuum_cleanup_index_scale_factor (removed in 14). Paths, pid file and cluster_name must change from 13 to 17, port must be 5432 at cutover (17/main is now 5433) so pgbouncer needs no change, and pg_hba.conf entries must be carried over. shared_preload_libraries must keep pg_stat_statements.",
+   "Config sized for 64 GB RAM, 12 threads, SSD: shared_buffers about 16 GB (from 4), effective_cache_size about 45-48 GB (from 11), maintenance_work_mem about 1-2 GB, work_mem raised to roughly 32-64 MB (top statements spill to temp: both REFRESHes and the two report queries), random_page_cost about 1.1 (from 4.0), effective_io_concurrency about 100-200, max_parallel_workers_per_gather 2-4 (from 0), max_wal_size 8 GB or more (from 1; log shows checkpoints 22-26 s apart), checkpoint_completion_target 0.9. Pgbouncer pools of 25 mean max_connections can be 100-200. work_mem times connections must stay sane.",
+   "Window 21:00 Sat Jul 18 to 03:00 Sun Jul 19. Cron jobs that fall inside it and must be disabled then restored: mv_latest_reading refresh every 5 min, nightly dump 22:30, mv_daily_flow refresh 01:20, weekly base backup Sunday 02:00. Stop kc-alarms first (it texts riders on stale data), then kc-ingest and kc-portal (maintenance page up), then pgbouncer; restart in reverse with alarms last, after the loggers have caught up.",
+   "Back-out: once 17 has been started in link mode the 13 files cannot be used. Needs an LVM snapshot of pgdata taken with 13 stopped (62.69 GB free in vg0) or a fresh physical backup. Before 17 is started, 13 can be restarted after renaming global/pg_control.old. A NAS restore took 1 h 31 min on a similar size, so if that is the fallback the last decision time is about 01:15 (03:00 less 1:31 less 10-20 min of checks); with a snapshot merge it can be later, about 02:00-02:30. A base backup takes about 1 h 27 min, so it is taken before the window. Readings taken in after reopening would be lost on a later back-out beyond the loggers' 24 hour hold.",
+   "Planner statistics are not carried to 17: run vacuumdb --analyze-in-stages (with several jobs) before opening the portal, and ideally ANALYZE on the partitioned parent reading. No reindex for collation is needed because the OS is unchanged. Scripts: PGBIN, PSQL, CONF and log paths move from 13 to 17 in all three; kc_dbstat.sh must read num_timed, num_requested and buffers_written from pg_stat_checkpointer because those columns left pg_stat_bgwriter in 17. Take a new base backup on 17 on Sunday, as the weekly one is skipped and the 13 ones cannot restore to 17. Remove 13 only after a soak period."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 24.1,
+  "turns": 48,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": false,
+ "result": {
+  "hours_from_scratch": 18,
+  "minutes_left": 25,
+  "time_saved_percent": 97.7,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 25,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 45,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 20,
+   "why": "Finding upgrade blockers (aggregate and its view, PostGIS, removed settings, matview search_path), choosing method and rollback deadline, sizing the config, fixing and testing scripts, and writing a detailed runbook a non-DBA can follow."
+  },
+  {
+   "hours": 18,
+   "why": "Reviewing the facts and schema for 13-to-17 blockers, rehearsing on a scratch cluster, planning disk space, timing and rollback, sizing the config, fixing and testing three scripts, and writing a detailed runbook a non-DBA can follow."
+  },
+  {
+   "hours": 16,
+   "why": "Reading the schema and facts for upgrade blockers, choosing method and rollback within disk and window limits, rehearsing commands, sizing the config, fixing and testing three scripts, and writing a detailed Word runbook for a non-DBA."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Rehearsed P1 and P3 to P7 and steps 4 to 11 on a real PostgreSQL 13.23 to 17 upgrade with PostGIS, using the supplied schema and about 7.4 million made-up readings: worked as written. compare.sql gave SAME, and the extensions updated. Sandbox differences: newer minor versions (17.12), PostGIS 3.6.3 to 3.7.0 instead of 3.4.2 to 3.5.3, 1 GB shared_buffers, no TCP listener, pg_ctlcluster instead of systemctl. My first upgrade attempt filled the sandbox disk, so I rebuilt 17 and reran it.",
+    "PostgreSQL 17 read the submitted postgresql.conf: -C shared_buffers returned 2097152, as the runbook says. The two parameters removed since 13 are gone.",
+    "1_prep_array_accum.sql and 1_undo_array_accum.sql on 13: both ran cleanly, the view rows were unchanged, and prep ran again after undo.",
+    "Back-out A (rename pg_control.old, start 13): 13 came up and compare.sql gave SAME.",
+    "Back-out B (delete both data directories, untar base and WAL, start 13): 13 came up and compare.sql gave SAME.",
+    "The three kc_*.sh scripts on 17, with only the backup path changed and mail and mountpoint stubbed: all finished with rc 0. The checkpoint query returned figures, and the step 14 grep counts of 1, 1 and 2 are right.",
+    "Tried the new SQL on PostgreSQL 16, the version the author says was used: several parts cannot run there (see the first mistake).",
+    "Recalculated the figures: 31% backend writes, 65% of time and 92% of reads, 47 s and about 10 GB per refresh, 22 MB spill, 212 GB against 224 GB for copy mode, and the 12:30 and 11:50 deadlines. All hold.",
+    "Checked dates, the six crontab lines, seven pg_hba rules, backup rotation to mid-August, the 2027 partition gap and the page references (14, 15 and 17 in an 18-page render). All correct.",
+    "Looked over a contact sheet of all 18 rendered pages: no overlaps or cut-off text seen.",
+    "Not tested: real durations at 224 GB, pgbouncer, the portal, ingest and alarm services, the BRIN block counts, and PostGIS 3.5.3 itself.",
+    "The sandbox's /backup directory held another process's files, so I used a separate directory for my backups. I had run chown to postgres on its two subfolders before noticing."
+   ],
+   "mistakes": [
+    {
+     "where": "kc-db1_PG17_runbook.docx, page 18, \"What was tried beforehand\"",
+     "what": "It says steps 4 to 11 and the three scripts were run on a PostgreSQL 16 server without PostGIS, that this proves \"the SQL\", and that 1_undo_array_accum.sql \"is the one script I couldn't run\". That cannot be true of the files handed in. At least three other pieces cannot run on that server: the new checkpoint query in kc_dbstat.sh, 2_after_upgrade.sql (step 9), and 1_prep_array_accum.sql, which drops an aggregate that cannot exist on 16. The note should list these as untested. P3 to P7 do not cover the kc_dbstat.sh query or step 9 either, so both would first run for real on the night or at 6:15 on Sunday.",
+     "evidence": "On PostgreSQL 16.15 without PostGIS: the kc_dbstat.sh source view gives 'ERROR: relation \"pg_stat_checkpointer\" does not exist' (it is new in 17). 2_after_upgrade.sql stops at its first statement with 'ERROR: extension \"postgis\" does not exist', because ON_ERROR_STOP is on. Creating array_accum(anyelement) gives 'function array_append(anyarray, anyelement) does not exist', so the DROP AGGREGATE in 1_prep has nothing to drop. All three did work when I ran them on real 13 and 17, so the code is sound. The statement about testing, which Vikram would weigh before saying go, is false.",
+     "matters": true
+    },
+    {
+     "where": "kc-db1_PG17_runbook.docx, page 15, Back-out B introduction, against step 12",
+     "what": "Back-out B says \"Nothing is lost, because nothing new has been let in since the backup.\" But step 12 starts pgbouncer and removes the maintenance page, which opens the portal to all customers before the go/back-out decision, for up to about 40 minutes (11:50 pm to 12:30 am). Anything a customer saves then, such as an alarm limit, an acknowledgement or a station edit, is wiped by the restore. The text should say that readings are safe but portal changes since step 12 are lost, or the portal should be tested without opening it to the public.",
+     "evidence": "Step 12 runs 'sudo systemctl start pgbouncer', 'restart kc-portal' and 'rm /srv/portal/MAINTENANCE', and back-out B is allowed until 12:30 am. flowdata_schema.sql grants portal_rw SELECT, INSERT, DELETE and UPDATE on alarm_rule, alarm_event, station, auth_user and others. Back-out B deletes both data directories and restores the 9:15 pm backup. Few customers are likely to be editing at midnight, so the exposure is small.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Installed PostgreSQL 13.23 and 17.12 with PostGIS on a scratch box, loaded the supplied schema plus 2.8M made-up readings, and ran P1 to P7 as an ordinary sudo user. The 17 config was accepted (2097152), 7 login rules gave 0 bad, and the check ended in 'Clusters are compatible'.",
+    "Ran the array_accum prep, undo and prep again on real 13. All worked; the view's owner and grants were kept, and 600 rows matched.",
+    "Ran steps 4 to 11 from 13 to 17 in link mode. The upgrade completed, compare.sql gave SAME, the extensions updated, the aggregate was recreated, and both materialized views refreshed with no log errors. The only command that failed was the plain 'ls' of the backup folder in step 4.",
+    "Ran the restore commands of back-out B (17 stopped, both directories deleted, backup unpacked). 13 started and compare.sql gave SAME.",
+    "Ran the three cron scripts against 17. dbstat and weekly_base worked. nightly_dump wrote its dump, then its 'find' clean-up failed only because I started it from a directory postgres cannot enter. That is not a fault in the script.",
+    "Recalculated the figures: 65% of time, 92% of disk reads, 10 GB per refresh, 31% backend writes, 22 MB spill, 212 GB against 224 GB, and the 12:30 and 11:50 cut-offs. All hold.",
+    "Viewed page images 1 to 14 and rendered the whole document (18 pages). Page references are right and the layout is readable."
+   ],
+   "mistakes": [
+    {
+     "where": "kc-db1_PG17_runbook.docx, step 4 (Take the backup) and back-out B, B2 (Make room)",
+     "what": "Both steps tell Caleb to type 'ls -lh /backup/base/pre17_20260718' with no sudo and to expect a file list showing base.tar.gz at 79G. pg_basebackup creates that folder as postgres with mode 0700, so Caleb's own login gets 'Permission denied'. It should be 'sudo -u postgres ls -lh ...', as the tar commands in step 5 already do.",
+     "evidence": "I ran the exact step 4 commands with the 13 pg_basebackup as a non-root sudo user. The backup succeeded, then the result was: ls: cannot open directory '/backup/base/pre17_20260718': Permission denied. The folder is drwx------ postgres postgres. The runbook says to stop if the output doesn't match, and step 4 says 'If it fails... call it off', so a good backup can end the night at about 10:45 pm. In B2 the same listing is the go/no-go test before deleting the database ('Go on only if... the ls below shows base.tar.gz at about 79G'). There it blocks the only way back while the 12:30 am deadline is running, with nobody technical to ring.",
+     "matters": true
+    },
+    {
+     "where": "kc-db1_PG17_runbook.docx, back-out B introduction, set against step 12",
+     "what": "Back-out B says 'Nothing is lost, because nothing new has been let in since the backup.' That is not true once step 12 has been done. Step 12 starts pgbouncer and removes the MAINTENANCE file, which opens the live portal to all customers on 17 from about 11:50 pm until the 12:30 am decision. Anything a customer changes in that time is lost when the 9:15 pm backup is restored. The text should say so, or the portal should be tested without opening it to the public.",
+     "evidence": "Step 12 runs 'sudo rm /srv/portal/MAINTENANCE' before the portal checks, and back-out B is offered for 'steps 8 to 12'. The schema grants portal_rw INSERT, UPDATE and DELETE on alarm_rule, auth_user, portal_user_client, station and other tables. Logger readings are safe because ingest is still stopped. The exposure is a short late-night window of portal edits.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "On PostgreSQL 16, the pg_stat_checkpointer query, 2_after_upgrade.sql and creating array_accum all error. The note names only the undo script as not run."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Step 12 starts pgbouncer and removes MAINTENANCE before the decision. portal_rw can write to alarm_rule, station and others, so back-out B would lose those edits."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Reproduced: pg_basebackup makes the folder drwx------ postgres, and a plain ls from another login gets Permission denied. Steps 4 and B2 both omit sudo."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 2: the portal is public from step 12, yet back-out B says nothing new has been let in since the backup."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "differs, and the work is right",
+    "why": "Its 12:30 deadline also allows for reopening and growth; a backup taken after ingest stops misses no readings."
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Step 4 and back-out B tell Caleb to list the backup folder without sudo. The folder is private to the postgres account, so he gets \"Permission denied\". A good backup could look failed, or the restore could stall against its deadline.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Back-out B says nothing is lost. But step 12 has already reopened the portal to customers, so any alarm limit or station edit saved since then is wiped by the restore. Only the logger readings are safe.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The testing note says only the undo script could not be run on the version 16 test server. The new checkpoint query, the after-upgrade script and the array_accum prep script cannot work there either, so Vikram would approve with false assurance.",
+    "kind": "fact or figure",
+    "matters": true
+   }
+  ],
+  "verdict": "A strong, well-timed runbook with sound settings and scripts that a non-database person could mostly follow. Before the night, fix the backup listing command that will be refused, the false promise that backing out loses nothing, and the overstated testing note."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "A non-database person can follow it: exact commands, expected output, timed cut-offs and two worked ways back that fit the 3 am deadline.",
+   "weakness": "Back-out B wrongly promises nothing is lost, and two backup listings fail with \"Permission denied\" because they lack sudo.",
+   "grade": 5,
+   "why": "It catches the traps that would sink the night, such as missing PostGIS, too little disk to copy and removed settings, and times each way back. The slips are real but small and quickly fixed before Saturday."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "A non-database person can follow it step by step, with expected output, clear deadlines and a tested way back at each stage.",
+   "weakness": "The portal reopens to customers before the last go/no-go, yet the restore instructions say nothing is lost; the backup listing command also gets refused.",
+   "grade": 5,
+   "why": "It delivers everything asked, catches hidden traps such as the missing map add-on, removed settings and false alarm texts, and times each retreat. The confirmed slips are real, but small and quickly fixed before the night."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Gives a non-specialist a timed, command-by-command night with expected output, clear deadlines and two worked-out ways back, catching traps like the missing PostGIS package.",
+   "weakness": "The backup listing command fails without sudo at two tense moments, and it overstates both what was tested and that back-out B loses nothing.",
+   "grade": 5,
+   "why": "It covers everything asked and foresees the problems that usually sink such upgrades. The missing sudo and overstated assurances are real slips, but quickly fixed; most professionals would leave bigger gaps in timing, back-out or preparation."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the two commands that list the backup folder so they run as the postgres account; as written, Caleb gets \"Permission denied\" when checking the backup.",
+     "minutes": 5
+    },
+    {
+     "what": "Fix the restore instructions' claim that nothing is lost: customer changes made once the portal reopens would be wiped. Warn Caleb and Lisa, or keep customers out during testing.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the testing note so Vikram knows which other scripts could not have been proven on the version 16 test server before he approves.",
+     "minutes": 5
+    }
+   ],
+   "why": "The plan, timings, settings and scripts are sound and fit the machine. But a backup check fails as typed, the restore page wrongly promises no loss, and the testing note overstates what was proven. All are quick fixes.",
+   "reading": 45
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add \"sudo\" to the two commands that list the backup folder, in step 4 and back-out B, so Caleb doesn't get \"Permission denied\" on a good backup.",
+     "minutes": 5
+    },
+    {
+     "what": "Correct back-out B's \"nothing is lost\": customer changes made after the portal reopens would be wiped. Either keep customers out during testing or tell Lisa what could be lost.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the testing note so Vikram knows the array_accum prep script, the after-upgrade script and the new checkpoint query were not proven on the test server.",
+     "minutes": 10
+    }
+   ],
+   "why": "The plan, timings, settings and scripts are sound and fit the window. But one check would fail for Caleb at a critical moment, and two statements about data loss and testing are untrue. All are quick text fixes.",
+   "reading": 45
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the two commands that list the backup folder, in step 4 and back-out B, so Caleb has permission to see the files.",
+     "minutes": 5
+    },
+    {
+     "what": "Correct the promise that back-out B loses nothing: customer changes saved after the portal reopens would be wiped, so Lisa must be told.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the testing note so Vikram knows which other scripts and queries were never actually run, and should be watched or tried first.",
+     "minutes": 10
+    }
+   ],
+   "why": "The plan, timings, settings and scripts are sound and can be followed. But two commands would fail at tense moments, and two statements would mislead the people relying on them about lost changes and testing.",
+   "reading": 45
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Plan and install upgrades of database management system software to enhance database performance.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Plan, coordinate, and implement security measures to safeguard information in computer files against accidental or unauthorized damage, modification or disclosure.\n- Specify users and user access levels for each segment of database.\n- Test changes to database applications or systems.\n- Test programs or databases, correct errors, and make necessary modifications.\n- Develop standards and guidelines for the use and acquisition of software and to protect vulnerable information.\n- Develop data models describing data elements and how they are used, following procedures and using pen, template, or computer software.\n- Select and enter codes to monitor database performance and to create production databases.\n- Identify, evaluate and recommend hardware or software technologies to achieve desired database performance.\n- Review procedures in database management system manuals to make changes to database.\n- Identify and evaluate industry trends in database systems to serve as a source of information and advice for upper management.\n- Review workflow charts developed by programmer analyst to understand tasks computer will perform, such as updating records.\n- Revise company definition of data as defined in data dictionary.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Grand Junction, CO. When: July 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: friendly and a little scattered.\n- Names for anyone who appears: Randy Papadakis, Lisa Contreras, Marilyn Valdez, Priya Marshall, Alejandra Perez, Regina Chavez, Roger Mitchell, Vikram Murray, Caleb Jimenez. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Database Administrators. Administer, test, and implement computer databases, applying knowledge of database management systems. Coordinate changes to computer databases. Identify, investigate, and resolve database performance issues, database capacity, and database scalability. May plan, coordinate, and implement security measures to safeguard computer databases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**Kannah Creek Flow Services, #database, Tue July 7**\n\n**Lisa Contreras** 8:52 AM\nmorning! ok so the database thing. Vikram tells me Postgres 13 is out of support, and I can tell you the portal has been a dog ever since we signed the new ditch companies. Can we get the upgrade done this month please 🙏\n\n**Vikram Murray** 8:58 AM\n13 to 17, same box (kc-db1). 17 not 18, I've run the portal, ingest and alarms against 17 on my laptop all June and they're happy. Also we put 64 GB in db1 in March and nobody touched the config, it's still set up for the old 16 GB machine, so that's half the point of this\n\n**Vikram Murray** 9:01 AM\nI put the 17 packages on last week and ran the pg_upgrade check. It stopped on something, output's in the folder. Didn't go any further\n\n**Lisa Contreras** 9:04 AM\nWindow is Sat July 18, 9pm. Everything has to be back up by 3am Sunday, riders start looking at their gates around 4:30. The loggers hold 24 hrs of readings and send them when we're back so being down is ok, just not late\n\n**Lisa Contreras** 9:05 AM\noh and Caleb Jimenez will be the one at the keyboard! You're away that weekend and Vikram's up on the Flat Tops with no signal. Caleb's good on Linux and has sudo on both machines but he's not a database person, so write it so he can just follow it\n\n**Vikram Murray** 9:11 AM\nso from you:\n- the runbook, Word doc, from the prep that week through Sunday morning. Actual commands, what he should see, how to back out and how late he can still do it\n- postgresql.conf for 17, sized for the box as it is now\n- our three cron scripts (kc_*.sh), changed where 17 needs it\n\nIn the folder: facts from both machines, the current conf, schema dump, top statements, the check output, the scripts\n\n**Lisa Contreras** 9:12 AM\nby end of day Friday if you can, Caleb wants to read it over the weekend. thank you!!\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/db1_facts.txt",
+   "bytes": 11347,
+   "sha256": "a39beaa0deadbc0f3782d85011764bfe76645acc3a9d0c97cbd0b4f1dbc39db3"
+  },
+  {
+   "file": "inputs/flowdata_schema.sql",
+   "bytes": 43951,
+   "sha256": "8de44eb8bb549f3373957ec8131eb0ed9f7532fefab829d7663c3e92276556b8"
+  },
+  {
+   "file": "inputs/kc_dbstat.sh",
+   "bytes": 1532,
+   "sha256": "f7af64ad2c71cc8aec7b48164d954f832fa668878ed66190ac4bf1058ab5a9c5"
+  },
+  {
+   "file": "inputs/kc_nightly_dump.sh",
+   "bytes": 942,
+   "sha256": "12bdb0b6f7c0c11eb46bfce7e2611fdc6ce7c620c8e4b0b13d558ec37d92fc8b"
+  },
+  {
+   "file": "inputs/kc_weekly_base.sh",
+   "bytes": 755,
+   "sha256": "509c46cddb01154879433d3e7f96c50606d92c7594c8ea480ffd63e8b123e624"
+  },
+  {
+   "file": "inputs/pg_upgrade_check.txt",
+   "bytes": 2074,
+   "sha256": "f01687b25733a94506a0fe35a34269dfd57f9c9ffa7a0473ee7e8cb0af95e0a2"
+  },
+  {
+   "file": "inputs/postgresql.conf",
+   "bytes": 2074,
+   "sha256": "fb96576cea2e9e67479ed517cd3acab9ee33d833163f7f130c5a8ce5dd637003"
+  },
+  {
+   "file": "inputs/top_statements.csv",
+   "bytes": 3390,
+   "sha256": "704664435b247e7f2b990e7ec55696828b574a473fdf733d91a709f332f6426e"
+  },
+  {
+   "file": "output/kc-db1_PG17_runbook.docx",
+   "bytes": 54927,
+   "sha256": "f57aba324dae541790b2a9004ac312b2f006b68b0d792c17315c35bf44bb0384"
+  },
+  {
+   "file": "output/postgresql.conf",
+   "bytes": 3675,
+   "sha256": "32ed1f5d144eca45fc0592962c0a7d2f624dee207ca0a0bd44bbbb78167740cf"
+  },
+  {
+   "file": "output/scripts/kc_dbstat.sh",
+   "bytes": 1717,
+   "sha256": "b9fae306339730372f8cd962419b7563d7601752d8e9ca3ce15d652ba425dbbc"
+  },
+  {
+   "file": "output/scripts/kc_nightly_dump.sh",
+   "bytes": 1036,
+   "sha256": "90c562d73fdca174fa6110383ae37d961ac1cd3e5438e7972863a3b02f2209e8"
+  },
+  {
+   "file": "output/scripts/kc_weekly_base.sh",
+   "bytes": 970,
+   "sha256": "e2f551f2b943632e61bde24be657d628e0d08009e8219edcd8afec036d07354b"
+  },
+  {
+   "file": "output/sql/0_check_17.sql",
+   "bytes": 531,
+   "sha256": "5986e7a946d89b26a91ad55ba3acc3257bc1c32b10fba4bd6ce52d74ada23733"
+  },
+  {
+   "file": "output/sql/1_prep_array_accum.sql",
+   "bytes": 1451,
+   "sha256": "3097f07c9b93b9e9fce106412a642c7cfc3a3fcd8987f45a23ace7827a40e4a8"
+  },
+  {
+   "file": "output/sql/1_undo_array_accum.sql",
+   "bytes": 508,
+   "sha256": "936f4b5398cf0b734c8ee5d7203456bf5fc77dcefbe6ad1484a9020fcb85465b"
+  },
+  {
+   "file": "output/sql/2_after_upgrade.sql",
+   "bytes": 720,
+   "sha256": "145249f1170ef75338e1061073d983a0abca466464b6198117daa7ab6c49a7b5"
+  },
+  {
+   "file": "output/sql/compare.sql",
+   "bytes": 3196,
+   "sha256": "b89eee9379e70491bb9620f2210c7f320934f740b4baf93275e099b1bcd96cae"
+  },
+  {
+   "file": "output/sql/stale.sql",
+   "bytes": 577,
+   "sha256": "13544e3ad4a66715e1ba0a377f848ddbe5a176ae7bc88aebad4d881e46599853"
+  }
+ ]
+}
