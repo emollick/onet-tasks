@@ -1,0 +1,4 @@
+// picture of the page when the browser does not load the fonts. usage: node nofontshot.js <port> <hash or -> <w> <h> <out.png> [fonts]
+const { chromium } = require('playwright'); const [port, hash, w, h, out, mode] = process.argv.slice(2);
+(async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +w, height: +h }, reducedMotion: 'reduce' }); if (mode !== 'fonts') await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await p.goto(`http://127.0.0.1:${port}/index.html${hash === '-' ? '' : hash}`, { waitUntil: 'load' }); await p.waitForFunction(() => typeof RES !== 'undefined' && RES && document.querySelector('#legend')?.textContent, null, { timeout: 30000 }); await p.waitForTimeout(2500); await p.screenshot({ path: out }); await b.close(); })();

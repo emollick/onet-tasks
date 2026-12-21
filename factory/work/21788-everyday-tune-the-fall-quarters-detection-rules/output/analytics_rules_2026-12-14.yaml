@@ -1,0 +1,689 @@
+# Valley Share Services, LLC
+# Analytics rule pack, Microsoft Sentinel, kind Scheduled
+# Exported from the repository 2026-12-08 by Earl Zhou
+# Same pack goes to all five member workspaces.
+# Watchlist "KnownInfra" is in every workspace: the full known infrastructure register, same column names, Ref is the SearchKey.
+# The watchlist is refreshed every Friday night. Watchlist values arrive as text.
+# Updated 2026-12-11, September to November 2026 tuning pass. Nine rules changed, five as they were. Replaces the 2026-12-08 pack.
+
+---
+# VSS-ID-001 history
+#   1.0.0 2025-03-18 first version
+#   1.1.0 2025-09-10 threshold 5 to 10, branch offices were tripping it
+#   1.2.0 2026-12-11 separate thresholds. Outside addresses 10 to 6, the November slow spray (INC-2026-018) stayed under 10.
+#     Registered branch addresses 10 to 15, except PL and SQ which stay at 10 (small offices, no noise there)
+#     Looks back two hours and counts the last full clock hour, so a round is never split between two runs
+id: 4462ebfc-5f91-4ef0-9cfb-ac6e7687a66e
+name: VSS-ID-001 Password spray from single IP
+description: Failed sign-ins to six or more accounts from one outside address inside a clock hour. Registered branch addresses have their own threshold, 15, or 10 at PL and SQ.
+version: 1.2.0
+kind: Scheduled
+enabled: true
+severity: Medium
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: ["SigninLogs"]
+queryFrequency: PT1H
+queryPeriod: PT2H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [CredentialAccess]
+relevantTechniques: [T1110.003]
+query: |
+  let outsideThreshold = 6;
+  let branchThreshold = 15;
+  let smallBranchThreshold = 10;
+  // Counts the last full clock hour, whatever minute the rule runs at. Needs queryPeriod PT2H
+  let HourEnd = bin(now(), 1h);
+  // Once ReviewBy has passed, or if the row is missing, a branch address is held to the outside threshold
+  let BranchEgress = _GetWatchlist("KnownInfra")
+      | where Type == "Branch egress IP" and Status == "Active" and todatetime(ReviewBy) + 1d > now()
+      | where isnotempty(Value)
+      | summarize BranchRef = take_any(tostring(Ref)), BranchMember = take_any(tostring(Member)) by IPAddress = tostring(Value);
+  SigninLogs
+  | where TimeGenerated >= HourEnd - 1h and TimeGenerated < HourEnd
+  | where ResultType in ("50126", "50053", "50055")
+  | summarize DistinctAccounts = dcount(UserPrincipalName), FailedAttempts = count(), Accounts = make_set(UserPrincipalName, 50)
+      by IPAddress, ASN = AutonomousSystemNumber, Location, HourStart = bin(TimeGenerated, 1h)
+  | lookup kind=leftouter BranchEgress on IPAddress
+  | extend Threshold = case(isempty(BranchRef), outsideThreshold, BranchMember in ("PL", "SQ"), smallBranchThreshold, branchThreshold)
+  | where DistinctAccounts >= Threshold
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: IPAddress
+customDetails:
+  DistinctAccounts: DistinctAccounts
+  FailedAttempts: FailedAttempts
+  ASN: ASN
+  Location: Location
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-ID-002 history
+#   1.0.0 2025-03-18 first version, called "Foreign sign-in"
+#   1.0.1 2026-02-11 renamed. Carrier ASNs put on the register, rule itself not changed
+#   1.1.0 2026-12-11 leaves out company devices with MFA on a registered Canadian carrier. All conditions must match,
+#     a device we do not manage still alerts on the same carrier
+id: ad38835e-ddd6-4f55-afa7-3207237751aa
+name: VSS-ID-002 Sign-in from outside the United States
+description: Successful sign-in where the address is not in the US. Leaves out a compliant device with MFA satisfied, in Canada, on a carrier that is Active in the known infrastructure register.
+version: 1.1.0
+kind: Scheduled
+enabled: true
+severity: Medium
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: ["SigninLogs"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [InitialAccess]
+relevantTechniques: [T1078.004]
+query: |
+  let CarrierASN = _GetWatchlist("KnownInfra")
+      | where Type == "Carrier ASN" and Status == "Active" and todatetime(ReviewBy) + 1d > now()
+      | where isnotempty(Value)
+      | project AsnText = tostring(Value)
+      | distinct AsnText;
+  SigninLogs
+  | where ResultType == "0"
+  | where isnotempty(Location) and Location != "US"
+  | extend ASN = toint(AutonomousSystemNumber), City = tostring(LocationDetails.city),
+      DeviceCompliant = tobool(DeviceDetail.isCompliant), MFA = iff(AuthenticationRequirement == "multiFactorAuthentication", "satisfied", "not required")
+  // Applied before the summarize, so a second sign-in from an unmanaged device at the same address still alerts
+  | where not(Location == "CA" and tostring(ASN) in (CarrierASN) and coalesce(DeviceCompliant, false) and MFA == "satisfied")
+  | summarize arg_min(TimeGenerated, *) by UserPrincipalName, IPAddress
+  | project TimeGenerated, UserPrincipalName, IPAddress, Location, City, ASN, DeviceCompliant, MFA, App = AppDisplayName
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: UserPrincipalName
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: IPAddress
+customDetails:
+  Location: Location
+  City: City
+  ASN: ASN
+  DeviceCompliant: DeviceCompliant
+  MFA: MFA
+  App: App
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-ID-003 history
+#   1.0.0 2025-06-02 first version
+id: 76b67451-80b6-4386-969c-803601a5ba50
+name: VSS-ID-003 Repeated MFA denials
+description: Five or more denied or ignored MFA prompts for one user inside an hour.
+version: 1.0.0
+kind: Scheduled
+enabled: true
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: ["SigninLogs"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [CredentialAccess]
+relevantTechniques: [T1621]
+query: |
+  SigninLogs
+  | where ResultType == "500121"
+  | summarize Denials = count(), Addresses = make_set(IPAddress, 10) by UserPrincipalName, bin(TimeGenerated, 1h)
+  | where Denials >= 5
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: UserPrincipalName
+customDetails:
+  Denials: Denials
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-ID-004 history
+#   1.0.0 2025-03-18 first version
+#   1.0.1 2025-07-21 added Set-InboxRule
+#   2.0.0 2026-12-11 rewritten. Alerts only on rules that send mail out, delete it, hide it, look for money words
+#     or have a throwaway name. Plain sorting rules no longer alert
+id: 558298e2-14b0-44d7-9acd-8acde5f6db1d
+name: VSS-ID-004 Inbox rule created or changed
+description: New or edited inbox rule that forwards or redirects mail, deletes it, moves it to a folder people rarely open, looks for money words, or has a throwaway name.
+version: 2.0.0
+kind: Scheduled
+enabled: true
+severity: Medium
+requiredDataConnectors:
+  - connectorId: Office365
+    dataTypes: ["OfficeActivity (Exchange)"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [DefenseEvasion, Collection]
+relevantTechniques: [T1564.008, T1114.003]
+query: |
+  let hideFolders = dynamic(["RSS Feeds", "RSS Subscriptions", "Conversation History", "Deleted Items", "Junk Email", "Archive", "Sync Issues"]);
+  let moneyWords = dynamic(["invoice", "invoices", "wire", "wires", "payment", "payments", "remittance", "direct deposit"]);
+  OfficeActivity
+  | where OfficeWorkload == "Exchange" and Operation in ("New-InboxRule", "Set-InboxRule")
+  | mv-apply p = todynamic(Parameters) on (summarize Params = make_bag(bag_pack(tostring(p.Name), tostring(p.Value))))
+  | extend RuleName = tostring(Params.Name), SubjectContains = tostring(Params.SubjectContainsWords), From = tostring(Params.From),
+      MoveToFolder = tostring(Params.MoveToFolder), DeleteMessage = tostring(Params.DeleteMessage), ForwardTo = tostring(Params.ForwardTo),
+      RedirectTo = tostring(Params.RedirectTo), ForwardAsAttachmentTo = tostring(Params.ForwardAsAttachmentTo), SoftDelete = tostring(Params.SoftDeleteMessage),
+      OtherWords = strcat(tostring(Params.SubjectOrBodyContainsWords), ";", tostring(Params.BodyContainsWords))
+  | extend AlertReason = case(
+      isnotempty(strcat(ForwardTo, RedirectTo, ForwardAsAttachmentTo)), "Sends mail to another address",
+      DeleteMessage =~ "True" or SoftDelete =~ "True", "Deletes mail",
+      MoveToFolder has_any (hideFolders), "Moves mail to a folder people rarely open",
+      strcat(SubjectContains, ";", OtherWords) has_any (moneyWords), "Looks for money words",
+      isnotempty(RuleName) and (strlen(trim(@"\s+", RuleName)) <= 2 or not(RuleName matches regex @"[A-Za-z0-9]")), "Throwaway rule name",
+      "")
+  | where isnotempty(AlertReason)
+  | project TimeGenerated, UserId, ClientIP, Operation, RuleName, SubjectContains, From, MoveToFolder, DeleteMessage, ForwardTo, RedirectTo, ForwardAsAttachmentTo, AlertReason
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: UserId
+customDetails:
+  Operation: Operation
+  RuleName: RuleName
+  SubjectContains: SubjectContains
+  From: From
+  MoveToFolder: MoveToFolder
+  DeleteMessage: DeleteMessage
+  ForwardTo: ForwardTo
+  RedirectTo: RedirectTo
+  ForwardAsAttachmentTo: ForwardAsAttachmentTo
+  AlertReason: AlertReason
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-ID-005 history
+#   1.0.0 2025-03-18 first version
+id: b339a476-9ddc-46f8-afb6-fbfe8de4ab47
+name: VSS-ID-005 Privileged directory role assigned
+description: Any user given or activating a privileged Entra role.
+version: 1.0.0
+kind: Scheduled
+enabled: true
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: ["AuditLogs"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [PrivilegeEscalation]
+relevantTechniques: [T1098.003]
+query: |
+  AuditLogs
+  | where OperationName has "Add member to role" and Result == "success"
+  | extend Actor = tostring(InitiatedBy.user.userPrincipalName), Target = tostring(TargetResources[0].userPrincipalName),
+      Role = tostring(TargetResources[0].modifiedProperties[1].newValue)
+  | where Role has_any ("Global Administrator", "User Administrator", "Exchange Administrator", "Security Administrator", "Intune Administrator")
+  | project TimeGenerated, Actor, Target, Role, Operation = OperationName
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: Actor
+customDetails:
+  Role: Role
+  Target: Target
+  Operation: Operation
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-EP-001 history
+#   1.0.0 2025-04-02 first version
+#   1.1.0 2026-12-11 leaves out registered management programs: full path, valid signature, and either SYSTEM
+#     (programs registered for every machine) or the registered host
+id: 2b5ebaa0-6107-4dc3-ba6a-ce6c0a78250f
+name: VSS-EP-001 Encoded PowerShell command
+description: PowerShell started with an encoded command. Leaves out management programs that are Active in the known infrastructure register, matched on full path, valid signature and account or host.
+version: 1.1.0
+kind: Scheduled
+enabled: true
+severity: High
+requiredDataConnectors:
+  - connectorId: MicrosoftThreatProtection
+    dataTypes: ["DeviceProcessEvents"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Execution]
+relevantTechniques: [T1059.001]
+query: |
+  let MgmtProcess = _GetWatchlist("KnownInfra")
+      | where Type == "Management process" and Status == "Active" and todatetime(ReviewBy) + 1d > now()
+      | where isnotempty(Value)
+      | project MgmtPath = tolower(tostring(Value)), MgmtHost = tolower(tostring(PairedHost)), MgmtMember = tostring(Member);
+  // A row with no host counts for every machine only when it is registered for ALL members
+  let AnyHostPath = MgmtProcess | where isempty(MgmtHost) and MgmtMember == "ALL" | distinct MgmtPath;
+  let HostPath = MgmtProcess | where isnotempty(MgmtHost) | project PairKey = strcat(MgmtPath, "|", MgmtHost)
+      | distinct PairKey;
+  DeviceProcessEvents
+  | where FileName in~ ("powershell.exe", "pwsh.exe")
+  | where ProcessCommandLine matches regex @"(?i)\s-e(nc|ncodedcommand|c)?\s+[A-Za-z0-9+/=]{20,}"
+  | extend Decoded = base64_decode_tostring(extract(@"([A-Za-z0-9+/=]{20,})", 1, ProcessCommandLine))
+  | extend ParentKey = tolower(InitiatingProcessFolderPath), HostKey = tolower(tostring(split(DeviceName, ".")[0]))
+  | where not(InitiatingProcessSignatureStatus =~ "Valid" and AccountName =~ "SYSTEM" and ParentKey in (AnyHostPath))
+  | where not(InitiatingProcessSignatureStatus =~ "Valid" and strcat(ParentKey, "|", HostKey) in (HostPath))
+  | project TimeGenerated, DeviceName, ProcessUser = AccountName, ParentPath = InitiatingProcessFolderPath,
+      ParentSignature = InitiatingProcessSignatureStatus, Decoded
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: ProcessUser
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: DeviceName
+customDetails:
+  ParentPath: ParentPath
+  ParentSignature: ParentSignature
+  ProcessUser: ProcessUser
+  Decoded: Decoded
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-EP-002 history
+#   1.0.0 2025-04-02 first version
+#   1.1.0 2026-12-11 leaves out the registered backup and scanner accounts, only from their registered host and address
+id: f3868254-73b7-4490-b23b-2cc4b4174a67
+name: VSS-EP-002 Account logon to many hosts
+description: One account logging on to eight or more machines inside an hour from one source. Leaves out backup and scanner accounts that are Active in the known infrastructure register, only from their own host and address.
+version: 1.1.0
+kind: Scheduled
+enabled: true
+severity: High
+requiredDataConnectors:
+  - connectorId: WindowsSecurityEvents
+    dataTypes: ["SecurityEvent"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [LateralMovement]
+relevantTechniques: [T1021.002]
+query: |
+  let ServiceAccount = _GetWatchlist("KnownInfra")
+      | where Type == "Service account" and Status == "Active" and todatetime(ReviewBy) + 1d > now()
+      // Not the core batch account, which has no reason to reach many machines
+      | where Purpose startswith "Backup jobs" or Purpose startswith "Credentialed scan"
+      | where isnotempty(Value) and isnotempty(PairedHost) and isnotempty(PairedIP)
+      | project PairKey = tolower(strcat(Value, "|", PairedHost, "|", PairedIP))
+      | distinct PairKey;
+  SecurityEvent
+  | where EventID == 4624 and LogonType in (3, 10)
+  | where TargetUserName !endswith "$"
+  | summarize DistinctHosts = dcount(Computer), Hosts = make_set(Computer, 60) by TargetUserName, SourceHost = WorkstationName, SourceIP = IpAddress, LogonType, bin(TimeGenerated, 1h)
+  | where DistinctHosts >= 8
+  | where tolower(strcat(TargetUserName, "|", tostring(split(SourceHost, ".")[0]), "|", SourceIP)) !in (ServiceAccount)
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: TargetUserName
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: SourceHost
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: SourceIP
+customDetails:
+  DistinctHosts: DistinctHosts
+  LogonType: LogonType
+  SourceHost: SourceHost
+  SourceIP: SourceIP
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-EP-003 history
+#   1.0.0 2025-04-02 first version
+id: 2b1e1885-283b-43a6-ac2e-a417b99de255
+name: VSS-EP-003 Local Administrators group changed
+description: Member added to the local Administrators group.
+version: 1.0.0
+kind: Scheduled
+enabled: true
+severity: Medium
+requiredDataConnectors:
+  - connectorId: WindowsSecurityEvents
+    dataTypes: ["SecurityEvent"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Persistence]
+relevantTechniques: [T1098]
+query: |
+  SecurityEvent
+  | where EventID == 4732 and TargetUserName == "Administrators"
+  | project TimeGenerated, Computer, Account = SubjectUserName, Group = TargetUserName, MemberAdded = iff(isempty(MemberName) or MemberName == "-", MemberSid, MemberName)
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: Account
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: Computer
+customDetails:
+  Group: Group
+  MemberAdded: MemberAdded
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-EP-004 history
+#   1.0.0 2025-11-05 first version. Test fired at all five members the same day
+id: 21e6a46f-1c67-4ea9-8d24-3a163cee5e2c
+name: VSS-EP-004 Ransomware canary file touched
+description: Any change to a hidden canary file on a file server.
+version: 1.0.0
+kind: Scheduled
+enabled: true
+severity: High
+requiredDataConnectors:
+  - connectorId: MicrosoftThreatProtection
+    dataTypes: ["DeviceFileEvents"]
+queryFrequency: PT5M
+queryPeriod: PT5M
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Impact]
+relevantTechniques: [T1486]
+query: |
+  DeviceFileEvents
+  | where FileName startswith "~vss_canary" or PreviousFileName startswith "~vss_canary"
+  | where ActionType in ("FileModified", "FileRenamed", "FileDeleted")
+  | project TimeGenerated, DeviceName, Account = InitiatingProcessAccountName, FolderPath, FileName, ActionType, InitiatingProcessFileName
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: Account
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: DeviceName
+customDetails:
+  FolderPath: FolderPath
+  FileName: FileName
+  ActionType: ActionType
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-NW-001 history
+#   1.0.0 2025-05-14 first version
+#   1.1.0 2026-12-11 leaves out registered vulnerability scanners, host name and address together. Retired ones still alert
+id: fdb119a9-ec80-4bdf-9f29-65b3819ad93b
+name: VSS-NW-001 Internal port scan
+description: One internal address reaching 100 or more host and port pairs inside an hour. Leaves out vulnerability scanners that are Active in the known infrastructure register, matched on host name and address.
+version: 1.1.0
+kind: Scheduled
+enabled: true
+severity: Medium
+requiredDataConnectors:
+  - connectorId: CefAma
+    dataTypes: ["CommonSecurityLog"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Discovery]
+relevantTechniques: [T1046]
+query: |
+  let Scanner = _GetWatchlist("KnownInfra")
+      | where Type == "Vulnerability scanner" and Status == "Active" and todatetime(ReviewBy) + 1d > now()
+      | where isnotempty(PairedHost) and isnotempty(PairedIP)
+      | project PairKey = tolower(strcat(PairedHost, "|", PairedIP))
+      | distinct PairKey;
+  CommonSecurityLog
+  | where ipv4_is_private(SourceIP) and ipv4_is_private(DestinationIP)
+  | summarize DistinctTargets = dcount(strcat(DestinationIP, ":", DestinationPort)), SourceHost = take_any(SourceHostName) by SourceIP, bin(TimeGenerated, 1h)
+  | where DistinctTargets >= 100
+  | where tolower(strcat(tostring(split(SourceHost, ".")[0]), "|", SourceIP)) !in (Scanner)
+entityMappings:
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: SourceHost
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: SourceIP
+customDetails:
+  DistinctTargets: DistinctTargets
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-NW-002 history
+#   1.0.0 2025-05-14 first version
+#   1.1.0 2026-12-11 leaves out registered backup copies and vendor transfers: destination, host and address together
+id: b03da701-c632-476a-9036-3c5f972651da
+name: VSS-NW-002 Large outbound transfer
+description: More than 500 MB sent to one outside destination inside an hour. Leaves out backup copies and vendor transfers that are Active in the known infrastructure register, matched on destination, host name and address.
+version: 1.1.0
+kind: Scheduled
+enabled: true
+severity: Medium
+requiredDataConnectors:
+  - connectorId: CefAma
+    dataTypes: ["CommonSecurityLog"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Exfiltration]
+relevantTechniques: [T1567.002, T1048]
+query: |
+  let KnownTransfer = _GetWatchlist("KnownInfra")
+      | where Type in ("Storage destination", "Vendor transfer") and Status == "Active" and todatetime(ReviewBy) + 1d > now()
+      | where isnotempty(Value) and isnotempty(PairedHost) and isnotempty(PairedIP)
+      | project PairKey = tolower(strcat(Value, "|", PairedHost, "|", PairedIP))
+      | distinct PairKey;
+  CommonSecurityLog
+  | where ipv4_is_private(SourceIP) and not(ipv4_is_private(DestinationIP))
+  | summarize SentMB = round(sum(SentBytes) / 1048576.0, 0) by SourceIP, SourceHost = SourceHostName, DestinationHost = DestinationHostName, bin(TimeGenerated, 1h)
+  | where SentMB > 500
+  | where tolower(strcat(DestinationHost, "|", tostring(split(SourceHost, ".")[0]), "|", SourceIP)) !in (KnownTransfer)
+entityMappings:
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: SourceHost
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: SourceIP
+customDetails:
+  DestinationHost: DestinationHost
+  SentMB: SentMB
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-NW-003 history
+#   1.0.0 2025-10-01 first version
+#   June to August 2026 pass: 71 alerts, no true positives. Left alone for one more quarter
+#   1.1.0 2026-12-11 hunting only. 88 alerts, no true positives, second quarter in a row. createIncident set to false,
+#     query unchanged and still running. VSS-NW-004 covers T1071
+#     If alert 24751 has not been cleared before loading, set createIncident to true (tuning workbook, Follow-up item 4)
+id: e323bb2a-bf00-488d-8a22-e4c76237dbe6
+name: VSS-NW-003 Lookup of newly registered domain
+description: DNS lookup of a domain registered in the last 30 days. Hunting only, does not open incidents.
+version: 1.1.0
+kind: Scheduled
+enabled: true
+severity: Low
+requiredDataConnectors:
+  - connectorId: ASimDnsActivityLogs
+    dataTypes: ["DnsEvents"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [CommandAndControl]
+relevantTechniques: [T1071]
+query: |
+  let nrd = _GetWatchlist("NewDomainFeed") | project Domain = tostring(SearchKey), DomainAgeDays = toint(AgeDays);
+  DnsEvents
+  | where SubType == "LookupQuery"
+  | extend Domain = tolower(strcat(split(Name, ".")[-2], ".", split(Name, ".")[-1]))
+  | join kind=inner nrd on Domain
+  | where DomainAgeDays < 30
+  | summarize arg_min(TimeGenerated, *) by ClientIP, Domain
+  | project TimeGenerated, Computer, ClientIP, Domain, DomainAgeDays
+entityMappings:
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: Computer
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: ClientIP
+customDetails:
+  Domain: Domain
+  DomainAgeDays: DomainAgeDays
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: false
+---
+# VSS-NW-004 history
+#   1.0.0 2025-05-14 first version
+#   1.0.1 2026-03-03 moved to the new indicator table
+id: 3478442b-4a8a-4593-ab40-a9b81a070205
+name: VSS-NW-004 Threat intelligence domain match
+description: DNS lookup of a domain on the threat intelligence list, confidence 50 or higher.
+version: 1.0.1
+kind: Scheduled
+enabled: true
+severity: High
+requiredDataConnectors:
+  - connectorId: ThreatIntelligence
+    dataTypes: ["ThreatIntelIndicators"]
+  - connectorId: ASimDnsActivityLogs
+    dataTypes: ["DnsEvents"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [CommandAndControl, InitialAccess]
+relevantTechniques: [T1071, T1566]
+query: |
+  let ti = ThreatIntelIndicators
+      | where ObservableKey == "domain-name:value" and IsActive and ValidUntil > now() and Confidence >= 50
+      | summarize arg_max(TimeGenerated, Confidence) by Domain = tolower(ObservableValue)
+      | project Domain, Confidence;
+  DnsEvents
+  | where SubType == "LookupQuery"
+  | extend Domain = tolower(Name)
+  | join kind=inner ti on Domain
+  | project TimeGenerated, Computer, ClientIP, Domain, Confidence
+entityMappings:
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: Computer
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: ClientIP
+customDetails:
+  Domain: Domain
+  Confidence: Confidence
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true
+---
+# VSS-AP-001 history
+#   1.0.0 2026-04-22 first version
+#   2.0.0 2026-12-11 real local time. The fixed 4 hour offset was an hour off from November 1, when the clocks went back.
+#     Leaves out month-end posting by the registered batch account on its registered host
+id: cb01c357-b9c7-4435-b96b-cb8fac9abb0c
+name: VSS-AP-001 Core banking access outside hours
+description: Core banking session opened before 6:00 am or from 7:00 pm, local time. Leaves out month-end posting by the core batch account on a batch machine that is Active in the known infrastructure register.
+version: 2.0.0
+kind: Scheduled
+enabled: true
+severity: Medium
+requiredDataConnectors:
+  - connectorId: CustomLogsAma
+    dataTypes: ["CoreBankingAudit_CL"]
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [InitialAccess]
+relevantTechniques: [T1078]
+query: |
+  let BatchAccount = _GetWatchlist("KnownInfra")
+      | where Type == "Service account" and Status == "Active" and todatetime(ReviewBy) + 1d > now()
+      | where Purpose startswith "Month-end posting"
+      | where isnotempty(Value) and isnotempty(PairedHost)
+      | project PairKey = tolower(strcat(Value, "|", PairedHost))
+      | distinct PairKey;
+  CoreBankingAudit_CL
+  | where EventType == "SessionOpen"
+  | extend LocalTime = datetime_utc_to_local(TimeGenerated, "America/New_York")
+  | extend LocalHour = hourofday(LocalTime)
+  | where LocalHour < 6 or LocalHour >= 19
+  | where not(Function == "Month-end posting" and tolower(strcat(UserName, "|", tostring(split(HostName, ".")[0]))) in (BatchAccount))
+  | project EventTimeUTC = TimeGenerated, UserName, HostName, Function
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: UserName
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: HostName
+customDetails:
+  EventTimeUTC: EventTimeUTC
+  Function: Function
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+incidentConfiguration:
+  createIncident: true

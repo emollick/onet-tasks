@@ -1,0 +1,12 @@
+// node homefit.js <port> <out prefix or -> [hash] : the home page at many window sizes: which intro shows, and whether boxes overlap
+const { chromium } = require('playwright'); const [port, out, hash = '', lev = 'e'] = process.argv.slice(2);
+const SZ = (process.env.SZ ? process.env.SZ.split(" ").map(x => x.split("x").map(Number)) : [[1440, 900], [1920, 1080], [1366, 768], [1366, 650], [1280, 720], [1280, 600], [1024, 768], [900, 1100], [820, 1180], [768, 1024], [390, 844], [360, 640], [320, 568], [844, 390], [667, 375]]);
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  for (const [w, h] of SZ) { const p = await b.newPage({ viewport: { width: w, height: h }, colorScheme: 'light', hasTouch: w < 821, isMobile: w < 821 }); p.on('pageerror', e => console.log('ERROR', e.message));
+    await p.goto(`http://127.0.0.1:${port}/${hash ? '#' + hash : ''}`); await p.waitForFunction(() => { try { return typeof reveal !== 'undefined' && reveal >= 1 && GO >= 1 && !flight } catch (e) { return false } }, null, { timeout: 60000 }).catch(() => console.log('not ready'));
+    if (lev === 'h') await p.evaluate(() => { LEVEL = 'h'; faces.clear(); recolor(); }); await p.waitForTimeout(700);
+    const r = await p.evaluate(() => { const box = s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }; const vis = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; };
+      const B = { lede: box('#lede'), start: box('#start'), legend: box('#legend'), search: box('#q'), nav: box('nav') || box('#nav'), untried: box('#untried') }, hit = (a, b) => a && b && a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1; const ks = Object.keys(B), bad = []; ks.forEach((x, i) => ks.slice(i + 1).forEach(y => hit(B[x], B[y]) && bad.push(x + '/' + y))); const L = document.querySelector('#legend');
+      return { more: vis('#lede .more'), brief: vis('#lede .brief'), bad, lede: B.lede, start: B.start, legend: B.legend, scroll: L.scrollHeight > L.clientHeight + 1, wide: document.documentElement.scrollWidth > innerWidth }; });
+    console.log(w + 'x' + h, JSON.stringify(r)); if (out !== '-') await p.screenshot({ path: `${out}_${w}x${h}.png` }); await p.close(); }
+  await b.close(); })();

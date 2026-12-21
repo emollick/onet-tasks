@@ -1,0 +1,123 @@
+# The map
+
+[Front page](../../README.md) · [all the programs](../README.md) · [what was changed in them](CHANGES.md)
+
+These programs build the map: a place for every one of the 18,838 O*NET task statements, the data of the finished tasks, the texts of the findings and of the method page, the page code itself, the tests of the pages in a browser, and a second count of every figure the map shows, made from the graders' own answers without any of the code above. The result is a folder of plain files that any web server can serve.
+
+**Not here.** The programs that put the map on claude.ai or test it there, and the one-off repairs, are not here. `say2.json` and `titles.json` are written by hand and are here.
+
+## The programs
+
+- [`about2.py`](about2.py) — The method page, with every number counted from the records.
+- [`build2.py`](build2.py) — Pack finished tasks into the files the site loads, for both kinds of assignment.
+- [`build_base.py`](build_base.py) — Site data that does not depend on results: the map cells, the jobs, the search index.
+- [`changed_run.py`](changed_run.py) — What the AI changed in its files after the reviews, for every finished piece of the factory: the first try beside the last version (whatchanged.py), from the archives.
+- [`export2.py`](export2.py) — The results as plain tables.
+- [`findings2.py`](findings2.py) — Numbers and texts for the findings page.
+- [`kinds2.py`](kinds2.py) — Sort finished tasks by the kind of work. Only new ones are read.
+- [`layout.py`](layout.py) — Lay every task out as one hexagon: families are islands, jobs are counties, computer tasks sit at each county's centre.
+- [`message/gochanged.sh`](message/gochanged.sh) — what the factory's revisions changed in the files (changed_run.py), beside the factory, at low priority. Does what is missing, every minute.
+- [`message/local.sh`](message/local.sh) — the steps of refresh2.sh after kinds2.py, for a quick rebuild
+- [`message/pagecode.sh`](message/pagecode.sh) — the page code of the site: v7 (the one to edit), and with the second layer on top (v8/patch8.py) when code/state.py has TEAM_ON. Used by the two build scripts. Ends with an error if a part fails
+- [`message/pre.sh`](message/pre.sh) — the slow steps of a refresh, ahead of time: fetch finished tasks, name the kind of work, code the planted mistakes
+- [`message/prep.sh`](message/prep.sh) — between two versions of the map: fetch what was finished since, name the kind of work, and put new third questions on the list (fix5.py answers them). Not while a build runs.
+- [`message/rest_build.sh`](message/rest_build.sh) — the last part of final_build.sh, from the build on, after the data have been fetched.
+- [`message/straywords.py`](message/straywords.py) — words of the program that slipped into a text of the site, such as "match.True For" (Dec 11).
+- [`message/team_build.sh`](message/team_build.sh) — The version of the map with the factory's results for all tasks (second layer), from the last finished piece to READY TO UPLOAD: is the level complete, which model worked, the switch, build, page tests, every count a second way, what to upload. with ANYWAY=1 in front it does not ask whether the …
+- [`message/team_examples.py`](message/team_examples.py) — candidates for the three examples in the findings section about the team of AIs, from the records of the run on all tasks (data/rv*.json of a test copy).
+- [`message/team_ready.py`](message/team_ready.py) — Is a level of the factory complete, and is everything there that the second layer needs?
+- [`message/titles_new.py`](message/titles_new.py) — titles in the built map that nobody has read yet.
+- [`model_name.py`](model_name.py)
+- [`other2.py`](other2.py) — Data from the other studies of O*NET tasks, in the order of the map's hexagons.
+- [`overlap.py`](overlap.py) — How much of what one inspector finds does the other one find too? For the first try and for the last graded version of every piece that the team of AIs has done, from the archives. Two inspectors look at a piece apart from each other, and the checker rules on every entry of both lists and writes …
+- [`parts2.py`](parts2.py) — How the partly-computer tasks split (partly.py), for the map.
+- [`rasters.py`](rasters.py) — Map data the AI handed in as a raster (temperatures, heights, classes) has no colors of its own, and the picture of it came out black. This draws such a file the way map programs show one band: gray, from the 2nd to the 98th percentile, white where there is no data.
+- [`refresh2.sh`](refresh2.sh) — Bring everything that is finished into the site.
+- [`say2.json`](say2.json)
+- [`second2.py`](second2.py) — What judges from other companies said about the same work, for the site.
+- [`state.py`](state.py) — The kind of assignment that is still being filled in: h (demanding) since Dec 12, 1:00 UTC. The site then says "so far" and "not yet". Empty when nothing is.
+- [`team2.py`](team2.py) — For the findings page: what became of 200 tasks, drawn at random, when the AI's first try was revised (the side experiment in /mnt/shared/loop; its plan and its rules are there). read() gives None until all pieces are there, else (figure, heading, paragraphs, notes). The numbers are those of …
+- [`team_site.py`](team_site.py) — What became of the AI's work when more AIs reviewed it and the AI revised it (the "factory": loop.py in /mnt/shared/loop/code): on the 200 tasks of the test, and later on every task (/mnt/shared/factory/<level>/r).
+- [`times.py`](times.py) — What a task's questions about time come to: a person's hours from scratch and what is left for a person after the AI (judge4.py), and where the judges left nothing to do although a mistake that matters was confirmed, the minutes to put it right (judge5.py). The answers sit in the task's record. …
+- [`titles.json`](titles.json)
+- [`unpack2.py`](unpack2.py) — Bring the site records of finished tasks to this machine: <shared>/s/<id>.tar -> <root>/<e|h>/<id>/.
+- [`wages.jsonl`](wages.jsonl)
+- [`wages.py`](wages.py)
+- [`whatchanged.py`](whatchanged.py) — What changed between two versions of the files that somebody handed in, as short passages to read.
+- [`whole.py`](whole.py) — Is everything there that the pages of the site ask for? Reads the data files and looks up every file they point at: tables (with all their parts), texts of the tasks, pictures, sounds, the words of other companies' judges, the texts about the team. changes.py calls it before it plans an upload. (On …
+- [`site-src/v7/app.css`](site-src/v7/app.css)
+- [`site-src/v7/app.js`](site-src/v7/app.js)
+- [`site-src/v7/findings.js`](site-src/v7/findings.js)
+- [`site-src/v7/index.html`](site-src/v7/index.html)
+- [`site-src/v7/second.js`](site-src/v7/second.js)
+- [`site-src/v7/shares.js`](site-src/v7/shares.js)
+- [`site-src/v7/team.js`](site-src/v7/team.js)
+- [`site-src/v8/patch8.py`](site-src/v8/patch8.py) — The second set of results (one try, or a team of AIs): changes the page code in /home/study/v7 into that in /home/study/v8/site. Run again after every change of v7. Every place must be found exactly once.
+- [`site-src/v8/team_more.css`](site-src/v8/team_more.css)
+- [`site-src/v8/team_more.js`](site-src/v8/team_more.js)
+- [`checks/both.py`](checks/both.py)
+- [`checks/lint.py`](checks/lint.py) — reads every task's texts on the site and looks for things a reader would stumble over
+- [`checks/loop_count.py`](checks/loop_count.py) — A second count of the factory's test on 200 tasks, of its third round and of the ten rounds on 50 tasks, from the graders' and comparers' original answers in the archives, without any code of the test or of the site.
+- [`checks/loop_count2.py`](checks/loop_count2.py) — Second part of the second count of the factory's test: the votes of judges from other companies (first try against the last version), what GPT-6.1 Terra said about each version alone, and in the ten rounds how many of the mistakes were already in the first try. From the raw answers, without any …
+- [`checks/pages.py`](checks/pages.py) — A second count of the numbers in the TEXTS of the site (findings and method), worked out again from the graders' original answers and the sources, without any code of the site. It writes each sentence with its own numbers and looks whether the page says the same.
+- [`checks/pages2.py`](checks/pages2.py) — A second count of what the page says about the judges from other companies, from their original answers (outside/*/answers.jsonl, the neutral judge's rulings), without any code of the site and without the tables it reads.
+- [`checks/pages_raw.py`](checks/pages_raw.py) — For the second count of the numbers in the texts (pages.py): what the checker said about every report, about every answer worked out beforehand, and the kind of every confirmed mistake, straight from the archives.
+- [`checks/recount.py`](checks/recount.py) — An independent recount: every number the map shows for a task, worked out again from the graders' original answers in the task's archive, without any code of the run or of the site.
+- [`checks/small.py`](checks/small.py) — The two small stages of the factory, counted again from the graders' original answers in its archives, without any code of the run, of the factory or of the site. look: on demanding tasks the AI went over its first try once more by itself (version A). Beside it the first try and the team's last …
+- [`checks/team.py`](checks/team.py) — An independent recount of the second layer (what a team of AIs made of the work): every number of a task's last version, worked out again from the reviewers', graders' and comparers' original answers in the factory's archives, without any code of the run, of the factory or of the site.
+- [`message/counts.sh`](message/counts.sh) — every number of the site a second time, from the original answers and without the code of the site: the first tries, the team, the texts of the findings and the method page, the test on 200 pieces and the ten rounds. It only reads the site, so it can run beside the page tests
+- [`site-src/tests/a11y.js`](site-src/tests/a11y.js)
+- [`site-src/tests/about2.js`](site-src/tests/about2.js)
+- [`site-src/tests/addr.js`](site-src/tests/addr.js)
+- [`site-src/tests/chg.js`](site-src/tests/chg.js)
+- [`site-src/tests/cold.js`](site-src/tests/cold.js)
+- [`site-src/tests/crew.js`](site-src/tests/crew.js)
+- [`site-src/tests/csv2.js`](site-src/tests/csv2.js)
+- [`site-src/tests/ctrl_list.py`](site-src/tests/ctrl_list.py) — the pages whose texts hold signs that nobody can read, for legible.js.
+- [`site-src/tests/curve.js`](site-src/tests/curve.js)
+- [`site-src/tests/endfiles.js`](site-src/tests/endfiles.js)
+- [`site-src/tests/firstload.js`](site-src/tests/firstload.js)
+- [`site-src/tests/foldclick.js`](site-src/tests/foldclick.js)
+- [`site-src/tests/fonts.js`](site-src/tests/fonts.js)
+- [`site-src/tests/fontwidth.js`](site-src/tests/fontwidth.js)
+- [`site-src/tests/gest.js`](site-src/tests/gest.js)
+- [`site-src/tests/hid1.js`](site-src/tests/hid1.js)
+- [`site-src/tests/hidden.js`](site-src/tests/hidden.js)
+- [`site-src/tests/homefit.js`](site-src/tests/homefit.js)
+- [`site-src/tests/hours.js`](site-src/tests/hours.js)
+- [`site-src/tests/keep.py`](site-src/tests/keep.py) — the pages that passed the test of the reviewed work (crew.js), all parts together in one list.
+- [`site-src/tests/key.js`](site-src/tests/key.js)
+- [`site-src/tests/legible.js`](site-src/tests/legible.js)
+- [`site-src/tests/links8.js`](site-src/tests/links8.js)
+- [`site-src/tests/look.js`](site-src/tests/look.js)
+- [`site-src/tests/nofont.js`](site-src/tests/nofont.js)
+- [`site-src/tests/nofontshot.js`](site-src/tests/nofontshot.js)
+- [`site-src/tests/noteam.js`](site-src/tests/noteam.js)
+- [`site-src/tests/old.js`](site-src/tests/old.js)
+- [`site-src/tests/others.js`](site-src/tests/others.js)
+- [`site-src/tests/outside.js`](site-src/tests/outside.js)
+- [`site-src/tests/packed.js`](site-src/tests/packed.js)
+- [`site-src/tests/part.js`](site-src/tests/part.js)
+- [`site-src/tests/ptext2.js`](site-src/tests/ptext2.js)
+- [`site-src/tests/rehome.js`](site-src/tests/rehome.js)
+- [`site-src/tests/rounding.js`](site-src/tests/rounding.js)
+- [`site-src/tests/rowtest.js`](site-src/tests/rowtest.js)
+- [`site-src/tests/save.js`](site-src/tests/save.js)
+- [`site-src/tests/sec.js`](site-src/tests/sec.js)
+- [`site-src/tests/section.js`](site-src/tests/section.js)
+- [`site-src/tests/smoke.js`](site-src/tests/smoke.js)
+- [`site-src/tests/tableaddr.js`](site-src/tests/tableaddr.js)
+- [`site-src/tests/tallpanel.js`](site-src/tests/tallpanel.js)
+- [`site-src/tests/taskpage.js`](site-src/tests/taskpage.js)
+- [`site-src/tests/teamsec.js`](site-src/tests/teamsec.js)
+- [`site-src/tests/tests.sh`](site-src/tests/tests.sh) — the page tests of the build, side by side (one after the other they took 37 minutes, and with both kinds of work of the team twice as long): the pages of the reviewed work in several parts that two workers take one after the other, and everything else in a row of its own. When that row is through …
+- [`site-src/tests/text.js`](site-src/tests/text.js)
+- [`site-src/tests/toc.js`](site-src/tests/toc.js)
+- [`site-src/tests/tourshot.js`](site-src/tests/tourshot.js)
+- [`site-src/tests/two.js`](site-src/tests/two.js)
+- [`site-src/tests/two1.js`](site-src/tests/two1.js)
+- [`site-src/tests/two2.js`](site-src/tests/two2.js)
+- [`site-src/tests/two3.js`](site-src/tests/two3.js)
+- [`site-src/tests/two4.js`](site-src/tests/two4.js)
+- [`site-src/tests/views.js`](site-src/tests/views.js)
+- [`site-src/tests/words.js`](site-src/tests/words.js)

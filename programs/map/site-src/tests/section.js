@@ -1,0 +1,6 @@
+// node section.js <port> <w> <out prefix> <section id> [dark]: one section of the findings, whole, as it stands on the page
+const { chromium } = require('playwright'); const [port, w, out, id, dark] = process.argv.slice(2);
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: +w, height: +(process.env.H || 900) }, deviceScaleFactor: 1, isMobile: +w < 821, hasTouch: +w < 821, reducedMotion: 'reduce', colorScheme: dark ? 'dark' : 'light' }); p.on('pageerror', e => console.log('PAGEERROR', e.message));
+  await p.goto(`http://127.0.0.1:${port}/#findings`); await p.waitForSelector('#f-' + id, { timeout: 30000 }); await p.waitForTimeout(1200); const s = p.locator('#f-' + id); await s.scrollIntoViewIfNeeded(); await s.screenshot({ path: out + '.png' });
+  console.log(await p.evaluate(id => { const s = document.querySelector('#f-' + id), r = s.getBoundingClientRect(); return JSON.stringify({ w: r.width, h: r.height, over: [...s.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible').map(e => e.className || e.tagName).slice(0, 8), toc: [...document.querySelectorAll('.toc li')].map(l => l.textContent) }); }, id)); await b.close(); })();

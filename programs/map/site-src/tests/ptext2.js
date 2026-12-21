@@ -1,0 +1,4 @@
+// text of a page with all folds open. usage: node ptext2.js <port> <hash> <width> [wait ms] [selector]
+const { chromium } = require('playwright'); const [port, hash, w, t = 6000, sel = '#sheet'] = process.argv.slice(2);
+(async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: +w || 1440, height: 900 }, reducedMotion: 'reduce' }); p.on('pageerror', e => console.log('PAGEERROR', e.message.slice(0, 300)));
+  await p.goto(`http://127.0.0.1:${port}/index.html#${hash}`, { waitUntil: 'load' }); await p.waitForTimeout(+t); await p.evaluate(() => document.querySelectorAll('details').forEach(d => d.open = true)); await p.waitForTimeout(1500); console.log(await p.evaluate(s => document.querySelector(s).innerText, sel)); await b.close(); })();

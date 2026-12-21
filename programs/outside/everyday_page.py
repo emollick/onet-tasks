@@ -1,0 +1,50 @@
+"""The page about everyday work, judged again with the AI's message: the tables from ranges.json, all_tasks.csv and the demanding sample, with the summary written by hand (reading.md in the same folder) on top.
+usage: OUTSIDE_HOME=/mnt/shared/outside/everyday_msg everyday_page.py      writes everyday.md and changes.json there (or in the folder RANGES_OUT)"""
+import csv, json, os, pathlib, sys
+import numpy as np
+HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import outside as O, report as R
+H = pathlib.Path(os.environ.get('RANGES_OUT') or O.HOME); js = lambda f: json.loads(pathlib.Path(f).read_text()); o = js(H / 'ranges.json'); CFG = O.CFG; NAME = dict(terra='GPT-6.1 Terra (OpenAI)', ember='Muse Ember (Meta)', deepseek='DeepSeek V4.1 Flash (DeepSeek)', hydrogen='Gemini 4 Hydrogen (Google)', kimi='Kimi K3.1 Pro (Moonshot AI)')
+M, F, W, A = o['with_message'], o['files_alone'], o['first_round'], o['everyday_all']; m, f = M['ruled'], F['ruled']; X = js(O.MAIN / 'demanding/ranges.json'); DW, DR = X['first_round'], X['demanding']['ruled']
+def yes(x):
+    """39 of 67 (58%, 46 to 70)"""
+    if not x: return ''
+    i = x.get('exact') if x.get('yes') is not None and (x['yes'] < 5 or x['n'] - x['yes'] < 5) else x['interval']; p = f"{x['mean']:.0f}%" if x['mean'] >= 1 or not x['mean'] else f"{x['mean']:.1f}%"
+    return (f"{x['yes']} of {x['n']}: " if 'yes' in x else '') + f"{p} ({i[0]:.0f}% to {i[1]:.0f}%)"
+num = lambda x, k=1, u='': '' if not x else f"{x['mean']:.{k}f}{u} ({x['interval'][0]:.{k}f} to {x['interval'][1]:.{k}f})"
+mid = lambda x: '' if not x else f"{x['middle']:.0f} ({x['interval'][0]:.0f} to {x['interval'][1]:.0f})"
+dif = lambda x: '' if not x else f"{x['mean']:+.1f} ({x['interval'][0]:+.1f} to {x['interval'][1]:+.1f})"
+table = lambda head, rows: '| ' + ' | '.join(head) + ' |\n|' + '---|' * len(head) + '\n' + '\n'.join('| ' + ' | '.join(map(str, r)) + ' |' for r in rows) + '\n'
+def ci(V): V = np.array(V, float); K = np.random.default_rng(12).integers(0, len(V), (4000, len(V))); return dict(n=len(V), mean=round(float(V.mean()), 2), interval=[round(float(x), 1) for x in np.percentile(V[K].mean(1), [2.5, 97.5])])
+
+
+def changes():
+    """the same tasks with the files alone (11 December) and with the message: the differences, and how often one and the same outside judge changed its mind"""
+    a = {int(r['task']): r for r in csv.DictReader(open(O.MAIN / 'two_judges.csv', encoding='utf-8'))}; b = {int(r['task']): r for r in csv.DictReader(open(H / 'all_tasks.csv', encoding='utf-8'))}; B = js(O.MAIN / 'demanding/everyday_first_mistakes.json')['tasks']; S = [i for i in b if i in a]
+    old = lambda i: (float(not B[str(i)] and int(a[i]['our_votes_nothing_left']) >= 2), float(not B[str(i)]) * int(a[i]['outside_votes_nothing_left']) / 2); new = lambda i: (float(b[i]['no_human_effort_ours']), float(b[i]['no_human_effort_outside'])); asked = [i for i in S if b[i]['asked_outside'] == 'yes' or int(b[i]['our_mistakes_that_matter'])]
+    both = [i for i in S if not B[str(i)] and not int(b[i]['our_mistakes_that_matter'])]; V = [(a[i][f'outside_{k}_left'] == 'nothing', b[i][f'outside_{l}_left'] == 'nothing', a[i][f'outside_{k}_judge'], i) for i in both for k in (1, 2) for l in (1, 2) if a[i][f'outside_{k}_judge'] == b[i][f'outside_{l}_judge'] and b[i][f'outside_{l}_left']]; T = {}
+    for x, y, _, i in V: T.setdefault(i, []).append(100 * (float(y) - float(x)))
+    n = lambda k: {d: sum(1 for i in S if z(i)[k]) for d, z in (('before', lambda i: (not B[str(i)], int(a[i]['our_votes_nothing_left']) >= 2)), ('after', lambda i: (not int(b[i]['our_mistakes_that_matter']), int(b[i]['our_votes_nothing_left']) >= 2)))}
+    return dict(tasks=len(S), ours=ci([100 * (new(i)[0] - old(i)[0]) for i in S]), outside=ci([100 * (new(i)[1] - old(i)[1]) for i in asked]), outside_tasks=len(asked), no_mistake_that_matters=n(0), our_judges_leave_nothing=n(1),
+                same_judge=dict(tasks=len(T), answers=len(V), nothing_before=round(100 * float(np.mean([x for x, *_ in V])), 1), nothing_after=round(100 * float(np.mean([y for _, y, *_ in V])), 1), both=sum(x and y for x, y, *_ in V), only_before=sum(x and not y for x, y, *_ in V), only_after=sum(y and not x for x, y, *_ in V), difference=ci([float(np.mean(v)) for v in T.values()])) if V else None)
+
+
+def main():
+    C = changes(); (H / 'changes.json').write_text(json.dumps(C, indent=1)); g = lambda t, s, k='rule': (t.get(s) or {}).get(k); s_ = (o['same_tasks'].get('neutral') or {}).get('rule'); T = []
+    T.append('## The range for "no human effort needed"\n\nNothing is left to do, and no mistake that matters was confirmed. In brackets: the 95% interval.\n\n' + table(['', "Everyday, with the AI's message", 'Everyday, from the files alone (11 December)', 'Difference on the same tasks', "Demanding, with the AI's message"], [
+        ['**High end**: our graders', yes(W['ours']), yes(A['ours']), dif(C['ours']), yes(DW['ours'])],
+        ['**Middle**: two judges from other companies', f"{yes(W['outside'])}, {W['tasks']} tasks", f"{yes(A['outside'])}, {A['tasks']} tasks", dif(C['outside']), f"{yes(DW['outside'])}, {DW['tasks']} tasks"],
+        ["**Low end**: our judges with the neutral judge's list", yes(g(m, 'neutral')), yes(g(f, 'neutral')), dif(dict(mean=s_['difference'], interval=s_['interval']) if s_ else None), yes(g(DR, 'neutral'))]])
+        + f"\nThe {W['tasks']} everyday tasks are one for nearly every job. In {W['no_mistake_that_matters']} of them our checker, with the message at hand, confirmed no mistake that matters ({C['no_mistake_that_matters']['before']} of {C['tasks']} with the files alone). Only there can a judge say that no human effort is needed, so only those were put to the outside judges" + (f", in random order, and {W['open_answered']} of them were reached with the money" if W['open_answered'] < W['no_mistake_that_matters'] else '') + f". Both outside judges leave nothing to do on {W['among_the_open']['both']} of them, one does on {W['among_the_open']['one']} and neither on {W['among_the_open']['neither']}. Judge by judge, the share with nothing left is " + ', '.join(f"{v['nothing']:.0f}% for {NAME[j].split(' (')[0]} ({v['n']} tasks)" for j, v in sorted(W['each'].items())) + ".\n")
+    if C['same_judge']:
+        q = C['same_judge']; T.append(f"## Does the message change the outside judges' minds?\n\nOn {q['tasks']} tasks our checker confirmed no mistake that matters either time, and the same two outside judges answered both times. With the files alone they left nothing to do in {q['nothing_before']:.0f}% of {q['answers']} answers, with the message in {q['nothing_after']:.0f}% (difference {dif(q['difference'])} points). In {q['both']} answers nothing was left both times, in {q['only_before']} only with the files alone, in {q['only_after']} only with the message.\n\nOur own judges leave nothing to do on {C['our_judges_leave_nothing']['after']} of {C['tasks']} tasks with the message and on {C['our_judges_leave_nothing']['before']} with the files alone, whatever was confirmed.\n")
+    ROWS = [('No human effort needed', lambda x: yes(x.get('rule'))), ('Time saved', lambda x: num(x.get('saved_rule'), 1, '%')), ('Minutes a person still needs, middle task', lambda x: mid(x.get('minutes_middle'))), ('Hours from scratch, middle task', lambda x: mid(x.get('hours_middle'))), ('Mistakes that matter, per task', lambda x: num(x.get('mistakes'))), ('The judges leave nothing to do, whatever was confirmed', lambda x: yes(x.get('none'))), ('Time saved, going only by what the judges leave', lambda x: num(x.get('saved'), 1, '%'))]
+    measures = lambda t: table(['', 'Our graders', 'Two judges from other companies, with our list', "Our judges with the neutral judge's list", "Our graders with everybody's reports, checked by us"], [[n] + [fun(t.get(s) or {}) or 'same as ours' * (s == 'outside' and n.startswith('Mistakes')) for s in ('ours', 'outside', 'neutral', 'pooled')] for n, fun in ROWS])
+    T.append(f"## The small sample in full\n\nThe tasks with a ruling by the neutral judge, so every column rests on the same tasks. In brackets: the 95% interval.\n\n**With the AI's message, {m['tasks']} tasks**\n\n" + measures(m) + f"\n**From the files alone, {f['tasks']} tasks**\n\n" + measures(f) + "\nThe outside judges answered with our list of mistakes in hand. A mistake that was confirmed counts with the minutes that our judges need to put it right, also where a judge had left nothing to do.\n")
+    R_ = lambda t, k: (lambda x: f"{x['percent']:.0f}% of {x['reports']}" if x else '')(t['reports'].get(k))
+    T.append('## Whose reports hold up?\n\nThe share of the reports that was confirmed. All reports went to the neutral judge and to our checker mixed and without names.\n\n' + table(['Reports', 'With the message: by the neutral judge', 'With the message: by our checker', 'Files alone: by the neutral judge', 'Files alone: by our checker'], [[f"{'Our inspectors' if w == 'ours' else 'The outside judges'}, {k}"] + [R_(t, f'{w}, {k}, confirmed by {b}') for t in (m, f) for b in ('the neutral judge', 'our checker')] for w in ('ours', 'outside') for k in ('said to matter', 'said to be a slip')]))
+    T.append('## Judge by judge, with our list in hand\n\nAll tasks of the sample on which the judge was asked the quick questions.\n\n' + table(['Judge', 'Seen', 'Tasks', 'No human effort needed', 'Nothing left, whatever was confirmed', 'Time saved'], [[NAME[j], n, v['n'], f"{v['rule']:.0f}%", f"{v['none']:.0f}%", f"{v['saved']:.1f}%"] for j in ('terra', 'ember', 'deepseek') for n, t in (('files alone', F), ('with the message', M)) for v in [t['judges'].get(j)] if v]))
+    top = (H / 'reading.md').read_text() if (H / 'reading.md').exists() else ''
+    (H / 'everyday.md').write_text(f"# Everyday work, judged from outside with the AI's message\n\nMade {o['made']} from the plan in plan.md. The work was done by {CFG['our_model']}, and our graders run on the same model.\n\n{top}\n" + '\n'.join(T)); print(H / 'everyday.md')
+
+
+if __name__ == '__main__': main()

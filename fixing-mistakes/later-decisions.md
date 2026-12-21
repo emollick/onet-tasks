@@ -1,0 +1,81 @@
+# Additions to the plan of the side experiment
+
+plan_v1.md was frozen at 2026-12-12 06:10 UTC, before any version of the 200 pieces was made. Its SHA-256 is 321ffcab52170bed4aac96d7acd46a78b1b76e0717fbad8767dc85cbbd2f7e4e. It is not edited any more. Whatever was decided or changed later stands here, with the time.
+
+> In this copy the sums of money are left out, because nothing about what the runs cost is published yet
+> (the study's author decided this on 12 December 2026). The study's author is named by that description
+> instead of by name, as everywhere in this repository. Nothing else is changed, so the hash above is that
+> of the original, not of this copy.
+
+## 2026-12-12 06:15 UTC, before the 200 pieces were begun
+
+1. **A revision that changes nothing is not a new version.** In the first finished trial piece the AI was asked to take another look (A), found nothing to change, and handed back the same files and the same message. From now on such a version counts as the one before it, with its grades, like a version with nothing to tell. Grading the same files twice would only add noise. If the AI changes nothing although a reviewer wanted something put right, there is no second round (F2 = F1 = O).
+2. Options were added to the program for a run on all tasks and for a third round. They change nothing in this experiment.
+
+## 2026-12-12 06:56 UTC, with four trial pieces finished and no result of the 200 looked at
+
+3. **A stricter count beside the main count.** In the trial, most of the mistakes that the comparing agent calls put right were on nobody's list: it saw them by laying the two versions side by side, where every improvement shows up as something the first try lacked (in one piece 10 of 11). The graders who see only one version had found the first try good. So the mistakes put right and the new ones are also counted strictly: only those that the fresh grading of O or of the new version had confirmed. Point 3 of "it works" (two put right for each new one) now has to hold in both counts. The main count is reported as planned.
+
+## 2026-12-12 07:07 UTC, before the first vote of an outside judge on the 200 pieces
+
+4. **The outside judges.** On five trial pieces 24 votes were bought to see what each judge charges for a side by side question: GPT-6.1 Terra (OpenAI) and Muse Ember (Meta) are the cheap ones, Gemini 4 Hydrogen (Google) and GPT-6.2 Sol (OpenAI) several times as dear. All 15 side by side votes went to the factory's version, so the piece by piece preference may not tell much about how large the gain is. Therefore:
+   - **Side by side, O against F2**, all pieces where the two differ: Terra and Ember. On the first 50 pieces of each level also Sol or Hydrogen, drawn by lot. Point 4 of "it works" is decided on these votes, averaged for each piece; a piece that was not changed counts as equal.
+   - **Side by side, O against T**, all pieces where the two differ: Terra.
+   - **One version alone, O and F2**, all pieces: Terra says what a person still has to do before the work can be used, with the same words and the same list of confirmed mistakes as our own judges (judge4.py), and is not told that there are two versions. This shows whether the headline moves for an outside judge as well. It is reported, and is not part of the decision.
+   - Each of the three has a cap of its own, the largest for the first. What is left of the experiment's outside money is kept for the form that is extended, if that is not F2, or for a third round.
+
+## 2026-12-12 09:21 UTC, with 34 everyday and 28 demanding pieces finished
+
+5. **Two more machines.** The first machine's processors and memory were overloaded by 40 agents, so 20 of them move to two helper machines of the main run (m3 and m11), which work on demanding pieces only. Programs, graders and settings are the same, taken from one frozen copy (loop/code/run). The order in which the pieces are taken changes, which changes nothing in the sample. Which machine made a piece stands in its record (made.machine). An interim look at the numbers had been taken at 08:19 and 09:20 UTC to test the analysis programs; nothing in the plan was changed after it, and the sample stays at 100 pieces per level.
+
+## 2026-12-12 09:24 UTC, before any comparison of two revised versions, with 32 everyday and 25 demanding pieces of the sample finished
+
+6. **Revised versions against each other.** So far every single side by side answer, ours and the outside judges', prefers the revised version to the first try, whichever way it was revised. Such answers cannot tell which way of revising is better. So the same question, word for word, is also asked about pairs of revised versions, blind and in random places: A against F1 (do the reviewers add anything to another look?), A against F2, F1 against F2 (does the second round add anything?), and T against F2 (is the factory as good as being told by graders who had the answer key?). Our own model is asked about all pairs that differ. Judges from other companies are asked about A against F2 (Terra, and Ember as far as the money goes). These answers are reported beside the planned comparisons. They decide nothing: what counts as "works", and which form is extended, stays as in plan_v1.md.
+7. **The reserve of outside money** (about a quarter of it) goes, in this order, to: the votes that point 4 of "works" needs for F1, at a level where F2 does not hold and F1 does (Terra and Ember); A against F2 (point 6); a third round, if there is one (Terra).
+
+## 2026-12-12 12:30 UTC, with 68 everyday and 56 demanding pieces of the sample finished
+
+8. **Caps of the outside votes.** The two expensive judges cost half again as much a vote as the trial had shown. So the cheap judges are asked first everywhere and the expensive ones last, and the caps are moved: more for O against F2, less for O against T and less for one version alone. Who is asked what stays as in point 4, unless the money runs out, and then the last votes of the expensive judges are missing.
+
+## 2026-12-12 13:37 UTC, with 85 everyday and 72 demanding pieces of the sample finished
+
+9. **Votes for one round.** An interim look shows that one round (F1) may be the cheapest form that works at both levels, and not only where two rounds fail. The plan lets only a form be extended for which all four points hold, so F1 needs votes of its own: O against F1, on all pieces where F1 is a version of its own (Terra). To stay within the experiment's outside money, the rest of it is spent in this order: O against F2 (Terra and Ember), O against F1 (Terra), A against F2 (Terra; on everyday pieces also Ember), one version alone (Terra), O against T (Terra), and what is then left on the two expensive judges for the first 50 pieces. 68 of the first 70 votes of A against F2 on demanding pieces had gone to F2, so one judge is enough there.
+
+## 2026-12-12 15:21 UTC, with 96 everyday and 91 demanding pieces of the sample finished
+
+10. **The third round begins early, on demanding pieces only.** An interim look (94 everyday, 89 demanding pieces) shows that on demanding work two rounds may be clearly better than one (no human effort +11.2 points, +1.1 to +21.3), on everyday work not (+2.1, -4.3 to +8.5). The plan wants a third round in that case. Whether the case is given is decided on all 100 pieces and not now. But to save time the third round already starts on finished demanding pieces, with places that have become free. If the final numbers do not call for it, it is reported all the same and decides nothing. Fixed before the first result of it: three rounds instead of two are extended only if F3 beats F2 in the way that F2 has to beat F1 (fewer mistakes that matter or a higher share without human effort, 95% interval without zero), and if the four points of "it works" hold for F3 too.
+11. **Order of the remaining outside money** (about six sevenths of it spent): O against F2 and O against F1 on the last pieces (Terra), A against F2 on the last everyday pieces, one version alone on everyday pieces, F2 against F3 (Ember, which is cheaper; as far as the money goes), one version alone on the last demanding pieces. O against T is not asked any further: 109 of 111 votes had gone to T, and nothing hangs on it.
+
+## 2026-12-12 16:51 UTC, with 76 of the 100 demanding pieces finished in the third round and no result of it looked at
+
+12. **Outside votes for the third round.** Point 10 asks that all four points of "it works" hold for three rounds too, and point 4 of them needs votes of O against F3. They are asked only if F3 beats F2 by our own graders as point 10 says, on all 100 demanding pieces where the two differ, from GPT-6.1 Terra alone (it decided between O and F1 in the same way). The sum spent can then go a tenth above what the plan set aside, which is still inside the limit that the project set for this experiment.
+13. **A count that was not planned.** The agent writing the paper found at 16:31 UTC that the two inspectors less often find the same mistake after the reviewers have been at work (demanding tasks: 45% in the first try, 30% after two rounds). Counted anew here (code/both_find.py) it is the same. It goes into the report as a finding that nobody had planned: what is left is harder to find, so the graders see a smaller share of it, and the true gain is probably somewhat smaller than the measured one.
+
+## 2026-12-12 18:00 UTC, after all results
+
+14. **Two messages were lost by our own program.** The agent that keeps the map found it. If the AI ends its turn while a command of its own still runs in the background, it is told when that command has ended. It answers this notice in a line or two, and our program kept only that last answer instead of the message to the client. Among the 748 revised versions of the 200 pieces this happened twice: everyday piece 21607 after two rounds (F2) and demanding piece 754 after three rounds (F3). A third case was a trial piece that does not count (66, version T). No first try of the 200 had lost its message. The graders took such a message for a mistake that matters, so the factory's results are, if anything, slightly too low.
+    - Everyday, two rounds: no human effort 67%, and 67.7% without the piece; mistakes that matter 0.61, and 0.59 without it. With its message the piece would still have had two other mistakes that matter.
+    - Demanding, three rounds: no human effort 39%, and 40% if the piece had been faultless with its message; mistakes that matter 1.18, at best 1.15. Three rounds against two: +4 points as measured and at best +5 (-3 to +13), mistakes -0.10 and at best -0.13 (-0.31 to +0.04). So a third round is still not clearly better.
+    No decision changes, and the report keeps the numbers as they were measured. The program for all tasks keeps the message since 18:00 UTC (factory/code/stream.py).
+15. **Even more rounds.** The study's author asked at 19:53 UTC for a sample of 25 demanding and 25 everyday tasks to see whether the curve goes on. The plan for it is a file of its own, more_rounds.md (SHA-256 7cf0fc835a4598fd8ed54aa66fc6f18acda4df2d3793423f81725a93201326c2), written before the first new version was made. The tasks were drawn by code/draw_more.py, the rounds are made by code/more.py.
+
+## 2026-12-12 20:19 UTC, before any new version was made
+
+16. **Are the reviewers' comments right?** The agent writing the paper asked for it at 20:17 UTC, before it had seen anything of the new rounds. In the test the AI turned down none of the 1,690 comments that "have to be put right", and the reviewers asked for more changes (6.1, 3.6 and 3.0 per demanding piece in rounds one to three) than our graders had found mistakes that matter in the same versions (2.6, 1.6, 1.3). Either the graders miss a lot, or the reviewers ask for things that are not wrong. So after the last round the run's checker gets these comments of every round, both reviewers' in the place of the two inspectors' reports: same prompt, same answers worked out beforehand, with the version that they were made about. Its ruling on every comment is kept (more/<level>/comments/).
+    What it confirms as a mistake that matters also goes on the list that the two agents per task follow through all versions (more_rounds.md, "Old mistakes and new ones"). The record says for every entry whether it comes from the graders or from the reviewers of a round. We report the count with the graders' mistakes alone, as planned, and with both. Two groups that looked at the same version without knowing of each other also allow an estimate of how many mistakes both have missed.
+    The main comparison of more_rounds.md stays as it is. Program: code/history.py.
+
+## 2026-12-13 01:13 UTC, after the everyday results of the further rounds, before any demanding result of them was looked at
+
+17. **How serious are the late mistakes?** On the 25 everyday tasks our graders find about as many mistakes that matter in round ten as in round two (0.32 and 0.42 per task), yet two outside judges who see both versions side by side prefer round ten every time. One reason could be that graders always find something, and that what they find late is smaller. Our graders only say whether a mistake matters. So two agents per task get the list of all its mistakes as history.py put it together, in random order, with the request and its files, and say what each mistake would do if the work went out with it: no harm, small, real or serious harm. They are told nothing of versions or rounds. This was not planned and is reported as such. Program: code/serious.py.
+
+## 2026-12-13 02:06 UTC, after the main results of the further rounds were known
+
+18. **Five more counts that were not planned.** They are reported as such.
+    - *The same number of looks for every version* (code/window.py). The list of all mistakes ever found favours late versions, because fewer people looked at anything that came after them. So we count for every version only what was found in it, or in it and the next two, by graders and reviewers. Program written at 01:12 UTC, after the everyday results and before any demanding result was looked at.
+    - *How many mistakes are really there* (code/stock.py). Graders and reviewers look at the same version without knowing of each other. From the number that both find follows an estimate of what is in the work. It is too low where some mistakes are hard to find for both. Written at 01:11 UTC, also before any demanding result was looked at.
+    - *Old and new mistakes in the graders' own count* (code/old_new_more.py). The plan counts old and new ones on the list of everything that was ever found, which favours late versions. The chart in the report splits the graders' count of each round instead: a mistake is new if it is not in the first try, half new if it is only partly there. Written after the main results were known.
+    - *What the reviewers themselves find* (code/reviewers_count.py). Two new reviewers look at every version in every round, so their count gives every version the same number of looks and does not depend on our graders. Number of comments and share that is right were planned (more_rounds.md and point 16), the comparison with the start was not. Written after the main results were known.
+    - *Which tasks get finished* (code/split_more.py): those in which no grading of rounds eight, nine and ten found a mistake that matters, against all others. Written after all results of both levels were known. The groups are made from the late rounds, so part of the fall to zero in the first group comes from the choice.
+    - *Are the late mistakes really new?* At 02:08 UTC twelve were drawn at random (six for each level, random.Random(11)) from the mistakes that the graders reported in rounds eight to ten and that the first of the two agents per task did not find in the first try. Checked one by one in the files: none of the twelve is in the first try.
+    - *Care plans and proposals* (code/report/more_text.py). The report says how many mistakes the three care plans (1842, 19147, 388) and the three proposals (5884, 6166, 15580) of the sample still have in rounds eight to ten. This group was picked at 02:22 UTC from the list of tasks with what was left in each, so it shows where the mistakes are and tests nothing.

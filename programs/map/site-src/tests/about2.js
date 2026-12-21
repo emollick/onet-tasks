@@ -1,0 +1,12 @@
+// the method page from one heading to another, and the download of every table. usage: node about2.js <port> <out prefix> <width> <light|dark> <from heading> <to heading> [save]
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => {
+  const [port, out, w, dark, from, to, save] = process.argv.slice(2), b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: +w, height: 900 }, reducedMotion: 'reduce', colorScheme: dark === 'dark' ? 'dark' : 'light', acceptDownloads: true }); p.on('pageerror', e => console.log('PAGEERROR', e.message.slice(0, 300)));
+  await p.goto(`http://127.0.0.1:${port}/index.html#about`, { waitUntil: 'load' }); await p.waitForSelector('#sheet .read h3', { timeout: 20000 }); await p.waitForTimeout(2500); await p.evaluate(() => document.fonts.ready);
+  const y = await p.evaluate(([from, to]) => { const r = document.querySelector('#sheet .read'), s = document.querySelector('#sheet'), H = [...r.querySelectorAll('h2,h3')], at = t => { const e = H.find(x => x.textContent.startsWith(t)); return e ? e.getBoundingClientRect().top + s.scrollTop : null; }; return { a: at(from), b: to === 'end' ? s.scrollHeight + 60 : at(to), h: s.scrollHeight }; }, [from, to]);
+  console.log(JSON.stringify(y)); const n = Math.ceil((y.b - y.a) / 780); for (let k = 0; k < n; k++) { await p.evaluate(v => { document.querySelector('#sheet').scrollTop = v; }, y.a - 90 + k * 780); await p.waitForTimeout(250); await p.screenshot({ path: `${out}_${k}.png` }); }
+  const wide = await p.evaluate(() => [...document.querySelectorAll('#sheet *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 5).map(e => e.tagName + ' ' + (e.textContent || '').slice(0, 60))); console.log('too wide:', wide);
+  if (save) for (const x of await p.$$eval('#take [data-save]', L => L.map(e => e.dataset.save))) { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.click(`#take [data-save=${x}]`)]).catch(e => [null]); if (!d) { console.log(x, 'NO DOWNLOAD', await p.evaluate(() => document.querySelector('#took').textContent)); continue; } const f = await d.path(); console.log(x, d.suggestedFilename(), fs.statSync(f).size, JSON.stringify(fs.readFileSync(f, 'utf8').slice(0, 60)), fs.readFileSync(f, 'utf8').split('\n').length, await p.evaluate(() => document.querySelector('#took').textContent)); await p.waitForTimeout(400); }
+  await b.close();
+})();

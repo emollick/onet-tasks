@@ -1,0 +1,5 @@
+// sizes of the fields on a phone: below 16 px an iPhone zooms the page when one is touched
+const { chromium } = require('playwright'); const [port] = process.argv.slice(2);
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const p = await b.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }); p.on('pageerror', e => console.log('PAGEERROR', e.message));
+  for (const h of ['', '#jobs', '#findings', '#shares', '#task-1000']) { await p.goto(`http://127.0.0.1:${port}/${h}`); await p.waitForTimeout(5000); console.log(h || 'map', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('input, select, textarea')].map(e => [e.id || e.placeholder || e.ariaLabel || e.className || e.tagName, e.tagName, getComputedStyle(e).fontSize, !!e.offsetParent || e.getClientRects().length > 0])))); await p.goto('about:blank'); }
+  await b.close(); })();

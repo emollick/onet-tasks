@@ -1,0 +1,620 @@
+==============================================================================
+DFM-NS-02  2026 SEGMENTATION VERIFICATION - CHANGE SCRIPT
+Deep Fork Measurement Services, LLC
+==============================================================================
+Devices    DFM-FW01    FortiGate 100F, FortiOS 7.4.8
+           DFM-CORE01  Catalyst 9300, IOS XE 17.12
+Window     Saturday, March 28, 2026, 6:00 to 9:00 AM
+Run by     Hassan Kowalski
+Findings   F-02 to F-09 in DFM-NS-02-F1, Segmentation Verification 2026
+Written    Against the exports of Monday, March 16, 2026
+
+HOW TO USE THIS FILE
+  Paste only the lines between a BEGIN line and its END line.
+  Each block stands alone and starts from the top-level prompt.
+  The firewall saves each change as soon as its block ends.
+  The switch is not saved until section 8.
+  Decide on rollback by 8:30 AM so it is finished inside the window.
+
+NOT IN THIS SCRIPT
+  F-01, policy 43 OPS-DESK-HIST. It is on Hold and stays running until
+  Amanda Jones decides, by Friday, March 27, to end or extend EX-03. Do not
+  touch it in this window. If she ends EX-03, you disable policy 43 as a
+  separate change by Tuesday, March 31.
+
+WHAT CHANGES
+  F-02  FW01    Policy 20      service ALL becomes TCP-8443
+  F-03  FW01    Policy 18      source all becomes LAB-LIMS01
+  F-04  CORE01  Vlan80         ACL FAC-IN applied inbound
+  F-05  FW01    Policy 44      disabled
+  F-06  FW01    Policy 26      source interface vl254-transit added
+  F-07  FW01    Backup group   MEAS-RPT01 added (used by policy 27)
+  F-08  FW01    Policies 12, 15, 33   log all sessions
+  F-09  FW01    Policies 2, 36        deleted (both already disabled)
+
+
+==============================================================================
+SECTION 1.  BEFORE THE WINDOW, BY FRIDAY, MARCH 27
+==============================================================================
+F-02, F-03 and F-04 close paths that may be in use. The exports do not show
+whether anything relies on them. Policies 18 and 20 already log every session,
+so MGMT-LOG01 will show it for F-02 and F-03. For F-04 there is no log to
+search: the core switch routes FACILITIES to LAB itself, with no ACL, so that
+traffic never reaches the firewall. You have to ask.
+
+  1. F-02.  Search for policyid=20 with any dstport other than 8443.
+            Go back to January 1, 2026 if the logs reach that far.
+  2. F-03.  Search for policyid=18 with any srcip other than 10.20.50.10.
+            Go back as far as the logs reach, at least to January 17, 2026,
+            when the core switch was replaced.
+  3. F-04.  Ask James Fowler (Lab) whether any camera, door, UPS or room
+            sensor device sends data or connects to lab equipment.
+            LAB-LIMS01 reading FAC-ENV01 is approved (A-18) and keeps working.
+            Anything started from the FACILITIES side will stop.
+  4. F-08.  Check that MGMT-LOG01 has room. Logging on policy 15 was turned
+            off in June 2025 because it was filling the log disk.
+            a. Look up the average size of one firewall session log and the
+               number of days logs are kept.
+            b. Space needed = 21,500 sessions a day x that size x days kept.
+               Policy 15 is about 17,400 of the 21,500.
+            c. It passes if free space is at least twice that. The margin is
+               for the LAB and FACILITIES device logs F-06 adds, whose volume
+               is not known.
+            d. If it does not pass, add space before Saturday, or shorten
+               retention if Amanda Jones agrees. If neither can be done, skip
+               block F-08 PART 2 on Saturday and tell her. F-08 stays open.
+  5. No finding, for information.  Search for policyid=40 and list the srcip,
+            dstip and dstport values. Something in SCADA tries to reach the
+            internet about 265 times a day and is blocked. Send Amanda Jones
+            the host names and what they are trying to reach.
+  6. For section 7, line up a laptop, a phone hotspot, one user who is only in
+            VPN-Staff and one who is only in VPN-Techs.
+
+If 1, 2 or 3 finds anything, tell Amanda Jones before Saturday. The standard
+approves only tcp 8443 on policy 20, only LAB-LIMS01 on policy 18 and nothing
+from FACILITIES to LAB, so whatever else is using those paths will stop on
+Saturday.
+
+
+==============================================================================
+SECTION 2.  CONFIGURATION BACKUP
+==============================================================================
+
+--- 2A. DFM-FW01 -------------------------------------------------------------
+
+First, in the web interface: admin menu, Configuration, Backup. Turn Password
+mask OFF and save the file to a restricted folder on MGMT-JUMP01. A masked
+file, like the March 16 export, has no passwords or VPN keys in it and cannot
+be used for a full restore.
+
+Then save a revision on the firewall and note its ID:
+
+----- BEGIN 2A DFM-FW01
+execute backup config flash before-2026-03-28
+execute revision list config
+----- END 2A
+
+Revision ID: ____________
+
+--- 2B. DFM-CORE01 -----------------------------------------------------------
+
+----- BEGIN 2B DFM-CORE01
+terminal length 0
+show running-config | redirect flash:before-2026-03-28.cfg
+dir flash: | include before-2026-03-28
+----- END 2B
+
+Expected: one line showing the file, about 9,000 bytes.
+Do not go on until both backups exist.
+
+
+==============================================================================
+SECTION 3.  CONFIRM THE STARTING POINT
+==============================================================================
+These show whether the items to be changed are still as they were on March 16.
+If one differs, skip that finding and ask Minh Taylor.
+
+--- 3A. DFM-FW01 -------------------------------------------------------------
+
+----- BEGIN 3A DFM-FW01
+show firewall policy 20 | grep service
+show firewall policy 18 | grep srcaddr
+show firewall policy 44 | grep status
+show firewall policy 26 | grep srcintf
+show firewall addrgrp GRP-BACKUP-TARGETS | grep member
+show firewall policy 12 | grep logtraffic
+show firewall policy 15 | grep logtraffic
+show firewall policy 33 | grep logtraffic
+show firewall policy 2 | grep status
+show firewall policy 36 | grep status
+----- END 3A
+
+Expected, in order:
+  20  set service "ALL"
+  18  set srcaddr "all"
+  44  no output
+  26  set srcintf "vl15-servers" "vl30-meas" "vl40-scada" "vl60-dmz"
+  grp set member "MEAS-APP01" "MEAS-SQL01" "SCADA-POLL01" "SCADA-POLL02"
+      "SCADA-HIST01" "LAB-LIMS01"
+  12  no output
+  15  set logtraffic disable
+  33  no output
+  2   set status disable
+  36  set status disable
+
+Also check the Last Used column for policy 44 in the web interface. It should
+still be November 20, 2025. If it is later, skip F-05 and tell Amanda Jones.
+
+--- 3B. DFM-CORE01 -----------------------------------------------------------
+
+----- BEGIN 3B DFM-CORE01
+show running-config interface Vlan80
+show ip access-lists FAC-IN
+----- END 3B
+
+Expected: Vlan80 has no ip access-group line, and FAC-IN reads
+  10 permit tcp any any established
+  20 deny   ip 10.20.80.0 0.0.0.255 10.20.50.0 0.0.0.255 log
+  30 permit ip 10.20.80.0 0.0.0.255 any
+
+--- 3C. Probes before any change ---------------------------------------------
+
+Run the 7A probes once now and fill in the Before row. A blocked probe proves
+something only if the same probe got through before the change. Run the 7B
+probes marked * now too. Those should all work already; if one does not, sort
+that out before changing anything.
+
+
+==============================================================================
+SECTION 4.  CHANGES ON DFM-FW01
+==============================================================================
+
+--- F-02  Policy 20 WEB-API: limit to tcp 8443 -------------------------------
+
+----- BEGIN F-02 DFM-FW01
+config firewall policy
+    edit 20
+        set service "TCP-8443"
+    next
+end
+----- END F-02
+
+--- F-03  Policy 18 LAB-MEAS-RESULTS: limit the source to LAB-LIMS01 ---------
+
+----- BEGIN F-03 DFM-FW01
+config firewall policy
+    edit 18
+        set srcaddr "LAB-LIMS01"
+    next
+end
+----- END F-03
+
+--- F-05  Policy 44 TEMP-GC-VENDOR: disable ----------------------------------
+
+----- BEGIN F-05 DFM-FW01
+config firewall policy
+    edit 44
+        set status disable
+    next
+end
+----- END F-05
+
+--- F-06  Policy 26 SYSLOG-IN: accept LAB and FACILITIES logs ----------------
+
+----- BEGIN F-06 DFM-FW01
+config firewall policy
+    edit 26
+        set srcintf "vl15-servers" "vl30-meas" "vl40-scada" "vl60-dmz" "vl254-transit"
+    next
+end
+----- END F-06
+
+--- F-07  Backup group: add MEAS-RPT01 ---------------------------------------
+
+----- BEGIN F-07 DFM-FW01
+config firewall addrgrp
+    edit "GRP-BACKUP-TARGETS"
+        set member "MEAS-APP01" "MEAS-SQL01" "SCADA-POLL01" "SCADA-POLL02" "SCADA-HIST01" "LAB-LIMS01" "MEAS-RPT01"
+    next
+end
+----- END F-07
+
+--- F-08  Policies 12, 15 and 33: log all sessions ---------------------------
+
+----- BEGIN F-08 PART 1 DFM-FW01
+config firewall policy
+    edit 12
+        set logtraffic all
+    next
+    edit 33
+        set logtraffic all
+    next
+end
+----- END F-08 PART 1
+
+Part 2 only if the disk check in section 1, item 4 passed.
+
+----- BEGIN F-08 PART 2 DFM-FW01
+config firewall policy
+    edit 15
+        set logtraffic all
+    next
+end
+----- END F-08 PART 2
+
+--- F-09  Delete policies 2 SSLVPN-OLD and 36 FTPS-LEGACY --------------------
+
+----- BEGIN F-09 DFM-FW01
+config firewall policy
+    delete 2
+    delete 36
+end
+----- END F-09
+
+
+==============================================================================
+SECTION 5.  CHANGE ON DFM-CORE01
+==============================================================================
+
+--- F-04  Vlan80: apply FAC-IN inbound ---------------------------------------
+
+FAC-IN is already on the switch. This only attaches it. Switch management is on
+Gi0/0 in its own VRF and is not affected.
+
+----- BEGIN F-04 DFM-CORE01
+configure terminal
+interface Vlan80
+ ip access-group FAC-IN in
+end
+----- END F-04
+
+Do not save yet. See section 8.
+
+
+==============================================================================
+SECTION 6.  COMMANDS TO CHECK EACH CHANGE
+==============================================================================
+
+--- 6A. DFM-FW01, settings ---------------------------------------------------
+
+----- BEGIN 6A DFM-FW01
+show firewall policy 20 | grep service
+show firewall policy 18 | grep srcaddr
+show firewall policy 44 | grep status
+show firewall policy 26 | grep srcintf
+show firewall addrgrp GRP-BACKUP-TARGETS | grep member
+show firewall policy 12 | grep logtraffic
+show firewall policy 15 | grep logtraffic
+show firewall policy 33 | grep logtraffic
+show firewall policy | grep SSLVPN-OLD
+show firewall policy | grep FTPS-LEGACY
+----- END 6A
+
+Expected, in order:
+  F-02  set service "TCP-8443"
+  F-03  set srcaddr "LAB-LIMS01"
+  F-05  set status disable
+  F-06  set srcintf with five interfaces, ending in "vl254-transit"
+  F-07  set member with seven hosts, including "MEAS-RPT01"
+  F-08  set logtraffic all, three times
+        (the second reads disable if F-08 PART 2 was skipped)
+  F-09  no output, twice
+
+--- 6B. DFM-FW01, which policy decides ---------------------------------------
+
+Policy ID 0 is the implicit deny. If the command is refused, use Policy Match
+in the web interface with the same values.
+
+----- BEGIN 6B DFM-FW01
+diagnose firewall iprope lookup 10.20.60.20 50000 10.20.30.30 8443 tcp vl60-dmz
+diagnose firewall iprope lookup 10.20.60.20 50000 10.20.30.30 3389 tcp vl60-dmz
+diagnose firewall iprope lookup 10.20.50.10 50000 10.20.30.10 8443 tcp vl254-transit
+diagnose firewall iprope lookup 10.20.50.21 50000 10.20.30.10 8443 tcp vl254-transit
+diagnose firewall iprope lookup 10.20.80.10 50000 10.20.30.10 8443 tcp vl254-transit
+diagnose firewall iprope lookup 10.20.50.21 50000 9.9.9.9 443 tcp vl254-transit
+diagnose firewall iprope lookup 10.20.50.10 50000 10.20.99.15 514 udp vl254-transit
+diagnose firewall iprope lookup 10.20.80.10 50000 10.20.99.15 514 udp vl254-transit
+diagnose firewall iprope lookup 10.20.15.40 50000 10.20.30.30 445 tcp vl15-servers
+diagnose firewall iprope lookup 10.20.10.31 50000 10.20.40.20 443 tcp vl10-users
+----- END 6B
+
+Expected policy ID, in order:
+        Path                                     March 16   After
+  F-02  DMZ-WEB01 to MEAS-RPT01 8443                   20      20
+  F-02  DMZ-WEB01 to MEAS-RPT01 3389                   20       0
+  F-03  LAB-LIMS01 to MEAS-APP01 8443                  18      18
+  F-03  LAB-GC01 to MEAS-APP01 8443                    18       0
+  F-03  FAC-NVR01 to MEAS-APP01 8443                   18       0
+  F-05  LAB-GC01 to INTERNET 443                       44       0
+  F-06  LAB-LIMS01 to MGMT-LOG01 udp 514                0      26
+  F-06  FAC-NVR01 to MGMT-LOG01 udp 514                 0      26
+  F-07  DFM-BKP01 to MEAS-RPT01 445                     0      27
+  F-01  Ops desk to SCADA-HIST01 443, on Hold          43      43
+
+--- 6C. DFM-CORE01 -----------------------------------------------------------
+
+----- BEGIN 6C DFM-CORE01
+show ip interface Vlan80 | include access list
+show running-config interface Vlan80
+----- END 6C
+
+Expected: inbound access list is FAC-IN, outbound is not set.
+Do not judge by the ACL match counters. The switch forwards in hardware and
+they may stay at zero.
+
+
+==============================================================================
+SECTION 7.  CONNECTION PROBES
+==============================================================================
+From Windows, for example:
+  Test-NetConnection 10.20.30.30 -Port 8443
+
+--- 7A. The changed paths ----------------------------------------------------
+
+Use new connections. FAC-IN permits established TCP, so a FACILITIES to LAB
+session opened before the change will carry on until it closes.
+
+Probes 5 and 7 need a laptop on a FACILITIES port with a static 10.20.80.x
+address, because VLAN 80 has no DHCP. In probes 2, 4, 5 and 7, aim at a port
+that is listening on the target, or a failure proves nothing.
+
+                                                        Should be   Should be
+  No  Find.  From          To                           before      after
+  --  -----  ------------  ---------------------------  ----------  ----------
+   1  F-02   DMZ-WEB01     MEAS-RPT01 tcp 8443          open        open
+   2  F-02   DMZ-WEB01     MEAS-RPT01 tcp 3389 or 443   open        blocked
+   3  F-03   LAB-LIMS01    MEAS-APP01 tcp 8443          open        open
+   4  F-03   Any other     MEAS-APP01 tcp 8443          open        blocked
+             LAB host
+   5  F-03   FACILITIES    MEAS-APP01 tcp 8443          open        blocked
+             laptop
+   6  F-04   LAB-LIMS01    FAC-ENV01 tcp 443            open        open
+   7  F-04   FACILITIES    LAB-LIMS01, any open port    open        blocked
+             laptop
+   8  F-04   A USERS PC    FAC-NVR01 tcp 443            open        open
+   9  F-07   DFM-BKP01     MEAS-RPT01 tcp 445           blocked     open
+
+  Results
+   No   1     2     3     4     5     6     7     8     9
+  Before ___   ___   ___   ___   ___   ___   ___   ___   ___
+  After  ___   ___   ___   ___   ___   ___   ___   ___   ___
+
+--- 7B. Every zone -----------------------------------------------------------
+
+One open and one blocked path for each zone 7A does not fully cover, and the
+approved flows that run through the edited items. Each should read the same
+before and after. Those marked * run through something this script changes.
+If you keep your own probe list with the same coverage, use that instead.
+
+Where blocked is expected, find the deny in the firewall's forward traffic log
+(policy 0, 40 or 41). A timeout alone proves nothing.
+
+  No   Row    From            To                          Should be  Result
+  ---  -----  --------------  --------------------------  ---------  ------
+  10   D-01   USERS PC, not   SCADA-HIST01 tcp 443        blocked    ______
+              an ops desk PC
+  11*  A-30   DFM-BKP01       SCADA-HIST01 tcp 445        open       ______
+  12*  A-31   DFM-BKP01       LAB-LIMS01 tcp 445          open       ______
+  13   D-08   DFM-FS01        SCADA-HIST01 tcp 443        blocked    ______
+  14   A-09   A desk phone    Call to an outside number   connects   ______
+  15   D-07   Laptop, VOICE   MEAS-APP01 tcp 443          blocked    ______
+  16   A-24   Guest wireless  Any public website          open       ______
+  17   D-06   Guest wireless  MEAS-APP01 tcp 443          blocked    ______
+  18   A-14   MEAS-APP01      DFM-DC01 tcp 389            open       ______
+  19   D-09   MEAS-APP01      SCADA-HIST01 tcp 443        blocked    ______
+  20*  A-10   SCADA-HIST01    MEAS-SQL01 tcp 1433         open       ______
+  21   D-11   SCADA-HIST01    9.9.9.9 tcp 443             blocked    ______
+  22*  A-33   FACILITIES      DFM-DC01 NTP, see below     open       ______
+              laptop
+  23*  A-26   MGMT-JUMP01     FAC-NVR01 tcp 443           open       ______
+  24   A-26   MGMT-JUMP01     LAB-LIMS01 tcp 22, 443      open       ______
+                              or 3389
+  25   Sec 5  MGMT-LOG01      MEAS-APP01 tcp 443          blocked    ______
+  26*  A-37   VPN-Staff user  MEAS-RPT01 tcp 443          open       ______
+  27   D-28   VPN-Staff user  MGMT-JUMP01 tcp 3389        blocked    ______
+  28   A-38   VPN-Techs user  SCADA-ENG01 tcp 3389        open       ______
+  29   D-29   VPN-Techs user  MEAS-APP01 tcp 443          blocked    ______
+  30   A-39   VPN-Admins      MGMT-JUMP01 tcp 3389        open       ______
+              user
+  31   A-22   Phone hotspot   198.51.100.19 tcp 443       open       ______
+  32   D-27   Phone hotspot   198.51.100.20 tcp 22        blocked    ______
+  33*  A-13   FIELD           SCADA-POLL01 tcp 4001       policy 15  ______
+  34   D-14   FIELD           SCADA-POLL01 tcp 443        policy 0   ______
+  35   D-13   FIELD           MEAS-APP01 tcp 443          policy 0   ______
+
+Probe 22, from the laptop used in probes 5 and 7:
+  w32tm /stripchart /computer:10.20.15.11 /samples:3 /dataonly
+
+Probes 33 to 35 are lookups, because a flow computer cannot run a probe.
+10.120.0.10 stands for any field address. Also check that the Last Used time
+of policy 15 is current, which shows real field traffic still getting in.
+
+----- BEGIN 7B DFM-FW01
+diagnose firewall iprope lookup 10.120.0.10 50000 10.20.40.11 4001 tcp FIELD-APN
+diagnose firewall iprope lookup 10.120.0.10 50000 10.20.40.11 443 tcp FIELD-APN
+diagnose firewall iprope lookup 10.120.0.10 50000 10.20.30.10 443 tcp FIELD-APN
+----- END 7B
+
+If an open path marked * reads blocked, roll back the change it runs through.
+For any other wrong result, this script is not the likely cause. Note it and
+tell Amanda Jones the same day. A blocked path that reads open needs its own
+finding.
+
+--- 7C. What FAC-IN is blocking (F-04) ---------------------------------------
+
+Run this after probe 7 and again just before section 8.
+
+----- BEGIN 7C DFM-CORE01
+show logging | include FAC-IN
+----- END 7C
+
+Expected: denied lines from the probe 7 laptop and no other address.
+If the laptop is missing, denies are not being logged there. Search MGMT-LOG01
+for FAC-IN instead, and do not read an empty result as clear.
+Any other 10.20.80.x address was using the path. Note the source, destination
+and port and tell Amanda Jones. If the lab cannot work without it, roll back
+F-04. Otherwise leave FAC-IN on.
+
+--- 7D. Confirm these by looking ---------------------------------------------
+
+  [ ] F-02  The customer portal loads and shows data from outside the office.
+  [ ] F-03  A LIMS result upload completes.
+  [ ] F-04  FAC-NVR01 still archives to the cloud, and cameras are recording.
+  [ ] F-04  MGMT-LOG01 searched for FAC-IN denies again Monday, March 30, for
+            devices that only connect now and then.
+  [ ] F-05  Nothing to probe. The 6B lookup for LAB-GC01 is the check.
+  [ ] F-06  MGMT-LOG01 is receiving logs from 10.20.50.x and 10.20.80.x.
+            A device that sends none needs its syslog target set.
+            Logs from SERVERS, MEAS, SCADA and DMZ still arrive (A-27).
+  [ ] F-07  MEAS-RPT01 is in a backup job on DFM-BKP01 and a first backup
+            completes. The firewall change alone does not back it up.
+            The other six hosts in the group still back up that night.
+  [ ] F-08  MGMT-LOG01 shows new sessions for policyid 12, 15 and 33
+            (not 15 if PART 2 was skipped).
+  [ ] F-08  MGMT-LOG01 disk space checked again Monday, March 30 and
+            Friday, April 3. If it is filling too fast, set policy 15 back
+            with ROLLBACK F-08 PART 2 and tell Amanda Jones.
+
+
+==============================================================================
+SECTION 8.  SAVE THE SWITCH
+==============================================================================
+Only after 7A, 7B and 7C are good. The firewall has already saved.
+
+----- BEGIN 8 DFM-CORE01
+write memory
+----- END 8
+
+
+==============================================================================
+SECTION 9.  ROLLBACK
+==============================================================================
+Use only the block for the change that caused trouble. The order does not
+matter. Rolling back F-02, F-03, F-04 or F-05 reopens a prohibited path, so
+tell Amanda Jones the same day. The finding goes back to open.
+
+--- 9A. DFM-FW01 -------------------------------------------------------------
+
+----- BEGIN ROLLBACK F-02 DFM-FW01
+config firewall policy
+    edit 20
+        set service "ALL"
+    next
+end
+----- END ROLLBACK F-02
+
+----- BEGIN ROLLBACK F-03 DFM-FW01
+config firewall policy
+    edit 18
+        set srcaddr "all"
+    next
+end
+----- END ROLLBACK F-03
+
+----- BEGIN ROLLBACK F-05 DFM-FW01
+config firewall policy
+    edit 44
+        set status enable
+    next
+end
+----- END ROLLBACK F-05
+
+----- BEGIN ROLLBACK F-06 DFM-FW01
+config firewall policy
+    edit 26
+        set srcintf "vl15-servers" "vl30-meas" "vl40-scada" "vl60-dmz"
+    next
+end
+----- END ROLLBACK F-06
+
+----- BEGIN ROLLBACK F-07 DFM-FW01
+config firewall addrgrp
+    edit "GRP-BACKUP-TARGETS"
+        set member "MEAS-APP01" "MEAS-SQL01" "SCADA-POLL01" "SCADA-POLL02" "SCADA-HIST01" "LAB-LIMS01"
+    next
+end
+----- END ROLLBACK F-07
+
+----- BEGIN ROLLBACK F-08 PART 1 DFM-FW01
+config firewall policy
+    edit 12
+        unset logtraffic
+    next
+    edit 33
+        unset logtraffic
+    next
+end
+----- END ROLLBACK F-08 PART 1
+
+----- BEGIN ROLLBACK F-08 PART 2 DFM-FW01
+config firewall policy
+    edit 15
+        set logtraffic disable
+    next
+end
+----- END ROLLBACK F-08 PART 2
+
+F-09 puts both policies back disabled, in their old place at the bottom of the
+list.
+
+----- BEGIN ROLLBACK F-09 DFM-FW01
+config firewall policy
+    edit 2
+        set status disable
+        set name "SSLVPN-OLD"
+        set uuid b0f3762b-3ed4-1a0e-8828-a1e80b8a614a
+        set srcintf "ssl.root"
+        set dstintf "vl15-servers"
+        set action accept
+        set srcaddr "SSLVPN-POOL-OLD"
+        set dstaddr "GRP-DC" "DFM-FS01"
+        set schedule "always"
+        set service "ALL"
+        set groups "VPN-Staff"
+        set comments "Disabled 03/22/2025 annual verification"
+    next
+    edit 36
+        set status disable
+        set name "FTPS-LEGACY"
+        set uuid 9e4202fe-baa5-165f-b8a1-c272a0c3ccf1
+        set srcintf "virtual-wan-link"
+        set dstintf "vl60-dmz"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "VIP-FTPS-OLD"
+        set schedule "always"
+        set service "FTPS-990"
+        set comments "Disabled 03/22/2025 annual verification"
+    next
+end
+----- END ROLLBACK F-09
+
+--- 9B. DFM-CORE01 -----------------------------------------------------------
+
+----- BEGIN ROLLBACK F-04 DFM-CORE01
+configure terminal
+interface Vlan80
+ no ip access-group FAC-IN in
+end
+----- END ROLLBACK F-04
+
+If section 8 was already done, run write memory again after this.
+
+--- 9C. DFM-FW01 full restore, last resort -----------------------------------
+
+Use this only if the blocks above do not bring the firewall back. It REBOOTS
+the firewall, which drops every zone, the VPN and field polling. Replace ID
+with the revision number noted in 2A. The command asks for confirmation.
+
+  execute restore config flash ID
+
+After a full restore, F-02, F-03 and F-05 to F-09 are all undone.
+
+--- After any rollback -------------------------------------------------------
+
+Run 6A, 6B and 6C again. A finding that was rolled back should read as it did
+in section 3 and in the March 16 column of 6B.
+
+==============================================================================
+END OF SCRIPT
+==============================================================================

@@ -1,0 +1,16 @@
+"""The reading of disputed mistakes on both works of GDPval's requests as a page: disputed_read.md.
+usage: OUTSIDE_HOME=/mnt/shared/outside/gdp_pairs disputed_page.py [most per side, normally 16]      needs disputed.jsonl (disputed_pairs.py) and disputed_read.json: "lead" (the sentences under the table) and "read" (the reader's verdicts: side, task, number of the report, verdict, reason)
+The reports shown are those that the neutral judge upholds and our own checker turns down, the first ones of each side in the order of a hash. Where nobody has read one of them yet, it names it and writes nothing"""
+import collections, hashlib, json, os, pathlib, sys
+HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import pieces as P
+H = pathlib.Path(os.environ['OUTSIDE_HOME']); most = int(sys.argv[1]) if len(sys.argv) > 1 else 16; NAMES = {'ours': 'one of our own inspectors', 'terra': 'GPT-6.1 Terra', 'ember': 'Muse Ember', 'deepseek': 'DeepSeek V4.1 Flash', 'hydrogen': 'Gemini 4 Hydrogen', 'kimi': 'Kimi K3.1 Pro'}; KIND = {'small': 'Right, but small', 'judgment': 'Open to argument', 'not a mistake': 'Not a mistake', 'matters': 'Right, and it matters'}; TITLE = {'real': "The AI's work", 'human': "The professionals' work"}
+L = [json.loads(x) for x in (H / 'disputed.jsonl').read_text().splitlines()]; D = json.loads((H / 'disputed_read.json').read_text()); R = {tuple(x[:3]): x[3:] for x in D['read']}; order = lambda x: hashlib.sha1(f"pairs-reading:{x['side']}:{x['task']}:{x['n']}".encode()).hexdigest()
+ALL = {s: sorted((x for x in L if x['side'] == s and x['neutral']), key=order) for s in TITLE}; S = {s: V[:most] for s, V in ALL.items()}; miss = [(s, x['task'], x['n']) for s in S for x in S[s] if (s, x['task'], x['n']) not in R]
+if miss: sys.exit(f'{len(miss)} not read yet: {miss}')
+N = {s: collections.Counter(R[s, x['task'], x['n']][0] for x in S[s]) for s in S}; k = 0
+o = [f"# {sum(map(len, S.values()))} disputed mistakes on both sides of GDPval's pairs", '', f"In each case here somebody reported a mistake that matters, our own checker turned it down, and the neutral judge upheld it. There are {len(ALL['real'])} such reports on the AI's work and {len(ALL['human'])} on the professionals'. These are the first {most} of each side in an order drawn by a hash. I opened the files for each.", '', f"| | {TITLE['real']} | {TITLE['human']} |", '|---|---|---|', *[f"| {t} | {N['real'][v]} | {N['human'][v]} |" for v, t in KIND.items()], '', *D['lead'], '', "I run on the same model as our own graders, so this reading is not independent. It changes no number.", '', "This page holds passages from GDPval's files. It is for our own use and must not go on a public page.", '']
+for s in S:
+    o += [f'## {TITLE[s]}', '']
+    for x in S[s]:
+        k += 1; v, why = R[s, x['task'], x['n']]; o += [f"### {k}. {P.Piece(f'gdp_{s}/' + str(x['task']) + f'/{s}').occ['title']} ({x['task']}): {KIND[v].lower()}", '', f"**{NAMES[x['by']][0].upper() + NAMES[x['by']][1:]} reports:** {x['what']}", '', f"**The neutral judge ({NAMES[x['neutral_judge']]}) says it is a mistake:** {x['neutral_why']}", '', f"**Our checker says it is not:** {x['ours_why']}", '', f'**In the files:** {why}', '']
+(H / 'disputed_read.md').write_text('\n'.join(o)); print(k, 'shown;', {s: dict(N[s]) for s in N})
