@@ -1,0 +1,35 @@
+**Subject:** RE: LU-26-031: what do we do now
+
+Diane,
+
+The recommendations letter (four pages, in Word) and Julia's credit list (Excel) are attached. The letter opens with a summary for Charles and a one-page table of who does what by when. You can use that table as Wednesday's agenda.
+
+**Don't take Estrada's $15,000.** After his invoices it comes to $11,985, mostly paid over ten months. Signing without your insurer's written consent could cost you a claim worth up to $30,000. His terms also bar you from going to the police or telling the homeowners. Don't reply to him yet; the lawyer should.
+
+**Do these before the 9:00 meeting, and before Tyler hears anything:**
+- Start changing HE's door codes, and cancel Tyler's fuel card.
+- Phone the two former owners, whose doors HE's code may still open.
+- Have Julia start saving the StayLedger photos. The April 2025 ones are being deleted now.
+- Tell Julia she is not in trouble.
+
+**Mail the insurance notice on Wednesday.** The last day is August 4, and giving notice commits you to nothing.
+
+**My other recommendations:**
+- **Staff:** end Tyler's employment, and give Juan and Alexander final written warnings. Alexander also loses his approval authority.
+- **Police:** report it.
+- **Owners:** you owe $35,612.50 across 23 accounts by August 10, whether or not anyone pays you back. Two of those are checks to former owners. Mr. Ramirez's credit is already taken out.
+- **Lawyer:** yes, hired by Friday. Section 7 of the letter says what for.
+
+**What to know before you decide:**
+- Six more orders couldn't be settled either way, so they are not in the $35,612.50. You must tell those owners. Crediting all six would cost up to $3,525.50 more.
+- The insurance figure is the most the policy can pay, not a promise.
+- I'm not a lawyer. Have yours confirm the Florida law points.
+- I recommend a review of the 14 other vendors Tyler approved. We would be paid for that work, so feel free to use another examiner. I'll send a written price by Friday.
+
+Please approve the first tab of the credit list before Julia posts. The second tab has the work orders and wording she can paste onto the statements. Its evidence column is for your file only.
+
+Rachel
+
+Files are in output/:
+- LU-26-031_Recommendations_letter.docx
+- Palm_Hammock_owner_credits.xlsx

@@ -1,0 +1,844 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## Wexcombe\_Map07\_Parcels\_TY2027.xlsx
+
+[Open the file](output/Wexcombe_Map07_Parcels_TY2027.xlsx) · Excel workbook, 25 KB
+
+**Sheet: PARCEL**
+
+| PID | MAP | LOT | SUB | STATUS | OWNER | ST\_NO | STREET | ZONE | NBHD | LUC | TAX\_STAT | CU | ACRES | AC\_SRC | FRONT\_FT |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0007-0001-0000 | 7 | 1 | 0 | A | HARVEY BROOK FARM LLC | 71 | MAST RD | RA | M1 | R1 | T | Y | 32 | D | 788 |
+| 0007-0002-0000 | 7 | 2 | 0 | A | GAGNON FAMILY REV TRUST | 105 | MAST RD | RA | M1 | R1 | T | N | 2.3 | D | 231 |
+| 0007-0003-0000 | 7 | 3 | 0 | A | OUELLETTE LIVING TRUST | 117 | MAST RD | RA | M1 | R1 | T | N | 2.2 | D | 219 |
+| 0007-0004-0000 | 7 | 4 | 0 | A | 127 MAST ROAD REALTY TRUST | 127 | MAST RD | RA | M1 | R1 | T | N | 2.1 | D | 221 |
+| 0007-0005-0000 | 7 | 5 | 0 | A | HARVEY BROOK FARM LLC |   | MAST RD | RA | M1 | RL | T | Y | 27.5 | D | 145 |
+| 0007-0006-0000 | 7 | 6 | 0 | A | PRICE CHARLES | 155 | MAST RD | RA | M1 | R1 | T | Y | 13.36 | S | 555 |
+| 0007-0006-0001 | 7 | 6 | 1 | A | PRICE CHARLES |   | MAST RD | RA | M1 | RO | T | Y | 2.77 | S | 252 |
+| 0007-0006-0002 | 7 | 6 | 2 | A | WEXCOMBE TOWN OF |   | TIRRELL RD | RA | T1 | EM | E | N | 19.33 | S | 212 |
+| 0007-0007-0000 | 7 | 7 | 0 | A | TIRRELL CORNER PROPERTIES LLC | 19 | TIRRELL RD | RA | T1 | R2 | T | N | 2.9 | D | 322 |
+| 0007-0008-0000 | 7 | 8 | 0 | A | BOISVERT FAMILY TRUST | 31 | TIRRELL RD | RA | T1 | R1 | T | N | 3.3 | D | 361 |
+| 0007-0009-0000 | 7 | 9 | 0 | A | DESMARAIS REV TRUST | 47 | TIRRELL RD | RA | T1 | R1 | T | N | 3.56 | S | 360 |
+| 0007-0010-0000 | 7 | 10 | 0 | A | STONE WALL REALTY TRUST | 69 | TIRRELL RD | RA | T1 | R1 | T | N | 3 | D | 261 |
+| 0007-0011-0000 | 7 | 11 | 0 | A | KEARNS FAMILY REV TRUST | 79 | TIRRELL RD | RA | T1 | R1 | T | N | 3 | D | 279 |
+| 0007-0012-0000 | 7 | 12 | 0 | A | WEXCOMBE CONGREGATIONAL CHURCH | 20 | TIRRELL RD | RA | T1 | EC | E | N | 4.8 | S | 423 |
+| 0007-0013-0000 | 7 | 13 | 0 | A | LEDGE HILL HOLDINGS LLC |   | TIRRELL RD | RA | T1 | RL | T | N | 3.05 | S | 298 |
+| 0007-0014-0000 | 7 | 14 | 0 | A | MCALLISTER FAMILY TRUST | 46 | TIRRELL RD | RA | T1 | R1 | T | N | 2.9 | D | 305 |
+| 0007-0015-0000 | 7 | 15 | 0 | A | PELLETIER LIVING TRUST | 58 | TIRRELL RD | RA | T1 | R1 | T | N | 2.8 | D | 328 |
+| 0007-0016-0000 | 7 | 16 | 0 | A | 78 TIRRELL REALTY TRUST | 78 | TIRRELL RD | RA | T1 | R1 | T | N | 3.36 | S | 446 |
+| 0007-0017-0000 | 7 | 17 | 0 | A | NADEAU FAMILY REV TRUST | 233 | MAST RD | RA | M1 | R1 | T | N | 2.94 | S | 279 |
+| 0007-0018-0000 | 7 | 18 | 0 | A | ROWELL FAMILY TRUST | 249 | MAST RD | RA | M1 | R1 | T | N | 5.27 | S | 540 |
+| 0007-0019-0000 | 7 | 19 | 0 | I | ROWELL FAMILY TRUST | 257 | MAST RD | RA | M1 |   |   |   | 0 |   |   |
+| 0007-0020-0000 | 7 | 20 | 0 | A | WEXCOMBE TOWN OF |   | MAST RD | RA | M1 | EM | E | N | 33 | D | 211 |
+| 0007-0021-0000 | 7 | 21 | 0 | A | TWIN PITS SAND &amp; GRAVEL LLC | 289 | MAST RD | RA | M1 | CM | T | N | 26.5 | D | 682 |
+| 0007-0022-0000 | 7 | 22 | 0 | A | COBURN FARM REALTY TRUST | 343 | MAST RD | RA | M1 | R1 | T | Y | 22.98 | S | 303 |
+| 0007-0022-0001 | 7 | 22 | 1 | A | COBURN FAMILY REV TRUST | 319 | MAST RD | RA | M1 | R1 | T | N | 2.55 | S | 249 |
+| 0007-0022-0002 | 7 | 22 | 2 | A | LAMBERT LIVING TRUST | 329 | MAST RD | RA | M1 | R1 | T | N | 2.57 | S | 255 |
+| 0007-0023-0000 | 7 | 23 | 0 | A | FOUR RODS LLC | 13 | QUARRY RD | RA | Q1 | R1 | T | N | 3.16 | S | 276 |
+| 0007-0024-0000 | 7 | 24 | 0 | A | THIBAULT FAMILY TRUST | 27 | QUARRY RD | RA | Q1 | R1 | T | N | 3.15 | S | 322 |
+| 0007-0025-0000 | 7 | 25 | 0 | A | COTE REV TRUST OF 2009 | 39 | QUARRY RD | RA | Q1 | R1 | T | N | 3.04 | S | 323 |
+| 0007-0026-0000 | 7 | 26 | 0 | A | HARRIS JONATHAN | 274 | MAST RD | RA | M1 | R1 | T | N | 5.19 | S | 349 |
+| 0007-0027-0000 | 7 | 27 | 0 | A | LAWRENCE BRANDON | 292 | MAST RD | RA | M1 | R1 | T | N | 4.76 | S | 294 |
+| 0007-0028-0000 | 7 | 28 | 0 | A | SANBORN FAMILY TRUST | 308 | MAST RD | RA | M1 | R1 | T | N | 6.5 | D | 404 |
+| 0007-0029-0000 | 7 | 29 | 0 | A | MAST ROAD EQUESTRIAN LLC | 334 | MAST RD | RA | M1 | CM | T | N | 26 | D | 625 |
+| 0007-0030-0000 | 7 | 30 | 0 | A | QUARRY WOODS TIMBER LLC |   | QUARRY RD | RA | Q1 | RL | T | Y | 38 | D | 920 |
+| 0007-0031-0000 | 7 | 31 | 0 | A | DUBOIS FAMILY REV TRUST | 12 | QUARRY RD | RA | Q1 | R1 | T | N | 3.03 | S | 340 |
+| 0007-0032-0000 | 7 | 32 | 0 | A | LYNCH BRENDA | 26 | QUARRY RD | RA | Q1 | R1 | T | N | 4.97 | S | 520 |
+| 0007-0033-0000 | 7 | 33 | 0 | I | LYNCH BRENDA |   | QUARRY RD | RA | Q1 |   |   |   | 0 |   |   |
+| 0007-0034-0000 | 7 | 34 | 0 | A | QUARRY WOODS TIMBER LLC |   | QUARRY RD | RA | Q1 | RL | T | Y | 23 | D | 979 |
+| 0007-0035-0000 | 7 | 35 | 0 | A | HEBERT &amp; SONS EXCAVATING INC | 216 | MAST RD | RA | M1 | CM | T | N | 4.2 | D | 282 |
+| 0007-0036-0000 | 7 | 36 | 0 | A | MARTEL LIVING TRUST | 202 | MAST RD | RA | M1 | R1 | T | N | 3.93 | S | 259 |
+| 0007-0037-0000 | 7 | 37 | 0 | A | BEDARD FAMILY TRUST | 192 | MAST RD | RA | M1 | R1 | T | N | 4.15 | S | 284 |
+| 0007-0038-0000 | 7 | 38 | 0 | A | SWEETFERN FARM LLC | 156 | MAST RD | RA | M1 | R1 | T | Y | 44 | D | 919 |
+| 0007-0039-0000 | 7 | 39 | 0 | A | PHILBRICK REV TRUST | 126 | MAST RD | RA | M1 | R1 | T | N | 3.6 | D | 320 |
+| 0007-0040-0000 | 7 | 40 | 0 | A | 112 MAST REALTY TRUST | 112 | MAST RD | RA | M1 | R1 | T | N | 3.5 | D | 321 |
+| 0007-0041-0000 | 7 | 41 | 0 | A | SWEETFERN FARM LLC |   | MAST RD | RA | M1 | RL | T | Y | 50 | D | 885 |
+
+… (more columns in the original file)
+
+**Sheet: LAND**
+
+| PID | LINE | LAND\_CODE | ACRES | CU\_YR |
+|---|---|---|---|---|
+| 0007-0001-0000 | 1 | SITE | 2 |   |
+| 0007-0001-0000 | 2 | CUFL | 14 | 1986 |
+| 0007-0001-0000 | 3 | CUWP | 6 | 1986 |
+| 0007-0001-0000 | 4 | CUHW | 6.5 | 1986 |
+| 0007-0001-0000 | 5 | CUWL | 3.5 | 1986 |
+| 0007-0002-0000 | 1 | SITE | 2 |   |
+| 0007-0002-0000 | 2 | XS | 0.3 |   |
+| 0007-0003-0000 | 1 | SITE | 2 |   |
+| 0007-0003-0000 | 2 | XS | 0.2 |   |
+| 0007-0004-0000 | 1 | SITE | 2 |   |
+| 0007-0004-0000 | 2 | XS | 0.1 |   |
+| 0007-0005-0000 | 1 | CUFL | 8 | 1986 |
+| 0007-0005-0000 | 2 | CUWP | 9.5 | 1986 |
+| 0007-0005-0000 | 3 | CUHW | 6 | 1986 |
+| 0007-0005-0000 | 4 | CUWL | 4 | 1986 |
+| 0007-0006-0000 | 1 | SITE | 2 |   |
+| 0007-0006-0000 | 2 | CUFL | 3.9 | 1994 |
+| 0007-0006-0000 | 3 | CUWP | 4.1 | 1994 |
+| 0007-0006-0000 | 4 | CUHW | 2.69 | 1994 |
+| 0007-0006-0000 | 5 | CUWL | 0.67 | 1994 |
+| 0007-0006-0001 | 1 | SITE | 0.5 |   |
+| 0007-0006-0001 | 2 | CUFL | 1.6 | 1994 |
+| 0007-0006-0001 | 3 | CUHW | 0.67 | 1994 |
+| 0007-0006-0002 | 1 | SITE | 2 |   |
+| 0007-0006-0002 | 2 | XS | 17.33 |   |
+| 0007-0007-0000 | 1 | SITE | 2 |   |
+| 0007-0007-0000 | 2 | XS | 0.9 |   |
+| 0007-0008-0000 | 1 | SITE | 2 |   |
+| 0007-0008-0000 | 2 | XS | 1.3 |   |
+| 0007-0009-0000 | 1 | SITE | 2 |   |
+| 0007-0009-0000 | 2 | XS | 1.56 |   |
+| 0007-0010-0000 | 1 | SITE | 2 |   |
+| 0007-0010-0000 | 2 | XS | 1 |   |
+| 0007-0011-0000 | 1 | SITE | 2 |   |
+| 0007-0011-0000 | 2 | XS | 1 |   |
+| 0007-0012-0000 | 1 | SITE | 2 |   |
+| 0007-0012-0000 | 2 | XS | 2.8 |   |
+| 0007-0013-0000 | 1 | SITE | 2 |   |
+| 0007-0013-0000 | 2 | XS | 1.05 |   |
+| 0007-0014-0000 | 1 | SITE | 2 |   |
+| 0007-0014-0000 | 2 | XS | 0.9 |   |
+| 0007-0015-0000 | 1 | SITE | 2 |   |
+| 0007-0015-0000 | 2 | XS | 0.8 |   |
+| 0007-0016-0000 | 1 | SITE | 2 |   |
+| 0007-0016-0000 | 2 | XS | 1.36 |   |
+| 0007-0017-0000 | 1 | SITE | 2 |   |
+| 0007-0017-0000 | 2 | XS | 0.94 |   |
+| 0007-0018-0000 | 1 | SITE | 2 |   |
+| 0007-0018-0000 | 2 | XS | 3.27 |   |
+| 0007-0020-0000 | 1 | SITE | 2 |   |
+| 0007-0020-0000 | 2 | XS | 31 |   |
+| 0007-0021-0000 | 1 | SITE | 2 |   |
+| 0007-0021-0000 | 2 | XS | 24.5 |   |
+| 0007-0022-0000 | 1 | SITE | 2 |   |
+| 0007-0022-0000 | 2 | CUFL | 5 | 1991 |
+| 0007-0022-0000 | 3 | CUWP | 7.5 | 1991 |
+| 0007-0022-0000 | 4 | CUHW | 6 | 1991 |
+| 0007-0022-0000 | 5 | CUWL | 2.48 | 1991 |
+| 0007-0022-0001 | 1 | SITE | 2 |   |
+
+… (46 more rows in the original file)
+
+**Sheet: BLDG**
+
+| PID | CARD | STYLE | YR\_BLT | STORIES | EXT\_WALL | ROOF | HEAT | FUEL | BEDRMS | BATH\_F | BATH\_H | GRADE | COND | LIV\_SF | BSMT\_SF |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0007-0001-0000 | 1 | SPLIT | 1966 | 1 | VINYL | ASPH | FHA | WOOD | 3 | 2 | 1 | C- | G | 936 | 936 |
+| 0007-0002-0000 | 1 | CAPE | 2005 | 1.75 | VINYL | ASPH | FHA | LP | 3 | 1 | 0 | C+ | G | 1638 | 936 |
+| 0007-0003-0000 | 1 | CAPE | 1997 | 1.75 | CLAP | ASPH | FHA | OIL | 3 | 2 | 1 | B- | F | 2156 | 1232 |
+| 0007-0004-0000 | 1 | FARMHSE | 1839 | 2 | CLAP | ASPH | HW | WOOD | 3 | 2 | 1 | C | G | 1824 | 912 |
+| 0007-0006-0000 | 1 | FARMHSE | 1846 | 2 | CLAP | ASPH | HW | OIL | 4 | 2 | 0 | C+ | G | 2344 | 1120 |
+| 0007-0007-0000 | 1 | DUPLEX | 1985 | 2 | VINYL | ASPH | HW | LP | 4 | 2 | 2 | C | A | 2496 | 1248 |
+| 0007-0008-0000 | 1 | SPLIT | 1998 | 1 | WOOD | ASPH | HW | WOOD | 3 | 2 | 1 | C- | A | 912 | 912 |
+| 0007-0009-0000 | 1 | FARMHSE | 1892 | 2 | VINYL | METAL | FHA | OIL | 3 | 2 | 0 | C | F | 2760 | 1380 |
+| 0007-0010-0000 | 1 | FARMHSE | 1839 | 2 | VINYL | ASPH | FHA | OIL | 3 | 2 | 1 | C | A | 2760 | 1380 |
+| 0007-0011-0000 | 1 | COLONIAL | 1977 | 2 | VINYL | METAL | FHA | LP | 4 | 1 | 1 | B- | G | 1872 | 936 |
+| 0007-0012-0000 | 1 | CHURCH | 1838 | 1 | CLAP | SLATE | FHA | OIL | 0 | 0 | 2 | B | G | 3840 | 1800 |
+| 0007-0014-0000 | 1 | RANCH | 1971 | 1 | CEDAR | ASPH | FHA | WOOD | 4 | 2 | 0 | C- | F | 936 | 936 |
+| 0007-0015-0000 | 1 | FARMHSE | 1810 | 2 | CLAP | METAL | HW | WOOD | 3 | 2 | 1 | C | A | 1872 | 936 |
+| 0007-0016-0000 | 1 | SPLIT | 1990 | 1 | WOOD | ASPH | HW | WOOD | 3 | 1 | 0 | C | G | 912 | 912 |
+| 0007-0017-0000 | 1 | CONTEMP | 1985 | 1.5 | VINYL | METAL | FHA | OIL | 4 | 2 | 0 | C- | A | 1680 | 1120 |
+| 0007-0018-0000 | 1 | COLONIAL | 1974 | 2 | CEDAR | ASPH | FHA | OIL | 3 | 1 | 1 | B- | F | 2240 | 1120 |
+| 0007-0021-0000 | 1 | OFFICE | 1994 | 1 | METAL | METAL | FHA | LP | 0 | 0 | 1 | C- | A | 960 | 0 |
+| 0007-0022-0000 | 1 | FARMHSE | 1903 | 2 | WOOD | ASPH | FHA | WOOD | 3 | 1 | 0 | C+ | A | 2464 | 1232 |
+| 0007-0022-0001 | 1 | FARMHSE | 1832 | 2 | WOOD | ASPH | HW | OIL | 3 | 1 | 1 | C | G | 2240 | 1120 |
+| 0007-0022-0002 | 1 | FARMHSE | 1798 | 2 | CEDAR | METAL | HW | OIL | 3 | 2 | 1 | C | F | 2464 | 1232 |
+| 0007-0023-0000 | 1 | CONTEMP | 1975 | 1.5 | VINYL | ASPH | HW | OIL | 4 | 1 | 0 | C | A | 1404 | 936 |
+| 0007-0024-0000 | 1 | RANCH | 1978 | 1 | VINYL | ASPH | FHA | LP | 3 | 2 | 0 | C- | A | 1120 | 1120 |
+| 0007-0025-0000 | 1 | RANCH | 1966 | 1 | CLAP | ASPH | FHA | WOOD | 3 | 2 | 0 | C+ | A | 936 | 936 |
+| 0007-0026-0000 | 1 | CAPE | 1988 | 1.75 | VINYL | ASPH | HW | OIL | 3 | 2 | 0 | C | A | 1792 | 1024 |
+| 0007-0027-0000 | 1 | COLONIAL | 2003 | 2 | VINYL | ASPH | FHA | LP | 4 | 2 | 1 | B- | G | 2464 | 1232 |
+| 0007-0028-0000 | 1 | RANCH | 2006 | 1 | WOOD | ASPH | FHA | OIL | 3 | 2 | 0 | C | A | 912 | 912 |
+| 0007-0029-0000 | 1 | STABLE | 2006 | 1 | METAL | METAL | NONE | NONE | 0 | 0 | 1 | C | G | 9600 | 0 |
+| 0007-0031-0000 | 1 | RANCH | 1994 | 1 | CLAP | ASPH | HW | OIL | 3 | 2 | 0 | C+ | F | 1120 | 1120 |
+| 0007-0032-0000 | 1 | RANCH | 1976 | 1 | WOOD | ASPH | HW | OIL | 3 | 1 | 1 | C | A | 1344 | 1344 |
+| 0007-0035-0000 | 1 | SHOP | 1999 | 1 | METAL | METAL | FHA | OIL | 0 | 0 | 1 | C | A | 6000 | 0 |
+| 0007-0036-0000 | 1 | COLONIAL | 1976 | 2 | VINYL | ASPH | HW | OIL | 3 | 2 | 0 | C+ | A | 2240 | 1120 |
+| 0007-0037-0000 | 1 | CAPE | 1986 | 1.75 | VINYL | ASPH | HW | OIL | 3 | 2 | 1 | C- | G | 1596 | 912 |
+| 0007-0038-0000 | 1 | RANCH | 1965 | 1 | WOOD | ASPH | HW | OIL | 3 | 1 | 1 | C- | A | 1120 | 1120 |
+| 0007-0039-0000 | 1 | SPLIT | 1996 | 1 | WOOD | ASPH | HW | WOOD | 4 | 2 | 1 | B- | G | 936 | 936 |
+| 0007-0040-0000 | 1 | COLONIAL | 1995 | 2 | CEDAR | ASPH | HW | OIL | 4 | 1 | 0 | B- | G | 2464 | 1232 |
+
+… (more columns in the original file)
+
+**Sheet: OBY**
+
+| PID | LINE | OBY\_CODE | LEN | WID | AREA\_SF | YR\_BLT | COND |
+|---|---|---|---|---|---|---|---|
+| 0007-0001-0000 | 1 | BRN | 40 | 80 | 3200 | 1920 | A |
+| 0007-0001-0000 | 2 | SIL | 14 | 14 | 196 | 1965 | F |
+| 0007-0001-0000 | 3 | PBN | 40 | 60 | 2400 | 1998 | A |
+| 0007-0002-0000 | 1 | SHD | 10 | 14 | 140 | 2010 | A |
+| 0007-0004-0000 | 1 | GAR | 24 | 26 | 624 | 1991 | A |
+| 0007-0006-0000 | 1 | BRN | 36 | 50 | 1800 | 1890 | F |
+| 0007-0006-0000 | 2 | SGR | 12 | 20 | 240 | 2001 | A |
+| 0007-0006-0001 | 1 | PBN | 30 | 48 | 1440 | 1988 | A |
+| 0007-0008-0000 | 1 | POOL | 18 | 36 | 648 | 2007 | A |
+| 0007-0008-0000 | 2 | SHD | 8 | 12 | 96 | 2007 | A |
+| 0007-0009-0000 | 1 | GAR | 26 | 28 | 728 | 2015 | G |
+| 0007-0014-0000 | 1 | SHD | 10 | 16 | 160 | 1999 | F |
+| 0007-0016-0000 | 1 | GAR | 24 | 24 | 576 | 1987 | A |
+| 0007-0017-0000 | 1 | SHD | 12 | 20 | 240 | 2018 | G |
+| 0007-0018-0000 | 1 | GAR | 24 | 36 | 864 | 2013 | G |
+| 0007-0018-0000 | 2 | SHD | 10 | 12 | 120 | 1995 | F |
+| 0007-0022-0000 | 1 | BRN | 36 | 60 | 2160 | 1905 | F |
+| 0007-0022-0002 | 1 | POOL | 16 | 32 | 512 | 2002 | A |
+| 0007-0024-0000 | 1 | SHD | 8 | 10 | 80 | 1990 | P |
+| 0007-0026-0000 | 1 | GAR | 24 | 24 | 576 | 1990 | A |
+| 0007-0026-0000 | 2 | SHD | 12 | 16 | 192 | 2012 | A |
+| 0007-0027-0000 | 1 | SOLG | 16 | 60 | 960 | 2021 | G |
+| 0007-0027-0000 | 2 | SOLG | 16 | 60 | 960 | 2021 | G |
+| 0007-0027-0000 | 3 | SHD | 10 | 12 | 120 | 2005 | A |
+| 0007-0028-0000 | 1 | GAR | 24 | 28 | 672 | 1996 | A |
+| 0007-0029-0000 | 1 | PBN | 30 | 60 | 1800 | 2006 | A |
+| 0007-0029-0000 | 2 | PBN | 24 | 36 | 864 | 2010 | A |
+| 0007-0032-0000 | 1 | SHD | 8 | 10 | 80 | 1980 | F |
+| 0007-0032-0000 | 2 | GAR | 24 | 30 | 720 | 1996 | A |
+| 0007-0035-0000 | 1 | PBN | 40 | 72 | 2880 | 2004 | A |
+| 0007-0038-0000 | 1 | BRN | 42 | 90 | 3780 | 1912 | A |
+| 0007-0038-0000 | 2 | SIL | 16 | 16 | 256 | 1971 | P |
+| 0007-0040-0000 | 1 | SHD | 10 | 12 | 120 | 2016 | A |
+
+**Sheet: EXEMPT**
+
+| PID | SEQ | KIND | CODE | STATUTE | AMOUNT | TY\_GRANTED |
+|---|---|---|---|---|---|---|
+| 0007-0002-0000 | 1 | CR | VET | RSA 72:28 | 500 | 2011 |
+| 0007-0006-0000 | 1 | CR | VET | RSA 72:28 | 500 | 2004 |
+| 0007-0006-0002 | 1 | TX | MUN | RSA 72:23 I |   | 2027 |
+| 0007-0009-0000 | 1 | EX | ELD65 | RSA 72:39-a | 60000 | 2022 |
+| 0007-0012-0000 | 1 | TX | REL | RSA 72:23 III |   | 1961 |
+| 0007-0014-0000 | 1 | CR | VET | RSA 72:28 | 500 | 2016 |
+| 0007-0017-0000 | 1 | CR | VTD | RSA 72:35 | 2000 | 2019 |
+| 0007-0020-0000 | 1 | TX | MUN | RSA 72:23 I |   | 2010 |
+| 0007-0022-0002 | 1 | EX | BLN | RSA 72:37 | 15000 | 2018 |
+| 0007-0024-0000 | 1 | CR | VET | RSA 72:28 | 500 | 1998 |
+| 0007-0027-0000 | 1 | EX | SOL | RSA 72:62 |   | 2022 |
+| 0007-0031-0000 | 1 | CR | VET | RSA 72:28 | 500 | 2009 |
+| 0007-0031-0000 | 2 | EX | ELD80 | RSA 72:39-a | 110000 | 2025 |
+| 0007-0032-0000 | 1 | EX | ELD75 | RSA 72:39-a | 85000 | 2023 |
+
+**Sheet: HISTORY**
+
+| PID | ACTION | RELATED\_PID | AC\_BEFORE | AC\_AFTER | REF | REC\_DATE | EFF\_TY | POST\_DATE | REMARK |
+|---|---|---|---|---|---|---|---|---|---|
+| 0007-0022-0000 | SPLIT | 0007-0022-0000 | 28.5 | 22.98 | PLAN 29874 | 1999-08-17 | 2000 | 2000-01-12 | PARENT; 2 LOTS CUT |
+| 0007-0022-0001 | SPLIT | 0007-0022-0000 | 0 | 2.55 | PLAN 29874 | 1999-08-17 | 2000 | 2000-01-12 | NEW LOT |
+| 0007-0022-0002 | SPLIT | 0007-0022-0000 | 0 | 2.57 | PLAN 29874 | 1999-08-17 | 2000 | 2000-01-12 | NEW LOT |
+| 0007-0012-0000 | LLA | 0007-0013-0000 | 5.02 | 4.8 | PLAN 36207 | 2008-09-23 | 2009 | 2008-11-06 | .22 AC TO LOT 13 |
+| 0007-0013-0000 | LLA | 0007-0012-0000 | 2.83 | 3.05 | PLAN 36207 | 2008-09-23 | 2009 | 2008-11-06 | .22 AC FROM LOT 12 |
+| 0007-0018-0000 | MERGE | 0007-0019-0000 | 2.74 | 5.27 | BK 8291 PG 1117 | 2011-06-14 | 2012 | 2011-10-03 | SURVIVING LOT |
+| 0007-0019-0000 | MERGE | 0007-0018-0000 | 2.53 | 0 | BK 8291 PG 1117 | 2011-06-14 | 2012 | 2011-10-03 | RETIRED |
+| 0007-0031-0000 | AREA |   | 3.1 | 3.03 | PLAN 38911 | 2016-10-04 | 2017 | 2016-12-08 | RETRACEMENT SURVEY; DEED ACRES REPLACED |
+| 0007-0006-0000 | SPLIT | 0007-0006-0000 | 35 | 13.36 | PLAN 42118 | 2026-06-02 | 2027 | 2026-09-14 | PARENT; 2 LOTS CUT; SURVEY TOTAL 35.46 AC REPLACES DEED 35 AC (+.46) |
+| 0007-0006-0001 | SPLIT | 0007-0006-0000 | 0 | 2.77 | PLAN 42118 | 2026-06-02 | 2027 | 2026-09-14 | NEW LOT; POLE BARN FROM LOT 6 |
+| 0007-0006-0002 | SPLIT | 0007-0006-0000 | 0 | 19.33 | PLAN 42118 | 2026-06-02 | 2027 | 2026-09-14 | NEW LOT; TO TOWN BK 9926 PG 1406, OUT OF CU, EXEMPT |
+| 0007-0026-0000 | LLA | 0007-0027-0000 | 4.58 | 5.19 | PLAN 42163 | 2026-06-18 | 2027 | 2026-09-14 | .61 AC FROM LOT 27, BK 9917 PG 833 |
+| 0007-0027-0000 | LLA | 0007-0026-0000 | 5.37 | 4.76 | PLAN 42163 | 2026-06-18 | 2027 | 2026-09-14 | .61 AC TO LOT 26, BK 9917 PG 833 |
+| 0007-0032-0000 | MERGE | 0007-0033-0000 | 2.35 | 4.97 | BK 9934 PG 2210 | 2026-08-19 | 2027 | 2026-09-14 | SURVIVING LOT; GARAGE FROM LOT 33 |
+| 0007-0033-0000 | MERGE | 0007-0032-0000 | 2.62 | 0 | BK 9934 PG 2210 | 2026-08-19 | 2027 | 2026-09-14 | RETIRED |
+
+**Sheet: CONTROL**
+
+| Town of Wexcombe, Tax Map 7: control totals |   |   |   |
+|---|---|---|---|
+| TY2026 as filed with the MS-1. TY2027 is completed at each posting; change = TY2027 less TY2026. |   |   |   |
+| ITEM | TY2026 | TY2027 | CHANGE |
+| Active parcels | 42 | 43 | 1 |
+| Taxable (TAX\_STAT T) | 40 | 40 | 0 |
+| Exempt (TAX\_STAT E) | 2 | 3 | 1 |
+| Inactive parcels carried | 1 | 2 | 1 |
+| Total acres, active parcels | 463.76 | 464.22 | 0.46 |
+| Taxable acres | 425.96 | 407.09 | -18.87 |
+| Exempt acres | 37.8 | 57.13 | 19.33 |
+| SITE acres | 76 | 76.5 | 0.5 |
+| XS acres | 123.78 | 142.61 | 18.83 |
+| CUFL acres (farm land) | 73.5 | 72 | -1.5 |
+| CUWP acres (white pine) | 89 | 81.1 | -7.9 |
+| CUHW acres (hardwood) | 75.5 | 70.86 | -4.64 |
+| CUUN acres (unproductive) | 4.5 | 4.5 | 0 |
+| CUWL acres (wetland) | 21.48 | 16.65 | -4.83 |
+| Total current use acres | 263.98 | 245.11 | -18.87 |
+| Parcels with current use land | 8 | 9 | 1 |
+| BLDG cards | 35 | 35 | 0 |
+| OBY records | 33 | 33 | 0 |
+| Exemption records (KIND EX) | 5 | 5 | 0 |
+| Credit records (KIND CR) | 6 | 6 | 0 |
+| Total exempt records (KIND TX) | 2 | 3 | 1 |
+
+## Wexcombe\_Map07\_TY2027.dxf
+
+[Open the file](output/Wexcombe_Map07_TY2027.dxf) · CAD drawing (DXF), 96 KB
+
+```
+Drawing with 411 objects on the layers 0, Defpoints, BORDER, TITLE, PARCEL_LINE, PARCEL_LINE_OLD, ROW_LINE, LOT_NO, LOT_AC, DIM_TEXT, ROAD_NAME, HYDRO, HYDRO_TEXT, EASEMENT, EASEMENT_TEXT, SHEET_REF
+Text in the drawing:
+1
+32.0 Ac±
+788'
+2
+2.3 Ac±
+231'
+3
+2.2 Ac±
+219'
+4
+2.1 Ac±
+221'
+5
+27.5 Ac±
+145'
+6
+13.36 Ac
+212'
+555'
+7
+2.9 Ac±
+322'
+337'
+8
+3.3 Ac±
+361'
+9
+3.56 Ac
+360'
+10
+3.0 Ac±
+261'
+11
+3.0 Ac±
+279'
+12
+4.80 Ac
+510'
+423'
+13
+3.05 Ac
+298'
+14
+2.9 Ac±
+305'
+15
+2.8 Ac±
+328'
+16
+3.36 Ac
+446'
+17
+2.94 Ac
+279'
+20
+33.0 Ac±
+211'
+21
+26.5 Ac±
+682'
+22
+22.98 Ac
+303'
+22-1
+2.55 Ac
+249'
+22-2
+2.57 Ac
+255'
+23
+3.16 Ac
+276'
+462'
+24
+3.15 Ac
+322'
+25
+3.04 Ac
+323'
+26
+5.19 Ac
+349'
+27
+4.76 Ac
+294'
+28
+6.5 Ac±
+404'
+29
+26.0 Ac±
+625'
+30
+38.0 Ac±
+920'
+31
+3.03 Ac
+374'
+340'
+32
+4.97 Ac
+520'
+34
+23.0 Ac±
+979'
+35
+4.2 Ac±
+282'
+36
+3.93 Ac
+259'
+37
+4.15 Ac
+284'
+38
+44.0 Ac±
+919'
+39
+3.6 Ac±
+320'
+40
+3.5 Ac±
+321'
+41
+50.0 Ac±
+885'
+18
+5.27 Ac
+540'
+227'
+446'
+474'
+316'
+444'
+222'
+327'
+479'
+217'
+430'
+424'
+485'
+363'
+377'
+381'
+346'
+472'
+409'
+241'
+257'
+494'
+505'
+513'
+635'
+278'
+657'
+261'
+462'
+439'
+405'
+341'
+325'
+660'
+284'
+342'
+298'
+400'
+227'
+412'
+433'
+341'
+295'
+292'
+440'
+288'
+453'
+270'
+268'
+404'
+439'
+423'
+320'
+415'
+336'
+322'
+304'
+327'
+335'
+713'
+394'
+472'
+234'
+713'
+448'
+249'
+442'
+MAST ROAD
+66' R.O.W. (4 RODS)
+MAST ROAD
+MAST ROAD
+TIRRELL ROAD
+QUARRY ROAD
+HARVEY BROOK
+HARVEY BROOK
+100' ELECTRIC TRANSMISSION EASEMENT  BK 1462 PG 88
+100' ELECTRIC TRANSMISSION EASEMENT
+SEE MAP 4
+SEE MAP 4
+SEE MAP 6
+SEE MAP 6
+SEE MAP 8
+SEE MAP 8
+SEE MAP 11
+SEE MAP 11
+TOWN OF WEXCOMBE
+HILLSBOROUGH COUNTY, NEW HAMPSHIRE
+TAX MAP
+7
+SCALE: 1" = 200'
+PREPARED BY
+COHAS MUNICIPAL ASSESSING, INC.
+MANCHESTER, NEW HAMPSHIRE
+FOR ASSESSMENT PURPOSES ONLY.
+NOT VALID FOR CONVEYANCE.
+HORIZONTAL DATUM: NAD83 NH STATE PLANE, US SURVEY FEET
+REVISIONS
+NO.
+DATE
+DESCRIPTION
+1
+04/2005
+DIGITAL CONVERSION FROM MYLAR
+2
+04/2009
+PLAN 36207 (12, 13)
+3
+04/2012
+MERGER 19 INTO 18
+4
+04/2017
+PLAN 38911 (31)
+5
+04/2026
+NO CHANGES THIS SHEET
+LEGEND
+PROPERTY LINE
+FORMER LOT LINE (MERGED)
+ROAD RIGHT OF WAY
+BROOK
+EASEMENT
+22-1
+LOT NUMBER
+2.55 Ac
+SURVEYED AREA
+27.0 Ac±
+DEEDED OR COMPILED AREA
+250'
+DIMENSION IN FEET
+N
+GRID NORTH
+0
+150
+300
+450
+600
+FEET
+6-1
+2.77 Ac
+6-2
+19.33 Ac
+252'
+477'
+470'
+255'
+383'
+417'
+349'
+6
+04/2027
+PLAN 42118 (6, 6-1, 6-2); PLAN 42163 (26, 27); MERGER 33 INTO 32
+```
+
+## Wexcombe\_Map07\_TY2027.pdf
+
+[Open the file](output/Wexcombe_Map07_TY2027.pdf) · PDF, 32 KB
+
+```
+1
+32.0 Ac±
+788'
+2
+2.3 Ac±
+231'
+3
+2.2 Ac±
+219'
+4
+2.1 Ac±
+221'
+5
+27.5 Ac±
+145'
+6
+13.36 Ac
+212'
+555'
+7
+2.9 Ac±
+322'
+337'
+8
+3.3 Ac±
+361'
+9
+3.56 Ac
+360'
+10
+3.0 Ac±
+261'
+11
+3.0 Ac±
+279'
+12
+4.80 Ac
+510'
+423'
+13
+3.05 Ac
+298'
+14
+2.9 Ac±
+305'
+15
+2.8 Ac±
+328'
+16
+3.36 Ac
+446'
+17
+2.94 Ac
+279'
+20
+33.0 Ac±
+211'
+21
+26.5 Ac±
+682'
+22
+22.98 Ac
+303'
+22-1
+2.55 Ac
+249'
+22-2
+2.57 Ac
+255'
+23
+3.16 Ac
+276'
+462'
+24
+3.15 Ac
+322'
+25
+3.04 Ac
+323'
+26
+5.19 Ac
+349'
+27
+4.76 Ac
+294'
+28
+6.5 Ac±
+404'
+29
+26.0 Ac±
+625'
+30
+38.0 Ac±
+920'
+31
+3.03 Ac
+374'
+340'
+32
+4.97 Ac
+520'
+34
+23.0 Ac±
+979'
+35
+4.2 Ac±
+282'
+36
+3.93 Ac
+259'
+37
+4.15 Ac
+284'
+38
+44.0 Ac±
+919'
+39
+3.6 Ac±
+320'
+40
+3.5 Ac±
+321'
+41
+50.0 Ac±
+885'
+18
+5.27 Ac
+540'
+227'
+446'
+474'
+316'
+444'
+222'
+327'
+479'
+217'
+430'
+424'
+485'
+363'
+377'
+381'
+346'
+472'
+409'
+241'
+257'
+494'
+505'
+513'
+635'
+278'
+657'
+261'
+462'
+439'
+405'
+341'
+325'
+660'
+284'
+342'
+298'
+400'
+227'
+412'
+433'
+341'
+295'
+292'
+440'
+288'
+453'
+270'
+268'
+404'
+439'
+423'
+320'
+415'
+336'
+322'
+304'
+327'
+335'
+713'
+394'
+472'
+234'
+713'
+448'
+249'
+442'
+MAST ROAD
+66' R.O.W. (4 RODS)
+MAST ROAD
+MAST ROAD
+TIRRELL ROAD
+QUARRY ROAD
+HARVEY BROOK
+HARVEY BROOK
+100' ELECTRIC TRANSMISSION EASEMENT  BK 1462 PG 88
+100' ELECTRIC TRANSMISSION EASEMENT
+SEE MAP 4
+SEE MAP 4
+SEE MAP 6
+SEE MAP 6
+SEE MAP 8
+SEE MAP 8
+SEE MAP 11
+SEE MAP 11
+TOWN OF WEXCOMBE
+HILLSBOROUGH COUNTY, NEW HAMPSHIRE
+TAX MAP
+7
+SCALE: 1" = 200'
+PREPARED BY
+COHAS MUNICIPAL ASSESSING, INC.
+MANCHESTER, NEW HAMPSHIRE
+FOR ASSESSMENT PURPOSES ONLY.
+NOT VALID FOR CONVEYANCE.
+HORIZONTAL DATUM: NAD83 NH STATE PLANE, US SURVEY FEET
+REVISIONS
+NO.
+DATE
+DESCRIPTION
+1
+04/2005
+DIGITAL CONVERSION FROM MYLAR
+2
+04/2009
+PLAN 36207 (12, 13)
+3
+04/2012
+MERGER 19 INTO 18
+4
+04/2017
+PLAN 38911 (31)
+5
+04/2026
+NO CHANGES THIS SHEET
+LEGEND
+PROPERTY LINE
+FORMER LOT LINE (MERGED)
+ROAD RIGHT OF WAY
+BROOK
+EASEMENT
+22-1
+LOT NUMBER
+2.55 Ac
+SURVEYED AREA
+27.0 Ac±
+DEEDED OR COMPILED AREA
+250'
+DIMENSION IN FEET
+N
+GRID NORTH
+0
+150
+300
+450
+600
+FEET
+6-1
+2.77 Ac
+6-2
+19.33 Ac
+252'
+477'
+470'
+255'
+383'
+417'
+349'
+6
+04/2027
+PLAN 42118 (6, 6-1, 6-2); PLAN 42163 (26, 27); MERGER 33 INTO 32
+```
