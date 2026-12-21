@@ -1,0 +1,341 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## FCOP\_LotC\_Concept\_Plan\_C-1.dxf
+
+[Open the file](output/FCOP_LotC_Concept_Plan_C-1.dxf) · CAD drawing (DXF), 368 KB
+
+```
+Drawing with 1,240 objects on the layers 0, Defpoints, V-CURB, V-CURB-BACK, V-ROAD, V-ROAD-CNTR, V-BLDG, V-WALK, V-RAMP, V-STRP-EXST, V-LITE, V-STRM, V-WATR, V-ELEC, V-SPOT, V-BASN, V-VEGE, V-TEXT, G-TTLB, G-TEXT, G-VPRT, P-CURB, P-STRP, P-STRP-ACCS, P-STRP-EVCH, P-WALK, P-PLNT, P-ANNO
+Text in the drawing:
+PAVILION LOOP (PRIVATE, 25 MPH)
+PAVILION LOOP (PRIVATE, 25 MPH)
+WEST DRIVEWAY
+26' F-F
+SOUTH DRIVEWAY
+FALLS CROSSING OUTPATIENT PAVILION
+3 STORIES   FFE 418.45
+SOUTH ENTRANCE
+10' CONC. FRONT WALK, TOP OF CURB = GUTTER + 0.50'
+EX. CURB RAMP
+6' CONC. WALK
+W/ CURB RAMP
+BUS STOP PAD
+(CITY ROUTE)
+BIORETENTION BASIN 2
+(NO DISTURBANCE)
+LAWN / PLANTING BED
+HC
+HC
+HC
+HC
+ROW A
+ROW B
+ROW C
+ROW D
+ROW E
+ROW F
+LP-1
+LP-2
+LP-3
+LP-4
+LP-5
+LP-6
+CB-1
+CB-2
+CB-3
+FH
+FIRE HYDRANT
+XFMR T-3
+PAD-MTD TRANSFORMER
+412.96
+413.16
+413.31
+413.55
+413.75
+413.99
+412.97
+411.99
+413.70
+413.88
+414.05
+414.28
+414.48
+414.72
+413.73
+412.74
+414.41
+414.59
+414.76
+414.96
+415.14
+415.35
+415.61
+414.60
+413.64
+415.28
+415.44
+415.60
+415.77
+415.97
+416.21
+416.42
+415.43
+414.44
+416.19
+416.36
+416.53
+416.71
+416.91
+417.13
+417.36
+416.37
+415.41
+416.60
+416.77
+416.96
+417.13
+417.34
+417.55
+417.77
+416.77
+415.83
+417.02
+417.19
+417.37
+417.56
+417.72
+417.94
+418.18
+417.20
+416.21
+HIGH POINT (RIDGE)
+VAN
+VAN
+VAN
+EV
+EV
+EV
+EV
+INFUSION
+INFUSION
+INFUSION
+INFUSION
+INFUSION
+INFUSION
+ROW A
+23 STALLS
+ROW B
+24 STALLS
+ROW C
+24 STALLS
+ROW D
+24 STALLS
+ROW E
+24 STALLS
+ROW F
+19 STALLS
+11
+12
+12
+12
+12
+12
+12
+12
+12
+12
+9
+10
+INFUSION PATIENTS (6)
+9 ACCESSIBLE (8 CAR, 1 VAN)
+5 ACCESSIBLE (3 CAR, 2 VAN)
+4 EV (3 STD., 1 ACCESSIBLE)
+10' CROSSWALK, TYP. (3)
+WALKING ROUTE, 6' CLEAR, FLUSH
+WITH PAVEMENT, BUS STOP TO ENTRANCE
+2' CURB OPENING AT GUTTER,
+TYP. AT ROW A ISLANDS (4)
+RETAIN
+RETAIN
+RETAIN
+RETAIN
+RETAIN
+RETAIN
+```
+
+## FCOP\_LotC\_Concept\_Plan\_C-1.pdf
+
+[Open the file](output/FCOP_LotC_Concept_Plan_C-1.pdf) · PDF, 603 KB
+
+```
+NEUSE VALLEY HEALTH
+PARKING & TRANSPORTATION SERVICES
+2210 Ridge Crossing Blvd, Raleigh, NC
+PROJECT
+FALLS CROSSING OUTPATIENT PAVILION
+LOT C RECONFIGURATION   PTS-26-118
+SHEET TITLE
+DRAWN BY
+CHECKED BY
+DATE
+SCALE (11x17)
+REVISION
+SHEET NO.
+1" = 30'
+C-1
+N
+0
+15
+30
+45
+60
+FEET
+FALLS CROSSING OUTPATIENT PAVILION
+3 STORIES   FFE 418.45
+SOUTH ENTRANCE
+PAVILION LOOP (PRIVATE, 25 MPH)
+PAVILION LOOP (PRIVATE, 25 MPH)
+WEST DRIVEWAY
+SOUTH DRIVEWAY
+BUS STOP PAD
+6' CONC. WALK
+EX. CURB RAMP, RETAIN
+BIORETENTION BASIN 2
+(NO DISTURBANCE)
+10' FRONT WALK
+CONCEPT
+NOT FOR CONSTRUCTION
+CONCEPT PLAN
+LOT C PATIENT PARKING
+CONCEPT - NOT FOR CONSTRUCTION
+10/13/2026
+0
+STALL TABLE
+STALL TYPE
+PROVIDED
+REQUIRED
+Standard patient / visitor
+114
+balance
+Infusion Patients (reserved)
+6
+6
+EV charging, standard
+3
+3
+EV charging, accessible
+1
+1
+Accessible, car
+11
+11
+Accessible, van
+3
+3
+LOT TOTAL
+138
+134 min.
+Each stall counted once. Accessible: 10% of 138 = 13.8, so 14, plus
+1 accessible EV stall. Vans: 1 per 6 accessible, so 3.
+LEGEND
+Proposed curbed island
+12
+Standard stalls, run count
+Existing curb (stays)
+Accessible stall
+Walking route
+Stall sign on post
+Marked crosswalk
+EV
+EV charging stall
+Detectable warning
+EV charger (4)
+Curb ramp (8 new)
+Infusion Patients stall
+Curb opening at gutter
+Direction of travel
+Route from access aisles
+Stop bar
+Canopy tree (11)
+Existing inlet (stays)
+Existing pole, retain (6)
+Existing hydrant (stays)
+Existing ramp, retain (2)
+Existing tree
+NOTES
+1. Base: Piedmont Fall Line survey, 08/2026. Outside curb,
+    inlets, hydrant and pavement grades stay as they are.
+2. Islands are dimensioned to face of curb.
+3. All aisles are two-way, 28' wide, with 90 degree stalls.
+4. Pavement at accessible stalls is 1.6% or flatter (2.08% max.).
+5. Walking route: 2.6% max. running slope, 0.6% max. cross.
+6. Farthest infusion stall: 125' walk to south entrance (150' max.).
+7. EV stalls are within 56' of transformer T-3 (100' max.).
+LP-1
+LP-2
+LP-3
+LP-4
+LP-5
+LP-6
+CB-1
+CB-2
+CB-3
+FH
+FIRE HYDRANT
+XFMR T-3
+PAD-MTD TRANSFORMER
+VAN
+VAN
+VAN
+EV
+EV
+EV
+EV
+INFUSION
+INFUSION
+INFUSION
+INFUSION
+INFUSION
+INFUSION
+ROW A
+23 STALLS
+ROW B
+24 STALLS
+ROW C
+24 STALLS
+ROW D
+24 STALLS
+ROW E
+24 STALLS
+ROW F
+19 STALLS
+11
+12
+12
+12
+12
+12
+12
+12
+12
+12
+9
+10
+INFUSION PATIENTS (6)
+9 ACCESSIBLE (8 CAR, 1 VAN)
+5 ACCESSIBLE (3 CAR, 2 VAN)
+4 EV (3 STD., 1 ACCESSIBLE)
+10' CROSSWALK, TYP. (3)
+WALKING ROUTE, 6' CLEAR, FLUSH
+WITH PAVEMENT, BUS STOP TO ENTRANCE
+2' CURB OPENING AT GUTTER,
+TYP. AT ROW A ISLANDS (4)
+RETAIN
+RETAIN
+RETAIN
+RETAIN
+RETAIN
+RETAIN
+```

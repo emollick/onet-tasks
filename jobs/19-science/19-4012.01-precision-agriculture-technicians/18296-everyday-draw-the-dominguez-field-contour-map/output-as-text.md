@@ -1,0 +1,714 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## 26-031\_T-1.dxf
+
+[Open the file](output/26-031_T-1.dxf) · CAD drawing (DXF), 327 KB
+
+```
+Drawing with 1,027 objects on the layers 0, Defpoints, TOPO-MAJR, TOPO-MINR, TOPO-LABL, TOPO-BRKL, TOPO-SHOT, PROP-LINE, PROP-ESMT, FEAT-ROAD, FEAT-WATR, FEAT-VEGE, FEAT-MISC, CTRL-PNTS
+Text in the drawing:
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118
+119
+120
+121
+122
+123
+124
+125
+126
+127
+128
+129
+130
+131
+132
+133
+134
+135
+136
+137
+138
+139
+140
+141
+142
+143
+144
+145
+146
+147
+148
+149
+150
+151
+152
+153
+154
+155
+156
+157
+158
+159
+160
+161
+162
+163
+164
+165
+166
+167
+168
+169
+170
+171
+172
+173
+174
+175
+176
+177
+178
+179
+180
+181
+182
+183
+184
+185
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198
+199
+200
+201
+202
+203
+204
+205
+206
+207
+208
+209
+210
+211
+212
+213
+214
+215
+216
+217
+218
+219
+220
+221
+222
+223
+224
+225
+226
+227
+228
+229
+230
+231
+232
+233
+235
+236
+237
+238
+239
+240
+241
+242
+243
+244
+245
+246
+247
+250
+251
+252
+253
+254
+255
+256
+257
+258
+259
+260
+261
+262
+263
+264
+265
+266
+267
+268
+269
+270
+271
+272
+273
+274
+275
+276
+277
+278
+279
+280
+281
+282
+283
+284
+285
+286
+287
+288
+289
+290
+291
+292
+293
+294
+295
+296
+297
+298
+299
+300
+301
+302
+303
+304
+305
+306
+307
+308
+309
+310
+311
+312
+313
+314
+315
+316
+317
+318
+319
+320
+321
+322
+323
+324
+325
+326
+327
+328
+329
+330
+331
+333
+334
+335
+336
+337
+338
+339
+340
+341
+342
+343
+344
+345
+346
+347
+348
+349
+350
+351
+352
+353
+354
+355
+356
+357
+358
+359
+360
+361
+362
+363
+364
+365
+366
+367
+368
+369
+370
+371
+372
+373
+374
+375
+376
+377
+378
+379
+380
+381
+382
+383
+384
+385
+386
+387
+388
+389
+390
+391
+392
+393
+394
+395
+396
+397
+398
+399
+400
+401
+402
+403
+404
+405
+406
+407
+408
+409
+410
+411
+412
+413
+414
+415
+416
+417
+418
+419
+420
+421
+422
+423
+424
+425
+426
+427
+428
+429
+430
+431
+432
+433
+434
+435
+436
+439
+440
+441
+442
+443
+444
+445
+446
+447
+448
+449
+450
+451
+452
+453
+454
+455
+456
+457
+458
+459
+460
+461
+462
+463
+464
+465
+466
+467
+468
+469
+470
+471
+472
+PIN FOUND, PT 101
+PIN FOUND, PT 102
+PIN FOUND, PT 103
+PP
+PP
+PP
+PP
+PP
+EL. 503.01
+EL. 508.21
+EL. 498.29
+N 10°58'40" E   847.26'
+S 81°05'30" E   685.26'
+S 73°00'40" E   596.67'
+S 11°36'40" W   658.41'
+N 84°21'50" W   254.08'
+S 10°41'40" W   216.86'
+N 74°00'40" W   1022.92'
+N/F ORISKA DAIRY FARMS, INC.   L. 1903 P. 455
+N/F ORISKA DAIRY FARMS, INC.   L. 1903 P. 455
+N/F JEANETTE McDONALD   L. 2077 P. 119
+(1)
+(2)
+(3)
+(4)
+(5)
+(6)
+(7)
+FENNEL  HILL  ROAD
+(TOWN ROAD, 3 RODS WIDE)
+PARCEL B (HOUSE)
+L. DOMINGUEZ   L. 2218 P. 91
+50' WIDE GAS MAIN EASEMENT
+MOHAWK PIPELINE CORP.   L. 1764 P. 203 (1971)
+C/L S 37°37'30" E   534.8'
+CP1
+CP2
+CP3
+GM
+GM
+GRAVEL LANE
+HEDGEROW
+EDGE OF CROPPED FIELD
+STONE PILE
+OPEN DITCH, FLOWS EAST
+GRASS SWALE
+WET HOLE
+HIGH POINT OF FIELD  508.3
+KNOLL TOP  507.8
+493.7
+BOTTOM
+502.3
+496.9
+494.2
+492.2
+494.2
+492.9
+491.5
+490.1
+487.4
+486.2
+FARM CROSSING, 24" CMP
+INV. IN (W)  488.78
+INV. OUT (E)  488.52
+OLD 6" CLAY TILE
+INV.  490.75
+NEW OUTLET STAKE
+DITCH BOTTOM  486.43
+DO NOT TRENCH ACROSS
+EASEMENT WITHOUT A CALL:
+811 AND MOHAWK PIPELINE
+491
+492
+493
+494
+494
+494
+495
+495
+495
+495
+496
+496
+497
+497
+497
+498
+498
+498
+499
+499
+499
+500
+500
+500
+500
+500
+501
+501
+501
+502
+502
+502
+503
+503
+503
+504
+504
+505
+505
+505
+506
+506
+507
+507
+508
+490
+490
+495
+```
+
+## 26-031\_T-1.pdf
+
+[Open the file](output/26-031_T-1.pdf) · PDF, 85 KB
+
+```
+N 10°58'40" E   847.26'
+S 81°05'30" E   685.26'
+S 73°00'40" E   596.67'
+S 11°36'40" W   658.41'
+N 84°21'50" W   254.08'
+S 10°41'40" W   216.86'
+N 74°00'40" W   1022.92'
+N/F ORISKA DAIRY FARMS, INC.   L. 1903 P. 455
+N/F ORISKA DAIRY FARMS, INC.   L. 1903 P. 455
+N/F JEANETTE McDONALD   L. 2077 P. 119
+(1)
+(2)
+(3)
+(4)
+(5)
+(6)
+(7)
+FENNEL  HILL  ROAD
+(TOWN ROAD, 3 RODS WIDE)
+PARCEL B (HOUSE)
+L. DOMINGUEZ   L. 2218 P. 91
+50' WIDE GAS MAIN EASEMENT
+MOHAWK PIPELINE CORP.   L. 1764 P. 203 (1971)
+C/L S 37°37'30" E   534.8'
+CP1
+CP2
+CP3
+GM
+GM
+GRAVEL LANE
+HEDGEROW
+EDGE OF CROPPED FIELD
+STONE PILE
+OPEN DITCH, FLOWS EAST
+GRASS SWALE
+WET HOLE
+HIGH POINT OF FIELD  508.3
+KNOLL TOP  507.8
+493.7
+BOTTOM
+502.3
+496.9
+494.2
+492.2
+494.2
+492.9
+491.5
+490.1
+487.4
+486.2
+FARM CROSSING, 24" CMP
+INV. IN (W)  488.78
+INV. OUT (E)  488.52
+OLD 6" CLAY TILE
+INV.  490.75
+NEW OUTLET STAKE
+DITCH BOTTOM  486.43
+DO NOT TRENCH ACROSS
+EASEMENT WITHOUT A CALL:
+811 AND MOHAWK PIPELINE
+491
+492
+493
+494
+494
+494
+495
+495
+495
+495
+496
+496
+497
+497
+497
+498
+498
+498
+499
+499
+499
+500
+500
+500
+500
+500
+501
+501
+501
+502
+502
+502
+503
+503
+503
+504
+504
+505
+505
+505
+506
+506
+507
+507
+508
+490
+490
+495
+E 1129500
+E 1130000
+E 1130500
+N 1133500
+N 1134000
+N
+GRID
+0
+50
+100
+150
+FEET
+SCALE: 1 INCH = 100 FEET
+LEGEND
+495
+Index contour, 5 ft
+496
+Contour, 1 ft
+Closed low spot
+493.7 Spot elevation
+Property line
+Iron pin found
+Corner, computed
+Road / lot line
+Gas easement
+Gas marker (GM)
+Power pole
+Control point
+State plane grid
+Ditch, top of bank
+Ditch bottom, flow
+Swale, flow
+Edge of wet ground
+Crossing and pipe
+Clay tile outlet
+New outlet stake
+Edge of field
+Hedgerow
+Edge of pavement
+Road centerline
+Gravel lane, C/L
+Stone pile
+Contour numbers: the top of the number is uphill.
+CONTROL
+PT
+NORTHING
+EASTING
+ELEV.
+CP1
+1133466.16
+1130519.81
+503.01
+5/8" rebar and cap, field entrance, W side of lane
+CP2
+1133469.96
+1129601.61
+508.21
+Mag nail, N edge of pavement near W corner
+CP3
+1133724.36
+1130790.41
+498.29
+5/8" rebar and cap, SE corner, behind house lot
+AREAS
+Parcel A, from the filed map
+25.1 acres
+Cropped field, inside edge of field
+22.2 acres
+NOTES
+1. NAD83(2011), NY State Plane Central (3102), US
+survey ft. NAVD88 (GEOID18). Surveyed 8 and 9 April
+2026 by C. Evans and S. Perez, network GPS.
+2. Property lines and easement from survey map by
+Victoria Freeman, L.S., 6 June 1994, Oneida County
+Map No. 3-1187. Bearings are as on that map, from
+magnetic north, May 1994.
+3. That map was turned 13°50'30" counterclockwise to
+grid and shifted to best fit the three pins found, not
+stretched. Misfit 0.07 ft at (1), 0.07 at (4), 0.04 at (5).
+4. Shots 439-471 (swale, wet hole) lowered 1.64 ft: pole
+8.20 ft, collector 6.56. Re-shot 472 agrees, 0.02 ft.
+5. Left out of contours: 332 (GPS float, 3 ft high); 437,
+438 (top of stones); 234 (tile invert); pins, control and
+check shots.
+6. Ditch contours close at the W side of the crossing.
+The pipe drains it, so they are not ticked.
+7. Gas pipe itself was not located. Call before digging.
+This map is for drainage design. It is not a boundary
+survey.
+SAUQUOIT VALLEY DRAINAGE, INC.
+UTICA, NEW YORK
+TOPO AND CONTOUR MAP
+JOB 26-031  DOMINGUEZ
+LANDOWNER: LINDA DOMINGUEZ
+FENNEL HILL ROAD, TOWN OF WESTMORELAND
+ONEIDA COUNTY, NEW YORK
+SCALE
+1" = 100'
+DATE
+15 APRIL 2026
+DRAWN BY
+P. TRAN
+CHECKED BY
+SHEET
+T-1
+```

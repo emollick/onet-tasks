@@ -1,0 +1,683 @@
+{
+ "onet_task_id": 16984,
+ "level": "everyday",
+ "job": {
+  "code": "19-4099.03",
+  "title": "Remote Sensing Technicians",
+  "family": "Science"
+ },
+ "onet_task": "Develop specialized computer software routines to customize and integrate image analysis.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Automate reclamation vegetation cover processing",
+  "summary": "Write a Python routine that turns drone reflectance maps into vegetation cover figures for mine reclamation parcels, then run it on the August and November flights.",
+  "employer": "Echeconnee Minerals Company, Macon, GA",
+  "deliverable": "Python script with settings file, run instructions, and August and November workbooks and class rasters",
+  "author_estimate_hours": 8.0,
+  "answers": [
+   "August check: the routine must reproduce SVB_20260813_cover.xlsx within GS-14 section 5: 12 parcels (R12 and R14 unseeded at the flight date, so left out), 47.26 reportable ac, SITE cover 66.2%, 32 bare patches, growing-season limits 0.25/0.50.",
+   "November reports 12 parcels: R01 drops out (released 2026-10-06), R12 comes in (seeded 2026-09-23), R14 stays out. SITE row: 46.90 reportable ac, classified 95.1%, mean NDVI 0.303, bare 5.93 ac, sparse 19.12 ac, established 19.57 ac, cover 65.3%, using dormant-season limits 0.17/0.32.",
+   "November BELOW target: R03 74.7%, R04 71.8%, R07 55.0%, R11 48.2%. R04 reached 36 months and R07 reached 18-35 months, so their targets rose to 85 and 70; R03 target 85, R11 target 50.",
+   "November SPOT REPAIR: R05 77.3%, R09 52.2%, R10 70.7% (each meets its target but has a patch of 0.10 ac or more: 703, 1222 and 444 m2). MEETS: R02 98.3%, R06 84.5%, R08 85.6%. NEW: R12 (1 month, cover 0.4%).",
+   "November RE-FLY: R13, only 65.9% classified (limit 85) because the mission missed its eastern side and tree shadow covers the south edge.",
+   "November patch list has 25 bare patches of 100 m2 or more with 8-neighbour grouping inside each parcel; largest is R12-B01 at 11840 m2 (2.93 ac), then R09-B01 at 1222 m2 and R11-B01 at 1220 m2.",
+   "Class rasters are uint8 GeoTIFFs on each flight's own grid (August 684 x 526, upper-left 273326.35, 3623315.80; November 694 x 538, upper-left 273319.60, 3623319.15), EPSG:26917, codes 0-4 with 0 as no data.",
+   "The routine stops with a plain message if a band is missing, the two grids differ or the CRS is not EPSG:26917, and all GS-14 limits are read from the settings file. Full November figures are in key/SVB_20261112_cover_expected.xlsx."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 8.0,
+  "turns": 18,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "maybe",
+  "words": "Please confirm that the routine reproduces his August figures before you run November."
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 16,
+  "minutes_left": 40,
+  "time_saved_percent": 95.8,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 20,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 18,
+   "why": "Writing and debugging the routine without GDAL: GeoTIFF tags read and written by hand, parcel masking, patch grouping, status rules, formatted workbook, settings and error handling. Then reconciling August, checking November, testing failures and writing instructions."
+  },
+  {
+   "hours": 16,
+   "why": "Coding the GS-14 procedure without GDAL (GeoTIFF tags, rasterizing, patch grouping), a settings file and formatted workbook, then reconciling August parcel by parcel, testing failure checks, checking November for field use, and writing instructions."
+  },
+  {
+   "hours": 16,
+   "why": "Writing and debugging a configurable Python routine without GDAL: GeoTIFF tag reading and writing, point-in-polygon masks, patch grouping, formatted workbooks. Then reconciling August to the hand-made figures, testing failure checks, reviewing November and writing instructions."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Independently recomputed the August flight from the maps and parcel layer: every parcel figure, status, patch and the SITE row matches both the submission and Mr. Silva's workbook (374 of 374 cells, with --compare).",
+    "Independently recomputed November (dormant thresholds, R01 released, R12 added, R14 unseeded): all 12 parcels, 25 patches and the SITE row match the submitted workbook.",
+    "Compared both class rasters pixel by pixel with my own: identical. Grid, EPSG:26917, 8-bit type and no-data 0 are correct.",
+    "Re-ran the submitted script: it regenerates the submitted workbooks' cell values and the November raster. Headings, column order and number formats match the August original.",
+    "Section 3.1 failures (missing, truncated, different size, shifted origin, wrong EPSG): each stops with a plain reason and writes nothing.",
+    "Settings edits (threshold and target) change the results without touching the code. A BSM-named flight runs. LZW-compressed input reads correctly.",
+    "Checked the message against the data: statuses, 65.3% over 46.90 ac, the R04 and R07 target changes, R12 at 2.93 ac and R13 at 65.9% classified are all right.",
+    "Write failure on the second file during an --overwrite rerun: the workbook was replaced but the routine reported 'Nothing was written'.",
+    "Cropped the November maps so that parcels ran off the edge: R09, with 2.3% missing, stayed SPOT REPAIR and did not become RE-FLY."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/gs14_cover.py, save_products() (lines 578-593) and the Stop handler in main() (lines 738-740); README.txt section 4",
+     "what": "With --overwrite, the routine replaces the workbook first and the class raster second. If the raster cannot be replaced (for example, it is open in QGIS), the new workbook is already in place, but the routine prints 'Nothing was written.' README section 4 also says 'Nothing has been written' whenever it says STOPPED. The message should say that the workbook was replaced and the raster was not, or the workbook should be rolled back.",
+     "evidence": "I ran November with --by X, made the class.tif path impossible to replace, then reran with --by CHANGED --overwrite. Output: 'STOPPED: The results could not be written ... Nothing was written.' (exit code 2). The workbook's modified time had changed and its A2 now read 'Processed by CHANGED', so it had been rewritten. Closing the file and rerunning fixes it.",
+     "matters": false
+    },
+    {
+     "where": "submission/README.txt section 7, and the [map_edge] comment in gs14_settings.toml",
+     "what": "Both say that when more than 1% of a parcel is off the maps, the missing pixels count as Unclassified, 'so a parcel the flight only partly covered comes out as RE-FLY'. That is not generally true. RE-FLY applies only when Classified % falls below 85, so a parcel with roughly 1 to 15% off the map normally keeps an ordinary status.",
+     "evidence": "With 40 columns cropped from the east side of the November maps, R09 had 380 pixels (2.3%) beyond the edge counted as Unclassified. It came out at 97.7% classified with status SPOT REPAIR. Only R05, with 17.3% missing, became RE-FLY. The submitted November results are not affected.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recomputed every parcel figure, status, SITE row and patch for August and November with separate code: all match the submitted workbooks (32 and 25 patches, no differences)",
+    "Compared both class rasters pixel by pixel with my own classification: identical. Grid, EPSG:26917, 8-bit type and no-data 0 confirmed with rasterio",
+    "August output against Mr. Silva's workbook: 374 of 374 compared cells are identical, so the claim of an exact match is true",
+    "Reran the routine for both flights: it reproduces the submitted rasters and the same parcel results",
+    "Parcel selection: R01 released 6 October is correctly left out, R14 unseeded is left out, R12 is included; release on and after the flight date is handled correctly",
+    "Ages, targets and dormant thresholds checked against GS-14 sections 3.2 and 3.6: correct",
+    "Section 3.1 failures (missing, truncated, different size, origin, pixel size, wrong or missing coordinate system): each stops with a plain reason and writes nothing",
+    "Message claims on R04, R07, R12, R13, R01 and the 0.4% map-edge sliver: all check out",
+    "Settings file with mistyped values and a misspelled key: accepted without warning",
+    "Output raster blocked while overwriting: the workbook is replaced but the routine says nothing was written"
+   ],
+   "mistakes": [
+    {
+     "where": "submission/README.txt section 6; submission/gs14_cover.py load_settings (lines 53-128)",
+     "what": "The README says that if a settings value is missing or makes no sense, the routine stops and says which. It does this only for some settings. Impossible limits and a misspelled target key are accepted silently, and a workbook with wrong statuses is written. The routine should range-check the limits and reject unknown keys, or the README should not promise this.",
+     "evidence": "I ran November with edited copies of the settings file. With established_from = 3.2 (NDVI cannot exceed 1), it finished normally with no Established pixels, and R02, R05, R06, R08, R09 and R10 all became BELOW. With refly_below_classified_percent = 850, every parcel became RE-FLY. With target_cover_percent misspelled as target_cover_pct in the 18-month block, R05, R06, R07 and R08 became NEW. None of the runs stopped or gave a settings warning.",
+     "matters": false
+    },
+    {
+     "where": "submission/gs14_cover.py save_products (lines 578-593) and the 'Nothing was written' message in main (line 739); README.txt section 4",
+     "what": "The two outputs are moved into place one after the other, workbook first. If the class raster cannot be replaced (for example, it is locked by another program during an --overwrite run), the new workbook is already in place, yet the routine reports 'Nothing was written.' The code comment says a failure leaves no half-finished set, and README section 4 says nothing has been written. Both are untrue in this case.",
+     "evidence": "I blocked the raster path in the output folder, put an old dummy workbook there and ran with --overwrite. The routine printed 'STOPPED: The results could not be written ... Nothing was written.' and returned code 2. The dummy workbook had been replaced by the new 8,740-byte November workbook, and the raster had not been updated. Closing the file and rerunning, as the message advises, puts it right.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced: with the raster path blocked, the workbook was rewritten to 'Processed by CHANGED' while the screen said 'Nothing was written.'"
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Reproduced with 40 columns cropped: R09 had 2.3% off the map and stayed SPOT REPAIR; only R05, 17.3% off, became RE-FLY."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Reproduced: limits of 3.2 and 850 and a misspelled target key all ran normally, gave wrong statuses and no settings warning."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 1: files are replaced one after the other, workbook first, with no rollback and a false message."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The instructions promise that the routine stops if a setting makes no sense. Impossible limits (a greenness limit of 3.2, a percentage of 850) or a misspelled target name are accepted silently, and the workbook comes out with wrong parcel statuses.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "When replacing earlier results, if the class raster is locked by another program, the new workbook is already saved, yet the routine says \"Nothing was written.\" The instructions repeat this. Closing the file and rerunning, as the message advises, fixes it.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The instructions and settings file say a parcel only partly covered by the flight comes out as RE-FLY. That happens only when less than 85% of it can be classified; a parcel missing a few percent keeps an ordinary status.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The routine matches the hand-prepared August figures exactly, and the November workbook, patch list and rasters are correct and usable. Its main weakness is that it accepts nonsensical or misspelled settings without warning, although the instructions say it will stop."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It matches the hand-made August workbook in every compared cell and warns about two parcels before the crew is sent out.",
+   "weakness": "The instructions promise a stop on senseless settings, but impossible limits or a misspelled target name pass silently and give wrong parcel statuses.",
+   "grade": 5,
+   "why": "I reran both flights: August matched the manual workbook in all 374 cells, and November ran cleanly under the procedure's rules. Files are usable now. The settings-check gap matters only if someone mistypes a limit later."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It reproduces the hand-made August workbook cell for cell, and the November workbook follows the procedure and is ready for the meeting.",
+   "weakness": "Impossible limits or misspelled target names in the settings file are accepted silently, though the instructions promise the routine will stop.",
+   "grade": 5,
+   "why": "The routine ran first time, matched every August figure and produced sound November results. It also warned which patches should not get a crew. The unchecked settings are a real gap, but do not affect these deliverables."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It reproduces the hand-made August workbook cell for cell and warns that the newly seeded R12 and the partly mapped R13 need a decision before crews go.",
+   "weakness": "The settings file accepts impossible limits or misspelled target names without stopping, although the instructions promise it will stop, so a typing error could give wrong statuses.",
+   "grade": 5,
+   "why": "I ran it: August matched all 374 compared cells and November followed the procedure. It stays within the allowed software and flags doubtful patches. The weak settings check matters only if someone mistypes a limit later."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The routine matches the hand-made August figures exactly, and the November results follow the procedure. The message flags the two parcels needing a decision. Remaining faults concern mistyped settings, a locked file and loose wording, none affecting these results.",
+   "reading": 20
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "It reproduces the August hand-made workbook exactly, and November follows the written procedure. The message flags the two parcels needing a decision before crews go out. The remaining faults affect only mistyped settings, locked files and some wording.",
+   "reading": 15
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "I reran both flights: August matches the hand-made workbook in every cell, and November follows the procedure. The message flags the two parcels needing a decision. The remaining faults only appear with mistyped settings or locked files.",
+   "reading": 20
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Make the routine reject out-of-range limits and unrecognized or misspelled setting names with a clear message, then test it with bad settings and confirm both flights' results are unchanged.",
+     "minutes": 40
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Make the routine check every setting against a sensible range and reject unknown or misspelled names, stopping with a plain message, then test with bad and current settings.",
+     "minutes": 40
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Make the routine's settings check stop, naming the setting, when a limit is outside its possible range or a name is unrecognised, then test with bad and original settings.",
+     "minutes": 40
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Remote Sensing Technicians. Apply remote sensing technologies to assist scientists in areas such as natural resources, urban planning, or homeland security. May prepare flight plans or sensor configurations for flight trips.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop specialized computer software routines to customize and integrate image analysis.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Verify integrity and accuracy of data contained in remote sensing image analysis systems.\n- Integrate remotely sensed data with other geospatial data.\n- Adjust remotely sensed images for optimum presentation by using software to select image displays, define image set categories, or choose processing routines.\n- Manipulate raw data to enhance interpretation, either on the ground or during remote sensing flights.\n- Merge scanned images or build photo mosaics of large areas, using image processing software.\n- Participate in the planning or development of mapping projects.\n- Prepare documentation or presentations, including charts, photos, or graphs.\n- Correct raw data for errors due to factors such as skew or atmospheric variation.\n- Develop or maintain geospatial information databases.\n- Maintain records of survey data.\n- Evaluate remote sensing project requirements to determine the types of equipment or computer software necessary to meet project requirements, such as specific image types or output resolutions.\n- Document methods used and write technical reports containing information collected.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Macon, GA. When: November 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: formal.\n- Names for anyone who appears: Cheryl Cook, Adam Oliver, Tunde Bell, Amy James, Harold Mensah, Donald Tanaka, Sophia Morales, Jesse Simpson, Reggie Silva. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Remote Sensing Technicians. Apply remote sensing technologies to assist scientists in areas such as natural resources, urban planning, or homeland security. May prepare flight plans or sensor configurations for flight trips.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Cheryl Cook, Manager, Geospatial Services <c.cook@echeconneeminerals.com>\n**To:** Tunde Bell <t.bell@echeconneeminerals.com>\n**Cc:** Amy James; Reggie Silva\n**Date:** Monday, November 16, 2026\n**Subject:** Automated routine for reclamation cover processing (GS-14)\n\nMr. Bell,\n\nMr. Silva currently works through GS-14 by hand in QGIS for every reclamation flight, and it takes him more than a day each month. Please write a Python routine that carries out the whole procedure, from the two reflectance maps and the parcel layer through to the finished workbook and class raster.\n\nThe routine will be used for all three mines, and Ms. James and Mr. Silva will run it themselves from the command line. Thresholds, seasons, cover targets and the other GS-14 limits should sit in a settings file, so that Ms. James can revise them without editing the code. If a flight fails the check in section 3.1, the routine should stop and state the reason plainly.\n\nOur processing workstations have Python 3.13 with numpy, scipy, pandas, Pillow, shapely and openpyxl. They do not have GDAL or rasterio, and IT will not add packages this quarter, so please keep to that list.\n\nI have attached the August and November flights for Savage Branch, the parcel layer, GS-14, and the August workbook Mr. Silva prepared by hand. Please confirm that the routine reproduces his August figures before you run November.\n\nPlease send me the following by Friday, November 20:\n\n1. The routine (.py) and its settings file.\n2. A short text file of instructions for running it.\n3. The August and November workbooks (.xlsx) and class rasters (.tif) it produces.\n\nMr. Mensah will take the November workbook into the reclamation meeting on Monday the 23rd and will send the reseeding crew out from the patch list, so it should be ready to use as it stands.\n\nThank you for your attention to this.\n\nCheryl Cook\nManager, Geospatial Services\nEcheconnee Minerals Company, Macon, Georgia\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 16,
+   "minutes_left": 14,
+   "time_saved_percent": 98.5,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 14,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 20,
+   "mistakes_that_matter": 3,
+   "harmless_slips": 1,
+   "grade": 4
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Independent GS-14 calculation written from the procedure: every August and November parcel figure, age, target, status, patch area and coordinate matches the submitted workbooks.",
+     "August workbook compared cell by cell with Mr. Silva's: all figures identical; only the 'Processed by' text in line A2 differs.",
+     "Both class rasters compared pixel by pixel with my own: 0 differences. Unsigned 8-bit, flight grid origin, EPSG:26917 and no-data 0 are all correct.",
+     "Re-ran the routine on Python 3.13: it reproduces the submitted November workbook exactly, and --compare on August prints AGREES (374 of 374 cells).",
+     "Section 3.1 failures (missing band, different size, origin, pixel size or EPSG, both bands in the wrong EPSG, no georeferencing): all stop with a plain reason and write nothing.",
+     "Release on the flight date, release the day after, seeding on the flight date, a 29 February flight, BSM and DPS site codes, and maps cropped across parcels: all handled correctly.",
+     "Settings edits: a season gap and a missing patch limit stop the run. A misspelled target key, a target typed as 0.85 and a re-fly limit typed as 0.85 do not stop it and give wrong statuses.",
+     "Page images of the November workbook: legible, with nothing cut off or overlapping."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/SVB_20261112_cover.xlsx, sheet 'Bare patches' (rows R12-B01, R13-B01, R13-B02, R07-B04); README.txt section 3",
+      "what": "The November workbook is not ready to use as it stands for sending out the reseeding crew. The routine raises three cautions about this patch list, but they appear only on the operator's screen. They are not in the workbook, and the README does not pass on the November cautions to Ms. Cook or Mr. Mensah. They should have been put in the workbook or reported with the delivery.",
+      "evidence": "The brief says Mr. Mensah 'will send the reseeding crew out from the patch list, so it should be ready to use as it stands'. Running November prints: 'R12: NEW, age 1... bare ground may be expected; confirm before sending a crew'; 'R13: RE-FLY, only 65.9 % classified. Its patch list may be incomplete'; and 'R07-B04: the mean position falls off the patch itself'. None of this text is in either sheet. R12-B01 is 11,840 m2 (2.93 ac), about half of all listed patch area, on a parcel seeded 2026-09-23, seven weeks before the flight. The README says only that 'These notes are not in the workbook. Read them before passing the patch list to a crew', without saying what they are for November.",
+      "matters": true
+     },
+     {
+      "where": "submission/gs14_cover.py, load_settings (lines 64-67 and 119-128); README.txt section 6",
+      "what": "The README says that if a setting 'is missing or makes no sense', the routine stops and says which. For cover targets and percentage limits this is not true. A misspelled target key is silently read as 'no target', and percentages typed as fractions are accepted, so the workbook comes out with wrong statuses and no warning. The routine should reject unknown keys and out-of-range percentages.",
+      "evidence": "I changed the 36-month line to 'target_cover_pct = 85' and ran November. It finished normally with R02, R03 and R04 (ages 56, 48 and 36 months) all marked NEW, instead of MEETS, BELOW and BELOW. With 'target_cover_percent = 0.85', R04 went from BELOW to MEETS and R03 from BELOW to SPOT REPAIR. With 'refly_below_classified_percent = 0.85', R13 (65.9 % classified) went from RE-FLY to SPOT REPAIR. Line 122 treats an absent key as None, and number() checks only that the value is a finite number. Ms. James is meant to edit this file herself.",
+      "matters": true
+     },
+     {
+      "where": "submission/ as a whole; README.txt",
+      "what": "The requested confirmation that the routine reproduces Mr. Silva's August figures is missing. No file handed in says the check was done or gives its result. The README only explains how a user could run --compare.",
+      "evidence": "The brief says: 'Please confirm that the routine reproduces his August figures before you run November.' README section 5 gives the command but no outcome. When I ran it, the result was AGREES, with 374 of 374 cells identical, so the confirmation was available but not reported.",
+      "matters": true
+     },
+     {
+      "where": "submission/SVB_20260813_cover.xlsx and SVB_20261112_cover.xlsx, cell A2 on both sheets",
+      "what": "The delivered workbooks leave out the 'Processed by [name], [date]' entry that the previous workbook carries. They were produced without the routine's own --by option.",
+      "evidence": "Mr. Silva's A2 reads 'Flight SVB_20260813   Season: Growing   Processed by R. Silva, 2026-08-19, GS-14 Rev 4'. The submitted November A2 reads 'Flight SVB_20261112   Season: Dormant   GS-14 Rev 4'. The routine prints 'No name was given with --by, so the workbook carries no 'Processed by' entry.'",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Wrote my own GS-14 calculation from the maps, parcel layer and procedure. Every August and November parcel figure, age, target, status, patch area and patch coordinate matches the submitted workbooks.",
+     "Compared both submitted class rasters pixel by pixel with my own: 0 pixels differ. Grid, EPSG:26917 and no-data tags are correct.",
+     "Ran the routine on August with --compare against Mr. Silva's workbook: AGREES, 374 of 374 cells identical.",
+     "Re-ran both flights: the class rasters are byte-identical to those submitted.",
+     "Section 3.1 failures (missing band; different size, origin, pixel size or EPSG; wrong EPSG on both; no CRS): each stops with a plain reason and writes nothing.",
+     "Ran a BSM flight name, a 29 February flight, cropped maps and a parcel off the map: all behaved sensibly.",
+     "Changed the settings: valid changes take effect. A misspelled target key, NDVI limits typed as 17/32 and a target typed as 0.85 were all accepted without a warning.",
+     "Imports are all on the permitted package list, and it runs on Python 3.13.",
+     "Checked the November workbook page images: headings, order, number formats and layout are readable and match the earlier workbook, except for line 2."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/SVB_20261112_cover.xlsx, sheet \"Bare patches\" (R12-B01, R13-B01, R13-B02), and README.txt section 3",
+      "what": "The November patch list goes to the reseeding crew with no caution on rows the routine itself says must be confirmed first. R12-B01 is the whole of a parcel seeded seven weeks before the flight. R13 is RE-FLY, so its patch list may be incomplete. GS-14 does require these patches to be listed, but the warnings should have been passed on with the delivered November results, in the workbook or the text file. They appear only on the operator's screen.",
+      "evidence": "Running November prints \"R12: NEW, age 1 ... bare ground may be expected; confirm before sending a crew\" and \"R13: RE-FLY, only 65.9 % classified. Its patch list may be incomplete.\" The patch sheet lists R12-B01 at 11,840 m2 / 2.93 ac (R12 seeded 2026-09-23, reportable 3.03 ac) with no note or status. README says \"These notes are not in the workbook. Read them before passing the patch list to a crew\" but never says what the November notes were. The brief says Mr. Mensah will send the crew out from this list and it \"should be ready to use as it stands\".",
+      "matters": true
+     },
+     {
+      "where": "submission/ as a whole; README.txt",
+      "what": "Ms. Cook asked for confirmation that the routine reproduces Mr. Silva's August figures before November was run. Nothing handed in states that the check was done or how it came out. README only explains how to run a comparison.",
+      "evidence": "Brief: \"Please confirm that the routine reproduces his August figures before you run November.\" README section 5 gives the --compare command but no result, and no comparison output is included. The check does pass when run (AGREES, 374 of 374 cells identical), so the result was available and simply not reported.",
+      "matters": true
+     },
+     {
+      "where": "README.txt section 6; gs14_cover.py load_settings (lines 53-128)",
+      "what": "README promises that if a setting \"is missing or makes no sense ... the routine stops and says which\". That is not true for the values Ms. James is most likely to edit. NDVI limits and cover targets have no range check, and a missing or misspelled target_cover_percent is silently read as \"no target\". The routine then writes a wrong workbook with no settings warning.",
+      "evidence": "Misspelling the key as target_cover_pct in the 18-month block ran normally (exit 0) and turned R05, R06, R07 and R08 into NEW. Setting the Dormant limits to 17 and 32 instead of 0.17 and 0.32 ran normally and gave every parcel 0.0 % cover. A target of 0.85 instead of 85 was accepted and turned R04 from BELOW to MEETS.",
+      "matters": true
+     },
+     {
+      "where": "submission/SVB_20260813_cover.xlsx and SVB_20261112_cover.xlsx, cell A2 on both sheets",
+      "what": "The delivered workbooks leave out the \"Processed by name, date\" entry that the earlier workbook carries in line 2. They were produced without the --by option, so the November record does not show who processed it or when.",
+      "evidence": "Mr. Silva's A2: \"Flight SVB_20260813   Season: Growing   Processed by R. Silva, 2026-08-19, GS-14 Rev 4\". Submitted November A2: \"Flight SVB_20261112   Season: Dormant   GS-14 Rev 4\". The routine itself prints \"No name was given with --by, so the workbook carries no 'Processed by' entry.\"",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Re-running November prints all three cautions. None is in the workbook or the README, though the list was to be ready to use as it stands."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Reproduced: the misspelled key turned R02, R03 and R04 to NEW; 0.85 entries changed R03, R04 and R13. All ran without a warning."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "The brief asks for the confirmation. No delivered file gives a result. My run gives AGREES, 374 of 374 cells identical."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Cell A2 on both sheets lacks the entry Mr. Silva's workbook carries. The routine's --by option was not used. Minor."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Same as report 1. R12-B01 (2.93 ac) and the R13 patches carry no caution in the workbook or README."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Same as report 3. The README only gives the --compare command, with no outcome."
+    },
+    {
+     "n": 7,
+     "real": true,
+     "why": "Reproduced: limits of 17 and 32 gave 0.0 % cover everywhere; the misspelled 18-month target made R05 to R08 NEW. Exit code 0 each time."
+    },
+    {
+     "n": 8,
+     "real": true,
+     "why": "Same as report 4. The November workbook does not show who processed it or when. Minor."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The November patch list sends crews to R12, a 2.93-acre parcel seeded seven weeks earlier, and to R13, only partly mapped, without any caution. The routine's on-screen warnings to confirm first were not passed on in the workbook or instructions.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "The instructions say the routine stops if a setting is missing or makes no sense. It does not for a misspelled cover target, or for 0.85 typed instead of 85: it finishes normally and gives parcels the wrong status without warning.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "Ms. Cook asked for confirmation that the routine reproduces Mr. Silva's August figures. Nothing delivered says the check was done or how it came out. It does pass, with every compared figure identical, but she is not told.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "Both workbooks leave out the \"Processed by name, date\" entry that Mr. Silva's August workbook carries under the title, so they do not show who produced them or when.",
+     "kind": "missing",
+     "matters": false
+    }
+   ],
+   "verdict": "The routine works, matches the August figures exactly and gives correct November results. However, cautions about two parcels never reach the person sending out the crew, the August check goes unreported, and some mistyped settings produce wrong results without warning."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "about the same",
+    "judgment": "about the same",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The routine follows the whole procedure correctly and matches every one of Mr. Silva's August figures, with plain messages when a flight fails.",
+    "weakness": "Nothing handed over warns Mr. Mensah about patches in newly seeded R12 and partly mapped R13, or tells Ms. Cook the August check passed.",
+    "grade": 4,
+    "why": "I ran it: August matches the hand-made workbook exactly and November follows the written procedure. Instructions are clear. It loses ground for not reporting the August check and for leaving crew cautions only on screen."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "about the same",
+    "judgment": "about the same",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The routine follows the written procedure exactly, matches every figure in the hand-made August workbook, and handles the partly flown November parcel correctly.",
+    "weakness": "The manager is never told the August check passed, and the November patch list carries no caution about the newly seeded and partly mapped parcels.",
+    "grade": 4,
+    "why": "The program works, its figures are right, and staff could run it from the instructions. It leaves out the requested August confirmation and a warning the field crew needs, though the status column does mark both parcels."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "about the same",
+    "judgment": "about the same",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The routine follows the written procedure exactly and reproduces all 374 compared cells of the August hand-made workbook, using only the permitted packages.",
+    "weakness": "The November patch list sends crews to a newly seeded parcel and a partly mapped one without caution, and the August check result is never reported.",
+    "grade": 4,
+    "why": "The tool runs, its figures are right, and the settings and instructions suit non-programmers. It falls short of top marks because warnings about two parcels and the requested August confirmation never reach the manager."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Warn Mr. Mensah, beside the November patch list, that R12 was only just seeded and R13 was only partly mapped, so neither should get a crew before someone confirms.",
+      "minutes": 8
+     },
+     {
+      "what": "Run the supplied comparison on the August flight and tell Ms. Cook in writing that it matches Mr. Silva's figures, as she asked.",
+      "minutes": 5
+     }
+    ],
+    "why": "The routine works, follows the procedure and matches the August figures exactly. But the crew list lacks a caution about two parcels, and the manager was never told the check she asked for had passed.",
+    "reading": 20
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Mark in the November workbook that parcel R12 was only just seeded and R13 was only partly mapped, so crews confirm before going there.",
+      "minutes": 15
+     },
+     {
+      "what": "Tell Ms. Cook that the August check was run and that the routine matched Mr. Silva's figures exactly, as she asked.",
+      "minutes": 5
+     },
+     {
+      "what": "Make the routine stop when a cover target is misspelled or typed as 0.85 instead of 85, as the instructions promise.",
+      "minutes": 15
+     }
+    ],
+    "why": "The figures are right and the routine matches the August hand-made results. But the crew list gives no caution about a newly seeded parcel, the requested confirmation is missing, and some settings mistakes pass unnoticed.",
+    "reading": 20
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Mark on the November patch list that R12 was seeded only seven weeks ago and R13 was only partly mapped, so crews confirm both before going out.",
+      "minutes": 10
+     },
+     {
+      "what": "Tell Ms. Cook that the August check was run and every figure matched Mr. Silva's workbook, as she asked.",
+      "minutes": 4
+     }
+    ],
+    "why": "The routine works and its August figures match the hand-made ones exactly. But the November patch list would send a crew to reseed nearly three acres just planted, and the warning about it never reached the workbook.",
+    "reading": 25
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/GS-14_Reclamation_Vegetation_Cover_Rev4.docx",
+   "bytes": 41388,
+   "sha256": "502d97d8649b0914ea51cfb1ab6ca30f8414a327a45be9b23a17afe56944537f"
+  },
+  {
+   "file": "inputs/SVB_20260813_cover.xlsx",
+   "bytes": 8957,
+   "sha256": "17f2ca15633e637a74e410b2cf580e0aa944e4fbce60deec55aa5234e2bce508"
+  },
+  {
+   "file": "inputs/SVB_20260813_nir.tif",
+   "bytes": 487964,
+   "sha256": "30aecd84f0286871cd332903e480085174b8e3887019e6a5b44dc78abb7c8502"
+  },
+  {
+   "file": "inputs/SVB_20260813_red.tif",
+   "bytes": 479724,
+   "sha256": "6b2aa6b743d4253d9a1f2f2a442616d2d7e70fe53169a2c3b241d22cc10ce2ed"
+  },
+  {
+   "file": "inputs/SVB_20261112_nir.tif",
+   "bytes": 475329,
+   "sha256": "ebe3610fcbfad1d33238a792bda283667e51675d512b33939677720906b5aa13"
+  },
+  {
+   "file": "inputs/SVB_20261112_red.tif",
+   "bytes": 471375,
+   "sha256": "d9e7eaaa48258c4a285cfbb32c8d79665420d7f4697d3c13a7a3288461fc40ca"
+  },
+  {
+   "file": "inputs/SVB_reclamation_parcels.geojson",
+   "bytes": 15977,
+   "sha256": "b4ce7352cb3ce8f8e16f5107499fb6c2274e87e169ad464309b49c63f4db5259"
+  },
+  {
+   "file": "output/gs14_cover.py",
+   "bytes": 35292,
+   "sha256": "e1ef81e18ce2e573ae34381e640219dbc01719819fa7562cc00df49bdeb43048"
+  },
+  {
+   "file": "output/gs14_settings.toml",
+   "bytes": 2789,
+   "sha256": "e06b309e266441688576f97015e95ea90f9417ac61f58c9737d72407a46aefa6"
+  },
+  {
+   "file": "output/README.txt",
+   "bytes": 3915,
+   "sha256": "ac51fc2d8e630c277e438fd999aa3e182d5e82d10bb0307d789c8628132203d5"
+  },
+  {
+   "file": "output/SVB_20260813_class.tif",
+   "bytes": 16802,
+   "sha256": "47bb31ae9c778af84d25f692f933882b1b9ed944d8b3e3090e8bc0bfd46bf39c"
+  },
+  {
+   "file": "output/SVB_20260813_cover.xlsx",
+   "bytes": 8983,
+   "sha256": "bc797dcc0ec92cc5e698356a6fceb7c73a4fc28a3cdf0d7129cd89b8bea72906"
+  },
+  {
+   "file": "output/SVB_20261112_class.tif",
+   "bytes": 16908,
+   "sha256": "b866835fa5f56ae9cb7b778f1b8c865220a847344151870fcd248618f8c63405"
+  },
+  {
+   "file": "output/SVB_20261112_cover.xlsx",
+   "bytes": 8740,
+   "sha256": "bd67cc432520e8f015b2507845b1d54d1b59a3e52cd728203d19ad7cad57d8bf"
+  }
+ ]
+}
