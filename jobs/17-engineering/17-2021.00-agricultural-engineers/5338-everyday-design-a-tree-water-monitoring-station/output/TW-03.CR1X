@@ -1,0 +1,243 @@
+'TW-03.CR1X
+'Knickerbocker Parks Conservancy - Landscape Research
+'Station TW-03, Corlears Slip plaza: sap flow, stem radius, soil water,
+'PAR, air T/RH, rain at four London planes
+'Logger: CR1000X s/n 24310   Clock: EST all year, no daylight saving
+'Wiring: see TW-03_wiring.xlsx
+'
+'Rev  Date        By   Change
+' A   2026-03-17  __   First issue
+'
+'How the trees are numbered. The tree number is the index everywhere:
+'  T1 KPC-18834 soil cells    T2 KPC-18835 soil cells
+'  T3 KPC-18841 open bed      T4 KPC-18842 open bed
+'So dT(3) and Stem(3) are tree T3. On the panel, tree n uses DIFF n
+'(sap flow), VXn (dendrometer), heater OUTn, and its own SDI-12 port:
+'T1 = C1, T2 = C3, T3 = C5, T4 = C7.
+
+StationName(TW03)
+
+'---- Calibration constants -------------------------------------------
+'Sap flow probes, cert LS-26-0217: 0.0400 mV per deg C, all four probes
+Const TDP_MULT   = 25.0        'deg C per mV = 1 / 0.0400
+
+'Dendrometers, bench cal 2026-03-05, straight line through all 14 points
+'Position (um) = PDn_M x ratio + PDn_B, ratio = wiper volts / excitation volts
+Const PD1_M = 11310.3          'T1, s/n PD-118
+Const PD1_B = -214.8
+Const PD2_M = 11268.7          'T2, s/n PD-121
+Const PD2_B = -189.7
+Const PD3_M = 11402.3          'T3, s/n PD-122
+Const PD3_B = -242.4
+Const PD4_M = 11347.0          'T4, s/n PD-125
+Const PD4_B = -165.7
+
+Const PAR_MULT   = 203.39      'umol/m2/s per mV, QS-190 s/n Q-4506 + 604 ohm adapter
+Const RAIN_MM    = 0.254       'mm per tip
+
+'Soil water: T1 and T2 are in soil cell mix, T3 and T4 in mineral soil
+Const VWC_M_CELL = 3.640E-4    'soil cell mix, our lab cal Nov 2025
+Const VWC_B_CELL = -0.622
+Const VWC_M_MIN  = 3.910E-4    'mineral soil, SM-12 factory equation
+Const VWC_B_MIN  = -0.701
+
+'Heater board HRB-07: IMON gives 1.000 V per A = 0.001 A per mV
+Const IMON_MULT  = 0.001
+
+'---- Heater rules ----------------------------------------------------
+Const HTR_OFF_V  = 11.8        'heaters off below this battery voltage
+Const HTR_ON_V   = 12.8        'heaters back on above this battery voltage
+Const HTR_LIVE_A = 0.05        'less current than this = heaters not really running
+Const SCAN_S     = 30          'main scan, seconds
+Const WARM_SCANS = 2880        '24 h of 30 s scans
+
+'---- Variables -------------------------------------------------------
+Public BattV      : Units BattV = Volts
+Public PTemp_C    : Units PTemp_C = Deg C
+'Index 1 to 4 = trees T1 to T4
+Public dT(4)      : Units dT = Deg C       'heated needle minus reference needle
+Public PDratio(4) : Units PDratio = V/V    'for bench checks, not stored
+Public Stem(4)    : Units Stem = um        'plunger position, rises as the stem grows
+Public PAR        : Units PAR = umol/m2/s
+Public PAR_mol    : Units PAR_mol = mol/m2 'PAR light sum for one scan
+Public Rain       : Units Rain = mm
+Public HtrAmps    : Units HtrAmps = Amps   'sum of the four heaters, about 0.380
+Public HtrOn As Boolean                    'what the logger is asking for
+Public HtrMin     : Units HtrMin = min     'minutes heated in this scan, 0.5 or 0
+Public HtrScans As Long                    'scans in a row with the heaters running
+Public HtrFlag                             '1 = do not use dT, 0 = dT good
+Public THRH(2)
+  Alias THRH(1) = AirT_C
+  Alias THRH(2) = RH
+  Units AirT_C = Deg C
+  Units RH = %
+Public VPD        : Units VPD = kPa
+Dim SVP_kPa                                'saturation vapour pressure, kPa
+'Soil(place, 1=RAW 2=temperature deg C 3=bulk EC uS/cm)
+' 1=T1 15 cm  2=T1 45 cm  3=T2 15 cm  4=T2 45 cm
+' 5=T3 15 cm  6=T3 45 cm  7=T4 15 cm  8=T4 45 cm
+Public Soil(8,3)
+Public VWC(8)     : Units VWC = m3/m3      'same order as Soil
+'WP(tree, 1=matric potential kPa 2=temperature deg C), all at 30 cm
+Public WP(4,2)
+Dim i
+
+'---- Tables ----------------------------------------------------------
+'FP2 keeps 4 digits and stops at 7999. Dendrometer position goes to about
+'11000 um and needs 1 um, so Stem is stored as IEEE4. So is dT.
+'Size -1 shares the memory out. All tables together take about 24 kB a day,
+'1.4 MB for 60 days. Check DataFillDays in the DataTableInfo table on loading.
+DataTable(TW03_15,True,-1)
+  DataInterval(0,15,Min,10)
+  Average(4,dT(1),IEEE4,False)
+  Average(4,Stem(1),IEEE4,False)
+  Average(1,PAR,FP2,False)
+  Average(1,HtrAmps,IEEE4,False)
+  Totalize(1,Rain,FP2,False)
+  Minimum(1,BattV,FP2,False,False)
+  Average(1,PTemp_C,FP2,False)
+  Totalize(1,HtrMin,FP2,False)
+  Maximum(1,HtrFlag,FP2,False,False)       '1 if any scan in the 15 min was flagged
+EndTable
+
+'Called from the slow sequence so each record holds the readings just taken
+DataTable(TW03_Soil,True,-1)
+  DataInterval(0,15,Min,10)
+  Sample(1,AirT_C,FP2)
+  Sample(1,RH,FP2)
+  Sample(1,VPD,FP2)
+  Sample(8,VWC(1),IEEE4)
+  Sample(24,Soil(1,1),IEEE4)               'RAW, temp, EC for place 1, then place 2 ...
+  Sample(8,WP(1,1),IEEE4)                  'kPa, temp for T1, then T2 ...
+EndTable
+
+'Midnight to midnight EST. The record stamped 00:00 is the day just ended
+DataTable(TW03_Day,True,-1)
+  DataInterval(0,1440,Min,10)
+  Maximum(4,dT(1),IEEE4,False,True)
+  Minimum(4,dT(1),IEEE4,False,True)
+  Maximum(4,Stem(1),IEEE4,False,True)
+  Minimum(4,Stem(1),IEEE4,False,True)
+  Totalize(1,PAR_mol,IEEE4,False)
+  Totalize(1,Rain,FP2,False)
+  Minimum(1,BattV,FP2,False,True)
+  Totalize(1,HtrMin,FP2,False)
+  Maximum(1,HtrFlag,FP2,False,False)       '1 = some dT that day was flagged
+EndTable
+
+'---- Program ---------------------------------------------------------
+BeginProg
+  'Start with the heaters on. If the battery is low the first scan turns them
+  'off again. The 24 h warm-up is always counted from the start of the program,
+  'because the board drops the heaters whenever the logger restarts.
+  HtrOn = True
+  HtrScans = 0
+  HtrFlag = 1
+
+  Scan(SCAN_S,Sec,3,0)
+    PanelTemp(PTemp_C,60)
+    Battery(BattV)
+
+    'Sap flow probes T1-T4 on DIFF 1-4. Signal is under 1 mV, so the inputs are
+    'reversed (RevDiff True) and mains hum is filtered out (60 Hz)
+    VoltDiff(dT(1),4,mV200,1,True,0,60,TDP_MULT,0)
+
+    'PAR on DIFF 5
+    VoltDiff(PAR,1,mV200,5,True,0,60,PAR_MULT,0)
+    If PAR < 0 Then PAR = 0
+    PAR_mol = PAR * SCAN_S * 1E-6
+
+    'Heater current on DIFF 6. 380 mV, so the 1000 mV range
+    VoltDiff(HtrAmps,1,mV1000,6,True,0,60,IMON_MULT,0)
+
+    'Dendrometers T1-T4: wipers on 7H, 7L, 8H, 8L (SE 13-16), each with its own
+    'excitation VX1-VX4 at 4000 mV. BrHalf gives wiper / excitation, 0 to 1
+    BrHalf(PDratio(1),4,mV5000,13,VX1,1,4000,True,0,60,1,0)
+    Stem(1) = PD1_M * PDratio(1) + PD1_B
+    Stem(2) = PD2_M * PDratio(2) + PD2_B
+    Stem(3) = PD3_M * PDratio(3) + PD3_B
+    Stem(4) = PD4_M * PDratio(4) + PD4_B
+
+    'Rain on P1, switch closure
+    PulseCount(Rain,1,P1,2,0,RAIN_MM,0)
+
+    'Heaters off below 11.8 V, on again above 12.8 V, no change in between
+    If BattV < HTR_OFF_V Then
+      HtrOn = False
+    ElseIf BattV > HTR_ON_V Then
+      HtrOn = True
+    EndIf
+    'C8 high = heaters on. May act one scan (30 s) after the voltage crosses
+    PortSet(C8,HtrOn)
+
+    'Count heater time only when current is really flowing, so a blown heater
+    'fuse or a failed board is caught as well as a battery cut-off.
+    'dT is flagged until the heaters have run 24 h without a break
+    If HtrOn AND HtrAmps > HTR_LIVE_A Then
+      HtrMin = SCAN_S / 60
+      HtrScans = HtrScans + 1
+    Else
+      HtrMin = 0
+      HtrScans = 0
+    EndIf
+    If HtrScans > WARM_SCANS Then
+      HtrFlag = 0
+    Else
+      HtrFlag = 1
+    EndIf
+
+    CallTable TW03_15
+    CallTable TW03_Day
+  NextScan
+
+  SlowSequence
+  Scan(15,Min,3,0)
+    'One SDI-12 port per tree. Address 1 = 15 cm, 2 = 45 cm, 3 = matric potential
+    'T1 on C1
+    SDI12Recorder(Soil(1,1),C1,"1","M!",1,0)
+    SDI12Recorder(Soil(2,1),C1,"2","M!",1,0)
+    SDI12Recorder(WP(1,1),C1,"3","M!",1,0)
+    'T2 on C3
+    SDI12Recorder(Soil(3,1),C3,"1","M!",1,0)
+    SDI12Recorder(Soil(4,1),C3,"2","M!",1,0)
+    SDI12Recorder(WP(2,1),C3,"3","M!",1,0)
+    'T3 on C5
+    SDI12Recorder(Soil(5,1),C5,"1","M!",1,0)
+    SDI12Recorder(Soil(6,1),C5,"2","M!",1,0)
+    SDI12Recorder(WP(3,1),C5,"3","M!",1,0)
+    'T4 on C7
+    SDI12Recorder(Soil(7,1),C7,"1","M!",1,0)
+    SDI12Recorder(Soil(8,1),C7,"2","M!",1,0)
+    SDI12Recorder(WP(4,1),C7,"3","M!",1,0)
+    'Air T/RH on C1, address 9 as at TW-02
+    SDI12Recorder(THRH(),C1,"9","M!",1,0)
+
+    'A sensor that does not answer gives NAN for its first value only.
+    'Blank its other values too, so old readings are not stored as new
+    For i = 1 To 8
+      If Soil(i,1) = NAN Then
+        Soil(i,2) = NAN
+        Soil(i,3) = NAN
+      EndIf
+    Next i
+    For i = 1 To 4
+      If WP(i,1) = NAN Then WP(i,2) = NAN
+    Next i
+    If AirT_C = NAN Then RH = NAN
+
+    'Places 1-4 are in soil cell mix, 5-8 in mineral soil
+    For i = 1 To 4
+      VWC(i) = VWC_M_CELL * Soil(i,1) + VWC_B_CELL
+    Next i
+    For i = 5 To 8
+      VWC(i) = VWC_M_MIN * Soil(i,1) + VWC_B_MIN
+    Next i
+
+    'VPD from the spot air T and RH (Tetens equation)
+    SVP_kPa = 0.6108 * EXP(17.27 * AirT_C / (AirT_C + 237.3))
+    VPD = SVP_kPa * (1 - RH / 100)
+    If VPD < 0 Then VPD = 0                'RH can read just over 100 %
+
+    CallTable TW03_Soil
+  NextScan
+EndProg

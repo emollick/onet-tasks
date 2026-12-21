@@ -1,0 +1,180 @@
+* UFX4 FRONT END, SERIAL 0001, RELEASED BUILD B, +40 C, ALL FOUR PATHS BOTH WAYS
+* File UFX4_SN0001_buildB_p40C.cir. One of five, one file per temperature.
+* Runs as it stands in LTspice or ngspice. No other file is needed.
+*   LTspice: open and run, results are in the SPICE error log (Ctrl+L).
+*   ngspice: ngspice -b UFX4_SN0001_buildB_p40C.cir
+*
+* Build B:  R14 = 820 ohm   C21 = 10 nF C0G   R17 = 820 ohm   C22 = 15 nF C0G
+* Refs per DWG-4471 sheet 3. Harness per sheet 7 at 110 pF/m.
+* Transducers fitted to LR-2611-07 sweeps at this temperature, with the
+* 190 pF of uncompensated RG-178 test lead taken off C0.
+*
+* NODES FOR THE 4.6 CORRELATOR (volts across R17, node RX of each channel)
+*   rx_a_up  path A, downstream unit transmits, upstream unit receives (t_up)
+*   rx_a_dn  path A, upstream unit transmits, downstream unit receives (t_dn)
+*   and the same for b, c, d.
+* Time of flight is left out (same both ways at zero flow), so each arrival
+* starts at t=0. dT = t_up - t_dn is then the whole zero error.
+*
+* dt_a .. dt_d are the same dT worked out inside the deck, 1 V = 1 ns. They
+* use the first-order form of the correlation peak,
+*   dT = -INT(up * dn') / INT(up' * dn'),
+* good to better than 0.01 ns at these sizes. Read them at 400 us.
+*
+* LTspice users exporting records: add the line  .options plotwinsize=0
+* so that the waveforms are not compressed. ngspice does not know that option.
+*
+* ---- build values, every channel
+.param R14=820 C21=10n R17=820 C22=15n
+* ---- fixed parts. Switch resistance is the typical value at +40 C
+.param RDRV=4 RONT=16.8500 RONR=47.3750 COFFT=12p COFFR=8p
+.param CIN=68p CCL=330p R9=68
+* ---- acoustic transfer, received force per motional ampere, 100 psig
+*      (FL-26-118 section 6, power-law fit carried down from 150 psig)
+.param KHA=0.1947 KHB=0.1270 KHC=0.1286 KHD=0.1885
+* ---- harness capacitance
+.param CHAU=99p CHAD=264p
+.param CHBU=121p CHBD=286p
+.param CHCU=143p CHCD=308p
+.param CHDU=165p CHDD=330p
+* ---- transducers
+* path A upstream   UT-26-0413: fs 124.702 kHz, Q 15.55
+.param C0AU=1149.09p RMAU=437.864 LMAU=8.690835m CMAU=187.42816p
+* path A downstream UT-26-0429: fs 124.596 kHz, Q 14.66
+.param C0AD=1191.52p RMAD=458.747 LMAD=8.591627m CMAD=189.91256p
+* path B upstream   UT-26-0415: fs 125.086 kHz, Q 16.18
+.param C0BU=1170.31p RMBU=421.349 LMBU=8.671853m CMBU=186.68464p
+* path B downstream UT-26-0422: fs 124.798 kHz, Q 13.94
+.param C0BD=1202.26p RMBD=478.498 LMBD=8.505966m CMBD=191.20730p
+* path C upstream   UT-26-0416: fs 123.998 kHz, Q 14.13
+.param C0CU=1223.87p RMCU=470.039 LMCU=8.526098m CMCU=193.22478p
+* path C downstream UT-26-0421: fs 124.228 kHz, Q 15.92
+.param C0CD=1159.90p RMCD=431.540 LMCD=8.800577m CMCD=186.50352p
+* path D upstream   UT-26-0426: fs 125.447 kHz, Q 16.45
+.param C0DU=1138.33p RMDU=428.548 LMDU=8.946316m CMDU=179.91924p
+* path D downstream UT-26-0418: fs 125.224 kHz, Q 15.21
+.param C0DD=1127.82p RMDD=447.012 LMDD=8.639569m CMDD=186.97107p
+*
+* ---- burst, 4 cycles at 125 kHz, 100 ns edges (one ideal source, the
+*      output resistance of each U4 channel is inside its subcircuit)
+VDRV src 0 PWL(
++ 0 0 0.1u 12 4u 12 4.1u -12
++ 8u -12 8.1u 12 12u 12 12.1u -12
++ 16u -12 16.1u 12 20u 12 20.1u -12
++ 24u -12 24.1u 12 28u 12 28.1u -12
++ 32u -12 32.1u 0 )
+*
+* ---- one firing: channel and transducer 1 transmit, 2 receive
+* drv = burst, rx = receiver node across R17
+.subckt FIRING drv rx PARAMS: H1=100p Q1=1n S1=400 M1=9m N1=170p H2=100p Q2=1n S2=400 M2=9m N2=170p KH=0.1
+* transmitting channel (U5A closed, U5B open)
+RDRVT drv t1 {RDRV}
+R14T  t1 t2 {R14}
+C21T  t2 t3 {C21}
+RU5AT t3 tcl {RONT}
+CU5BT tcl t5 {COFFR}
+C22T  t5 t6 {C22}
+R17T  t6 0 {R17}
+CINT  t6 0 {CIN}
+CCLT  tcl 0 {CCL}
+R9T   tcl tj {R9}
+CHART tj 0 {H1}
+* transmitting transducer
+C0T   tj 0 {Q1}
+RMT   tj tm1 {S1}
+LMT   tm1 tm2 {M1}
+CMT   tm2 tm3 {N1}
+VSEN  tm3 0 0
+* receiving channel (U5A open, U5B closed, U4 held low)
+RDRVR 0 r1 {RDRV}
+R14R  r1 r2 {R14}
+C21R  r2 r3 {C21}
+CU5AR r3 rcl {COFFT}
+RU5BR rcl r5 {RONR}
+C22R  r5 rx {C22}
+R17R  rx 0 {R17}
+CINR  rx 0 {CIN}
+CCLR  rcl 0 {CCL}
+R9R   rcl rj {R9}
+CHARR rj 0 {H2}
+* receiving transducer, received force in the motional arm
+C0R   rj 0 {Q2}
+RMR   rj rm1 {S2}
+LMR   rm1 rm2 {M2}
+CMR   rm2 rm3 {N2}
+HHOP  rm3 0 VSEN {KH}
+* bleeds so every node has a DC path
+RB1 t3 0 1G
+RB2 t5 0 1G
+RB3 tm2 0 1G
+RB4 r3 0 1G
+RB5 r5 0 1G
+RB6 rm2 0 1G
+RB7 tcl 0 1G
+RB8 rcl 0 1G
+.ends FIRING
+*
+* ---- dT from the two records, 1 V = 1 ns
+.subckt DTCALC up dn out
+EU ue 0 up 0 1000
+ED de 0 dn 0 1000
+CU ue u1 1n
+VU u1 0 0
+CD de d1 1n
+VD d1 0 0
+* integrators, 1 nF each
+BN 0 n1 I=V(ue)*I(VD)
+CN n1 0 1n
+RN n1 0 1G
+BD 0 n2 I=1000*I(VU)*I(VD)
+CDD n2 0 1n
+RD n2 0 1G
+BO out 0 V=-1000*V(n1)/(V(n2)+1e-3)
+RO out 0 1k
+.ends DTCALC
+*
+* ---- path A
+XAup src rx_a_up FIRING H1={CHAD} Q1={C0AD} S1={RMAD} M1={LMAD} N1={CMAD}
++ H2={CHAU} Q2={C0AU} S2={RMAU} M2={LMAU} N2={CMAU} KH={KHA}
+XAdn src rx_a_dn FIRING H1={CHAU} Q1={C0AU} S1={RMAU} M1={LMAU} N1={CMAU}
++ H2={CHAD} Q2={C0AD} S2={RMAD} M2={LMAD} N2={CMAD} KH={KHA}
+XDTA rx_a_up rx_a_dn dt_a DTCALC
+* ---- path B
+XBup src rx_b_up FIRING H1={CHBD} Q1={C0BD} S1={RMBD} M1={LMBD} N1={CMBD}
++ H2={CHBU} Q2={C0BU} S2={RMBU} M2={LMBU} N2={CMBU} KH={KHB}
+XBdn src rx_b_dn FIRING H1={CHBU} Q1={C0BU} S1={RMBU} M1={LMBU} N1={CMBU}
++ H2={CHBD} Q2={C0BD} S2={RMBD} M2={LMBD} N2={CMBD} KH={KHB}
+XDTB rx_b_up rx_b_dn dt_b DTCALC
+* ---- path C
+XCup src rx_c_up FIRING H1={CHCD} Q1={C0CD} S1={RMCD} M1={LMCD} N1={CMCD}
++ H2={CHCU} Q2={C0CU} S2={RMCU} M2={LMCU} N2={CMCU} KH={KHC}
+XCdn src rx_c_dn FIRING H1={CHCU} Q1={C0CU} S1={RMCU} M1={LMCU} N1={CMCU}
++ H2={CHCD} Q2={C0CD} S2={RMCD} M2={LMCD} N2={CMCD} KH={KHC}
+XDTC rx_c_up rx_c_dn dt_c DTCALC
+* ---- path D
+XDup src rx_d_up FIRING H1={CHDD} Q1={C0DD} S1={RMDD} M1={LMDD} N1={CMDD}
++ H2={CHDU} Q2={C0DU} S2={RMDU} M2={LMDU} N2={CMDU} KH={KHD}
+XDdn src rx_d_dn FIRING H1={CHDU} Q1={C0DU} S1={RMDU} M1={LMDU} N1={CMDU}
++ H2={CHDD} Q2={C0DD} S2={RMDD} M2={LMDD} N2={CMDD} KH={KHD}
+XDTD rx_d_up rx_d_dn dt_d DTCALC
+*
+.tran 20n 440u 0 20n
+.options reltol=1e-5
+.meas tran DT_A_NS FIND V(dt_a) AT=400u
+.meas tran DT_B_NS FIND V(dt_b) AT=400u
+.meas tran DT_C_NS FIND V(dt_c) AT=400u
+.meas tran DT_D_NS FIND V(dt_d) AT=400u
+.meas tran RXPK_A_UP MAX V(rx_a_up)
+.meas tran RXPK_A_DN MAX V(rx_a_dn)
+.meas tran RXPK_B_UP MAX V(rx_b_up)
+.meas tran RXPK_B_DN MAX V(rx_b_dn)
+.meas tran RXPK_C_UP MAX V(rx_c_up)
+.meas tran RXPK_C_DN MAX V(rx_c_dn)
+.meas tran RXPK_D_UP MAX V(rx_d_up)
+.meas tran RXPK_D_DN MAX V(rx_d_dn)
+* ---- expected from the workbook solver
+* path A: dT -1.12 ns, peak 671 uV up, 670 uV dn (larger of the two polarities)
+* path B: dT -1.30 ns, peak 429 uV up, 429 uV dn (larger of the two polarities)
+* path C: dT -0.26 ns, peak 435 uV up, 435 uV dn (larger of the two polarities)
+* path D: dT -0.75 ns, peak 634 uV up, 634 uV dn (larger of the two polarities)
+.end

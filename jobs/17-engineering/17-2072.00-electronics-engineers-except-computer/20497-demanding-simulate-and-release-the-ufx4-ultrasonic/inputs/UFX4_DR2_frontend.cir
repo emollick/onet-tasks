@@ -1,0 +1,81 @@
+* UFX4 FRONT END - DR2 SIMULATION - BUILD A
+* File UFX4_DR2_frontend.cir   J. Wallace   11-Aug-2026
+* One firing: upstream channel transmits, downstream channel receives.
+* Refs per DWG-4471 sheet 3. Suffix U = upstream channel, D = downstream.
+* Time of flight left out (same both ways), so the arrival starts at t=0.
+*
+.param R14=22 C21=22n R17=10k C22=10n
+.param RDRV=4 RONT=16 RONR=45 COFFT=12p COFFR=8p
+.param CIN=68p CCL=330p R9=68
+* Harness: 200 pF each end until the drawing is issued
+.param CHU=200p CHD=200p
+* Transducer: nominal UT-26 at 20 C, same model at both ends
+.param C0=1.1n RM=425 LM=9.1992m CM=176.227p
+* Acoustic hop: received force is proportional to the motional current of
+* the sender. KHOP set for an inner path, 100 psig.
+.param KHOP=0.134
+*
+* ---- burst, 4 cycles at 125 kHz
+VDRVU srcu 0 PWL(
++ 0 0 0.1u 12 4u 12 4.1u -12
++ 8u -12 8.1u 12 12u 12 12.1u -12
++ 16u -12 16.1u 12 20u 12 20.1u -12
++ 24u -12 24.1u 12 28u 12 28.1u -12
++ 32u -12 32.1u 0 )
+*
+* ---- upstream channel, transmitting (U5A closed, U5B open)
+RDRVU srcu u1 {RDRV}
+R14U  u1 u2 {R14}
+C21U  u2 u3 {C21}
+RU5AU u3 ux {RONT}
+CU5BU ux u5 {COFFR}
+C22U  u5 rxu {C22}
+R17U  rxu 0 {R17}
+CINU  rxu 0 {CIN}
+CCLU  ux 0 {CCL}
+R9U   ux tu {R9}
+CHARU tu 0 {CHU}
+* transducer, upstream
+C0U   tu 0 {C0}
+RMU   tu mu1 {RM}
+LMU   mu1 mu2 {LM}
+CMU   mu2 mu3 {CM}
+VSENU mu3 0 0
+*
+* ---- downstream channel, receiving (U5A open, U5B closed)
+RDRVD 0 d1 {RDRV}
+R14D  d1 d2 {R14}
+C21D  d2 d3 {C21}
+CU5AD d3 dx {COFFT}
+RU5BD dx d5 {RONR}
+C22D  d5 rxd {C22}
+R17D  rxd 0 {R17}
+CIND  rxd 0 {CIN}
+CCLD  dx 0 {CCL}
+R9D   dx td {R9}
+CHARD td 0 {CHD}
+* transducer, downstream, with received force in the motional arm
+C0D   td 0 {C0}
+RMD   td md1 {RM}
+LMD   md1 md2 {LM}
+CMD   md2 md3 {CM}
+HHOPD md3 0 VSENU {KHOP}
+*
+* Bleeds so every node has a DC path
+RB1 u3 0 1G
+RB2 u5 0 1G
+RB3 mu2 0 1G
+RB4 d3 0 1G
+RB5 d5 0 1G
+RB6 md2 0 1G
+RB7 ux 0 1G
+RB8 dx 0 1G
+*
+.tran 20n 400u 0 20n
+.options reltol=1e-5
+.meas tran RXPK MAX V(rxd)
+.end
+*
+* DR2 NOTE (14-Aug-2026): second run made with the two ends exchanged and
+* the records correlated. dT = 0.000 ns at -40, 20 and 60 C.
+* RXPK 1.48 mV at 100 psig.

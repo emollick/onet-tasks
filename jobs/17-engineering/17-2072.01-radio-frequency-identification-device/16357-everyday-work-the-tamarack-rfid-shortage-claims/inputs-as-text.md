@@ -1,0 +1,445 @@
+# The files that came with the request, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## Tamarack\_Supplier\_Guide\_Sec14\_RFID\_Disputes.pdf
+
+[Open the file](inputs/Tamarack_Supplier_Guide_Sec14_RFID_Disputes.pdf) · PDF, 6 KB
+
+```
+--- page 1 of 2 ---
+Tamarack Supplier Guide, Section 14, Rev. 6
+14-1
+Tamarack Home Stores, Inc.
+Supplier Guide, Section 14: Disputing Shortage Claims with RFID Evidence
+Revision 6, effective February 1, 2026. Applies to suppliers shipping item-level tagged goods (SGTIN-96) to
+Tamarack distribution centers. Questions: Supplier Claims, A. Collins, supplierclaims@tamarackhome.com
+14.1 Time limit
+A dispute must be uploaded on or before the Dispute By date on the claim, which is 45 calendar days after the claim
+date. Claims past that date are closed against the supplier and an upload that includes them is rejected.
+14.2 What counts as evidence
+Tamarack counts a unit as shipped when both of these are true:
+a) Carton record. The EPC was recorded at carton close against the claimed SSCC. If a carton was reopened and
+recorded again, only the final record counts. The EPC must decode to the claimed GTIN.
+b) Outbound read. The EPC was read outbound at the shipping door used for the BOL shown on the ASN, between
+load start and trailer seal. A unit read back in through the door before seal does not count unless it was read
+outbound again before seal.
+Carton allowance. If at least 90% of all EPCs in the final carton record (every GTIN in the carton) meet (b), the
+remaining EPCs in that carton are accepted as shipped without their own outbound read. Below 90%, only the units
+actually read outbound count.
+14.3 How many units can be disputed
+For each claim line: units counted as shipped under 14.2, less the units Tamarack received, limited to the units
+claimed short. Nothing below zero. The dispute amount is the disputed units at the unit cost on the claim.
+14.4 What is not disputable here
+• Cartons that left on a different BOL from the one on the ASN, including a later truck or a truck to another DC. Use
+form SC-22 (Misdirected or Late Freight Trace) with the BOL number that carried the carton.
+• A different item packed in place of the claimed item. The item received is handled by the DC as an overage under
+Section 11.
+14.5 Duplicate claims
+If the same SSCC and UPC has already been claimed under an earlier claim number, dispute the whole of the later
+line with code 30. No EPC evidence is needed. The earlier line is worked in the normal way.
+14.6 Upload file
+One comma-delimited .csv file with a header row, named vendor number_DSP_YYYYMMDD.csv, using the
+upload date. Include only lines with units to dispute. For codes 10 and 20, give one row for each EPC of the claimed
+GTIN that counts as shipped in the carton, not only the units in dispute. For code 30, give one row for the claim line.
+Fields, in this order:
+Field
+Content
+VENDOR_NO
+6 digits
+CLAIM_NO
+As on the claim
+LINE_NO
+As on the claim
+DISPUTE_CODE
+10 = all claimed units disputed; 20 = part of the claimed units disputed; 30 = duplicate claim
+DISPUTE_UNITS
+Units disputed on the claim line. Repeat on every row for the line
+
+--- page 2 of 2 ---
+Tamarack Supplier Guide, Section 14, Rev. 6
+14-2
+Field
+Content
+DISPUTE_AMT
+Dollars disputed on the claim line, two decimals, no $ or commas. Repeat on every row for the line
+SSCC
+18 digits, leading zeros kept, no (00) prefix
+GTIN14
+14 digits, leading zeros kept
+EPC_URI
+Pure identity URI, not hex and not the tag URI. Blank for code 30
+PACK_TIME_UTC
+Time of the final carton record, YYYY-MM-DDThh:mm:ssZ. Blank for code 30
+DOOR_TIME_UTC
+Time of the last outbound read before seal, same format. Blank where READ_BASIS is C, and for code
+30
+READ_BASIS
+D = unit read at the door; C = accepted under the carton allowance. Blank for code 30
+REF_CLAIM
+Code 30 only: the earlier claim number and line, as 7700000-1
+Example (code 10, one unit of several; GS1 sample company prefix):
+604999,7700412,2,10,4,31.80,006141411234567890,80614141123458,urn:epc:id:sgtin:0614141.812345.6789,
+2026-01-12T15:20:41Z,2026-01-13T18:02:17Z,D,
+In this example the tag hex is 3034257BF7194E4000001A85.
+14.7 After upload
+The file is checked for layout the same day. Decisions post within 15 business days. Credits for accepted disputes
+appear on the next remittance.
+```
+
+## asn\_carton\_detail\_tamarack.csv
+
+[Open the file](inputs/asn_carton_detail_tamarack.csv) · CSV table, 40 KB
+
+| asn\_no | bol\_no | po\_no | ship\_to\_dc | ship\_date | sscc | gtin14 | style | asn\_qty | unit\_cost |
+|---|---|---|---|---|---|---|---|---|---|
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418777 | 00850012731221 | TWL-WAF-NVY | 24 | 13.25 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418791 | 00850012731115 | MIT-QLT-RED | 12 | 11.40 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418791 | 00850012731122 | MIT-QLT-NVY | 12 | 11.40 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418807 | 00850012731221 | TWL-WAF-NVY | 12 | 13.25 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418807 | 00850012731238 | TWL-WAF-SAG | 12 | 13.25 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418814 | 00850012731115 | MIT-QLT-RED | 24 | 11.40 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418838 | 00850012731115 | MIT-QLT-RED | 12 | 11.40 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418838 | 00850012731122 | MIT-QLT-NVY | 12 | 11.40 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418852 | 00850012731139 | MIT-SIL-GRY | 18 | 16.90 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418883 | 00850012731412 | RUN-LIN-NAT | 12 | 22.50 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418890 | 00850012731016 | APR-BIB-NVY | 12 | 14.20 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418890 | 00850012731023 | APR-BIB-NAT | 12 | 14.20 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418920 | 00850012731429 | NAP-LIN-4PK | 12 | 26.00 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418937 | 00850012731115 | MIT-QLT-RED | 24 | 11.40 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418968 | 00850012731221 | TWL-WAF-NVY | 12 | 13.25 |
+| ASN0060420 | 118344 | 4471874 | 0412 | 2026-08-26 | 008500127300418968 | 00850012731238 | TWL-WAF-SAG | 12 | 13.25 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300418975 | 00850012731115 | MIT-QLT-RED | 24 | 11.40 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300419002 | 00850012731115 | MIT-QLT-RED | 24 | 11.40 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300419026 | 00850012731221 | TWL-WAF-NVY | 24 | 13.25 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300419040 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300419057 | 00850012731429 | NAP-LIN-4PK | 12 | 26.00 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300419064 | 00850012731115 | MIT-QLT-RED | 12 | 11.40 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300419064 | 00850012731122 | MIT-QLT-NVY | 12 | 11.40 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300419071 | 00850012731016 | APR-BIB-NVY | 24 | 14.20 |
+| ASN0060423 | 118344 | 4472032 | 0412 | 2026-08-26 | 008500127300419101 | 00850012731115 | MIT-QLT-RED | 24 | 11.40 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419118 | 00850012731030 | APR-BST-STR | 24 | 15.75 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419149 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419156 | 00850012731429 | NAP-LIN-4PK | 12 | 26.00 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419163 | 00850012731016 | APR-BIB-NVY | 24 | 14.20 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419170 | 00850012731139 | MIT-SIL-GRY | 18 | 16.90 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419200 | 00850012731030 | APR-BST-STR | 24 | 15.75 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419217 | 00850012731016 | APR-BIB-NVY | 24 | 14.20 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419224 | 00850012731115 | MIT-QLT-RED | 24 | 11.40 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419248 | 00850012731221 | TWL-WAF-NVY | 24 | 13.25 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419279 | 00850012731023 | APR-BIB-NAT | 24 | 14.20 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419293 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060426 | 118352 | 4472106 | 0427 | 2026-08-26 | 008500127300419323 | 00850012731429 | NAP-LIN-4PK | 12 | 26.00 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419330 | 00850012731016 | APR-BIB-NVY | 24 | 14.20 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419354 | 00850012731139 | MIT-SIL-GRY | 18 | 16.90 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419361 | 00850012731023 | APR-BIB-NAT | 24 | 14.20 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419378 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419385 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419392 | 00850012731016 | APR-BIB-NVY | 24 | 14.20 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419408 | 00850012731412 | RUN-LIN-NAT | 12 | 22.50 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419422 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060429 | 118352 | 4472230 | 0427 | 2026-08-26 | 008500127300419439 | 00850012731221 | TWL-WAF-NVY | 24 | 13.25 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419446 | 00850012731238 | TWL-WAF-SAG | 24 | 13.25 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419453 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419460 | 00850012731016 | APR-BIB-NVY | 24 | 14.20 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419477 | 00850012731115 | MIT-QLT-RED | 12 | 11.40 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419477 | 00850012731122 | MIT-QLT-NVY | 12 | 11.40 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419484 | 00850012731016 | APR-BIB-NVY | 12 | 14.20 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419484 | 00850012731023 | APR-BIB-NAT | 12 | 14.20 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419491 | 00850012731115 | MIT-QLT-RED | 24 | 11.40 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419507 | 00850012731139 | MIT-SIL-GRY | 18 | 16.90 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419538 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419545 | 00850012731016 | APR-BIB-NVY | 24 | 14.20 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419569 | 00850012731122 | MIT-QLT-NVY | 24 | 11.40 |
+| ASN0060431 | 118357 | 4472321 | 0455 | 2026-08-27 | 008500127300419590 | 00850012731139 | MIT-SIL-GRY | 18 | 16.90 |
+
+… (354 more rows in the original file)
+
+## item\_master\_tamarack.xlsx
+
+[Open the file](inputs/item_master_tamarack.xlsx) · Excel workbook, 6 KB
+
+**Sheet: Items**
+
+| Style | Description | UPC | GTIN-14 | Carton Pack | Unit Cost | Tag |
+|---|---|---|---|---|---|---|
+| APR-BIB-NVY | Bib Apron, Navy | 850012731016 | 00850012731016 | 24 | 14.2 | UHF hangtag |
+| APR-BIB-NAT | Bib Apron, Natural | 850012731023 | 00850012731023 | 24 | 14.2 | UHF hangtag |
+| APR-BST-STR | Bistro Apron, Ticking Stripe | 850012731030 | 00850012731030 | 24 | 15.75 | UHF hangtag |
+| MIT-QLT-RED | Quilted Oven Mitt Pair, Red | 850012731115 | 00850012731115 | 24 | 11.4 | UHF sticker |
+| MIT-QLT-NVY | Quilted Oven Mitt Pair, Navy | 850012731122 | 00850012731122 | 24 | 11.4 | UHF sticker |
+| MIT-SIL-GRY | Silicone Grip Mitt Pair, Grey | 850012731139 | 00850012731139 | 18 | 16.9 | UHF sticker |
+| TWL-FLR-3PK | Flour Sack Towel, 3-Pack | 850012731214 | 00850012731214 | 36 | 9.1 | UHF sticker |
+| TWL-WAF-NVY | Waffle Towel 4-Pack, Navy | 850012731221 | 00850012731221 | 24 | 13.25 | UHF sticker |
+| TWL-WAF-SAG | Waffle Towel 4-Pack, Sage | 850012731238 | 00850012731238 | 24 | 13.25 | UHF sticker |
+| PHD-SQR-RED | Pot Holder 2-Pack, Red | 850012731313 | 00850012731313 | 48 | 6.45 | UHF sticker |
+| RUN-LIN-NAT | Linen Blend Table Runner, Natural | 850012731412 | 00850012731412 | 12 | 22.5 | UHF hangtag |
+| NAP-LIN-4PK | Linen Blend Napkin, 4-Pack | 850012731429 | 00850012731429 | 12 | 26 | UHF hangtag |
+
+## outbound\_load\_log.xlsx
+
+[Open the file](inputs/outbound_load_log.xlsx) · Excel workbook, 8 KB
+
+**Sheet: Outbound**
+
+| Hopple Street Textile Co. - Outbound Load Log |   |   |   |   |   |   |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Kept by: P. Lopez, Shipping. Times are local (Eastern). |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Date | Door | BOL No | Customer | Ship To | Carrier | Trailer | Seal No | Load Start | Sealed | Ctns on BOL | Driver Count | Loader | Remarks |
+| 2026-08-26 | 2 | 118343 | Alder &amp; Finch Mercantile | Columbus, OH | Whitewater LTL | WW4576 | 889760 | 09:12 | 09:35 | 4 | 4 | ALee |   |
+| 2026-08-26 | 1 | 118344 | Tamarack Home Stores | DC 0412 Groveport, OH | Tri-County Freightways | TC5033 | 888083 | 13:11 | 13:56 | 19 | 19 | PLopez |   |
+| 2026-08-26 | 2 | 118352 | Tamarack Home Stores | DC 0427 Plainfield, IN | Whitewater LTL | WW3136 | 884736 | 13:33 | 14:12 | 21 | 21 | ALee | Pallet turned and reloaded |
+| 2026-08-27 | 1 | 118357 | Tamarack Home Stores | DC 0455 Lebanon, TN | Cumberland Gap Freight | CG5294 | 889898 | 13:20 | 14:02 | 22 | 22 | ALee |   |
+| 2026-09-02 | 1 | 118364 | Tamarack Home Stores | DC 0412 Groveport, OH | Tri-County Freightways | TC5482 | 883978 | 13:10 | 13:52 | 20 | SLC | PLopez |   |
+| 2026-09-02 | 2 | 118368 | Tamarack Home Stores | DC 0427 Plainfield, IN | Whitewater LTL | WW2127 | 888347 | 13:34 | 14:25 | 18 | 18 | PLopez |   |
+| 2026-09-03 | 2 | 118376 | Tamarack Home Stores | DC 0455 Lebanon, TN | Cumberland Gap Freight | CG4947 | 885066 | 13:14 | 14:04 | 21 | 21 | ALee |   |
+| 2026-09-03 | 2 | 118379 | Blue Ash Restaurant Supply | Blue Ash, OH | Customer pickup | van |   | 15:20 | 15:42 | 4 | 4 | ALee |   |
+| 2026-09-09 | 1 | 118380 | Tamarack Home Stores | DC 0412 Groveport, OH | Tri-County Freightways | TC3087 | 884974 | 13:15 | 13:53 | 20 | SLC | ALee | 1 ctn held over from 9/2 added at dock |
+| 2026-09-09 | 2 | 118383 | Tamarack Home Stores | DC 0427 Plainfield, IN | Whitewater LTL | WW4870 | 884902 | 13:36 | 14:18 | 18 | SLC | PLopez |   |
+| 2026-09-10 | 1 | 118390 | Alder &amp; Finch Mercantile | Columbus, OH | Whitewater LTL | WW2570 | 884182 | 10:05 | 10:25 | 5 | 5 | ALee |   |
+| 2026-09-10 | 2 | 118391 | Tamarack Home Stores | DC 0455 Lebanon, TN | Cumberland Gap Freight | CG5181 | 884613 | 13:15 | 13:53 | 18 | 18 | ALee |   |
+| 2026-09-16 | 1 | 118396 | Tamarack Home Stores | DC 0412 Groveport, OH | Tri-County Freightways | TC3523 | 888883 | 13:15 | 13:50 | 22 | 22 | ALee | Pallet re-wrapped, reloaded |
+| 2026-09-16 | 2 | 118400 | Tamarack Home Stores | DC 0427 Plainfield, IN | Whitewater LTL | WW2803 | 886936 | 13:28 | 14:13 | 24 | 23 | PLopez | 1 ctn crushed corner, pulled off, to T. Morris |
+| 2026-09-17 | 2 | 118406 | Pruett Kitchen &amp; Table | Louisville, KY | Whitewater LTL | WW5814 | 884211 | 09:40 | 09:54 | 5 | 5 | ALee |   |
+| 2026-09-17 | 2 | 118407 | Tamarack Home Stores | DC 0455 Lebanon, TN | Cumberland Gap Freight | CG2833 | 886648 | 13:20 | 14:07 | 21 | 21 | PLopez |   |
+| 2026-09-23 | 1 | 118413 | Tamarack Home Stores | DC 0412 Groveport, OH | Tri-County Freightways | TC3434 | 886904 | 13:08 | 13:47 | 18 | 18 | PLopez |   |
+| 2026-09-23 | 2 | 118420 | Tamarack Home Stores | DC 0427 Plainfield, IN | Whitewater LTL | WW4373 | 888343 | 13:34 | 14:24 | 24 | SLC | PLopez |   |
+| 2026-09-24 | 1 | 118427 | Tamarack Home Stores | DC 0455 Lebanon, TN | Cumberland Gap Freight | CG4327 | 888542 | 13:20 | 14:07 | 20 | 20 | PLopez | Pallet turned and reloaded |
+| 2026-09-24 | 1 | 118430 | Blue Ash Restaurant Supply | Blue Ash, OH | Customer pickup | van |   | 15:35 | 15:55 | 4 | 4 | ALee |   |
+| 2026-09-30 | 1 | 118429 | Alder &amp; Finch Mercantile | Columbus, OH | Whitewater LTL | WW3258 | 885772 | 10:10 | 10:32 | 5 | 5 | ALee |   |
+| 2026-09-30 | 1 | 118431 | Tamarack Home Stores | DC 0412 Groveport, OH | Tri-County Freightways | TC2508 | 888009 | 13:08 | 13:59 | 24 | 24 | ALee | Driver 25 min late |
+| 2026-09-30 | 2 | 118434 | Tamarack Home Stores | DC 0427 Plainfield, IN | Whitewater LTL | WW3102 | 888943 | 13:31 | 14:11 | 24 | 24 | PLopez |   |
+| 2026-10-01 | 2 | 118442 | Tamarack Home Stores | DC 0455 Lebanon, TN | Cumberland Gap Freight | CG3529 | 885342 | 13:17 | 13:55 | 22 | 22 | ALee |   |
+| SLC = shipper's load and count, driver did not count |   |   |   |   |   |   |   |   |   |   |   |   |   |
+
+## pack\_audit\_tamarack\_2026-08-25\_to\_2026-09-30.csv
+
+[Open the file](inputs/pack_audit_tamarack_2026-08-25_to_2026-09-30.csv) · CSV table, 790 KB
+
+| audit\_id | sscc | epc\_hex | audit\_time\_local | station | operator | result |
+|---|---|---|---|---|---|---|
+| A51201 | 008500127300418777 | 302C511043901E800006D369 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D365 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D37A | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D366 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D358 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D372 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D371 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D36E | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D377 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D36F | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D379 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D35E | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D359 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D36B | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D360 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D374 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D378 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D36D | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D35D | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D35F | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D364 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D36C | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D35A | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51201 | 008500127300418777 | 302C511043901E800006D362 | 2026-08-25 08:10:22 | PK1 | LROJAS | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3C9 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C0F | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C09 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C18 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C06 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3D7 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3D9 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3CC | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C10 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C0C | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C15 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C11 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C13 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C17 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3C8 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C0A | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3D8 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3D4 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3CF | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3DC | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3D6 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901C0000048C12 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3D2 | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51202 | 008500127300418791 | 302C511043901BC00007A3CA | 2026-08-25 08:12:01 | PK2 | SCOOPER | PASS |
+| A51203 | 008500127300418807 | 302C511043901E800006D37C | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901E800006D381 | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901E800006D384 | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901EC0000414EB | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901EC0000414E0 | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901E800006D386 | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901EC0000414E1 | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901EC0000414DD | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901EC0000414E5 | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901EC0000414EA | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+| A51203 | 008500127300418807 | 302C511043901EC0000414E2 | 2026-08-25 08:14:01 | PK1 | LROJAS | PASS |
+
+… (9,087 more rows in the original file)
+
+## portal\_events\_2026-08-26\_to\_2026-10-01.csv
+
+[Open the file](inputs/portal_events_2026-08-26_to_2026-10-01.csv) · CSV table, 777 KB
+
+| event\_time\_utc | portal | event | epc\_hex | antenna | read\_count | peak\_rssi\_dbm |
+|---|---|---|---|---|---|---|
+| 2026-08-26T13:16:35Z | DR2 | OUT | 302C511043901980000675EC | 1 | 35 | -58.6 |
+| 2026-08-26T13:16:35Z | DR2 | OUT | 302C511043901980000675F0 | 2 | 36 | -46.2 |
+| 2026-08-26T13:16:35Z | DR2 | OUT | 302C51104390198000067601 | 4 | 58 | -51.5 |
+| 2026-08-26T13:16:35Z | DR2 | OUT | 302C511043901980000675F3 | 1 | 63 | -53.2 |
+| 2026-08-26T13:16:35Z | DR2 | OUT | 302C511043901980000675F6 | 2 | 17 | -56.5 |
+| 2026-08-26T13:16:36Z | DR2 | OUT | 302C51104390198000067610 | 4 | 41 | -57.3 |
+| 2026-08-26T13:16:36Z | DR2 | OUT | 302C51104390198000067612 | 4 | 59 | -59.8 |
+| 2026-08-26T13:16:36Z | DR2 | OUT | 302C51104390198000067603 | 1 | 22 | -54.8 |
+| 2026-08-26T13:16:36Z | DR2 | OUT | 302C5110439019800006760A | 4 | 30 | -49.8 |
+| 2026-08-26T13:16:36Z | DR2 | OUT | 302C5110439019800006760B | 1 | 31 | -57.8 |
+| 2026-08-26T13:16:37Z | DR2 | OUT | 302C511043901980000675F9 | 3 | 27 | -57.7 |
+| 2026-08-26T13:16:37Z | DR2 | OUT | 302C5110439019800006760E | 4 | 48 | -55.8 |
+| 2026-08-26T13:16:37Z | DR2 | OUT | 302C511043901980000675F1 | 2 | 58 | -53.7 |
+| 2026-08-26T13:16:37Z | DR2 | OUT | 302C511043901980000675EF | 1 | 14 | -57.7 |
+| 2026-08-26T13:16:37Z | DR2 | OUT | 302C51104390198000067600 | 2 | 14 | -55.6 |
+| 2026-08-26T13:16:37Z | DR2 | OUT | 302C511043901980000675FA | 1 | 15 | -55.6 |
+| 2026-08-26T13:16:37Z | DR2 | OUT | 302C511043901980000675FD | 1 | 62 | -46.2 |
+| 2026-08-26T13:16:38Z | DR2 | OUT | 302C511043901980000675EA | 3 | 44 | -57.6 |
+| 2026-08-26T13:16:38Z | DR2 | OUT | 302C51104390198000067606 | 2 | 17 | -52.6 |
+| 2026-08-26T13:16:38Z | DR2 | OUT | 302C51104390198000067608 | 4 | 11 | -51.6 |
+| 2026-08-26T13:16:38Z | DR2 | OUT | 302C51104390198000067604 | 2 | 54 | -56.0 |
+| 2026-08-26T13:16:38Z | DR2 | OUT | 302C51104390198000067605 | 3 | 62 | -46.8 |
+| 2026-08-26T13:16:38Z | DR2 | OUT | 302C51104390198000067607 | 3 | 41 | -51.0 |
+| 2026-08-26T13:16:39Z | DR2 | OUT | 302C5110439019800006760D | 1 | 22 | -49.6 |
+| 2026-08-26T13:16:39Z | DR2 | OUT | 302C5110439020C0000377C0 | 1 | 20 | -59.2 |
+| 2026-08-26T13:16:39Z | DR2 | OUT | 302C5110439020C0000377DA | 2 | 10 | -55.9 |
+| 2026-08-26T13:16:39Z | DR2 | OUT | 302C5110439020C0000377CD | 3 | 11 | -45.8 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377DF | 4 | 14 | -46.8 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377BF | 2 | 53 | -46.7 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377C5 | 1 | 40 | -51.1 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377F4 | 3 | 57 | -56.7 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377B8 | 1 | 45 | -47.0 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377E9 | 3 | 13 | -46.8 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377DD | 4 | 20 | -57.3 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377BC | 3 | 21 | -50.5 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377D3 | 1 | 36 | -58.9 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377EE | 2 | 41 | -54.6 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377B7 | 3 | 37 | -49.4 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377F3 | 1 | 17 | -57.6 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377E1 | 3 | 23 | -54.7 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377D6 | 2 | 44 | -50.8 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377EA | 3 | 45 | -50.0 |
+| 2026-08-26T13:16:40Z | DR2 | OUT | 302C5110439020C0000377C8 | 4 | 15 | -55.2 |
+| 2026-08-26T13:16:41Z | DR2 | OUT | 302C5110439020C0000377DB | 3 | 34 | -52.0 |
+| 2026-08-26T13:16:41Z | DR2 | OUT | 302C5110439020C0000377C4 | 3 | 37 | -57.4 |
+| 2026-08-26T13:16:41Z | DR2 | OUT | 302C5110439020C0000377BA | 1 | 20 | -52.6 |
+| 2026-08-26T13:16:41Z | DR2 | OUT | 302C5110439020C0000377E2 | 2 | 41 | -55.1 |
+| 2026-08-26T13:16:41Z | DR2 | OUT | 302C5110439020C0000377E3 | 2 | 30 | -50.8 |
+| 2026-08-26T13:16:41Z | DR2 | OUT | 302C5110439020C0000377DE | 1 | 21 | -57.1 |
+| 2026-08-26T13:16:41Z | DR2 | OUT | 302C5110439020C0000377CA | 1 | 33 | -45.5 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377BE | 4 | 44 | -49.8 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377D0 | 2 | 18 | -47.4 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377C7 | 4 | 47 | -54.8 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377D8 | 2 | 47 | -47.7 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377E7 | 4 | 63 | -48.9 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377ED | 4 | 25 | -59.4 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377E6 | 2 | 43 | -59.1 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377F2 | 1 | 61 | -51.7 |
+| 2026-08-26T13:16:42Z | DR2 | OUT | 302C5110439020C0000377D2 | 1 | 46 | -45.7 |
+
+… (11,989 more rows in the original file)
+
+## rfid\_export\_notes.txt
+
+[Open the file](inputs/rfid_export_notes.txt) · text, 2 KB
+
+```
+RFID EXPORT NOTES - Tamarack claims
+K. Adams, 10/19/2026
+
+pack_audit_tamarack_2026-08-25_to_2026-09-30.csv
+  One row per tag read in the carton when it is closed at PK1 or PK2.
+  Filtered to Tamarack orders.
+  audit_time_local   Eastern time (the pack PCs run on local time)
+  audit_id           New number every time a carton is closed. If a carton
+                     is opened and closed again it gets a second audit_id
+                     and the whole carton is read again.
+  result             PASS = tag count matches the carton quantity on the
+                     order. OVR = count did not match and the packer closed
+                     it anyway. The check is on the count only, it does not
+                     look at which item the tags are.
+
+portal_events_2026-08-26_to_2026-10-01.csv
+  DR1 and DR2, Tamarack ship days only, everything the portals saw.
+  Other customers' goods are in there too, plus a few blank tags.
+  event_time_utc     UTC (the readers run on UTC)
+  event              OUT   = tag crossed from dock to trailer
+                     IN    = tag crossed from trailer back to dock
+                     DWELL = tag seen in the field, did not cross. Mostly
+                             freight staged in the lanes by the doors.
+  read_count, peak_rssi_dbm are for that event.
+
+asn_carton_detail_tamarack.csv
+  What we sent Tamarack on the 856 and invoiced. Quantities come from the
+  order, not from the pack audit. One row per SSCC and item.
+
+Tags are all SGTIN-96, filter 1, our 9-digit company prefix 085001273.
+SSCC and UPC/GTIN columns in the csv files have leading zeros. Import them
+as text.
+```
+
+## tamarack\_open\_claims\_20261019.xlsx
+
+[Open the file](inputs/tamarack_open_claims_20261019.xlsx) · Excel workbook, 10 KB
+
+**Sheet: Open Claims**
+
+| Tamarack Home Stores, Inc. - Supplier Claims Center |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Vendor: 604418  HOPPLE STREET TEXTILE CO |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Report: Open Shortage Claims     Run: 10/19/2026 07:42 ET     Status filter: OPEN |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Claim No | Claim Date | Line | Type | DC | PO No | ASN No | BOL No | SSCC | UPC | Item Desc | Units Inv | Units Rcvd | Units Short | Unit Cost | Claim Amt |
+| 7714191 | 2026-09-01 | 1 | CNR | 0412 | 4471874 | ASN0060420 | 118344 | 008500127300418814 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 0 | 24 | 11.4 | 273.6 |
+| 7714270 | 2026-09-01 | 1 | CS | 0412 | 4472032 | ASN0060423 | 118344 | 008500127300419002 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 18 | 6 | 11.4 | 68.4 |
+| 7714278 | 2026-09-08 | 1 | CS | 0455 | 4472321 | ASN0060431 | 118357 | 008500127300419699 | 850012731030 | BISTRO APRN STRP | 24 | 22 | 2 | 15.75 | 31.5 |
+| 7714278 | 2026-09-08 | 2 | CS | 0455 | 4472321 | ASN0060431 | 118357 | 008500127300419705 | 850012731139 | OVN MITT SILCN GRY 2CT | 18 | 14 | 4 | 16.9 | 67.6 |
+| 7714278 | 2026-09-08 | 3 | CS | 0455 | 4472321 | ASN0060431 | 118357 | 008500127300419736 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 20 | 4 | 11.4 | 45.6 |
+| 7714347 | 2026-09-11 | 1 | CS | 0412 | 4472440 | ASN0060435 | 118364 | 008500127300419880 | 850012731016 | BIB APRN NVY | 24 | 18 | 6 | 14.2 | 85.2 |
+| 7714347 | 2026-09-11 | 2 | CS | 0412 | 4472440 | ASN0060435 | 118364 | 008500127300420060 | 850012731238 | WAFL TWL SAGE 4PK | 24 | 21 | 3 | 13.25 | 39.75 |
+| 7714347 | 2026-09-11 | 3 | CNR | 0412 | 4472440 | ASN0060435 | 118364 | 008500127300420084 | 850012731030 | BISTRO APRN STRP | 24 | 0 | 24 | 15.75 | 378 |
+| 7714413 | 2026-09-11 | 1 | CS | 0427 | 4472618 | ASN0060437 | 118368 | 008500127300420244 | 850012731221 | WAFL TWL NVY 4PK | 24 | 20 | 4 | 13.25 | 53 |
+| 7714467 | 2026-09-11 | 1 | CS | 0427 | 4472683 | ASN0060439 | 118368 | 008500127300420329 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 20 | 4 | 11.4 | 45.6 |
+| 7714483 | 2026-09-14 | 1 | CS | 0455 | 4472938 | ASN0060443 | 118376 | 008500127300420466 | 850012731221 | WAFL TWL NVY 4PK | 24 | 18 | 6 | 13.25 | 79.5 |
+| 7714520 | 2026-09-14 | 1 | CS | 0455 | 4472976 | ASN0060447 | 118376 | 008500127300420770 | 850012731139 | OVN MITT SILCN GRY 2CT | 18 | 12 | 6 | 16.9 | 101.4 |
+| 7714557 | 2026-09-18 | 1 | CNR | 0412 | 4473155 | ASN0060449 | 118380 | 008500127300420862 | 850012731139 | OVN MITT SILCN GRY 2CT | 18 | 0 | 18 | 16.9 | 304.2 |
+| 7714557 | 2026-09-18 | 2 | CNR | 0412 | 4473155 | ASN0060449 | 118380 | 008500127300420985 | 850012731221 | WAFL TWL NVY 4PK | 12 | 0 | 12 | 13.25 | 159 |
+| 7714557 | 2026-09-18 | 3 | CNR | 0412 | 4473155 | ASN0060449 | 118380 | 008500127300420985 | 850012731238 | WAFL TWL SAGE 4PK | 12 | 0 | 12 | 13.25 | 159 |
+| 7714589 | 2026-09-18 | 1 | CS | 0427 | 4473350 | ASN0060452 | 118383 | 008500127300421258 | 850012731238 | WAFL TWL SAGE 4PK | 24 | 21 | 3 | 13.25 | 39.75 |
+| 7714675 | 2026-09-18 | 1 | CS | 0427 | 4473563 | ASN0060453 | 118383 | 008500127300421395 | 850012731221 | WAFL TWL NVY 4PK | 24 | 20 | 4 | 13.25 | 53 |
+| 7714756 | 2026-09-21 | 1 | CS | 0455 | 4473744 | ASN0060454 | 118391 | 008500127300421470 | 850012731122 | OVN MITT QLT NVY 2CT | 24 | 18 | 6 | 11.4 | 68.4 |
+| 7714756 | 2026-09-21 | 2 | CS | 0455 | 4473744 | ASN0060454 | 118391 | 008500127300421524 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 0 | 24 | 11.4 | 273.6 |
+| 7714756 | 2026-09-21 | 3 | CS | 0455 | 4473744 | ASN0060454 | 118391 | 008500127300421685 | 850012731023 | BIB APRN NAT | 24 | 16 | 8 | 14.2 | 113.6 |
+| 7714828 | 2026-09-25 | 1 | CS | 0412 | 4473766 | ASN0060456 | 118396 | 008500127300421869 | 850012731016 | BIB APRN NVY | 24 | 16 | 8 | 14.2 | 113.6 |
+| 7714886 | 2026-09-25 | 1 | CS | 0412 | 4474005 | ASN0060460 | 118396 | 008500127300422101 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 18 | 6 | 11.4 | 68.4 |
+| 7714951 | 2026-09-25 | 1 | CNR | 0427 | 4474234 | ASN0060463 | 118400 | 008500127300422392 | 850012731030 | BISTRO APRN STRP | 24 | 0 | 24 | 15.75 | 378 |
+| 7714951 | 2026-09-25 | 2 | CS | 0427 | 4474234 | ASN0060463 | 118400 | 008500127300422514 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 19 | 5 | 11.4 | 57 |
+| 7715029 | 2026-09-28 | 1 | CS | 0455 | 4474479 | ASN0060465 | 118407 | 008500127300422552 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 20 | 4 | 11.4 | 45.6 |
+| 7715029 | 2026-09-28 | 2 | CS | 0455 | 4474479 | ASN0060465 | 118407 | 008500127300422729 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 16 | 8 | 11.4 | 91.2 |
+| 7715098 | 2026-09-28 | 1 | CNR | 0455 | 4474721 | ASN0060467 | 118407 | 008500127300422804 | 850012731429 | NAPKN LINEN 4PK | 12 | 0 | 12 | 26 | 312 |
+| 7715135 | 2026-09-29 | 1 | CS | 0412 | 4472440 | ASN0060435 | 118364 | 008500127300419880 | 850012731016 | BIB APRN NVY | 24 | 18 | 6 | 14.2 | 85.2 |
+| 7715151 | 2026-10-02 | 1 | CS | 0412 | 4474854 | ASN0060468 | 118413 | 008500127300422989 | 850012731016 | BIB APRN NVY | 24 | 18 | 6 | 14.2 | 85.2 |
+| 7715151 | 2026-10-02 | 2 | CS | 0412 | 4474854 | ASN0060468 | 118413 | 008500127300423061 | 850012731214 | FLR SACK TWL 3PK | 36 | 28 | 8 | 9.1 | 72.8 |
+| 7715175 | 2026-10-02 | 1 | CS | 0427 | 4474963 | ASN0060471 | 118420 | 008500127300423092 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 21 | 3 | 11.4 | 34.2 |
+| 7715175 | 2026-10-02 | 2 | CNR | 0427 | 4474963 | ASN0060471 | 118420 | 008500127300423108 | 850012731115 | OVN MITT QLT RED 2CT | 24 | 0 | 24 | 11.4 | 273.6 |
+| 7715262 | 2026-10-02 | 1 | CS | 0427 | 4475059 | ASN0060474 | 118420 | 008500127300423337 | 850012731221 | WAFL TWL NVY 4PK | 24 | 20 | 4 | 13.25 | 53 |
+| 7715279 | 2026-10-05 | 1 | CS | 0455 | 4475281 | ASN0060476 | 118427 | 008500127300423474 | 850012731122 | OVN MITT QLT NVY 2CT | 24 | 18 | 6 | 11.4 | 68.4 |
+| 7715279 | 2026-10-05 | 2 | CS | 0455 | 4475281 | ASN0060476 | 118427 | 008500127300423511 | 850012731016 | BIB APRN NVY | 24 | 20 | 4 | 14.2 | 56.8 |
+| 7715289 | 2026-10-09 | 1 | CS | 0455 | 4473744 | ASN0060454 | 118391 | 008500127300421470 | 850012731122 | OVN MITT QLT NVY 2CT | 24 | 18 | 6 | 11.4 | 68.4 |
+| 7715316 | 2026-10-09 | 1 | CNR | 0412 | 4475722 | ASN0060482 | 118431 | 008500127300423887 | 850012731429 | NAPKN LINEN 4PK | 12 | 0 | 12 | 26 | 312 |
+| 7715316 | 2026-10-09 | 2 | CS | 0412 | 4475722 | ASN0060482 | 118431 | 008500127300423894 | 850012731023 | BIB APRN NAT | 24 | 20 | 4 | 14.2 | 56.8 |
+| 7715370 | 2026-10-09 | 1 | CS | 0427 | 4475824 | ASN0060485 | 118434 | 008500127300424082 | 850012731214 | FLR SACK TWL 3PK | 36 | 33 | 3 | 9.1 | 27.3 |
+| 7715370 | 2026-10-09 | 2 | CS | 0427 | 4475824 | ASN0060485 | 118434 | 008500127300424143 | 850012731122 | OVN MITT QLT NVY 2CT | 24 | 19 | 5 | 11.4 | 57 |
+| 7715452 | 2026-10-12 | 1 | CS | 0455 | 4476153 | ASN0060488 | 118442 | 008500127300424594 | 850012731221 | WAFL TWL NVY 4PK | 24 | 18 | 6 | 13.25 | 79.5 |
+| Total |   |   |   |   |   |   |   |   |   |   |   |   | 344 |   | 4835.7 |
+| Type: CS = concealed shortage (carton received, units short)   CNR = carton not received |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+
+… (more columns in the original file)
