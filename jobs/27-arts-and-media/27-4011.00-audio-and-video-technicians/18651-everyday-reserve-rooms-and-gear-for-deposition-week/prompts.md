@@ -1,0 +1,135 @@
+# Prompts for: Reserve rooms and gear for deposition week
+
+[Back to the assignment](README.md) · [all prompts of the study](../../../../prompts/README.md)
+
+Two agents made what is in this folder, and each of them saw only its own prompt. The exact texts, without the changes that make them readable here, are in [record.json](record.json) under `prompts`.
+
+## 1. The AI that wrote the assignment
+
+System prompt:
+
+> You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.
+>
+> You work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.
+
+Prompt:
+
+> **The task**
+>
+> Occupation: Audio and Video Technicians. Set up, maintain, and dismantle audio and video equipment, such as microphones, sound speakers, connecting wires and cables, sound and mixing boards, video cameras, video monitors and servers, and related electronic equipment for live or recorded events, such as concerts, meetings, conventions, presentations, podcasts, news conferences, and sporting events.
+>
+> Task statement, from the U.S. O\*NET occupational database:  
+> "Reserve audio-visual equipment and facilities, such as meeting rooms."
+>
+> Turn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.
+>
+> Other assignments already cover the rest of this job, so keep clear of these:
+> - Notify supervisors when major equipment repairs are needed.
+> - Determine formats, approaches, content, levels, and mediums to effectively meet objectives within budgetary constraints, using research, knowledge, and training.
+> - Edit videotapes by erasing and removing portions of programs and adding video or sound as required.
+> - Produce rough and finished graphics and graphic designs.
+> - Obtain and preview musical performance programs prior to events to become familiar with the order and approximate times of pieces.
+> - Plan and develop pre-production ideas into outlines, scripts, story boards, and graphics, using own ideas or specifications of assignments.
+> - Organize and maintain compliance, license, and warranty information related to audio and video facilities.
+> - Analyze and maintain data logs for audio-visual activities.
+> - Develop manuals, texts, workbooks, or related materials for use in conjunction with production materials or for training.
+>
+> **Setting**
+>
+> These keep assignments different from one another. Use them, dropping any that make no sense for this job.
+> - Where: Dallas, TX. When: March 2026.
+> - Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.
+> - The request arrives as a forwarded email with a note on top. Tone: warm.
+> - Names for anyone who appears: Tyler Singh, Mason Andrews, Darnell Carr, Emily Li, Donna Wallace, Angela Peters, Kelly Johnson, Tuan Rios, Carlos Gonzales. Email addresses use the employer's own invented domain.
+> - Invent organization names that sound like real ones in that trade and place.
+>
+> **What kind of work**
+>
+> Make it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.
+>
+> - **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.
+> - **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.
+> - **Skill.** It must call for the knowledge of this occupation, not generic office work.
+> - **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.
+> - **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.
+>
+> **What to build**
+>
+> **assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O\*NET.
+>
+> **assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.
+>
+> **key/card.json** is a private record of the assignment, in this shape:  
+> {  
+>   "title": "imperative title of 3 to 8 words, such as 'Reconcile the March operating account'",  
+>   "summary": "one sentence, under 30 words, telling a general reader what the worker was asked to do",  
+>   "employer": "the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'",  
+>   "deliverable": "what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'",  
+>   "expert_hours": 3.0,  
+>   "answers": ["each main answer that can be checked, with its value and how it follows from the files"]  
+> }  
+> expert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.
+>
+> Put scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.
+>
+> **Before you finish**
+>
+> Open each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done.
+
+## 2. The AI that did the work
+
+Claude Opus 5.6, effort "high". The request and its files were all it got.
+
+System prompt:
+
+> You work in this occupation: Audio and Video Technicians. Set up, maintain, and dismantle audio and video equipment, such as microphones, sound speakers, connecting wires and cables, sound and mixing boards, video cameras, video monitors and servers, and related electronic equipment for live or recorded events, such as concerts, meetings, conventions, presentations, podcasts, news conferences, and sporting events.
+>
+> You are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.
+>
+> Your machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.
+>
+> Before you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.
+>
+> Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.
+
+Prompt:
+
+> **From:** Angela Peters, angela@trinitybendlegalvideo.com  
+> **Date:** Tuesday, March 10, 2026, 9:20 AM  
+> **Subject:** Fwd: Halvorsen depositions, week of March 23
+>
+> Good morning! Lovely news below. Kelly wants all twelve Halvorsen depositions with us. Would you please get the whole week reserved, rooms and gear?
+>
+> Here's what I need back:
+>
+> 1. **The booking book (.xlsx)**, with all twelve entered in Rooms and Gear. Please also add a pull sheet tab for that week, laid out like last week's and with our other jobs on it, so Darnell can prep straight from it.
+> 2. **A confirmation to Kelly (.docx)**, from me, two pages at most.
+> 3. **Orders to our vendors (.docx)**, one page each: Mockingbird for any room we can't cover here, and Stemmons for any gear we're short.
+>
+> I'll read everything through and send it out myself this afternoon. The Booking Guide has how we do things. Darnell Carr is the contact on the day for both vendors, at our main number, and he's already sorting out the crew, so you can leave that to him.
+>
+> Thank you so much. I know it's a full week, and I'm really glad it's in your hands.
+>
+> Angela
+>
+> ---------- Forwarded message ----------  
+> **From:** Kelly Johnson, Harbison Keane LLP  
+> **Date:** Monday, March 9, 2026, 4:52 PM  
+> **To:** Angela Peters  
+> **Subject:** Halvorsen depositions, week of March 23
+>
+> Hi Angela,
+>
+> Our final schedule is attached. Every lawyer in the case has agreed to these dates and times, so please keep them as they are.
+>
+> If one has to be somewhere other than your office, that's fine with us. Just let me know where it is and what it adds to our bill. We'd love a side room for our team for Nos. 3 and 6.
+>
+> Could you send me one confirmation I can pass around, with where to go, when we can come in, and what we need to bring or send you ahead of time?
+>
+> Thanks, as always, for taking such good care of us!
+>
+> Kelly
+>
+>
+> ---
+> The files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note.
