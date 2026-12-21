@@ -1,0 +1,1104 @@
+! SW-118-01 change file, store 118
+! Window: Thu 23 April 2026, 22:00 to 04:00 MDT
+! Built from the 10 April capture. Standard: NET-STD-014 rev 3.2
+! Order, times and checks are in the design document (Store_118_fix_design.docx)
+!
+! HOW TO USE THIS FILE
+!  - Paste one lettered block at a time. Read the output before the next one.
+!  - Work over SSH from the jump host and keep the console cable connected and
+!    logged in as your way back.
+!  - Fill in the <<MARKERS>> from the vault first. No "?" in any of them, the
+!    switch reads it as a request for help:
+!      <<SNMP-AUTH>>        new, SNMPv3 user prtg-switch, 8 characters or more
+!      <<SNMP-PRIV>>        new, SNMPv3 user prtg-switch, 8 characters or more
+!      <<TACACS-KEY>>       new, must also be set for this switch on 10.10.5.15
+!      <<NETADMIN-SECRET>>  new
+!      <<ENABLE-SECRET>>    new
+!      <<OLD-SNMP-RO>>      the RO string in the running config today
+!      <<OLD-SNMP-RW>>      the RW string in the running config today
+!      <<OLD-TACACS-KEY>>   today's key, back-out only
+!  - Do not save to startup before Part 7. Until then the startup config is
+!    the untouched old config and is the last-resort back-out.
+!  - HANDS OFF 01:45 to 02:15. The 2 AM scale job runs 02:00 to about 02:08.
+!  - Gi1/0/24 is the refrigeration controller. Never shut it, never move it.
+!  - VLAN 30, its ports and ACL-POS-IN / ACL-POS-OUT are not touched (PCI-07).
+!
+! ==========================================================================
+! PART 0  BEFORE YOU CHANGE ANYTHING                                    22:00
+! ==========================================================================
+! Ahead of the night: 16.12.10a on flash and its MD5 checked against Cisco's
+! download page, a 16.12.5b image on flash as well for the back-out, markers
+! filled in.
+! Save the output of this block to a file, it is the "before" picture.
+terminal length 0
+show clock
+show version | include Version|uptime|image
+dir flash: | include 16.12|free
+verify /md5 flash:cat3k_caa-universalk9.16.12.10a.SPA.bin
+show archive config differences nvram:startup-config system:running-config
+show running-config | include ^username
+show logging | include WEBUI|WEBLOGIN|CONFIG_P
+show ip interface brief | include Vlan|1/1/1
+show interfaces status
+show ip arp
+show snmp user
+! STOP and call if:
+!  - The config differences show unsaved changes. Sort those out first, the
+!    reload in Part 1 would lose them.
+!  - "show running-config | include ^username" lists anything except netadmin
+!    and lm-store, or nobody can say what lm-store is for. The web page flaw
+!    (D-09) is used to create accounts like that. Treat it as a possible
+!    break-in, not as part of this change.
+!  - The nightly config backup (10.10.5.41) logs in as netadmin or lm-store.
+!    Both change in 2C, so give the backup server its new login first.
+!  - The log shows WEBLOGIN_SUCCESS, WEBUI install lines or CONFIG_P "by
+!    process SEP_webui_wsma_http" that nobody here did.
+!  - Vlan99 is not up/up. The capture shows no port in VLAN 99, yet logins,
+!    syslog, time and flow export are all sourced from it.
+!
+! ==========================================================================
+! PART 1  SWITCH SOFTWARE (D-09)                                         22:05
+! Whole store offline about 20 minutes, 22:10 to 22:30.
+! Thomas must have UltraSite on hold first.
+! ==========================================================================
+! Done first so that everything after it is never reloaded, and so that the
+! old config is still what is in startup.
+! 1A  Unpack the image. Nothing goes down yet.
+install add file flash:cat3k_caa-universalk9.16.12.10a.SPA.bin
+! 1B  TYPE BY HAND. Answer y to the reload question. The switch restarts here.
+!     If it does not come back on 16.12.10a, go to back-out E.
+install activate
+! 1C  After it is back, 22:30. Expect 16.12.10a, the same ports up as before,
+!     and the E2 answering a ping.
+terminal length 0
+show version | include Version|image
+show interfaces status
+show ip interface brief | include Vlan|1/1/1
+ping 10.118.20.10
+! 1D  Commit by 22:45. Left uncommitted, the switch reloads itself back to the
+!     old version after 2 hours, right before the scale job.
+!     Do not run "install remove inactive" tonight.
+install commit
+show install summary
+!
+! ==========================================================================
+! PART 2  THE SWITCH'S OWN FIXES (D-09, D-10)                            22:45
+! ==========================================================================
+!
+! --------------------------------------------------------------------------
+! 2A  Web interface and Smart Install off (D-09, D-10)
+! --------------------------------------------------------------------------
+configure terminal
+no ip http server
+no ip http secure-server
+no vstack
+end
+show ip http server status | include status
+show vstack config
+! Expect: both web servers Disabled, Smart Install disabled.
+!
+! --------------------------------------------------------------------------
+! 2B  SNMPv3 from PRTG only, old strings out (D-10)
+! Samuel switches PRTG to user prtg-switch (SHA, AES-128) at the same time.
+! --------------------------------------------------------------------------
+configure terminal
+ip access-list standard ACL-SNMP-PRTG
+ remark --- SNMP from PRTG only. S. Reyes, NET-STD-014 ---
+ permit 10.10.5.40
+ deny   any log
+ exit
+snmp-server view LM-RO iso included
+snmp-server group LM-PRTG v3 priv read LM-RO access ACL-SNMP-PRTG
+snmp-server user prtg-switch LM-PRTG v3 auth sha <<SNMP-AUTH>> priv aes 128 <<SNMP-PRIV>>
+no snmp-server community <<OLD-SNMP-RO>>
+no snmp-server community <<OLD-SNMP-RW>>
+end
+show snmp user
+show running-config | include snmp-server
+! Expect: user prtg-switch with SHA and AES128, and no "community" line left.
+! The user never shows in the running config, only in "show snmp user".
+!
+! --------------------------------------------------------------------------
+! 2C  New TACACS+ key, enable secret and netadmin secret (D-10)
+! The old ones were in the config pulled through Smart Install.
+! Set the new key for this switch on 10.10.5.15 first. Keep this session open
+! until 2D is tested.
+! The "no username" lines ask for [confirm]. The empty line after each one
+! answers it, leave those in. If the paste stalls there, press Enter.
+! --------------------------------------------------------------------------
+configure terminal
+tacacs server TAC-HQ1
+ key <<TACACS-KEY>>
+ exit
+enable algorithm-type scrypt secret <<ENABLE-SECRET>>
+no username lm-store
+
+no username netadmin
+
+username netadmin privilege 15 algorithm-type scrypt secret <<NETADMIN-SECRET>>
+end
+show running-config | include ^username|^enable
+! Expect: one username line, netadmin, with "secret 9". Enable is "secret 9".
+!
+! --------------------------------------------------------------------------
+! 2D  SSH only, from the jump host and the config backup server (D-10)
+! --------------------------------------------------------------------------
+configure terminal
+ip access-list standard ACL-VTY-SSH
+ remark --- SSH from jump host and config backup. NET-STD-014 ---
+ permit 10.10.5.60
+ permit 10.10.5.41
+ deny   any log
+ exit
+ip ssh version 2
+line vty 0 4
+ access-class ACL-VTY-SSH in
+ transport input ssh
+ exit
+line vty 5 15
+ access-class ACL-VTY-SSH in
+ transport input ssh
+ exit
+end
+! TEST NOW: open a second SSH session from the jump host and log in with your
+! TACACS+ login. If it fails, use this session to run back-out D.
+!
+! ==========================================================================
+! PART 3  NEW SEGMENTS: VLANS, ACCESS LISTS, GATEWAYS (D-11)             22:55
+! Nothing moves yet. The new gateways show down until the first port joins.
+! ==========================================================================
+!
+! --------------------------------------------------------------------------
+! 3A  VLANs
+! --------------------------------------------------------------------------
+configure terminal
+vlan 210
+ name CAMERAS
+ exit
+vlan 211
+ name NVR
+ exit
+vlan 212
+ name SCALES
+ exit
+vlan 213
+ name PRINTERS
+ exit
+vlan 214
+ name UPS
+ exit
+vlan 215
+ name DOOR
+ exit
+end
+!
+! --------------------------------------------------------------------------
+! 3B  Access lists
+! The 3850 does not track sessions, so every conversation has a line each way.
+! "established" lets replies through without letting the device start one.
+! --------------------------------------------------------------------------
+configure terminal
+!
+! VLAN 210 CAMERAS
+ip access-list extended ACL-CAMERAS-IN
+ remark --- NVR pulls video 554 and settings 443, replies. J. Taylor ---
+ permit tcp 10.118.210.0 0.0.0.255 eq 554 host 10.118.211.10 established
+ permit tcp 10.118.210.0 0.0.0.255 eq 443 host 10.118.211.10 established
+ remark --- cameras take time from the NVR. J. Taylor ---
+ permit udp 10.118.210.0 0.0.0.255 host 10.118.211.10 eq ntp
+ remark --- admin HTTPS from the jump host, replies. device owner, NET-STD-014 ---
+ permit tcp 10.118.210.0 0.0.0.255 eq 443 host 10.10.5.60 established
+ remark --- PRTG ping, replies. S. Reyes ---
+ permit icmp 10.118.210.0 0.0.0.255 host 10.10.5.40 echo-reply
+ remark --- Nessus monthly scan, replies. S. Reyes ---
+ permit tcp 10.118.210.0 0.0.0.255 host 10.10.5.70 established
+ permit udp 10.118.210.0 0.0.0.255 host 10.10.5.70
+ permit icmp 10.118.210.0 0.0.0.255 host 10.10.5.70
+ deny   ip any any log
+ exit
+ip access-list extended ACL-CAMERAS-OUT
+ remark --- NVR pulls video 554 and settings 443. J. Taylor ---
+ permit tcp host 10.118.211.10 10.118.210.0 0.0.0.255 eq 554
+ permit tcp host 10.118.211.10 10.118.210.0 0.0.0.255 eq 443
+ remark --- cameras take time from the NVR, replies. J. Taylor ---
+ permit udp host 10.118.211.10 eq ntp 10.118.210.0 0.0.0.255
+ remark --- admin HTTPS from the jump host. device owner, NET-STD-014 ---
+ permit tcp host 10.10.5.60 10.118.210.0 0.0.0.255 eq 443
+ remark --- PRTG ping. S. Reyes ---
+ permit icmp host 10.10.5.40 10.118.210.0 0.0.0.255 echo
+ remark --- Nessus monthly scan, all ports. S. Reyes ---
+ permit ip host 10.10.5.70 10.118.210.0 0.0.0.255
+ deny   ip any any log
+ exit
+!
+! VLAN 211 NVR
+ip access-list extended ACL-NVR-IN
+ remark --- NVR pulls video 554 and settings 443. J. Taylor ---
+ permit tcp host 10.118.211.10 10.118.210.0 0.0.0.255 eq 554
+ permit tcp host 10.118.211.10 10.118.210.0 0.0.0.255 eq 443
+ remark --- cameras take time from the NVR, replies. J. Taylor ---
+ permit udp host 10.118.211.10 eq ntp 10.118.210.0 0.0.0.255
+ remark --- NVR client 22609, LP desks at HQ and Janice Vargas office PC, replies. J. Taylor ---
+ permit tcp host 10.118.211.10 eq 22609 10.10.22.0 0.0.0.255 established
+ permit tcp host 10.118.211.10 eq 22609 host 10.118.10.21 established
+ remark --- camera-down email and HQ time. J. Taylor ---
+ permit tcp host 10.118.211.10 host 10.10.5.25 eq smtp
+ permit udp host 10.118.211.10 host 10.10.5.11 eq ntp
+ remark --- PowerChute on the NVR logs in to UPS-118-02. S. Reyes ---
+ permit tcp host 10.118.211.10 host 10.118.214.62 eq 443
+ remark --- admin HTTPS from the jump host, replies. device owner, NET-STD-014 ---
+ permit tcp host 10.118.211.10 eq 443 host 10.10.5.60 established
+ remark --- PRTG ping, replies. S. Reyes ---
+ permit icmp host 10.118.211.10 host 10.10.5.40 echo-reply
+ remark --- Nessus monthly scan, replies. S. Reyes ---
+ permit tcp host 10.118.211.10 host 10.10.5.70 established
+ permit udp host 10.118.211.10 host 10.10.5.70
+ permit icmp host 10.118.211.10 host 10.10.5.70
+ deny   ip any any log
+ exit
+ip access-list extended ACL-NVR-OUT
+ remark --- NVR pulls video 554 and settings 443, replies. J. Taylor ---
+ permit tcp 10.118.210.0 0.0.0.255 eq 554 host 10.118.211.10 established
+ permit tcp 10.118.210.0 0.0.0.255 eq 443 host 10.118.211.10 established
+ remark --- cameras take time from the NVR. J. Taylor ---
+ permit udp 10.118.210.0 0.0.0.255 host 10.118.211.10 eq ntp
+ remark --- NVR client 22609, LP desks at HQ and Janice Vargas office PC. J. Taylor ---
+ permit tcp 10.10.22.0 0.0.0.255 host 10.118.211.10 eq 22609
+ permit tcp host 10.118.10.21 host 10.118.211.10 eq 22609
+ remark --- camera-down email and HQ time, replies. J. Taylor ---
+ permit tcp host 10.10.5.25 eq smtp host 10.118.211.10 established
+ permit udp host 10.10.5.11 eq ntp host 10.118.211.10
+ remark --- PowerChute, UPS-118-02 replies and its status on 3052. S. Reyes ---
+ permit tcp host 10.118.214.62 eq 443 host 10.118.211.10 established
+ permit udp host 10.118.214.62 host 10.118.211.10 eq 3052
+ remark --- admin HTTPS from the jump host. device owner, NET-STD-014 ---
+ permit tcp host 10.10.5.60 host 10.118.211.10 eq 443
+ remark --- PRTG ping. S. Reyes ---
+ permit icmp host 10.10.5.40 host 10.118.211.10 echo
+ remark --- Nessus monthly scan, all ports. S. Reyes ---
+ permit ip host 10.10.5.70 host 10.118.211.10
+ deny   ip any any log
+ exit
+!
+! VLAN 212 SCALES
+ip access-list extended ACL-SCALES-IN
+ remark --- scale server pushes prices 5001 and 2 AM files 445, replies. K. Martinez ---
+ permit tcp 10.118.212.0 0.0.0.255 eq 5001 host 10.10.40.35 established
+ permit tcp 10.118.212.0 0.0.0.255 eq 445 host 10.10.40.35 established
+ remark --- scales send totals 5002. K. Martinez ---
+ permit tcp 10.118.212.0 0.0.0.255 host 10.10.40.35 eq 5002
+ remark --- PRTG ping, replies. S. Reyes ---
+ permit icmp 10.118.212.0 0.0.0.255 host 10.10.5.40 echo-reply
+ deny   ip any any log
+ exit
+ip access-list extended ACL-SCALES-OUT
+ remark --- scale server pushes prices 5001 and 2 AM files 445. K. Martinez ---
+ permit tcp host 10.10.40.35 10.118.212.0 0.0.0.255 eq 5001
+ permit tcp host 10.10.40.35 10.118.212.0 0.0.0.255 eq 445
+ remark --- scales send totals 5002, replies. K. Martinez ---
+ permit tcp host 10.10.40.35 eq 5002 10.118.212.0 0.0.0.255 established
+ remark --- PRTG ping. S. Reyes ---
+ permit icmp host 10.10.5.40 10.118.212.0 0.0.0.255 echo
+ remark --- Nessus left out on purpose, the scan makes these fall over. S. Reyes ---
+ deny   ip any any log
+ exit
+!
+! Port access list for the five scale ports. Two scales in one VLAN do not
+! pass the gateway, so this is what stops 445 and 3389 between them.
+! On the 3850 a port list is used INSTEAD of the VLAN list for traffic coming
+! in on that port, so it has to carry every line of ACL-SCALES-IN as well.
+! Change one, change the other.
+ip access-list extended ACL-SCALES-PORT
+ remark --- scale to scale sync 5010, both ways. K. Martinez ---
+ permit tcp 10.118.212.0 0.0.0.255 10.118.212.0 0.0.0.255 eq 5010
+ permit tcp 10.118.212.0 0.0.0.255 eq 5010 10.118.212.0 0.0.0.255 established
+ remark --- scale server pushes prices 5001 and 2 AM files 445, replies. K. Martinez ---
+ permit tcp 10.118.212.0 0.0.0.255 eq 5001 host 10.10.40.35 established
+ permit tcp 10.118.212.0 0.0.0.255 eq 445 host 10.10.40.35 established
+ remark --- scales send totals 5002. K. Martinez ---
+ permit tcp 10.118.212.0 0.0.0.255 host 10.10.40.35 eq 5002
+ remark --- PRTG ping, replies. S. Reyes ---
+ permit icmp 10.118.212.0 0.0.0.255 host 10.10.5.40 echo-reply
+ deny   ip any any log
+ exit
+!
+! VLAN 213 PRINTERS
+ip access-list extended ACL-PRINTERS-IN
+ remark --- label jobs from the label server, replies. K. Martinez ---
+ permit tcp host 10.118.213.41 eq 9100 host 10.10.40.36 established
+ permit tcp host 10.118.213.42 eq 9100 host 10.10.40.36 established
+ permit tcp host 10.118.213.43 eq 9100 host 10.10.40.36 established
+ remark --- laser jobs and toner status from the print server, replies. K. Martinez ---
+ permit tcp host 10.118.213.51 eq 9100 host 10.10.6.20 established
+ permit tcp host 10.118.213.52 eq 9100 host 10.10.6.20 established
+ permit udp host 10.118.213.51 eq snmp host 10.10.6.20
+ permit udp host 10.118.213.52 eq snmp host 10.10.6.20
+ remark --- laser scan to email through the relay, found by name. K. Martinez ---
+ permit tcp host 10.118.213.51 host 10.10.5.25 eq smtp
+ permit tcp host 10.118.213.52 host 10.10.5.25 eq smtp
+ permit udp host 10.118.213.51 host 10.10.5.10 eq domain
+ permit udp host 10.118.213.51 host 10.10.6.10 eq domain
+ permit udp host 10.118.213.52 host 10.10.5.10 eq domain
+ permit udp host 10.118.213.52 host 10.10.6.10 eq domain
+ remark --- admin HTTPS from the jump host, replies. device owner, NET-STD-014 ---
+ permit tcp 10.118.213.0 0.0.0.255 eq 443 host 10.10.5.60 established
+ remark --- PRTG ping, replies. S. Reyes ---
+ permit icmp 10.118.213.0 0.0.0.255 host 10.10.5.40 echo-reply
+ remark --- Nessus monthly scan, replies. S. Reyes ---
+ permit tcp 10.118.213.0 0.0.0.255 host 10.10.5.70 established
+ permit udp 10.118.213.0 0.0.0.255 host 10.10.5.70
+ permit icmp 10.118.213.0 0.0.0.255 host 10.10.5.70
+ deny   ip any any log
+ exit
+ip access-list extended ACL-PRINTERS-OUT
+ remark --- label jobs from the label server. K. Martinez ---
+ permit tcp host 10.10.40.36 host 10.118.213.41 eq 9100
+ permit tcp host 10.10.40.36 host 10.118.213.42 eq 9100
+ permit tcp host 10.10.40.36 host 10.118.213.43 eq 9100
+ remark --- laser jobs and toner status from the print server. K. Martinez ---
+ permit tcp host 10.10.6.20 host 10.118.213.51 eq 9100
+ permit tcp host 10.10.6.20 host 10.118.213.52 eq 9100
+ permit udp host 10.10.6.20 host 10.118.213.51 eq snmp
+ permit udp host 10.10.6.20 host 10.118.213.52 eq snmp
+ remark --- laser scan to email through the relay, found by name, replies. K. Martinez ---
+ permit tcp host 10.10.5.25 eq smtp host 10.118.213.51 established
+ permit tcp host 10.10.5.25 eq smtp host 10.118.213.52 established
+ permit udp host 10.10.5.10 eq domain host 10.118.213.51
+ permit udp host 10.10.6.10 eq domain host 10.118.213.51
+ permit udp host 10.10.5.10 eq domain host 10.118.213.52
+ permit udp host 10.10.6.10 eq domain host 10.118.213.52
+ remark --- admin HTTPS from the jump host. device owner, NET-STD-014 ---
+ permit tcp host 10.10.5.60 10.118.213.0 0.0.0.255 eq 443
+ remark --- PRTG ping. S. Reyes ---
+ permit icmp host 10.10.5.40 10.118.213.0 0.0.0.255 echo
+ remark --- Nessus monthly scan, all ports. S. Reyes ---
+ permit ip host 10.10.5.70 10.118.213.0 0.0.0.255
+ deny   ip any any log
+ exit
+!
+! VLAN 214 UPS
+ip access-list extended ACL-UPS-IN
+ remark --- PRTG SNMPv3 polling replies, and traps. S. Reyes ---
+ permit udp 10.118.214.0 0.0.0.255 eq snmp host 10.10.5.40
+ permit udp 10.118.214.0 0.0.0.255 host 10.10.5.40 eq snmptrap
+ remark --- HQ time. S. Reyes ---
+ permit udp 10.118.214.0 0.0.0.255 host 10.10.5.11 eq ntp
+ remark --- PowerChute, UPS-118-02 replies and its status on 3052. S. Reyes ---
+ permit tcp host 10.118.214.62 eq 443 host 10.118.211.10 established
+ permit udp host 10.118.214.62 host 10.118.211.10 eq 3052
+ remark --- admin HTTPS and SSH from the jump host, replies. device owner, NET-STD-014 ---
+ permit tcp 10.118.214.0 0.0.0.255 eq 443 host 10.10.5.60 established
+ permit tcp 10.118.214.0 0.0.0.255 eq 22 host 10.10.5.60 established
+ remark --- PRTG ping, replies. S. Reyes ---
+ permit icmp 10.118.214.0 0.0.0.255 host 10.10.5.40 echo-reply
+ remark --- Nessus monthly scan, replies. S. Reyes ---
+ permit tcp 10.118.214.0 0.0.0.255 host 10.10.5.70 established
+ permit udp 10.118.214.0 0.0.0.255 host 10.10.5.70
+ permit icmp 10.118.214.0 0.0.0.255 host 10.10.5.70
+ deny   ip any any log
+ exit
+ip access-list extended ACL-UPS-OUT
+ remark --- PRTG SNMPv3 polling. S. Reyes ---
+ permit udp host 10.10.5.40 10.118.214.0 0.0.0.255 eq snmp
+ remark --- HQ time, replies. S. Reyes ---
+ permit udp host 10.10.5.11 eq ntp 10.118.214.0 0.0.0.255
+ remark --- PowerChute on the NVR logs in to UPS-118-02. S. Reyes ---
+ permit tcp host 10.118.211.10 host 10.118.214.62 eq 443
+ remark --- admin HTTPS and SSH from the jump host. device owner, NET-STD-014 ---
+ permit tcp host 10.10.5.60 10.118.214.0 0.0.0.255 eq 443
+ permit tcp host 10.10.5.60 10.118.214.0 0.0.0.255 eq 22
+ remark --- PRTG ping. S. Reyes ---
+ permit icmp host 10.10.5.40 10.118.214.0 0.0.0.255 echo
+ remark --- Nessus monthly scan, all ports. S. Reyes ---
+ permit ip host 10.10.5.70 10.118.214.0 0.0.0.255
+ deny   ip any any log
+ exit
+!
+! VLAN 215 DOOR
+ip access-list extended ACL-DOOR-IN
+ remark --- access control server connects on 3001, replies. J. Taylor ---
+ permit tcp host 10.118.215.71 eq 3001 host 10.10.40.50 established
+ remark --- admin HTTPS from the jump host, replies. device owner, NET-STD-014 ---
+ permit tcp host 10.118.215.71 eq 443 host 10.10.5.60 established
+ remark --- PRTG ping, replies. S. Reyes ---
+ permit icmp host 10.118.215.71 host 10.10.5.40 echo-reply
+ remark --- Nessus monthly scan, replies. S. Reyes ---
+ permit tcp host 10.118.215.71 host 10.10.5.70 established
+ permit udp host 10.118.215.71 host 10.10.5.70
+ permit icmp host 10.118.215.71 host 10.10.5.70
+ deny   ip any any log
+ exit
+ip access-list extended ACL-DOOR-OUT
+ remark --- access control server connects on 3001. J. Taylor ---
+ permit tcp host 10.10.40.50 host 10.118.215.71 eq 3001
+ remark --- admin HTTPS from the jump host. device owner, NET-STD-014 ---
+ permit tcp host 10.10.5.60 host 10.118.215.71 eq 443
+ remark --- PRTG ping. S. Reyes ---
+ permit icmp host 10.10.5.40 host 10.118.215.71 echo
+ remark --- Nessus monthly scan, all ports. S. Reyes ---
+ permit ip host 10.10.5.70 host 10.118.215.71
+ deny   ip any any log
+ exit
+!
+! VLAN 20 STORE-DEVICES, the refrigeration controller. Built now, switched on
+! in Part 5.
+ip access-list extended ACL-STORE-DEVICES-IN
+ remark --- UltraSite polling, and Frostline on the contractor VPN, replies. T. Shaw ---
+ permit tcp host 10.118.20.10 eq 1025 host 10.10.40.21 established
+ permit tcp host 10.118.20.10 eq 1025 10.60.8.0 0.0.0.15 established
+ remark --- E2 alarm email through the relay. T. Shaw ---
+ permit tcp host 10.118.20.10 host 10.10.5.25 eq smtp
+ remark --- PRTG ping, replies. S. Reyes ---
+ permit icmp host 10.118.20.10 host 10.10.5.40 echo-reply
+ deny   ip any any log
+ exit
+ip access-list extended ACL-STORE-DEVICES-OUT
+ remark --- UltraSite polling, and Frostline on the contractor VPN. T. Shaw ---
+ permit tcp host 10.10.40.21 host 10.118.20.10 eq 1025
+ permit tcp 10.60.8.0 0.0.0.15 host 10.118.20.10 eq 1025
+ remark --- E2 alarm email through the relay, replies. T. Shaw ---
+ permit tcp host 10.10.5.25 eq smtp host 10.118.20.10 established
+ remark --- PRTG ping. S. Reyes ---
+ permit icmp host 10.10.5.40 host 10.118.20.10 echo
+ remark --- Nessus left out on purpose, the scan makes these fall over. S. Reyes ---
+ deny   ip any any log
+ exit
+end
+!
+! --------------------------------------------------------------------------
+! 3C  Gateways
+! --------------------------------------------------------------------------
+configure terminal
+interface Vlan210
+ description CAMERAS
+ ip flow monitor FM-STORE input
+ ip flow monitor FM-STORE output
+ ip address 10.118.210.1 255.255.255.0
+ ip access-group ACL-CAMERAS-IN in
+ ip access-group ACL-CAMERAS-OUT out
+ no shutdown
+ exit
+interface Vlan211
+ description NVR
+ ip flow monitor FM-STORE input
+ ip flow monitor FM-STORE output
+ ip address 10.118.211.1 255.255.255.0
+ ip access-group ACL-NVR-IN in
+ ip access-group ACL-NVR-OUT out
+ no shutdown
+ exit
+interface Vlan212
+ description SCALES
+ ip flow monitor FM-STORE input
+ ip flow monitor FM-STORE output
+ ip address 10.118.212.1 255.255.255.0
+ ip access-group ACL-SCALES-IN in
+ ip access-group ACL-SCALES-OUT out
+ no shutdown
+ exit
+interface Vlan213
+ description PRINTERS
+ ip flow monitor FM-STORE input
+ ip flow monitor FM-STORE output
+ ip address 10.118.213.1 255.255.255.0
+ ip access-group ACL-PRINTERS-IN in
+ ip access-group ACL-PRINTERS-OUT out
+ no shutdown
+ exit
+interface Vlan214
+ description UPS
+ ip flow monitor FM-STORE input
+ ip flow monitor FM-STORE output
+ ip address 10.118.214.1 255.255.255.0
+ ip access-group ACL-UPS-IN in
+ ip access-group ACL-UPS-OUT out
+ no shutdown
+ exit
+interface Vlan215
+ description DOOR
+ ip flow monitor FM-STORE input
+ ip flow monitor FM-STORE output
+ ip address 10.118.215.1 255.255.255.0
+ ip access-group ACL-DOOR-IN in
+ ip access-group ACL-DOOR-OUT out
+ no shutdown
+ exit
+end
+show vlan brief
+show running-config | section interface Vlan21
+! Expect: VLANs 210 to 215, and two access-group lines on every new gateway.
+!
+! ==========================================================================
+! PART 4  PORT MOVES
+! The owner sets the new address on the device first, then you move the port.
+! In between it is off the network, that is normal.
+! A device cannot ping its own gateway after the move, the access lists do not
+! allow it. Test with the ping from PRTG or the real server.
+! ==========================================================================
+!
+! --------------------------------------------------------------------------
+! 4A  Scales                                                         23:05
+! Keisha re-addresses at the scale, about 5 minutes each. Wait for all five.
+! They must be working by 00:30 or they go back (back-out B1).
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/40
+ description SC-118-01
+ switchport mode access
+ switchport access vlan 212
+ ip access-group ACL-SCALES-PORT in
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/41
+ description SC-118-02
+ switchport mode access
+ switchport access vlan 212
+ ip access-group ACL-SCALES-PORT in
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/42
+ description SC-118-03
+ switchport mode access
+ switchport access vlan 212
+ ip access-group ACL-SCALES-PORT in
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/43
+ description SC-118-04
+ switchport mode access
+ switchport access vlan 212
+ ip access-group ACL-SCALES-PORT in
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/44
+ description SC-118-05
+ switchport mode access
+ switchport access vlan 212
+ ip access-group ACL-SCALES-PORT in
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+end
+show interfaces status | include SC-118
+show running-config | include access-group ACL-SCALES-PORT
+! Expect: five ports in VLAN 212 and five access-group lines.
+! If the switch refuses the port list because of the word "log", run this and
+! paste 4A again:
+!   configure terminal
+!   ip access-list extended ACL-SCALES-PORT
+!    no deny ip any any log
+!    deny ip any any
+!   end
+!
+! --------------------------------------------------------------------------
+! 4B  Cameras, NVR and UPS cards together                            00:10
+! They depend on each other: the NVR pulls from the cameras and shuts itself
+! down off UPS-118-02. Wait for Janet and Samuel to say all 15 are done.
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/25
+ description CAM-118-01
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/26
+ description CAM-118-02
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/27
+ description CAM-118-03
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/28
+ description CAM-118-04
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/29
+ description CAM-118-05
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/30
+ description CAM-118-06
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/31
+ description CAM-118-07
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/32
+ description CAM-118-08
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/33
+ description CAM-118-09
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/34
+ description CAM-118-10
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/35
+ description CAM-118-11
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/36
+ description CAM-118-12
+ switchport mode access
+ switchport access vlan 210
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/39
+ description NVR-118-01
+ switchport mode access
+ switchport access vlan 211
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/17
+ description UPS-118-01
+ switchport mode access
+ switchport access vlan 214
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/18
+ description UPS-118-02
+ switchport mode access
+ switchport access vlan 214
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+end
+show interfaces status | include CAM-118|NVR-118|UPS-118
+show interfaces GigabitEthernet1/0/28 switchport | include Protected
+! Expect: 12 ports in 210, one in 211, two in 214. Protected: true.
+!
+! --------------------------------------------------------------------------
+! 4C  Door controller                                                00:50
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/23
+ description DOOR-118-01
+ switchport mode access
+ switchport access vlan 215
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+end
+show interfaces status | include DOOR-118
+!
+! --------------------------------------------------------------------------
+! 4D  Label and laser printers                                       01:00
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/45
+ description LBL-118-01
+ switchport mode access
+ switchport access vlan 213
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/46
+ description LBL-118-02
+ switchport mode access
+ switchport access vlan 213
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/47
+ description LBL-118-03
+ switchport mode access
+ switchport access vlan 213
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/5
+ description PRN-118-01
+ switchport mode access
+ switchport access vlan 213
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface GigabitEthernet1/0/6
+ description PRN-118-02
+ switchport mode access
+ switchport access vlan 213
+ switchport protected
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+end
+show interfaces status | include LBL-118|PRN-118
+!
+! ==========================================================================
+! PART 5  CLOSE VLAN 20 AROUND THE REFRIGERATION CONTROLLER (D-01, D-11)   01:15
+! Last, because anything still in VLAN 20 loses its network here.
+! No later than 01:30. If it slips, do it after 02:15.
+! ==========================================================================
+!
+! --------------------------------------------------------------------------
+! 5A  Check that only the E2 is left
+! --------------------------------------------------------------------------
+show mac address-table vlan 20
+show interfaces status | include connected +20
+! Expect: Gi1/0/24 only, MAC 0014.2d4a.71c8 (plus the switch's own CPU entries).
+! Anything else: stop and move it first.
+!
+! --------------------------------------------------------------------------
+! 5B  Switch the list on. The E2 link does not drop.
+! Thomas watches UltraSite, it polls about every 5 minutes. If the next two
+! polls fail, run back-out A at once.
+! --------------------------------------------------------------------------
+configure terminal
+interface Vlan20
+ ip access-group ACL-STORE-DEVICES-IN in
+ ip access-group ACL-STORE-DEVICES-OUT out
+ exit
+interface GigabitEthernet1/0/24
+ spanning-tree bpduguard enable
+ exit
+end
+show ip access-lists ACL-STORE-DEVICES-OUT
+!
+! --------------------------------------------------------------------------
+! 5C  Unused ports: old DVR, empty port 48, empty uplink slots
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/38
+ no description
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+interface GigabitEthernet1/0/48
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+interface GigabitEthernet1/1/2
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+interface GigabitEthernet1/1/3
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+interface GigabitEthernet1/1/4
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+end
+!
+! *** HANDS OFF FROM 01:45 TO 02:15. SCALE JOB. ***
+!
+! ==========================================================================
+! PART 6  CHECKS ON THE SWITCH                                           02:15
+! The owners' checks are in section 6 of the design document.
+! ==========================================================================
+show version | include Version
+show ip http server status | include status
+show vstack config
+show running-config | include ^username|snmp-server|transport|access-class
+show snmp user
+show vlan brief
+show interfaces status
+show interfaces status err-disabled
+show ip interface | include Vlan|access list
+show ip access-lists
+show logging | include IPACCESSLOG|ERR_DISABLE
+! Look for:
+!  - Hits on the permit lines. A permit line with no hits after its owner has
+!    tested is a wrong address somewhere.
+!  - Deny log lines. Printers to 15.73.182.64 and cameras to 162.159.200.123
+!    mean a setting was missed on the device. Any other deny from a new
+!    segment needs a look before saving.
+!
+! ==========================================================================
+! PART 7  SAVE                                                           02:45
+! Only after every check has passed and the go is given on the call.
+! ==========================================================================
+copy running-config startup-config
+! Press Enter at the file name question. If you have to leave the back-out as
+! it stands instead, save that state once it has been checked.
+!
+! ==========================================================================
+! BACK-OUT
+! A to E can be used on their own. After B the owner also puts the old address
+! back on the device and the server (old and new list, design document).
+! BPDU guard, descriptions and the shut unused ports (5C) can stay as they are.
+! Times: full back-out about 60 minutes, start no later than 02:45.
+! Never start anything here between 01:45 and 02:15.
+! ==========================================================================
+!
+! --------------------------------------------------------------------------
+! A   Open VLAN 20 again. Needed before anything in B if Part 5 was done.
+! It also opens the E2 to the whole network again, so put it back on as soon
+! as VLAN 20 is down to the E2.
+! --------------------------------------------------------------------------
+configure terminal
+interface Vlan20
+ no ip access-group ACL-STORE-DEVICES-IN in
+ no ip access-group ACL-STORE-DEVICES-OUT out
+ exit
+end
+!
+! --------------------------------------------------------------------------
+! B1  Scales back to VLAN 20. About 30 minutes with Keisha at the scales.
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/40
+ no ip access-group ACL-SCALES-PORT in
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/41
+ no ip access-group ACL-SCALES-PORT in
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/42
+ no ip access-group ACL-SCALES-PORT in
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/43
+ no ip access-group ACL-SCALES-PORT in
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/44
+ no ip access-group ACL-SCALES-PORT in
+ switchport access vlan 20
+ exit
+end
+!
+! --------------------------------------------------------------------------
+! B2  Cameras, NVR and UPS cards back to VLAN 20. All or nothing, the new
+! lists only know the new addresses.
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/25
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/26
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/27
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/28
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/29
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/30
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/31
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/32
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/33
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/34
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/35
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/36
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/17
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/18
+ no switchport protected
+ switchport access vlan 20
+ exit
+end
+configure terminal
+interface GigabitEthernet1/0/39
+ switchport access vlan 20
+ exit
+end
+!
+! --------------------------------------------------------------------------
+! B3  Door controller back to VLAN 20
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/23
+ switchport access vlan 20
+ exit
+end
+!
+! --------------------------------------------------------------------------
+! B4  Printers back to VLAN 20
+! --------------------------------------------------------------------------
+configure terminal
+interface GigabitEthernet1/0/45
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/46
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/47
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/5
+ no switchport protected
+ switchport access vlan 20
+ exit
+interface GigabitEthernet1/0/6
+ no switchport protected
+ switchport access vlan 20
+ exit
+end
+!
+! --------------------------------------------------------------------------
+! C   Take the new segments out. Only when B1 to B4 are all done.
+! --------------------------------------------------------------------------
+configure terminal
+no interface Vlan210
+no interface Vlan211
+no interface Vlan212
+no interface Vlan213
+no interface Vlan214
+no interface Vlan215
+no vlan 210
+no vlan 211
+no vlan 212
+no vlan 213
+no vlan 214
+no vlan 215
+no ip access-list extended ACL-CAMERAS-IN
+no ip access-list extended ACL-CAMERAS-OUT
+no ip access-list extended ACL-NVR-IN
+no ip access-list extended ACL-NVR-OUT
+no ip access-list extended ACL-SCALES-IN
+no ip access-list extended ACL-SCALES-OUT
+no ip access-list extended ACL-PRINTERS-IN
+no ip access-list extended ACL-PRINTERS-OUT
+no ip access-list extended ACL-UPS-IN
+no ip access-list extended ACL-UPS-OUT
+no ip access-list extended ACL-DOOR-IN
+no ip access-list extended ACL-DOOR-OUT
+no ip access-list extended ACL-STORE-DEVICES-IN
+no ip access-list extended ACL-STORE-DEVICES-OUT
+no ip access-list extended ACL-SCALES-PORT
+end
+!
+! --------------------------------------------------------------------------
+! D   Switch logins. Only if you cannot log in after 2C or 2D.
+! D1 opens SSH to any address again, D2 goes back to the old TACACS+ key (set
+! it back on 10.10.5.15 too). Both are temporary, the old key is known.
+! The web interface, Smart Install, telnet and the old SNMP strings stay off.
+! Nothing in the store uses them. If PRTG cannot poll, fix the user in PRTG.
+! --------------------------------------------------------------------------
+! D1
+configure terminal
+line vty 0 4
+ no access-class ACL-VTY-SSH in
+ exit
+line vty 5 15
+ no access-class ACL-VTY-SSH in
+ exit
+end
+! D2
+configure terminal
+tacacs server TAC-HQ1
+ key <<OLD-TACACS-KEY>>
+ exit
+end
+!
+! --------------------------------------------------------------------------
+! E   Switch software. Store offline another 20 minutes.
+! Before "install commit", this goes back to 16.12.5b on its own:
+! --------------------------------------------------------------------------
+install rollback to committed
+! After the commit, repeat 1A to 1D with the 16.12.5b image on flash instead.
+! Not between 01:15 and 02:15.
+!
+! --------------------------------------------------------------------------
+! F   Last resort, everything at once. Only before Part 7.
+! Puts back the old config, including web interface, telnet and old strings,
+! so it needs a new date for this change and 2A pasted again straight away.
+! Set the old TACACS+ key back on 10.10.5.15 as well.
+! --------------------------------------------------------------------------
+configure replace nvram:startup-config force
+!
+! End of file

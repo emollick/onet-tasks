@@ -1,0 +1,186 @@
+==> /etc/prometheus/prometheus.yml <==
+global:
+  scrape_interval: 15s
+  evaluation_interval: 1m
+
+rule_files:
+  - /etc/prometheus/rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: node
+    static_configs:
+      - targets: ["10.20.0.11:9100", "10.20.0.12:9100", "10.20.0.13:9100", "10.20.0.14:9100"]
+
+  - job_name: website
+    metrics_path: /probe
+    scrape_timeout: 10s
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["https://www.aspinwalllivestock.com/"]
+        labels: {barn: aspinwall}
+      - targets: ["https://www.bigsiouxstockyards.com/"]
+        labels: {barn: bigsioux}
+      - targets: ["https://www.boyerbendsalebarn.com/"]
+        labels: {barn: boyerbend}
+      - targets: ["https://www.buffaloridgeauction.com/"]
+        labels: {barn: buffaloridge}
+      - targets: ["https://www.crosskandsons.com/"]
+        labels: {barn: crossk}
+      - targets: ["https://www.elkhornforklivestock.com/"]
+        labels: {barn: elkhornfork}
+      - targets: ["https://www.grandriverlivestock.com/"]
+        labels: {barn: grandriver}
+      - targets: ["https://www.hatcreeklivestock.com/"]
+        labels: {barn: hatcreek}
+      - targets: ["https://www.soldiervalleyhorse.com/"]
+        labels: {barn: soldiervalley}
+      - targets: ["https://www.threeriverssheepandgoat.com/"]
+        labels: {barn: threerivers}
+      - targets: ["https://www.westforkfeederpigs.com/"]
+        labels: {barn: westfork}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  - job_name: bidding
+    metrics_path: /probe
+    scrape_timeout: 10s
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["https://bid.soldierriversales.com/aspinwall/health"]
+        labels: {barn: aspinwall}
+      - targets: ["https://bid.soldierriversales.com/bigsioux/health"]
+        labels: {barn: bigsioux}
+      - targets: ["https://bid.soldierriversales.com/boyerbend/health"]
+        labels: {barn: boyerbend}
+      - targets: ["https://bid.soldierriversales.com/buffaloridge/health"]
+        labels: {barn: buffaloridge}
+      - targets: ["https://bid.soldierriversales.com/crossk/health"]
+        labels: {barn: crossk}
+      - targets: ["https://bid.soldierriversales.com/elkhornfork/health"]
+        labels: {barn: elkhornfork}
+      - targets: ["https://bid.soldierriversales.com/grandriver/health"]
+        labels: {barn: grandriver}
+      - targets: ["https://bid.soldierriversales.com/hatcreek/health"]
+        labels: {barn: hatcreek}
+      - targets: ["https://bid.soldierriversales.com/soldiervalley/health"]
+        labels: {barn: soldiervalley}
+      - targets: ["https://bid.soldierriversales.com/threerivers/health"]
+        labels: {barn: threerivers}
+      - targets: ["https://bid.soldierriversales.com/westfork/health"]
+        labels: {barn: westfork}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  - job_name: video
+    metrics_path: /probe
+    scrape_timeout: 10s
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["https://stream.soldierriversales.com/hls/aspinwall/index.m3u8"]
+        labels: {barn: aspinwall}
+      - targets: ["https://stream.soldierriversales.com/hls/bigsioux/index.m3u8"]
+        labels: {barn: bigsioux}
+      - targets: ["https://stream.soldierriversales.com/hls/boyerbend/index.m3u8"]
+        labels: {barn: boyerbend}
+      - targets: ["https://stream.soldierriversales.com/hls/buffaloridge/index.m3u8"]
+        labels: {barn: buffaloridge}
+      - targets: ["https://stream.soldierriversales.com/hls/crossk/index.m3u8"]
+        labels: {barn: crossk}
+      - targets: ["https://stream.soldierriversales.com/hls/elkhornfork/index.m3u8"]
+        labels: {barn: elkhornfork}
+      - targets: ["https://stream.soldierriversales.com/hls/grandriver/index.m3u8"]
+        labels: {barn: grandriver}
+      - targets: ["https://stream.soldierriversales.com/hls/hatcreek/index.m3u8"]
+        labels: {barn: hatcreek}
+      - targets: ["https://stream.soldierriversales.com/hls/threerivers/index.m3u8"]
+        labels: {barn: threerivers}
+      - targets: ["https://stream.soldierriversales.com/hls/westfork/index.m3u8"]
+        labels: {barn: westfork}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+==> /etc/prometheus/rules.yml <==
+groups:
+  - name: srss
+    rules:
+      - alert: ProbeFailed
+        expr: probe_success == 0
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.instance }} FAILED"
+
+      - alert: DiskFull
+        expr: 100 - (node_filesystem_avail_bytes{mountpoint=~"/|/srv/recordings"} / node_filesystem_size_bytes * 100) > 75
+        labels:
+          severity: page
+        annotations:
+          summary: "disk over 75% on {{ $labels.instance }}"
+
+      - alert: CertExpiring
+        expr: (cert_file_not_after_seconds - time()) / 86400 < 14
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.name }} cert under 14 days"
+
+==> /etc/prometheus/blackbox.yml <==
+modules:
+  http_2xx:
+    prober: http
+    timeout: 9s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+
+==> /etc/alertmanager/alertmanager.yml <==
+global:
+  smtp_smarthost: smtp.prairiemailhost.net:587
+  smtp_from: alerts@soldierriversales.com
+  smtp_auth_username: alerts@soldierriversales.com
+  smtp_auth_password_file: /etc/alertmanager/secrets/smtp
+
+route:
+  receiver: phones
+  group_by: ['alertname']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: phones
+    email_configs:
+      - to: 7125550102@vtext.com
+      - to: 7125550104@txt.att.net
+      - to: 7125550105@vtext.com
+      - to: 7125550107@txt.att.net
+      - to: tech@soldierriversales.com
+
+==> ls -l /etc/alertmanager/secrets <==
+-r-------- 1 alertmanager alertmanager 31 Jun  9 15:02 pushover_duty
+-r-------- 1 alertmanager alertmanager 31 Jun  9 15:02 pushover_everyone
+-r-------- 1 alertmanager alertmanager 31 Jun  9 15:01 pushover_token
+-r-------- 1 alertmanager alertmanager 25 Mar  3  2025 smtp

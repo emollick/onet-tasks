@@ -1,0 +1,714 @@
+# ======================================================================
+# FGT-EDGE  (FortiGate 60F, FortiOS 7.2.8)     Barber Bench Irrigation District
+# Separation of the canal control network, Saturday, April 11, 2026
+#
+# WHO    Arjun Dixon, from PC-ADIXON (jack T-1)
+# WHEN   Part A  Friday April 10, runbook step 8      no effect on traffic
+#        Part B  Saturday April 11, runbook step 18
+#        Part C  Saturday April 11, runbook step 19
+#        Part D  Saturday April 11, runbook step 39
+#        Part E  each time Owyhee Telemetry needs access
+#        Part F  only if going back
+#
+# BLANKS Marked <<LIKE_THIS>>. Fill them in before pasting. Search for "<<".
+#        Do not save the filled-in copy on a shared drive.
+# LINES  that begin with # are notes. The firewall ignores them.
+# STOP   if any line returns "Command fail" or "node_check_object fail".
+#        Fix it before going on to the next line.
+# ======================================================================
+
+
+# ======================================================================
+# PART A.  PREPARATION.  Creates names, people and tokens. Nothing uses them
+#          until Part B.
+#          First download a backup: admin name (top right) > Configuration >
+#          Backup > Local PC. Name it FGT-EDGE_pre-cutover.conf
+# ======================================================================
+
+config firewall address
+    edit "OFFICE_NET"
+        set subnet 10.20.10.0 255.255.255.0
+        set comment "Office network after April 11 2026"
+    next
+    edit "FGT_OFFICE_IP"
+        set subnet 10.20.10.1 255.255.255.255
+    next
+    edit "ACCT01"
+        set subnet 10.20.10.12 255.255.255.255
+    next
+    edit "GIS01"
+        set subnet 10.20.10.13 255.255.255.255
+    next
+    edit "NAS01"
+        set subnet 10.20.10.14 255.255.255.255
+    next
+    edit "MIRROR01"
+        set subnet 10.20.10.17 255.255.255.255
+        set comment "View-only canal screens for the office"
+    next
+    edit "HIST01"
+        set subnet 192.168.10.21 255.255.255.255
+    next
+    edit "HMI-1"
+        set subnet 192.168.10.22 255.255.255.255
+    next
+    edit "HMI-2"
+        set subnet 192.168.10.23 255.255.255.255
+    next
+    edit "CANAL_CONTROLLERS"
+        set type iprange
+        set start-ip 192.168.10.201
+        set end-ip 192.168.10.216
+        set comment "16 controllers, RTU schedule rev 7"
+    next
+    edit "WAE_SFTP"
+        set subnet 198.51.100.40 255.255.255.255
+        set comment "Water Accounting Exchange"
+    next
+    edit "SSLVPN_CANAL"
+        set type iprange
+        set start-ip 10.212.135.1
+        set end-ip 10.212.135.14
+    next
+    edit "SSLVPN_CONTRACTOR"
+        set type iprange
+        set start-ip 10.212.136.1
+        set end-ip 10.212.136.2
+    next
+end
+
+config firewall addrgrp
+    edit "CANAL_DOMAIN_MEMBERS"
+        set member "SCADA01" "HIST01" "HMI-1" "HMI-2" "ENG01"
+        set comment "Canal computers joined to bbid.local"
+    next
+end
+
+config firewall service custom
+    edit "BB-DOMAIN"
+        set tcp-portrange 53 88 135 389 445 464 636 3268 49152-65535
+        set udp-portrange 53 88 123 389 464
+        set comment "Windows sign-in, names, time, group policy"
+    next
+    edit "BB-CLOCK"
+        set udp-portrange 123
+    next
+    edit "BB-CALLOUT"
+        set udp-portrange 5060 10000-10200
+        set comment "SIP and voice to PBX01"
+    next
+    edit "BB-MIRROR"
+        set tcp-portrange 8090
+    next
+    edit "BB-SQL"
+        set tcp-portrange 1433
+    next
+    edit "BB-SFTP"
+        set tcp-portrange 22
+    next
+    edit "BB-FGT-ADMIN"
+        set tcp-portrange 8443
+    next
+end
+
+# The contractor schedule is created already expired. Part E opens it.
+config firewall schedule onetime
+    edit "OWYHEE-JOB"
+        set start 00:00 2026/04/01
+        set end 00:01 2026/04/01
+    next
+end
+
+# One account per person. Each has a password and a FortiToken Mobile code.
+# The names begin with "canal-" so they cannot be confused with the Windows
+# accounts used by the office VPN.
+config user local
+    edit "canal-twillis"
+        set type password
+        set passwd <<PASSWORD_TWILLIS>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOBE2ED829AF4"
+        set email-to "<<EMAIL_TWILLIS>>"
+        set username-sensitivity disable
+    next
+    edit "canal-bgreen"
+        set type password
+        set passwd <<PASSWORD_BGREEN>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOB8D9D59CE6C"
+        set email-to "bgreen@barberbenchirrigation.org"
+        set username-sensitivity disable
+    next
+    edit "canal-dgonzales"
+        set type password
+        set passwd <<PASSWORD_DGONZALES>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOBA6B0B9658D"
+        set email-to "adixon@barberbenchirrigation.org"
+        set username-sensitivity disable
+    next
+    edit "canal-emp0417"
+        set type password
+        set passwd <<PASSWORD_EMP0417>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOB7DBC036095"
+        set email-to "adixon@barberbenchirrigation.org"
+        set username-sensitivity disable
+    next
+    edit "canal-emp0388"
+        set type password
+        set passwd <<PASSWORD_EMP0388>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOBE68DE96039"
+        set email-to "adixon@barberbenchirrigation.org"
+        set username-sensitivity disable
+    next
+    edit "canal-emp0452"
+        set type password
+        set passwd <<PASSWORD_EMP0452>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOB211D9B963C"
+        set email-to "adixon@barberbenchirrigation.org"
+        set username-sensitivity disable
+    next
+    edit "canal-emp0460"
+        set type password
+        set passwd <<PASSWORD_EMP0460>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOBC58EA44ECD"
+        set email-to "adixon@barberbenchirrigation.org"
+        set username-sensitivity disable
+    next
+    edit "canal-emp0431"
+        set type password
+        set passwd <<PASSWORD_EMP0431>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOB5B868EC5FF"
+        set email-to "adixon@barberbenchirrigation.org"
+        set username-sensitivity disable
+    next
+    edit "owyhee-support"
+        set status disable
+        set type password
+        set passwd <<PASSWORD_OWYHEE_SUPPORT>>
+        set two-factor fortitoken
+        set fortitoken "FTKMOB527E03AF2A"
+        set email-to "nsnyder@owyheetelemetryllc.com"
+        set username-sensitivity disable
+    next
+end
+# Token FTKMOB080AD8541C is left over as the spare.
+
+config user group
+    edit "VPN-Canal"
+        set member "canal-twillis" "canal-bgreen" "canal-dgonzales" "canal-emp0417" "canal-emp0388" "canal-emp0452" "canal-emp0460" "canal-emp0431"
+    next
+    edit "VPN-Contractor"
+        set member "owyhee-support"
+    next
+end
+
+config vpn ssl web portal
+    edit "canal-operate"
+        set tunnel-mode enable
+        set web-mode disable
+        set ip-pools "SSLVPN_CANAL"
+        set split-tunneling enable
+        set split-tunneling-routing-address "SCADA01" "FGT_OFFICE_IP"
+        set dns-server1 96.45.45.45
+        set dns-server2 96.45.46.46
+    next
+    edit "contractor"
+        set tunnel-mode enable
+        set web-mode disable
+        set ip-pools "SSLVPN_CONTRACTOR"
+        set split-tunneling enable
+        set split-tunneling-routing-address "SCADA01" "ENG01"
+        set dns-server1 96.45.45.45
+        set dns-server2 96.45.46.46
+    next
+    edit "no-access"
+        set tunnel-mode disable
+        set web-mode disable
+    next
+end
+
+# Bryan Green can turn contractor access on and off without full rights.
+config system accprofile
+    edit "contractor-switch"
+        set authgrp read-write
+        set loggrp read
+        set vpngrp read
+        set fwgrp custom
+        config fwgrp-permission
+            set policy read
+            set address read
+            set service read
+            set schedule read-write
+        end
+    next
+end
+
+# This model has no disk. Keep the firewall log in memory.
+config log memory setting
+    set status enable
+end
+config log memory filter
+    set severity information
+    set forward-traffic enable
+end
+config log setting
+    set fwpolicy-implicit-log enable
+end
+
+# END OF PART A.
+# Now send the token activation codes: User & Authentication > User
+# Definition > open each user > Send Activation Code > Email.
+
+
+# ======================================================================
+# PART B.  CUTOVER, FIRST HALF.  Closes the old ways in and moves the office
+#          side to 10.20.10.1.
+#          Connect from PC-ADIXON (192.168.10.250 and 10.20.10.250) to
+#          ssh adixon@192.168.10.1
+#          THE SESSION WILL DROP AT THE LAST LINE. That is expected.
+# ======================================================================
+
+# B1. Close Remote Desktop from the internet to ENG01
+config firewall policy
+    delete 7
+end
+config firewall vip
+    delete "VIP-ENG01-RDP"
+end
+
+# B2. Existing rules: name the networks instead of "all"
+config firewall policy
+    edit 1
+        set srcaddr "OFFICE_NET"
+    next
+    edit 3
+        set dstaddr "OFFICE_NET"
+        set groups "VPN-Office"
+        set comments "Office VPN reaches the office only"
+    next
+end
+
+# B3. VPN: each group gets its own portal
+config vpn ssl web portal
+    edit "full-access"
+        set split-tunneling-routing-address "OFFICE_NET"
+    next
+end
+config vpn ssl settings
+    set dns-server1 10.20.10.10
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1" "SSLVPN_CANAL" "SSLVPN_CONTRACTOR"
+    set default-portal "no-access"
+    config authentication-rule
+        edit 1
+            set groups "VPN-Office"
+            set portal "full-access"
+        next
+        edit 2
+            set groups "VPN-Canal"
+            set portal "canal-operate"
+        next
+        edit 3
+            set groups "VPN-Contractor"
+            set portal "contractor"
+        next
+    end
+end
+
+# B4. Remove the shared logins
+config user group
+    delete "VPN-Riders"
+    delete "VPN-Owyhee"
+end
+config user local
+    delete "ditchrider"
+    delete "owyhee"
+end
+
+# B5. Office devices at their new addresses
+config firewall address
+    edit "DC01"
+        set subnet 10.20.10.10 255.255.255.255
+    next
+    edit "FS01"
+        set subnet 10.20.10.11 255.255.255.255
+    next
+    edit "PBX01"
+        set subnet 10.20.10.60 255.255.255.255
+    next
+    edit "PRN2-Boardroom"
+        set subnet 10.20.10.51 255.255.255.255
+    next
+    delete "LAN_192.168.10.0"
+end
+config user ldap
+    edit "BBID-AD"
+        set server "10.20.10.10"
+    next
+end
+
+# B6. Nobody in the office needs the radio units. SCADA01 and ENG01 have
+#     their own route to them.
+config router static
+    delete 2
+end
+config firewall address
+    delete "RadioMgmt"
+end
+
+# B7. Move the office side.  THE SESSION DROPS HERE.
+config system interface
+    edit "internal"
+        set alias "OFFICE"
+        set ip 10.20.10.1 255.255.255.0
+    next
+end
+
+
+# ======================================================================
+# PART C.  CUTOVER, SECOND HALF.  Reconnect to  ssh adixon@10.20.10.1
+#          Builds the canal side on the "dmz" port and all of its rules.
+#          Cable: firewall port marked DMZ to SW-CORE Gi1/0/31.
+# ======================================================================
+
+# C1. Canal interface. It takes over 192.168.10.1, so nothing on the canal
+#     side needs a new address or gateway. No administration from this side.
+config system interface
+    edit "dmz"
+        set alias "CANAL"
+        set role lan
+        set ip 192.168.10.1 255.255.255.0
+        set allowaccess ping
+        set device-identification disable
+        set description "To SW-CORE Gi1/0/31, VLAN 30"
+        set status up
+    next
+end
+
+# C2. Addresses for the two canal devices that ask for one. No other device
+#     is given an address on this side.
+config system dhcp server
+    edit 3
+        set interface "dmz"
+        set netmask 255.255.255.0
+        set default-gateway 192.168.10.1
+        set lease-time 691200
+        set mac-acl-default-action block
+        config ip-range
+            edit 1
+                set start-ip 192.168.10.52
+                set end-ip 192.168.10.52
+            next
+            edit 2
+                set start-ip 192.168.10.131
+                set end-ip 192.168.10.131
+            next
+        end
+        config reserved-address
+            edit 1
+                set ip 192.168.10.52
+                set mac 30:05:5c:e1:5b:7d
+                set description "PRN3 dispatch"
+            next
+            edit 2
+                set ip 192.168.10.131
+                set mac 00:05:e4:f0:8c:f7
+                set description "OIT-PP2 operator panel"
+            next
+        end
+    next
+end
+
+# C3. The controllers will go on asking 192.168.10.10 for the time. The
+#     firewall answers at that address and passes the question to DC01.
+config firewall vip
+    edit "VIP-CANAL-CLOCK"
+        set comment "Clock address fixed in the 16 controller programs"
+        set extintf "dmz"
+        set extip 192.168.10.10
+        set mappedip "10.20.10.10"
+        set portforward enable
+        set protocol udp
+        set extport 123
+        set mappedport 123
+    next
+end
+
+# C4. Rules. Each new rule is moved above the office rules, so the list reads
+#     in the same order as the "Firewall rules" sheet of the workbook.
+config firewall policy
+    edit 101
+        set name "Canal-VPN-to-SCADA01"
+        set srcintf "ssl.root"
+        set dstintf "dmz"
+        set srcaddr "SSLVPN_CANAL"
+        set dstaddr "SCADA01"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+        set groups "VPN-Canal"
+        set logtraffic all
+        set comments "Res 2026-07 s3. Watermaster, technician, riders"
+    next
+    edit 102
+        set name "Contractor-to-Canal"
+        set srcintf "ssl.root"
+        set dstintf "dmz"
+        set srcaddr "SSLVPN_CONTRACTOR"
+        set dstaddr "SCADA01" "ENG01"
+        set action accept
+        set schedule "OWYHEE-JOB"
+        set schedule-timeout enable
+        set service "RDP"
+        set groups "VPN-Contractor"
+        set logtraffic all
+        set comments "Res 2026-07 s4. Passes only during the OWYHEE-JOB schedule"
+    next
+    edit 103
+        set name "Deny-all-into-Canal"
+        set srcintf "internal" "guest50" "wan1"
+        set dstintf "dmz"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action deny
+        set schedule "always"
+        set service "ALL"
+        set match-vip enable
+        set logtraffic all
+        set comments "Res 2026-07 s1. Keep above every other rule into CANAL"
+    next
+    edit 111
+        set name "Canal-Sign-in-to-DC01"
+        set srcintf "dmz"
+        set dstintf "internal"
+        set srcaddr "CANAL_DOMAIN_MEMBERS"
+        set dstaddr "DC01"
+        set action accept
+        set schedule "always"
+        set service "BB-DOMAIN"
+        set logtraffic all
+        set comments "Ends when the canal leaves bbid.local, Nov 2026"
+    next
+    edit 112
+        set name "Controller-Clock"
+        set srcintf "dmz"
+        set dstintf "internal"
+        set srcaddr "CANAL_CONTROLLERS"
+        set dstaddr "VIP-CANAL-CLOCK"
+        set action accept
+        set schedule "always"
+        set service "BB-CLOCK"
+        set logtraffic all
+        set comments "Without it timed rotation stops after 72 hours"
+    next
+    edit 113
+        set name "Callout-to-PBX01"
+        set srcintf "dmz"
+        set dstintf "internal"
+        set srcaddr "SCADA01"
+        set dstaddr "PBX01"
+        set action accept
+        set schedule "always"
+        set service "BB-CALLOUT"
+        set logtraffic all
+        set comments "High-water alarm calls. Extension 480"
+    next
+    edit 114
+        set name "SCADA01-to-Mirror"
+        set srcintf "dmz"
+        set dstintf "internal"
+        set srcaddr "SCADA01"
+        set dstaddr "MIRROR01"
+        set action accept
+        set schedule "always"
+        set service "BB-MIRROR"
+        set logtraffic all
+        set comments "View-only screens for office staff"
+    next
+    edit 115
+        set name "HIST01-to-ACCT01"
+        set srcintf "dmz"
+        set dstintf "internal"
+        set srcaddr "HIST01"
+        set dstaddr "ACCT01"
+        set action accept
+        set schedule "always"
+        set service "BB-SQL"
+        set logtraffic all
+        set comments "Delivery volumes, sent by HIST01"
+    next
+    edit 116
+        set name "HIST01-to-GIS01"
+        set srcintf "dmz"
+        set dstintf "internal"
+        set srcaddr "HIST01"
+        set dstaddr "GIS01"
+        set action accept
+        set schedule "always"
+        set service "SMB"
+        set logtraffic all
+        set comments "Three gauge readings for the public flow map"
+    next
+    edit 117
+        set name "Canal-Backup-to-NAS01"
+        set srcintf "dmz"
+        set dstintf "internal"
+        set srcaddr "SCADA01" "HIST01"
+        set dstaddr "NAS01"
+        set action accept
+        set schedule "always"
+        set service "SMB"
+        set logtraffic all
+        set comments "Monthly full backups, sent by the canal servers"
+    next
+    edit 118
+        set name "HIST01-Daily-Report"
+        set srcintf "dmz"
+        set dstintf "wan1"
+        set srcaddr "HIST01"
+        set dstaddr "WAE_SFTP"
+        set action accept
+        set schedule "always"
+        set service "BB-SFTP"
+        set logtraffic all
+        set nat enable
+        set comments "Res 2026-07 s5. The only internet connection"
+    next
+    edit 119
+        set name "Deny-all-from-Canal"
+        set srcintf "dmz"
+        set dstintf "internal" "guest50" "wan1"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action deny
+        set schedule "always"
+        set service "ALL"
+        set match-vip enable
+        set logtraffic all
+        set comments "Res 2026-07 s2 and s5"
+    next
+    edit 120
+        set name "BGreen-VPN-to-Firewall-page"
+        set srcintf "ssl.root"
+        set dstintf "internal"
+        set srcaddr "SSLVPN_CANAL"
+        set dstaddr "FGT_OFFICE_IP"
+        set action accept
+        set schedule "always"
+        set service "BB-FGT-ADMIN"
+        set users "canal-bgreen"
+        set logtraffic all
+        set comments "To turn contractor access on or off after hours"
+    next
+    move 101 before 1
+    move 102 before 1
+    move 103 before 1
+    move 111 before 1
+    move 112 before 1
+    move 113 before 1
+    move 114 before 1
+    move 115 before 1
+    move 116 before 1
+    move 117 before 1
+    move 118 before 1
+    move 119 before 1
+end
+
+# C5. Look at the result.
+#     Order must be 101 102 103 111 112 113 114 115 116 117 118 119 1 2 5 3 120
+show firewall policy | grep edit
+#     Two networks plus guest: 10.20.10.0 internal, 192.168.10.0 dmz,
+#     192.168.50.0 guest50
+get router info routing-table connected
+execute ping 192.168.10.20
+execute ping 192.168.10.254
+
+# C6. Controller clocks. Run once DC01 has its new address. Each controller
+#     asks once an hour. Leave it running and tick off .201 to .216.
+#     A good exchange shows "dmz in" and "dmz out". Stop with Ctrl-C.
+# diagnose sniffer packet any 'udp port 123 and net 192.168.10.192/27' 4 0 l
+
+# C7. The two addresses handed out on the canal side
+# execute dhcp lease-list dmz
+
+
+# ======================================================================
+# PART D.  LAST, WHEN EVERYTHING WORKS.  Limits who may sign in to the
+#          firewall. After this it answers (and answers ping) only to
+#          PC-ADIXON, the .250 set-up address, Bryan's office laptop and
+#          Bryan's VPN.
+# ======================================================================
+config system admin
+    edit "bgreen"
+        set accprofile "contractor-switch"
+        set vdom "root"
+        set trusthost1 10.20.10.116 255.255.255.255
+        set trusthost2 10.212.135.0 255.255.255.240
+        set password <<PASSWORD_BGREEN_FIREWALL>>
+    next
+    edit "adixon"
+        set trusthost1 10.20.10.114 255.255.255.255
+        set trusthost2 10.20.10.250 255.255.255.255
+    next
+end
+# Download a new backup now. Name it FGT-EDGE_after-cutover.conf
+
+
+# ======================================================================
+# PART E.  CONTRACTOR ACCESS.  For one job at a time. Bryan Green, or Arjun
+#          Dixon if Bryan cannot be reached. The same two changes can be
+#          made on the web page; see the last page of the runbook.
+# ======================================================================
+
+# E1. TURN ON.  Put in today's date, the start and the latest finish.
+#     Take the # marks off first.
+# config firewall schedule onetime
+#     edit "OWYHEE-JOB"
+#         set start <<HH:MM>> <<YYYY/MM/DD>>
+#         set end <<HH:MM>> <<YYYY/MM/DD>>
+#     next
+# end
+# config user local
+#     edit "owyhee-support"
+#         set passwd <<NEW_PASSWORD_FOR_THIS_JOB>>
+#         set status enable
+#     next
+# end
+
+# E2. TURN OFF.  As soon as the job is done.
+# config user local
+#     edit "owyhee-support"
+#         set status disable
+#     next
+# end
+# config firewall schedule onetime
+#     edit "OWYHEE-JOB"
+#         set start 00:00 2026/04/01
+#         set end 00:01 2026/04/01
+#     next
+# end
+
+
+# ======================================================================
+# PART F.  GOING BACK.  Only on the decision in runbook step 34.
+# ======================================================================
+# F1. In the browser at https://10.20.10.1:8443: admin name > Configuration >
+#     Restore > Local PC > FGT-EDGE_pre-cutover.conf. The firewall restarts
+#     (about 4 minutes) and is again at 192.168.10.1.
+# F2. The old file reopens Remote Desktop from the internet to ENG01, and the
+#     shared Owyhee login. Close both again. Take the # marks off and enter:
+# config firewall policy
+#     edit 7
+#         set status disable
+#     next
+# end
+# config user local
+#     edit "owyhee"
+#         set status disable
+#     next
+# end

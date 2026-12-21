@@ -1,0 +1,136 @@
+Run 418   contracts-ci   pull_request #61   head 15a5484   base v1.3.0
+Triggered by dakota-ortega   Fri 10 Apr 2026 19:44:02 UTC   runner ubuntu-24.04
+
+=== forge build ===
+[⠊] Compiling...
+[⠒] Compiling 71 files with Solc 0.8.24
+[⠢] Solc 0.8.24 finished in 6.18s
+Compiler run successful!
+
+=== forge test -vv ===
+Ran 29 tests for test/LoadEscrow.t.sol:LoadEscrowTest
+[PASS] test_BadSharesReverts() (gas: 330749)
+[PASS] test_ClearSeat() (gas: 409501)
+[PASS] test_CollectFees() (gas: 283722)
+[PASS] test_DailyCap() (gas: 228055)
+[PASS] test_Deposit() (gas: 160634)
+[PASS] test_DepositInactiveMillReverts() (gas: 185593)
+[PASS] test_ExpiredReverts() (gas: 91373)
+[PASS] test_HoldbackRelease() (gas: 265380)
+[PASS] test_OneSignatureReverts() (gas: 351602)
+[PASS] test_OpenPanelTwiceReverts() (gas: 331123)
+[PASS] test_OpenPanelWithoutIndependent() (gas: 405036)
+[PASS] test_PanelAdminOnly() (gas: 130370)
+[PASS] test_PauseStopsSettleAndWithdraw() (gas: 263124)
+[PASS] test_ReplayReverts() (gas: 378597)
+[PASS] test_SameSignerTwiceReverts() (gas: 411302)
+[PASS] test_SetSeatDuplicateReverts() (gas: 109441)
+[PASS] test_SettleBatch() (gas: 286715)
+[PASS] test_SettleBatchLengthMismatchReverts() (gas: 176821)
+[PASS] test_SettleScalerAndDesk() (gas: 324989)
+[PASS] test_SettleScalerAndIndependent() (gas: 309557)
+[PASS] test_TopUp() (gas: 170395)
+[PASS] test_UpgradeRoleOnly() (gas: 176304)
+[PASS] test_VoidAdminOnly() (gas: 212786)
+[PASS] test_VoidedTicketReverts() (gas: 114913)
+[PASS] test_VoidedTicketRevertsInBatch() (gas: 146168)
+[PASS] test_Withdraw() (gas: 157429)
+[PASS] test_WithdrawTooMuchReverts() (gas: 353430)
+[PASS] test_WrongSignerReverts() (gas: 397554)
+[SKIP] testFork_UpgradeKeepsBalances() (gas: 0)
+Suite result: ok. 28 passed; 0 failed; 1 skipped; finished in 14.92ms (61.07ms CPU time)
+
+Ran 1 test suite in 18.40ms (14.92ms CPU time): 28 tests passed, 0 failed, 1 skipped (29 total tests)
+
+=== forge coverage --report summary ===
+| File                   | % Lines         | % Statements    | % Branches     | % Funcs         |
+|------------------------|-----------------|-----------------|----------------|-----------------|
+| src/AttestorPanels.sol | 100.00% (40/40) | 100.00% (46/46) | 72.73% (8/11)  | 100.00% (7/7)   |
+| src/LoadEscrow.sol     | 96.47% (82/85)  | 97.20% (104/107)| 86.67% (13/15) | 88.24% (15/17)  |
+| Total                  | 97.60% (122/125)| 98.04% (150/153)| 80.77% (21/26) | 91.67% (22/24)  |
+Threshold: lines >= 95%   OK
+
+=== slither . --filter-paths "lib|test" --triage-mode ===
+Triage comments are from slither.db.json (D. Ortega, last updated 2026-04-10).
+
+[01] arbitrary-send-erc20   Impact: High   Confidence: High
+  LoadEscrow._credit(address,uint256) (src/LoadEscrow.sol#147-154) uses arbitrary from in transferFrom:
+    usdc.safeTransferFrom(mill,address(this),amount) (src/LoadEscrow.sol#150)
+  Reached from LoadEscrow.topUp(address,uint256) (src/LoadEscrow.sol#143-145)
+  triage: False positive. Money can only go into that same mill's balance.
+
+[02] reentrancy-no-eth   Impact: Medium   Confidence: Medium
+  Reentrancy in LoadEscrow._credit(address,uint256) (src/LoadEscrow.sol#147-154):
+    External calls: usdc.safeTransferFrom(mill,address(this),amount)
+    State variables written after the call(s): m.balance += amount; m.deposited += amount
+  triage: False positive. nonReentrant on both callers, USDC has no hooks.
+
+[03] reentrancy-events   Impact: Low   Confidence: Medium
+  Reentrancy in LoadEscrow._settle(LoadEscrow.Ticket,bytes[]) (src/LoadEscrow.sol#186-221): event Settled emitted after external call(s)
+  triage: Accepted. Event order only.
+
+[04] incorrect-equality   Impact: Medium   Confidence: High
+  LoadEscrow.releaseHoldback(bytes32) (src/LoadEscrow.sol#224-231) uses a dangerous strict equality: h.amount == 0
+  triage: False positive. Existence check.
+
+[05] uninitialized-local   Impact: Medium   Confidence: Medium
+  LoadEscrow._settle(LoadEscrow.Ticket,bytes[]).paid (src/LoadEscrow.sol#213) is a local variable never initialized
+  triage: False positive. Starts at zero.
+
+[06] missing-zero-check   Impact: Low   Confidence: Medium
+  LoadEscrow.initialize(...).feeRecipient_ (src/LoadEscrow.sol#113) lacks a zero-check on feeRecipient = feeRecipient_
+  triage: Accepted. Set once, value checked by hand.
+
+[07] calls-loop   Impact: Low   Confidence: Medium
+  LoadEscrow._settle(LoadEscrow.Ticket,bytes[]) (src/LoadEscrow.sol#186-221) has external calls inside a loop: usdc.safeTransfer(t.payees[i],t.shares[i]) (src/LoadEscrow.sol#216)
+  triage: Accepted. A blocked payee fails its own batch, rerun without that ticket.
+
+[08] timestamp   Impact: Low   Confidence: Medium
+  LoadEscrow.settle(LoadEscrow.Ticket,bytes[]) (src/LoadEscrow.sol#170-176) uses timestamp for comparisons: total > dailyCap
+  triage: Accepted. Seconds do not matter here.
+
+[09] timestamp   Impact: Low   Confidence: Medium
+  LoadEscrow._settle(LoadEscrow.Ticket,bytes[]) (src/LoadEscrow.sol#186-221) uses timestamp for comparisons: block.timestamp > t.expiresAt
+  triage: Accepted. Seconds do not matter here.
+
+[10] timestamp   Impact: Low   Confidence: Medium
+  LoadEscrow.releaseHoldback(bytes32) (src/LoadEscrow.sol#224-231) uses timestamp for comparisons: block.timestamp < h.releaseAfter
+  triage: Accepted. Seconds do not matter here.
+
+[11] costly-loop   Impact: Informational   Confidence: Medium
+  LoadEscrow.settleBatch(LoadEscrow.Ticket[],bytes[][]) (src/LoadEscrow.sol#179-184) has costly operations inside a loop: feesAccrued += fee
+  triage: Accepted.
+
+[12] cyclomatic-complexity   Impact: Informational   Confidence: High
+  LoadEscrow._settle(LoadEscrow.Ticket,bytes[]) (src/LoadEscrow.sol#186-221) has a high cyclomatic complexity (13)
+  triage: Accepted.
+
+[13] unused-state   Impact: Informational   Confidence: High
+  LoadEscrow.__gap (src/LoadEscrow.sol#84) is never used in LoadEscrow
+  triage: Expected. Storage gap.
+
+[14] naming-convention   Impact: Informational   Confidence: High
+  Variable LoadEscrow.__gap (src/LoadEscrow.sol#84) is not in mixedCase
+  triage: Ignored.
+
+[15] solc-version   Impact: Informational   Confidence: High
+  Version constraint 0.8.24 is used by 2 files, check known issues
+  triage: Ignored.
+
+[16] dead-code   Impact: Informational   Confidence: Medium
+  AccessControlUpgradeable._setRoleAdmin(bytes32,bytes32) is never used and should be removed
+  triage: Ignored. Library.
+
+16 result(s) found: 1 high, 3 medium, 6 low, 6 informational. 0 untriaged.
+
+=== artifacts ===
+LoadEscrow.json, AttestorPanels.json uploaded (head 15a5484)
+
+=== deploy-implementation (manual, environment: base-mainnet) ===
+Approved by dakota-ortega   Fri 10 Apr 2026 20:09:51 UTC
+env: DEPLOYER_PK=***   BASE_RPC_URL=(not set, using public endpoint)
+forge create src/LoadEscrow.sol:LoadEscrow --broadcast
+Deployer: 0x7a63cFeBf96CfDf8C1C3927C52D288880FcA5b98
+Deployed to: 0x41670463C3739b39d63a7b6574b584bDc947Cb81
+
+All checks have passed

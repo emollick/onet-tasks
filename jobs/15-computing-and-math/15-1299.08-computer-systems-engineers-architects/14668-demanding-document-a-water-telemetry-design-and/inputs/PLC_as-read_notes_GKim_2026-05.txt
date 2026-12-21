@@ -1,0 +1,51 @@
+FRCPWSD  CONTROLLER NOTES - AS READ FROM THE UNITS
+G. Kim, 11-14 May 2026. Uploaded each program with KestrelWorks, read it, did not change anything.
+Program files saved in job folder 26-014\PLC_uploads.
+
+GENERAL
+C30 (S01 S02 S05 S06 S07 S11): one RS-232 and one Ethernet port. The Modbus server runs on ONE of
+them at a time, chosen on the comms page: CommMode = SERIAL or ENET. A change of
+CommMode or IP address needs a power cycle. Outputs drop during the power cycle, about 8 s.
+ENET: port 502, up to 4 clients, any Unit ID accepted.
+M12 (S03 S04 S08 S09 S10): RS-232 only, no Ethernet. 9600-N-8-1. Comm settings can stay as they are.
+32-bit values: C30 puts the high word at the lower register. M12 puts the LOW word at the lower
+register. (Same data type names in both, so watch it.)
+Host watchdog: a timer in the program, reset only when the host writes HOST_LVL_IN. Reads do not
+reset it. Timer preset is a constant in the program, there is no register for it.
+
+S01 WTP HIGH SERVICE   C30  fw 4.12  addr 1
+  CommMode ENET, 192.168.1.20 / 255.255.255.0, on the old plant switch.
+  Watchdog 120 s. On time-out: pump call HOLDS for 30 min, then pumps off.
+  Low clearwell lockout is local.
+S02 RIDGE TOWER        C30  fw 4.12  addr 2
+  CommMode SERIAL, 9600-N-8-1.
+  No pumps, no watchdog.
+  Comms page also has RELAY = ON, table: 3 4 5 6 9 11. Requests for those addresses that arrive on the
+  port are sent out again on the same port and the answer is sent back.
+  Panel fed from CB-3. My note for the new gear: AP gets its own supply from CB-7.
+S03 ELM GROVE BOOSTER  M12  fw 2.07  addr 3
+  Watchdog 120 s. On time-out: pump call HOLDS, no limit. (Program dated 2021, no comment in it.)
+  Starts come from HOST_LVL_IN only. Low suction lockout is local.
+S04 ELM GROVE STANDPIPE M12 fw 2.07  addr 4
+  Level and switches only. No altitude valve at this tank, goes over the top if overfilled.
+S05 FOXTAIL BOOSTER    C30  fw 4.12  addr 5
+  CommMode SERIAL, 9600-N-8-1.
+  Watchdog 90 s. On time-out: pump call removed, pumps off, starts again at once when a new
+  write arrives and level is still below OFF.
+S06 FOXTAIL TOWER      C30  fw 4.12  addr 6
+  CommMode SERIAL, 9600-N-8-1.  Altitude valve, local.
+S07 WELL FIELD         C30  fw 4.09  addr 7
+  CommMode SERIAL, 9600-N-8-1.
+  Watchdog 300 s. On time-out: wells off.
+S08 CITY INTERCONNECT  M12  fw 2.07  addr 8
+  Valve stays where it is if comms are lost.
+S09 CEDAR LANE PRV     M12  fw 2.07  addr 9
+S10 ROUTE C PRESSURE   M12  fw 2.10  addr 12
+  Unit swapped after lightning in Sept 2022, District left the address as it came.
+S11 HIGHWAY N          C30  fw 4.12  addr 11
+  CommMode SERIAL, 9600-N-8-1.  Pressure loop is local. No watchdog on host.
+
+ALL BOOSTERS AND S01
+  PMP_INHIBIT = 1 takes the pump call away and wins over FORCE_FILL. It stays set until written 0.
+  FORCE_FILL = 1 starts the lead pump below the OFF level and clears itself at OFF.
+  Both are held in memory through a power cycle and through loss of comms.

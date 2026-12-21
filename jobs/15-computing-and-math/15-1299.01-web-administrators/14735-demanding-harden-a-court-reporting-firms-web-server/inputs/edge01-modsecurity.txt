@@ -1,0 +1,101 @@
+# cat of everything under /etc/nginx/modsec and the CRS setup file, edge01, 2026-12-11 16:20 (TH)
+# comments and the long example blocks stripped with sed
+
+# configuration file /etc/nginx/modsec/main.conf:
+Include /etc/nginx/modsec/modsecurity.conf
+Include /etc/modsecurity/crs/crs-setup.conf
+Include /usr/share/modsecurity-crs/rules/*.conf
+
+# configuration file /etc/nginx/modsec/modsecurity.conf:
+SecRuleEngine DetectionOnly
+
+SecRequestBodyAccess On
+SecRule REQUEST_HEADERS:Content-Type "^(?:application(?:/soap\+|/)|text/)xml" \
+     "id:'200000',phase:1,t:none,t:lowercase,pass,nolog,ctl:requestBodyProcessor=XML"
+SecRule REQUEST_HEADERS:Content-Type "^application/json" \
+     "id:'200001',phase:1,t:none,t:lowercase,pass,nolog,ctl:requestBodyProcessor=JSON"
+SecRequestBodyLimit 13107200
+SecRequestBodyNoFilesLimit 131072
+SecRequestBodyLimitAction Reject
+SecRule REQBODY_ERROR "!@eq 0" \
+"id:'200002', phase:2,t:none,log,deny,status:400,msg:'Failed to parse request body.',logdata:'%{reqbody_error_msg}',severity:2"
+SecRule MULTIPART_STRICT_ERROR "!@eq 0" \
+"id:'200003',phase:2,t:none,log,deny,status:400, \
+msg:'Multipart request body failed strict validation'"
+SecPcreMatchLimit 100000
+SecPcreMatchLimitRecursion 100000
+SecRule TX:/^MSC_/ "!@streq 0" \
+        "id:'200005',phase:2,t:none,deny,msg:'ModSecurity internal error flagged: %{MATCHED_VAR_NAME}'"
+
+SecResponseBodyAccess Off
+SecTmpDir /tmp/
+SecDataDir /tmp/
+
+SecAuditEngine RelevantOnly
+SecAuditLogRelevantStatus "^(?:5|4(?!04))"
+SecAuditLogParts ABIJDEFHZ
+SecAuditLogType Serial
+SecAuditLogFormat JSON
+SecAuditLog /var/log/nginx/modsec_audit.log
+SecArgumentSeparator &
+SecCookieFormat 0
+SecUnicodeMapFile unicode.mapping 20127
+SecStatusEngine Off
+
+# configuration file /etc/modsecurity/crs/crs-setup.conf:
+SecDefaultAction "phase:1,log,auditlog,pass"
+SecDefaultAction "phase:2,log,auditlog,pass"
+
+SecAction \
+ "id:900000,\
+  phase:1,\
+  nolog,\
+  pass,\
+  t:none,\
+  setvar:tx.paranoia_level=1"
+
+SecAction \
+ "id:900110,\
+  phase:1,\
+  nolog,\
+  pass,\
+  t:none,\
+  setvar:tx.inbound_anomaly_score_threshold=50,\
+  setvar:tx.outbound_anomaly_score_threshold=40"
+
+SecCollectionTimeout 600
+
+SecAction \
+ "id:900990,\
+  phase:1,\
+  nolog,\
+  pass,\
+  t:none,\
+  setvar:tx.crs_setup_version=335"
+
+# ls /usr/share/modsecurity-crs/rules/ | grep conf$
+REQUEST-901-INITIALIZATION.conf
+REQUEST-905-COMMON-EXCEPTIONS.conf
+REQUEST-910-IP-REPUTATION.conf
+REQUEST-911-METHOD-ENFORCEMENT.conf
+REQUEST-912-DOS-PROTECTION.conf
+REQUEST-913-SCANNER-DETECTION.conf
+REQUEST-920-PROTOCOL-ENFORCEMENT.conf
+REQUEST-921-PROTOCOL-ATTACK.conf
+REQUEST-930-APPLICATION-ATTACK-LFI.conf
+REQUEST-931-APPLICATION-ATTACK-RFI.conf
+REQUEST-932-APPLICATION-ATTACK-RCE.conf
+REQUEST-933-APPLICATION-ATTACK-PHP.conf
+REQUEST-934-APPLICATION-ATTACK-NODEJS.conf
+REQUEST-941-APPLICATION-ATTACK-XSS.conf
+REQUEST-942-APPLICATION-ATTACK-SQLI.conf
+REQUEST-943-APPLICATION-ATTACK-SESSION-FIXATION.conf
+REQUEST-944-APPLICATION-ATTACK-JAVA.conf
+REQUEST-949-BLOCKING-EVALUATION.conf
+RESPONSE-950-DATA-LEAKAGES.conf
+RESPONSE-951-DATA-LEAKAGES-SQL.conf
+RESPONSE-952-DATA-LEAKAGES-JAVA.conf
+RESPONSE-953-DATA-LEAKAGES-PHP.conf
+RESPONSE-954-DATA-LEAKAGES-IIS.conf
+RESPONSE-959-BLOCKING-EVALUATION.conf
+RESPONSE-980-CORRELATION.conf

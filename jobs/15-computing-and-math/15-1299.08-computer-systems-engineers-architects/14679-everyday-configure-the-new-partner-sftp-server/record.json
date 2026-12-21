@@ -1,0 +1,523 @@
+{
+ "onet_task_id": 14679,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.08",
+  "title": "Computer Systems Engineers/Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Configure servers to meet functional specifications.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Configure the new partner SFTP server",
+  "summary": "Write the configuration files and one build script that turn a bare Linux server into a company's secure file exchange for its trading partners.",
+  "employer": "Anzalduas Cold Chain Logistics, McAllen, TX",
+  "deliverable": "Zip of server configuration files and a build script",
+  "author_estimate_hours": 7.0,
+  "answers": [
+   "Accounts: the register has 22 rows. 17 Active (created, can log in), 2 Hold (citrusmte, vinmayo: created with folders, key and quota, login blocked, addresses not in the firewall), 3 Closed (bravotrk, plazacold, westsuncit: not created). Plus svc-edi, UID 5001, GID 5000.",
+   "Firewall: the DMZ port 22 allow list holds 21 source entries from the 17 Active partners. Harvest Lane's 192.0.2.70 and .71 lie inside Meridian's 192.0.2.64/27, so an nftables interval set needs auto-merge (or the overlap removed) to load; merged result is 18 ranges. Tested: without auto-merge nft refuses the file.",
+   "Keys: 21 Current keys go on (18 for Active partners, with two for gulfpra; 2 for Hold partners; 1 for svc-edi). The 2 Replaced and 2 Closed-account keys stay off. avosierra, citrusmte, keyreslab and palmvpack sent SSH2-format keys that must be converted (ssh-keygen -i). Fingerprints must match the register. Key files are root-owned outside the chroot.",
+   "Per-account source limit: each partner key or account is tied to that partner's own addresses (from= option or Match/AllowUsers), because the firewall alone lets any partner's address reach any account.",
+   "Norte Frozen Foods: ssh-rsa is added to PubkeyAcceptedAlgorithms only in a Match block for nortefrz. Global list stays ssh-ed25519, rsa-sha2-512, rsa-sha2-256. Tested on OpenSSH 9.6p1: nortefrz logs in with ssh-rsa, others are refused.",
+   "Folders: 19 partner folders, root-owned 755 for chroot; 18 inbound and 16 outbound (keyreslab, rdvalbank, temptrace inbound only; txprodins outbound only). A working scheme is inbound partner:edi-svc 2770 and outbound svc-edi:partner 2750, with internal-sftp umasks 0007 and 0027. Any scheme that gives the rights in spec 4.2 to 4.4 is right.",
+   "Storage: 450 GB XFS logical volume lv_sftp in vg_sftp on /dev/sdb, mounted at /srv/sftp with nodev, nosuid, noexec and project quotas (pquota), since svc-edi owns the outbound files and user quotas would miss them. Hard limits total 365 GB (345 Active plus 20 Hold), which fits. The script must refuse to format a disk that holds data and be safe to run twice.",
+   "Settings that must really take effect on this box: PasswordAuthentication no has to win over 50-cloud-init.conf, which says yes and is read first; ssh.socket listens on all addresses until changed; administrators must still use keys in their home directories; file logging from inside the chroot needs a /dev/log socket there, which the enforced rsyslogd AppArmor profile must allow; time zone is changed from UTC to America/Chicago so the 02:15 clean-up runs at local time."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 33.7,
+  "turns": 28,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 18,
+  "minutes_left": 37,
+  "time_saved_percent": 96.6,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 40,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 18,
+   "why": "Designing sshd Match rules, chroot ACLs and XFS project quotas; nftables, rsyslog and retention; converting register keys; writing a safely re-runnable build script; then rehearsing on a local test VM with logins, quotas, reboot and reruns."
+  },
+  {
+   "hours": 18,
+   "why": "Interacting permissions, chroot, ACL and project-quota design; sshd Match rules; two-way nftables; rsyslog queueing and AppArmor; retention job; register and key conversion; a safely rerunnable build script; then testing it all on a lab VM."
+  },
+  {
+   "hours": 16,
+   "why": "Writing a re-runnable build script with safe LVM/XFS setup, project quotas, ACLs and chroots; per-partner sshd rules, key conversion, nftables, rsyslog forwarding and retention; then testing and debugging it all on a local Ubuntu 24.04 VM."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Register vs package: all 19 non-closed accounts match on UID, status, direction, quota, keep days, source addresses and Current key fingerprints. Closed accounts and replaced keys are absent.",
+    "Ran sshd 9.6p1 and nftables in network namespaces with stand-in keys. Active partners logged in from their own addresses (203.0.113.202 and 198.51.100.89 were not set up on my test client).",
+    "Refused as they should be: another partner's address, Hold accounts, partner on the management address, svc-edi from a jump host, admin from a non-jump host, root, unknown addresses.",
+    "ssh-rsa (SHA-1) signature accepted for nortefrz and refused for coastbend. Effective kex, cipher, MAC, host key and login settings match the baseline.",
+    "File rights tested both ways with OpenSSH sftp and paramiko (upload, download, both rename types, delete, 0644 and default mode). All as spec 4.3 and 4.4, and the extra svc-edi upload right is disclosed.",
+    "Shell, exec, PTY and port forwarding are refused for partners.",
+    "Idle limit: a short ChannelTimeout given on the command line closes idle sftp, even with keepalives on. The same setting in a Match block is ignored and 'none' drops the login, as the comments say.",
+    "nftables.conf loads, with the overlapping harvlane and meridvan addresses merged. Default drop on all three chains, and the rules match spec section 5.",
+    "rsyslog: sessions, file operations and bytes are logged through the chroot sockets. With the collector down, 30,000 lines were all kept locally and a disk queue was written. Logrotate works with the right modes.",
+    "Purge: correct cutoffs, Hold accounts included, folders kept, deletions logged.",
+    "Blank-disk check run on a 500 GB sparse image: it passes a blank disk and stops on data at a sampled spot, but passes a disk with data between samples.",
+    "Simulated a build.sh re-run after following the Hold reactivation steps: the partner goes back to Hold.",
+    "Not testable here: LVM, XFS quota enforcement, AppArmor, systemd boot. I read that code and found no fault."
+   ],
+   "mistakes": [
+    {
+     "where": "etc/sftp/partners.conf header (steps to bring a partner back from Hold, and 'build.sh stops if the three files disagree'), with the build.sh header ('It can be run on the finished server too')",
+     "what": "The reactivation steps edit only the live files: partners.conf, sshd_config and nftables.conf under /etc. build.sh never compares those live files. It checks only the copies inside its own package, then overwrites the live ones. A later re-run, which the script header invites, puts a reactivated partner back on Hold and closes its firewall address, and the checks still pass. The steps should say to make the same change in the package copy, or build.sh should stop when the live files differ.",
+     "evidence": "build.sh sets TABLE=$PKG/etc/sftp/partners.conf, and the preflight comparison reads only $PKG files. install_file then replaces the live files. I followed the steps for citrusmte on live copies, and both sshd -t and nft -c accepted them. I then ran the script's install_file calls for the three files. citrusmte went from Active back to Hold, and its AllowUsers line and firewall address were commented out again. The only sign is three 'replaced ..., previous version in ...' lines. verify() reads the same package table, so it expects Hold and would still end with 'FINISHED. Every check passed.'",
+     "matters": true
+    },
+    {
+     "where": "build.sh, find_data_disk() (lines 167-174), and message.md: 'It won't touch a data disk that isn't blank'",
+     "what": "The promise is absolute, but the check only samples. On a disk with no signature it reads the first 64 MB, then 1 MB in every 256 MB, then the last MB. Data lying only between those samples is treated as blank, and the script would go on to vgcreate and mkfs. The brief says it must never wipe a disk that has something on it. A code comment admits the sampling, but the message to Teresa does not.",
+     "evidence": "I ran find_data_disk on a 500 GB sparse image with 100 MB of random data at 65-164 MB. It returned the disk as blank with exit code 0. With data at 256 MB, a sampled spot, it stopped correctly. The risk here is small, because sdb is a new disk with no signature and normal file systems or partition tables would be caught.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Register against partners.conf: UID, status, direction, quota, keep days and names match for all 19 non-closed accounts. The 3 Closed accounts are left out.",
+    "Keys: every Current key was decoded and its fingerprint matches the register. The key files hold exactly the Current keys, with no Replaced or Closed keys.",
+    "nftables.conf loaded on nft 1.0.9. The source set matches the Active partners, Hold addresses are absent, and the in and out rules match spec 5.2 to 5.4.",
+    "Ran the sshd_config on OpenSSH 9.6p1 in network namespaces with stand-in keys. Partners got in only from their own address on the DMZ side, admins only from a jump host, and svc-edi only from 10.20.16.45. A login from another partner's address was refused. A Hold account's address could not reach port 22.",
+    "Norte login with ssh-rsa (SHA-1) works. The same signature is refused for agromira.",
+    "Folder rights tested both ways on a real XFS volume with the script's ACLs: upload, download, rename and delete behave as in spec 4.3. Partners cannot write to outbound or the root. Neither side can create subfolders.",
+    "Idle limit with a shortened timeout: idle partner sessions close and active transfers survive. The claims that 9.6 ignores ChannelTimeout in a Match block, and that 'none' breaks login, are both true.",
+    "Shell command, port forwarding and TTY requests as a partner were all refused. Algorithms offered match the baseline.",
+    "rsyslog: chroot sockets work and sftp.log shows account, address, files and bytes. With the collector down, 15,000 lines queued on disk, local logging carried on, and all lines arrived when it returned.",
+    "sftp-purge deletes files older than Keep days, keeps newer ones, leaves the folders and logs each deletion. The logrotate file works.",
+    "The quota check's lsattr pattern matches real output. XFS quota enforcement could not be run here because this kernel lacks it.",
+    "find_data_disk run on a 500 GB sparse loop disk: a blank disk is accepted, data at 30 MB is refused, and 150 MB of data placed at 100-250 MB is accepted as blank."
+   ],
+   "mistakes": [
+    {
+     "where": "message.md, 'Please arrange' item 1 (Thursday night reboot and re-run); build.sh main() and setup_* functions",
+     "what": "The message says that rebooting and running the script again 'repeats every check after a real boot'. It is offered as the cover for the untested real boot. The re-run cannot show whether the server came up correctly, because it repairs everything before it checks anything. The right approach is a check-only mode, or having Marcus check the mount, firewall and services after the reboot before he runs build.sh.",
+     "evidence": "main() (lines 477-487) runs every setup step and calls verify last. Those steps mount /srv/sftp if it is not mounted (line 223), restart cron (138) and rsyslog (321), and reapply sysctl (327). They also reload or start nftables (337) and restart ssh and ssh-partners (382). If the mount, firewall, kernel settings or partner sshd failed at boot, the script would fix it, then print 'FINISHED. Every check passed.' There is no verify-only option and no message that something was down. The fault would return at the next reboot, after cutover.",
+     "matters": true
+    },
+    {
+     "where": "build.sh, find_data_disk(); message.md first paragraph ('It won't touch a data disk that isn't blank')",
+     "what": "The promise is absolute, but the blank test only samples the disk. With no signature or partition table, it reads the first 64 MB, then 1 MB in every 256 MB, then the last MB. Data between the samples is missed, and the disk goes on to vgcreate and mkfs.xfs. The message should state this limit. A code comment mentions the sampling, but the message does not.",
+     "evidence": "I ran the script's own find_data_disk on a 500 GB sparse loop disk with 150 MB of random data written at 100-250 MB. It returned the disk as blank with rc=0. Data at 30 MB was correctly refused. The capture shows sdb with no partitions or file system, so this is unlikely to matter on this server.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Steps edit only live files; build.sh compares and installs only package copies (lines 36, 121-128, 335, 343, 373), so a re-run restores Hold."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Ran the function on a 500 GB sparse image with data at 100-199 MB: accepted as blank. Data at 256 MB was refused. The message omits this limit."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "main() remounts, restarts and reloads everything before verify(), with no check-only mode. A fault at boot is silently repaired, then passed."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 2; confirmed by running the script's own disk check on a sparse test image."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The message says rebooting and re-running the script \"repeats every check after a real boot\". The script first remounts the disk and restarts the firewall and services, so anything that failed at boot is quietly fixed and reported as passed. Check before re-running.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The steps for reactivating a paused partner change only the server's live files. Running the build script again, which its header allows, restores the package's old copies and locks that partner out, while still reporting every check passed. The package copies need the same edit.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The message promises the script won't touch a data disk that isn't blank. On a disk with no recognisable format it only samples, so data between samples is missed and would be overwritten. Unlikely here, since the disk is new, but the limit should be stated.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, accurate server build: accounts, keys, addresses, quotas and firewall all match the register and specification. Its weak spots are re-runs, which hide faults from a reboot and undo a partner's later reactivation, and a slightly overstated promise about blank disks."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It handles traps most engineers would miss, such as idle timeouts, log sockets blocked by AppArmor and overlapping partner addresses, in one safely repeatable script.",
+   "weakness": "Following the steps to reactivate a paused partner, then re-running the script, silently locks that partner out; the suggested post-reboot check can also hide boot failures.",
+   "grade": 5,
+   "why": "The server build meets the spec closely, uses the right partner keys and protects existing data. Its two real mistakes affect later upkeep and a follow-up check, not Thursday's build or Saturday's switch."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It catches traps most engineers would miss, such as the idle limit OpenSSH ignores per account, logging from locked folders, and Norte's old signature.",
+   "weakness": "The steps for reactivating a paused partner omit the package copies, so a later re-run locks that partner out while reporting success.",
+   "grade": 5,
+   "why": "The server should work on Thursday night as specified, with a safe, re-runnable script and honest notes on what was untested. The faults affect a later reactivation and the reboot check, not the cutover itself."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "One unattended, re-runnable script meets nearly the whole spec and handles traps most engineers miss, such as idle timeouts, log confinement and disk safety.",
+   "weakness": "Reactivation steps edit only live files, so a later rebuild silently locks that partner out; the suggested post-reboot check can also hide boot failures.",
+   "grade": 5,
+   "why": "It should work Thursday night as asked, protects existing data, checks itself and says honestly what was not tested. Its two real faults affect later upkeep and the reboot check, and both are easily corrected with a note."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The package sets up everything requested, matches the partner list and security rules, and stops safely if something is wrong. The confirmed faults concern unlikely later situations and do not affect Thursday's build or Saturday's switch.",
+   "reading": 45
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The package sets up the server as the spec asks: correct partner keys, addresses, limits and firewall, and a script Marcus can run unattended. The remaining faults concern unlikely disk contents, later partner changes and a reboot check.",
+   "reading": 40
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The package sets up the server as specified, with the right partner keys, addresses and limits, and stops if something is wrong. The known gaps concern unlikely or later situations and don't prevent Thursday's run.",
+   "reading": 35
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Give build.sh a check-only option that runs its final checks without repairing anything, test it, and tell Marcus in the message to use that after the reboot.",
+     "minutes": 30
+    },
+    {
+     "mistake": 2,
+     "what": "Rewrite the reactivation steps in partners.conf so all three edits are also made in the kept build package, and match the reminders in the other files and build.sh header.",
+     "minutes": 12
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Give build.sh a check-only option that runs its final checks without remounting or restarting anything, and tell Marcus in the message to use that straight after the reboot.",
+     "minutes": 25
+    },
+    {
+     "mistake": 2,
+     "what": "Rewrite the reactivation steps in partners.conf so the same three edits are also made in the kept build package, and add a matching warning to the build script's header.",
+     "minutes": 12
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Add a check-only option to the build script that tests the server without changing anything, try it out, and tell Marcus to run that straight after the reboot.",
+     "minutes": 20
+    },
+    {
+     "mistake": 2,
+     "what": "Rewrite the reactivation steps so the same edits go into the package's three files as well as the live ones, and correct the notes that point there.",
+     "minutes": 10
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Computer Systems Engineers/Architects. Design and develop solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Configure servers to meet functional specifications.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Investigate system component suitability for specified purposes, and make recommendations regarding component use.\n- Provide customers or installation teams guidelines for implementing secure systems.\n- Monitor system operation to detect potential problems.\n- Identify system data, hardware, or software components required to meet user needs.\n- Verify stability, interoperability, portability, security, or scalability of system architecture.\n- Research, test, or verify proper functioning of software patches and fixes.\n- Evaluate existing systems to determine effectiveness, and suggest changes to meet organizational requirements.\n- Document design specifications, installation instructions, and other system-related information.\n- Perform security analyses of developed or packaged software components.\n- Define and analyze objectives, scope, issues, or organizational impact of information systems.\n- Establish functional or system standards to address operational requirements, quality requirements, and design constraints.\n- Develop system engineering, software engineering, system integration, or distributed system architectures.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: McAllen, TX. When: July 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: harried, written between meetings.\n- Names for anyone who appears: Teresa Riley, Selam Ortega, Joshua Begay, Astrid Harvey, Angela Delgado, Kevin Tesfaye, John Lawson, Marcus Ramos, Priya Banks. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Computer Systems Engineers/Architects. Design and develop solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Teresa Riley\n**To:** Kevin Tesfaye\n**Date:** Tuesday, July 14, 2026, 10:52 AM\n**Subject:** SFTP02 config, need it by Thursday noon\n\nKevin,\n\nBetween two meetings so this is quick. The VM for the new partner SFTP server (MCA-SFTP02) is up and the OS is on it, nothing else. I need you to do the server configuration so it meets Priya's functional spec. Marcus runs it from the console Thursday night and Joshua moves the public address Saturday morning, so there's no slack after that.\n\nWhat I want from you is one zip, sftp02-build.zip, with:\n\n- the config files, laid out in folders the way they sit on the server (etc/ssh/..., etc/nftables.conf and so on)\n- one build script, build.sh, that takes the box from where it is now to finished: disk, accounts, keys, folders, quotas, configs in place, services on. Marcus unzips it, runs it as root, and that's it. He shouldn't be typing in partner names or pasting keys. If it dies halfway he needs to be able to run it again without wrecking anything, and it must never wipe a data disk that already has something on it.\n\nAttached:\n\n- Priya's functional spec, v1.2, which I approved Friday\n- her partner register from yesterday, with all the addresses, keys, quotas and so on\n- John's Linux/SSH baseline, rev 6. It applies to whatever the spec doesn't cover\n- what Marcus captured off the box yesterday, so you can see exactly what's there\n\nYou can't get on the VM before Thursday, so check what you can on your own machine. The old SFTP host keys are already sitting on the new server in /root/hostkeys. Use those, I don't want 17 partners calling Saturday about a changed key.\n\nNo write-up needed, Priya already has the docs. Just comment the files where the next person would wonder why.\n\nThanks,\nTeresa\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 18,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 45,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Compared partners.conf with the register: all 19 Active and Hold accounts match on UID, status, direction, quota, keep days and name. The 3 Closed accounts are left out.",
+     "Fingerprinted all 20 authorized_keys files: each holds exactly the keys marked Current in the register. Replaced keys are absent and gulfpra has both of its keys.",
+     "Compared source addresses in sshd_config and nftables.conf with the register: every Active address is present in both, and Hold addresses are commented out in both.",
+     "Loaded nftables.conf in a network namespace: it loads, the overlapping ranges merge, and the default is drop in all three chains. The rules match spec section 5.",
+     "Ran two sshd instances with the submitted config and test keys. Each partner tried got in only from its own address on the DMZ side, and Hold accounts were refused.",
+     "On the management side, an admin got in only from a jump host and svc-edi only from 10.20.16.45. Cross attempts were refused.",
+     "Checked ssh-rsa (SHA-1) signatures: accepted for nortefrz, refused for agromira.",
+     "Ran file operations on real XFS with the script's ACLs. Upload, download, rename and delete work for both sides as in spec 4.3, and partners cannot write to /outbound or /.",
+     "svc-edi can also upload to /inbound. The script comments disclose this, and Linux permissions cannot allow rename there without it, so I did not count it as a mistake.",
+     "Tested the idle limit with a shortened timeout: an idle partner SFTP session closed, and a connection with no channel closed after 1 minute. The claim that OpenSSH 9.6 ignores ChannelTimeout in a Match block is true.",
+     "Ran rsyslog with the submitted config: the chroot sockets work, and sftp.log shows account, address, files and bytes with mode 640 syslog:adm. Nothing is duplicated in syslog, and queued messages arrived once a test collector came up.",
+     "Ran the purge with files aged 13 to 20 days: correct cutoff, folders kept, Hold account included, odd file names handled, deletions logged.",
+     "Ran build.sh twice with systemd, LVM and quota calls stubbed: it reran cleanly and kept existing partner files. The only failed checks came from the stubs and from my test machine having no IPv6.",
+     "Read through the disk logic, which refuses any non-blank disk and formats only a volume it has just created. LVM, XFS project quotas and AppArmor could not be run on this kernel, so those were checked by reading only."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Compared partners.conf, the AllowUsers lines, projid/projects and every key file with the register by script. All 19 active or hold partners match, the 3 closed partners are left out, only Current keys are used, and the SSH2-format keys are converted correctly with matching fingerprints.",
+     "nftables.conf loads under nft 1.0.9 and its rules match spec 5.2 to 5.4 and baseline section 2. Hold partners' addresses are not opened.",
+     "Ran the submitted sshd_config under OpenSSH 9.6p1 on Ubuntu 24.04. Partner and svc-edi logins work only from the right source address and on the right interface, and a hold account is refused.",
+     "ssh-rsa (SHA-1) signatures are accepted for nortefrz and refused for agromira.",
+     "Ran the account and folder functions twice without errors. Partner and svc-edi list, upload, download, rename and delete rights came out as in the spec 4.3 table. svc-edi could rename in inbound by both the standard and the posix method with protected_hardlinks=1.",
+     "Shortened the idle limit to 5 s. The idle partner session closed, an active one stayed open, and an idle svc-edi session stayed up for the full 95 s test. The comments about ChannelTimeout in a Match block and 'ChannelTimeout none' are true on 9.6.",
+     "Ran the rsyslog config. Logging from inside the chroot works and shows account, address, file operations and bytes. With the collector unreachable, 80,000 lines were all logged locally and queued on disk. The AppArmor addition parses.",
+     "Ran the purge with files 13, 14 and 15 days old. It deleted the right ones, included hold accounts, kept the folders and logged each deletion.",
+     "Ran the blank-disk check on a 500 GB sparse file. It passes when blank and stops when one byte is written at 30 MB.",
+     "Read the LVM, mkfs, fstab, quota, systemd and sysctl steps against the spec, the baseline and the host capture and found no fault. Not run end to end: the test kernel could not mount XFS with project quotas and no VM was available."
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "differs, and the work is right",
+     "why": "Same 21 sources and auto-merge, but the loaded set holds 17 ranges, not 18."
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [],
+   "verdict": "The build package does what was asked: accounts, keys, addresses and quotas match the register, and logins, folder rights, logging, clean-up and blank-disk checks worked when tried. No mistakes were found, though storage quotas and the full run could not be tested here."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It handles traps most engineers miss, such as idle timeouts ignored per account, chroot logging blocked by AppArmor, and file permissions as files arrive.",
+    "weakness": "Partner addresses sit in two files that must be edited together, and partners will also see a stray dev folder at login.",
+    "grade": 5,
+    "why": "Every key, address and quota matches the register, the script refuses to touch a disk holding data, can be rerun safely, and checks its own result. Most professionals would miss at least one of the hidden traps here."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It catches hidden traps, such as the idle limit OpenSSH ignores per user, and the script checks its own result before declaring success.",
+    "weakness": "Partners will see an extra dev folder, and adding or reactivating one means matching edits in several files.",
+    "grade": 5,
+    "why": "Marcus can run one command safely, rerun it after a failure, and trust it never to wipe a used disk. Keys, addresses and quotas match the register, and subtle faults most engineers would miss are handled and explained."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It avoids traps most engineers would miss, such as idle timeouts, log sockets and blocked logging, and the script checks its own result.",
+    "weakness": "Partner addresses sit in two files and a small dev folder shows in each partner's view, though both are minor and explained.",
+    "grade": 5,
+    "why": "Every partner key, address and quota I checked matches the register. The script can be rerun safely, refuses to touch a disk holding data, and tests the finished server. Most professionals would miss several of the subtle points handled here."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The package follows the specification, register and security baseline. Accounts, keys and addresses match, the configuration files I tested load, and the script refuses non-blank disks, can be rerun safely and checks its own result.",
+    "reading": 45
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "Every partner, key, address and quota matches the register. The login and firewall files pass their syntax checks. The script refuses disks that hold data, can be run again safely and checks its own result.",
+    "reading": 40
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The script and settings cover the whole specification, match the partner register exactly, and protect a disk that already holds data. The settings files I loaded were accepted, and the script checks its own result. Marcus can run it Thursday.",
+    "reading": 45
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/FS-2026-019_SFTP02_Functional_Spec_v1.2.docx",
+   "bytes": 41012,
+   "sha256": "707d9f9981a4d91975a218efbe5e4a6392805c3a3b86672f124e25ef48d97c97"
+  },
+  {
+   "file": "inputs/ITS-STD-014_Linux_SSH_Baseline_rev6.pdf",
+   "bytes": 5918,
+   "sha256": "4caf5ced04ae204867c6c427ee800c8c0be4e6ab05d98f56d0f071ceafe84efd"
+  },
+  {
+   "file": "inputs/mca-sftp02_host_facts_2026-07-13.txt",
+   "bytes": 6739,
+   "sha256": "d6100d78abe0c17d5e1d512ea4fbacbce583d578b122b94a44cf430bcbded518"
+  },
+  {
+   "file": "inputs/sftp_partner_register_2026-07-13.xlsx",
+   "bytes": 20131,
+   "sha256": "888b5c80793c26fe315ec78731abbf047ca318bb70e7e9cde6117354bfeaf352"
+  },
+  {
+   "file": "output/sftp02-build.zip",
+   "bytes": 35245,
+   "sha256": "a0fab0b6cb0db5674b8e110e1ad01ab27b486620f870f6e741f80e8bb13c9133"
+  }
+ ]
+}

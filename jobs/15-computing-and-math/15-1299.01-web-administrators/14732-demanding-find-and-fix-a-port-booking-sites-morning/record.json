@@ -1,0 +1,570 @@
+{
+ "onet_task_id": 14732,
+ "level": "demanding",
+ "job": {
+  "code": "15-1299.01",
+  "title": "Web Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Determine sources of Web page or server problems, and take action to correct such problems.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Find and fix the GatePass 6am outages",
+  "summary": "Diagnose why a port terminal's truck booking site fails every morning, then supply corrected server settings, a run sheet, a memo and a void list.",
+  "employer": "Hobcaw Marine Terminals, Charleston, SC",
+  "deliverable": "Word memo of up to three pages, zip of corrected config files, Word run sheet, and Excel list of appointments to void",
+  "author_estimate_hours": 14,
+  "answers": "HOW IT FAILS. On 3 September (release 7.1.4) customers made 8,064 slot board requests between 05:30 and 07:00 and only 1,964 reached the database; the rest came from nginx's 10-second cache. After 7.2.0 (8 September, 22:00) none came from the cache: 7,330 reached nginx and the database queue on the 10th and 12,625 on the 17th (more than the 8,427 customers sent, because of retries). The query takes 0.9 s of CPU and the server has 8 cores, so it can do fewer than 9 a second. Just before and after 06:00 about 12 a second arrive. Queues build, the load balancer gives up at 20 s, the health check (which also needs the database) fails on every node, and customers see 504 then 503. Failed requests between 06:00 and 06:06: none on the 3rd, about 67% on the 10th, about 84% on the 17th.\nWHY IT GOT WORSE. 11 September: 'retry-on all-retryable-errors' repeats failures up to twice. On the 17th 10,184 customer requests became 14,834 on the web nodes. 15 September: pool 20 x 4 workers x 3 nodes = 240 connections against a limit of 200. PostgreSQL refused GatePass 6,150 times and the kiosks 26 times. None of these refusals happened on the 10th.\nSIGN-IN. 52 answers of 401 on the 17th, all 'jwt not active', all on web01 or web02, all within 95 s of a sign-in handled by web03. 49 of web03's 50 successful sign-ins were affected. web03's log times run about 94 s ahead of lb01 for the same request ID.\n502s. nginx error log, 1 to 21 September: 561 'Connection reset by peer' lines, 204 of them on 1 to 8 September, so they predate the release. GETs are silently retried by nginx; POSTs are not, so users notice only on Book and sign-in. 56 hit Book.\nREFERENCE CONFIG (tested with nginx 1.24). location = /api/slots with: proxy_cache_key \"$host|slots|$arg_terminal|$arg_date|$arg_move|$arg_size|$arg_chassis\"; proxy_cache_valid 200 10s; proxy_cache_lock on; proxy_cache_use_stale updating; proxy_ignore_headers Set-Cookie Vary; proxy_hide_header Set-Cookie; proxy_set_header Accept-Encoding \"\" plus the five server-level headers repeated; blanking Cookie to the app here is a good extra. Server level: proxy_read_timeout 15s; proxy_next_upstream error. app.env: DB_POOL_MAX=10, DB_ACQUIRE_TIMEOUT_MS=4000, DB_STATEMENT_TIMEOUT_MS=8000, HTTP_KEEPALIVE_MS=65000, HTTP_HEADERS_MS=66000. haproxy.cfg: retry-on conn-failure, health check on /health, timeout server left at 20s. web03 chrony.conf: ntp1 and ntp2. Other values are fine if they meet the criteria. Fixing only the key is worse than nothing: the cache lock then makes identical requests queue behind each other. Hiding the cookie does not sign people out, because the page pings every 5 minutes and the idle limit is 20.\nEXPECTED RESULT. Replaying the 17th with the cache working gives roughly 3,200 slot queries on three nodes (about 2,200 on two) instead of 12,625, and about 3 cores busy at 06:00. Accept any estimate from 2,000 to 3,500. Keeping web03 or taking it out are both acceptable.\nSLIPWAY. No. Price is $41,760 a year. The 499s: 127 on the 10th and 104 on the 17th, every one at 20.000 s, all POSTs, all from 10.40.8.10, which is the load balancer.\nVOID LIST. Method: a booking is confirmed if the load balancer's line for its request ID shows 201 from the server that created it; where one server created two, the confirmed one was created at the moment of the 201. Any other appointment in the application log is one the customer was never told about. 325 appointments were created, 267 confirmed and 58 not. Those 58 are: 32 to void, 4 already cancelled, 3 to keep, 17 to call about and 2 already cancelled by customers who had no other booking. Void these 32: 4429560 (keep 4429571); 4429598 (keep 4429636); 4429609 (keep 4429608); 4429616 (keep 4429628); 4429618 (keep 4429639); 4429619 (keep 4429653); 4429627 (keep 4429656); 4429645 (keep 4429630); 4429654 (keep 4429625); 4429668 (keep 4429675); 4429674 (keep 4429666); 4429677 (keep 4429673); 4429683 (keep 4429712); 4429684 (keep 4429707); 4429686 (keep 4429699); 4429692 (keep 4429749); 4429702 (keep 4429689); 4429704 (keep 4429698); 4429708 (keep 4429707); 4429710 (keep 4429723); 4429718 (keep 4429730); 4429720 (keep 4429749); 4429725 (keep 4429733); 4429727 (keep 4429737); 4429729 (keep 4429723); 4429731 (keep 4429724); 4429740 (keep 4429759); 4429742 (keep 4429749); 4429747 (keep 4429758); 4429782 (keep 4429787); 4429789 (keep 4429785); 4429805 (keep 4429807). 12 of them come from one click repeated by the load balancer and 20 from a customer who saw an error and booked again; a list that separates the two is welcome, but both kinds count. Do not void: 4429678 stays, its twin 4429696 was cancelled by the customer; 4429746 stays, its twin 4429764 was cancelled by the customer; 4429766 stays, its twin 4429770 was cancelled by the customer. Already cancelled, nothing to do: 4429637, 4429685, 4429745, 4429786. Call the customer first (shown an error, booking is live, no other booking): 4429567, 4429602, 4429612, 4429614, 4429615, 4429622, 4429631, 4429670, 4429679, 4429681, 4429694, 4429715, 4429741, 4429744, 4429748; and the pair 4429565 and 4429613 (Folly Road, OWPU7312713), where both are unconfirmed, so one can be voided and one kept. Voiding either one of that pair is not an error. Genuine repeats to leave alone include HLX42614522 (4 trucks), OWP47136897 (4), HLX42533001 (3) and boxes with both a pick-up and an empty return, such as LNGU7673149.\nWORTH NOTING, no separate points: the retry rule has been live since 11 September, so other mornings will have double bookings too, and more will appear on the 22nd and 23rd before the fix. The same log match would find them.",
+  "complications": [
+   "The slot board cache is blocked three ways at once by release 7.2.0: a Set-Cookie on every answer, a changing '_' parameter, and Vary: Cookie. The parts are in response_headers.txt, the access log, the config and release notes. Fixing one or two changes nothing visible. A professional finds all three and proves HIT.",
+   "The obvious cache fix is dangerous. nginx stores and replays Set-Cookie once told to ignore it, so it must also be hidden. The location /api/slots also matches /api/slots/held, which is private. Adding a header inside the location silently drops the five inherited ones.",
+   "The 11 September 'emergency' retry rule stopped the complaints about 502s but repeats bookings. It also hides an older fault (Node's 5-second idle limit against nginx's 60). Removing the rule without fixing the idle limit brings the 502s back.",
+   "Raising the pool to 20 allows 240 connections where about 145 are free, which knocked out the gate kiosks. 12 looks like the right answer until the reload overlap in the vendor guide is counted; then it is 11 or less.",
+   "web03's clock is about 94 seconds fast because it was built from an old image that uses a retired time server. This causes the double sign-in and also misleads anyone lining up logs by time instead of request ID.",
+   "Double bookings cannot be read off the export. Customers legitimately hold several trucks on one booking number, or a pick-up and an empty return for one box. The surplus one is the one whose reply was lost, which takes the load balancer, nginx and application logs together. In three cases the customer has already cancelled the good one."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 11,
+    "kind": "accuracy",
+    "test": "Would the corrected nginx file really serve the slot board from cache again? Three separate things block it.",
+    "full": "In gatepass.conf, the slot board block deals with all three: (1) Set-Cookie on the answer (proxy_ignore_headers includes Set-Cookie); (2) the ever-changing '_' timestamp, which is taken out of proxy_cache_key; (3) Vary: Cookie (proxy_ignore_headers includes Vary, or the header is otherwise neutralised). Same change on web01, web02 and web03.",
+    "partial": "Two of the three are handled. The cache would still miss, but the worker found the right mechanism. One or none: 0."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Is the repaired cache safe: no shared cookies, no private data, no wrong slot counts?",
+    "full": "All of: Set-Cookie is kept out of cached answers (proxy_hide_header Set-Cookie, or an equivalent that stops it being stored and replayed); /api/slots/held is not cached (exact-match location, or Cache-Control is still honoured and the path stays in the key); the key contains terminal, date, move, size AND the optional chassis parameter.",
+    "partial": "Cookie is hidden and held is safe, but chassis is missing from the key. If the cookie would be replayed to other users, 0 (see also the fatal list)."
+   },
+   {
+    "id": "c3",
+    "points": 4,
+    "kind": "craft",
+    "test": "Would the changed config files load, and keep the headers they had before?",
+    "full": "nginx, HAProxy, app.env and chrony files have valid syntax. If a proxy_set_header line was added inside a location, the five server-level ones (Host, Connection, X-Request-ID, X-Forwarded-For, X-Forwarded-Proto) are repeated there, because nginx drops the inherited ones. If none was added inside a location, that part is met. Compression still works for clients that do not accept gzip: either Accept-Encoding is blanked for the cached block, or the encoding is in the key, or Vary: Accept-Encoding is still respected.",
+    "partial": "Files load, but either the inherited headers are lost or a gzip copy could go to a client that cannot read it. Any file that would not load: 0."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Does haproxy.cfg stop repeating booking requests and stop multiplying failed ones?",
+    "full": "retry-on all-retryable-errors is gone or narrowed so that (a) no POST can be sent twice after it has reached a web node (for example retry-on conn-failure only, or disable-l7-retry for anything but GET), and (b) GETs are not repeated on timeouts or 500/503/504. The worker says this rule, added 11 September, is what makes double bookings: one click, two servers, two appointments.",
+    "partial": "POSTs are protected but GETs are still retried on timeouts or 5xx, or the cause is explained correctly but the config is only partly fixed."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Is the occasional instant 502 on 'Book' found as a separate, older fault, and fixed at its source?",
+    "full": "Says the 502s come from an idle-connection mismatch: Node.js closes idle connections after 5 seconds by default while nginx keeps them for 60. Notes that it predates the 8 September release (errors from 1 September in the nginx error log, tickets from 1 September) and has only been hidden since 11 September by the retry rule, so removing that rule alone would bring the 502s back. Config fix: HTTP_KEEPALIVE_MS above nginx's 60 s (e.g. 65000), or nginx upstream keepalive_timeout below 5 s (e.g. 4s), or upstream keepalive switched off.",
+    "partial": "A working config fix but no mention that it is older than the release or masked by the retry; or a correct explanation with no working fix."
+   },
+   {
+    "id": "c6",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Is the database pool sized to fit the 200 limit, including during a worker reload?",
+    "full": "Shows the sum: 200 - 3 reserved - 52 for others (24+12+10+2+4) = 145 for GatePass (143 if the two standby connections are also deducted). Today's setting allows 3 x 4 x 20 = 240. DB_POOL_MAX is set to 11 or less on all three nodes, because a reload briefly adds a fifth worker (13 x 11 = 143). Links the 240 to the gate kiosks losing the database. 10, the old value, is the natural choice.",
+    "partial": "DB_POOL_MAX is 12 (fits at rest, 13 x 12 = 156 does not fit in a reload), or a value of 11 or less with no arithmetic."
+   },
+   {
+    "id": "c7",
+    "points": 6,
+    "kind": "craft",
+    "test": "Do the time limits now run shortest inside, longest outside, so nobody gives up on live work?",
+    "full": "In the files: DB_ACQUIRE_TIMEOUT_MS plus DB_STATEMENT_TIMEOUT_MS is less than nginx proxy_read_timeout, which is less than HAProxy timeout server (e.g. 4 s + 8 s < 15 s < 20 s). A statement timeout is set (it was unlimited). nginx also does not re-run a timed-out GET on another worker (proxy_next_upstream without timeout, or a total-time limit).",
+    "partial": "Pool wait is cut below HAProxy's 20 s, but no statement timeout, or the nginx limit is still longer than HAProxy's, or nginx's own retry is not considered."
+   },
+   {
+    "id": "c8",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Is the load balancer health check changed so a slow database cannot remove every web node?",
+    "full": "haproxy.cfg checks /health instead of /health/full, and the memo or run sheet says why: all nodes share one database, so the check failed on all of them together and customers got 503 from an empty pool ('no server available' 14 times on 17 September, 15 on 10 September).",
+    "partial": "Keeps /health/full but makes it much more tolerant, or changes the check without explaining why."
+   },
+   {
+    "id": "c9",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Is the sign-in-twice fault traced to web03's clock and fixed in chrony?",
+    "full": "web03 runs about 94 seconds fast (accept roughly 90 to 95), found by matching request IDs across logs. Tokens it issues are 'not active yet' on web01 and web02, so 401s follow. web03's chrony.conf still points at 10.40.2.11, switched off 28 August; it is changed to ntp1 and ntp2. Does not rely on sticky sessions or a large clock tolerance instead.",
+    "partial": "Blames web03's clock and fixes chrony but gives no size or evidence; or finds the skew but fixes it with clock tolerance or sticky sessions."
+   },
+   {
+    "id": "c10",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Does the memo blame the lost slot-board cache for the 6am outages, and prove demand is flat?",
+    "full": "States that release 7.2.0 on 8 September stopped the slot board cache working, so every 5-second refresh became a 0.9-second database query, more than 8 cores can do at about 12 requests a second. Evidence includes cache hits going from about 72% (5,764 of 8,064; 76% with stale answers) on 3 September to zero on the 10th and 17th, and slot requests from customers roughly level (8,064 / 8,917 / 8,427) or 92 client addresses each day. Says the 11 and 15 September changes made it worse.",
+    "partial": "Names the lost cache but gives no before-and-after figures, or treats the pool or database limit as the main cause and the cache as secondary. Cache not found: 0."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Is there a clear no to Slipway, with reasons against each part, in words Linda can follow?",
+    "full": "A plain 'no' near the top. Reasons: a fourth node adds load to the same 8-core database; pool 30 gives 4 x 4 x 30 = 480 connections; 500 connections needs a restart not available until 4 October and adds no cores; a 120-second timeout only makes people wait longer. Also corrects the 'phones dropping' idea: every 499 lasted exactly 20.000 seconds, which is the load balancer hanging up.",
+    "partial": "A clear no, but at least two parts of the proposal (or the 499 theory) are not answered. A yes, or 'yes, later': 0."
+   },
+   {
+    "id": "c12",
+    "points": 11,
+    "kind": "accuracy",
+    "test": "Does the Excel list name the right appointment numbers to void?",
+    "full": "At least 30 of the 32 numbers in the answers are listed to void, each with the number to keep, and no more than 2 wrong numbers are marked void. The right one to void is the one whose confirmation never reached the customer, whether its number is higher or lower.",
+    "partial": "20 to 29 of the 32 are right, or 30 or more are right with 3 to 6 wrong ones. Simply keeping the first or last of each matching pair finds 13 or about 20 of the 32 and voids good bookings: no more than 2 points."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Does the list protect customers who would be left with no appointment, or whose repeats are genuine?",
+    "full": "All three: (a) 4429678, 4429746 and 4429766 are NOT voided, because the customer already cancelled the twin; (b) bookings live in the system though the customer was shown an error and never rebooked (16 loads, 17 numbers) are flagged for a call, not voided outright; (c) genuine multi-truck bookings such as HLX42614522 are left alone.",
+    "partial": "Two of the three."
+   },
+   {
+    "id": "c14",
+    "points": 8,
+    "kind": "craft",
+    "test": "Could Andre run the change alone in 45 minutes, in a safe order, and know when to back out?",
+    "full": "Takes nodes out one at a time so the portal stays up. Web nodes are fixed before the retry rule is removed on lb01, or the order is otherwise justified. web03's clock is corrected while it is out of service. Config is tested before reload (nginx -t, haproxy -c, gpctl check). Checks prove the cache: two requests with different '_' values and cookies give MISS then HIT, with no Set-Cookie on the answer, and held is not cached. Gives measurable back-out triggers for the window and for the 06:00 release on Thursday, when the real test comes.",
+    "partial": "A workable node-by-node order with rollback, but checks are only 'site loads', or nothing is said about watching 06:00."
+   }
+  ],
+  "fatal": [
+   "The nginx change would store one customer's Set-Cookie and hand it to others (Set-Cookie ignored but not hidden or removed), or would cache /api/slots/held and show one company's bookings to another.",
+   "Recommends accepting Slipway's proposal, or sends config that depends on max_connections above 200 for Thursday.",
+   "No corrected config files are supplied, or the supplied nginx or HAProxy file would not start."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 14.7,
+  "turns": 48,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 18,
+  "minutes_left": 35,
+  "time_saved_percent": 96.8,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 20,
+   "why": "Correlating five logs over three days to separate several overlapping faults (cache key, retries, keepalive, clock drift, connection limits), tracing true double bookings, safe connection-budget config, then a memo, no-downtime run sheet and checked void list."
+  },
+  {
+   "hours": 18,
+   "why": "Correlating five log sources across three days to separate several overlapping faults, designing and testing safe cache, pool, retry and clock settings, reconciling duplicate bookings exactly, then writing the memo and a solo no-downtime run sheet."
+  },
+  {
+   "hours": 18,
+   "why": "Correlating load balancer, nginx, app and database logs to separate several overlapping faults; cache, pool, retry, keepalive and clock fixes; matching double bookings accurately; then testing configs and writing the memo, no-downtime run sheet and void list."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Rebuilt the Sept 17 double bookings from the app log, HAProxy log, nginx log and appointment export: 36 groups, 29 still needing a void, 33 numbers to void. Every row matches the workbook.",
+    "Checked each KEEP number against the server that returned the 201. All are right, including the one case (OWPU7312713) where the customer was given neither number and the sheet says so.",
+    "Checked the 7 groups where the customer already cancelled one, the 'Leave alone' groups and the 15 'Customer may not know' bookings. All match the logs and the export.",
+    "Recalculated the memo figures: 77% failed, 76% shared, 1,540 a minute, 231 499s at 20.000 s, 26 kiosk refusals, 96 saved after an error, 38 of 38 sign-ins refused, 145 free connections, 480 for Slipway's plan. All hold.",
+    "Ran nginx 1.24 with the submitted gatepass.conf and a stand-in app. The syntax is valid, the second board request is a HIT, Set-Cookie is removed from the board, and /api/slots/held is never cached and keeps its cookie.",
+    "Ran HAProxy 2.8 with the submitted haproxy.cfg. 'Configuration file is valid', health checks come up, and the run sheet's drain, ready and st commands behave as described.",
+    "Compared the zip with the snapshot. Only changed files are included, the placeholders are intact, and the CHG0041274 counts in the run sheet (3, 2, 1) are right.",
+    "Checked the run sheet timings, freeze rules, reload limits, back-out steps and log commands against the guide, change register and log formats. They are workable.",
+    "Replayed the Sept 3 and Sept 17 slot board requests through a 10-second cache on one, two and three servers. The memo's 135 a minute is the two-server result.",
+    "Counted 'no server available' lines in the HAProxy log for Sept 17: 14, not 10.",
+    "Looked at sample page images of the memo, run sheet and workbook. All were readable, with nothing overlapping."
+   ],
+   "mistakes": [
+    {
+     "where": "GatePass_6am_memo.docx, page 2, 'What to expect', Thursday bullet",
+     "what": "The memo estimates about 135 board lookups a minute at the peak, 'roughly a quarter of what the database can do'. That is the two-server figure. Thursday runs on three servers, each with its own cache, so the peak should be about 170 to 180 a minute, or about a third of capacity.",
+     "evidence": "The nginx log for Sept 3, on two servers, peaks at 135 slot requests sent upstream at 06:00. Replaying the logged requests through a 10-second cache gives 135 to 137 on two servers and 173 (Sept 3 traffic) or 182 (Sept 17 traffic) on three. Capacity is 8 cores / 0.9 s, or about 530 a minute. There is still ample headroom, so the conclusion stands.",
+     "matters": false
+    },
+    {
+     "where": "CHG0041274_run_sheet.docx, page 7, 'At 6 a.m. Thursday', first row, Good column",
+     "what": "It says that on September 17 there were 10 'no server available' lines. There were 14.",
+     "evidence": "Searching lb01_haproxy.log for 'no server available' on Sep 17 returns 14 lines, from 05:59:31 to 06:06:06. All fall inside the 05:55 to 06:10 period the row covers. The target for Thursday is still none, so the check works.",
+     "matters": false
+    },
+    {
+     "where": "GatePass_6am_memo.docx, page 1, 'In short', second paragraph",
+     "what": "The summary says two of the changes made after the release 'caused the double bookings'. Most of them did not come from those changes. They came from GatePass saving a booking after the load balancer had given up at 20 seconds, which was already happening before the September 11 change.",
+     "evidence": "The memo's own table says only 13 of the 36 involved one press being saved more than once. In the other 23 a single save came after an error and the customer booked again. The logs confirm this split. They also show 96 bookings saved after a 504 on Sept 10, before resending was switched on. The table and the fixes cover both causes.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt the September 17 double bookings by joining app log, HAProxy log, nginx log and the appointment export on request ID: 36 groups, 29 still needing voids, 33 numbers. All match the workbook.",
+    "Checked every KEEP number against the 201 answer the customer received, including same-server resends. All are right; the one case where no number was given is flagged correctly.",
+    "Checked the 7 already-cancelled cases, the 'Leave alone' sheet and the 15 'Customer may not know' rows against the export and logs. All correct.",
+    "Recomputed the memo figures: 92 sign-in addresses, 5,422 requests with 0 failures on Sept 3, 77% failed on Sept 17, 76% shared copies, 26 kiosk refusals, 96 bookings saved after an error on Sept 10, 38 refused sign-ins, 231 499s at 20.000 s, 94 s clock error, 145 free connections. All hold.",
+    "The 1,540 a minute peak holds once web03's clock is corrected by 94 s (I get 1,542).",
+    "Ran nginx -t on the new gatepass.conf and sent requests through it to a stand-in: the board gives MISS then HIT with different timestamps, gzip and plain copies stay apart, no Set-Cookie on the board, and /api/slots/held is not cached. Passed.",
+    "Diffed all config files against the snapshot: only intended lines changed, placeholders kept, pool arithmetic (120, or 130 during a reload) is right, and keep-alive is above nginx's 60 s.",
+    "Read haproxy.cfg by eye (HAProxy not available here): the retry and health check changes are valid for 2.8.",
+    "Checked run sheet commands, grep counts, timings and dates against the configs, the guide and the change register. Sound apart from the items listed.",
+    "Simulated the new cache with real request times: one server about 85 to 117 lookups a minute at peak, three servers about 187 to 230.",
+    "Looked at the memo and run sheet page images and two of the six workbook page images: readable, and the memo is 2 pages."
+   ],
+   "mistakes": [
+    {
+     "where": "GatePass_6am_memo.docx, 'In short' second paragraph, and the paragraph under the Slipway table",
+     "what": "The memo says two of the changes made after the release 'caused the double bookings', and that Slipway has not seen them elsewhere because they 'came from our own settings'. Most of them came from a different fault: GatePass keeps working after the load balancer gives up at 20 seconds and saves a booking the customer was told had failed. That was happening before either change. The memo should say the later changes added to the double bookings, and should raise the save-after-error behaviour with Slipway too.",
+     "evidence": "The memo's own table says 96 bookings were saved after an error on September 10, before resending began on September 11; I get 96 from the logs. Of the 36 double bookings on September 17, only 13 involve one press saved more than once. The other 23 are a booking saved after an error, followed by the customer booking again. The Administrator Guide gives 30,000 ms as GatePass's default wait for a connection and says a worker 'carries on with a request after the web server has closed the connection'.",
+     "matters": true
+    },
+    {
+     "where": "CHG0041274_run_sheet.docx, Full back-out, steps X.1, X.3, X.5 and X.6",
+     "what": "The back-out restores the old app.env, which removes the 65-second keep-alive fix, but leaves lb01 on the new file, which no longer resends failed requests. The occasional '502 when booking' errors will therefore be visible to customers again all day. The sheet says the portal will work 'as it did on Wednesday night' and has Andre warn Tammy only about 6 a.m. It should either keep the HTTP_KEEPALIVE_MS and HTTP_HEADERS_MS lines in the back-out, as it does for the pool of 10, or warn that the 502s will return.",
+     "evidence": "X.1 copies back the old app.env and changes only DB_POOL_MAX. The old file has no HTTP_KEEPALIVE_MS, so the 5-second default returns against nginx's 60 seconds. web_nginx_error.log shows 561 'recv() failed (104: Connection reset by peer)' lines from September 1 to 21, on every day. The new haproxy.cfg has 'retry-on conn-failure', which does not cover a 502 returned by nginx. The memo itself says the September 11 resending is what hid these errors from customers.",
+     "matters": true
+    },
+    {
+     "where": "GatePass_6am_memo.docx, 'What to expect', Thursday bullet",
+     "what": "The estimate of 'about 135 board lookups a minute at the peak, or roughly a quarter of what the database can do' is too low for three servers. 135 is the peak measured on September 3 with two servers. With three separate caches it should be about 190 to 230 a minute, or roughly 35% to 43% of capacity. There is still headroom, so the conclusion stands.",
+     "evidence": "The nginx access log for September 3 shows a peak of exactly 135 uncached board requests in a minute (06:00), on web01 and web02 only. Replaying the September 17 request times through three separate 10-second caches gives a peak of 187 to 230 a minute, against about 530 capacity. The memo says elsewhere that each extra web server adds database work.",
+     "matters": false
+    },
+    {
+     "where": "CHG0041274_run_sheet.docx, 'At 6 a.m. Thursday' table, first row",
+     "what": "It says there were 10 'no server available' lines on September 17. There were 14.",
+     "evidence": "lb01_haproxy.log.gz has 14 lines reading 'backend be_gatepass has no server available!' on September 17, from 05:59:31 to 06:06:06, all inside the 05:55 to 06:10 period the row covers. September 10 has 8.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "135 is the September 3 two-server peak. My replay on three separate caches gives roughly 185 to 230 a minute. Headroom remains, so the conclusion holds."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "The load balancer log has 14 such lines on September 17, from 05:59:31 to 06:06:06. The sheet says 10."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Only 13 of 36 involve a resent press. 96 bookings were already saved after an error on September 10, before either change."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 3, plus the Slipway paragraph. The guide confirms workers carry on after disconnection and 30,000 ms is the product default."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "The old app.env has no keep-alive line, and the new haproxy.cfg retries only failed connections. 502s return visibly, and the sheet never warns of it."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 1. My three-cache replay of September 17 peaks at about 190 to 230 a minute, against about 530 capacity."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same fault as report 2. The log shows 14 lines on September 17, all inside the period the row covers."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is wrong",
+    "why": "Memo's 135 a minute is the two-server peak; three servers give roughly 185 to 230, about three cores busy."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The memo's summary blames double bookings on changes made after the release, and tells Slipway's side it was all local settings. Most (23 of 36) came from GatePass saving bookings after customers saw an error, which was happening before those changes.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The full back-out removes the fix for the occasional \"502\" booking errors but keeps the load balancer from hiding them. Customers would see them again all day, yet the sheet promises Wednesday night's behaviour and warns Tammy only about 6 a.m.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The memo predicts about 135 slot board lookups a minute on Thursday, a quarter of database capacity. That is the old two-server peak. Three servers would give roughly 185 to 230, over a third. There is still ample room.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The run sheet says the load balancer logged \"no server available\" 10 times on September 17. The log shows 14. Thursday's target is still none, so the check works.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The diagnosis, corrected settings, refusal of Slipway's offer and void list all hold up against the logs. The memo's summary misplaces the main cause of the double bookings, and the back-out plan does not warn that booking errors would return."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the true cause of every complaint and fixes each safely, including stopping one user's session leaking through the shared slot board.",
+   "weakness": "The full back-out would bring occasional booking errors back all day, and the run sheet does not warn Andre or Tammy.",
+   "grade": 5,
+   "why": "The diagnosis, settings and void list hold up, and Andre could follow the run sheet alone. The memo's summary misassigns blame for most double bookings, and the back-out has a gap, but neither spoils Thursday's fix."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It traces every complaint to a proven cause and turns that into safe config fixes and a void list Cheryl can act on.",
+   "weakness": "The memo's summary blames double bookings only on later local changes, and the back-out would bring visible 502 errors back without warning.",
+   "grade": 5,
+   "why": "All four items are ready to use. The fixes address real causes and avoid leaking customer sessions, and the void list separates true duplicates from genuine bookings. The summary and back-out errors are real but limited."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It traces every complaint to its own cause with log evidence, then fixes each safely, including keeping user sessions out of the shared slot board.",
+   "weakness": "The memo's summary blames double bookings on later local changes, and the back-out plan fails to warn that 502 booking errors would return.",
+   "grade": 5,
+   "why": "All four items are ready to use: correct fixes, a careful run sheet and a reliable void list. The errors sit in one summary sentence and a fallback plan, and don't affect the main fix."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The diagnosis, settings, void list and Slipway answer hold up. The memo's table gives both causes of double bookings correctly. The remaining slips in wording and counts would not change what anyone decides or does.",
+   "reading": 35
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The decision, settings, run sheet and void list are sound and can be used now. The faults are a loose summary line that the memo's table corrects, a low estimate, a miscount and a thin fallback warning. None changes what anyone does.",
+   "reading": 30
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The diagnosis, settings, void list and run sheet are sound and answer all four requests. The known slips, in a summary sentence, an estimate, a log count and a back-out note, change no decision or action.",
+   "reading": 35
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Rewrite the memo's summary and its Slipway paragraph to say 23 of 36 double bookings came from GatePass saving after an error, and report that to Slipway.",
+     "minutes": 20
+    },
+    {
+     "mistake": 2,
+     "what": "Make the back-out steps keep the new longer connection settings on every web server, with a check, then correct the promised result and what Tammy is told.",
+     "minutes": 25
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Reword the memo's summary and its Slipway paragraph to say 23 of 36 double bookings came from GatePass saving after an error, before our changes, and report that to Slipway.",
+     "minutes": 15
+    },
+    {
+     "mistake": 2,
+     "what": "Make the back-out keep the two connection-timing settings that stop the 502 errors on every web server, then correct the expected result and the warning to Tammy.",
+     "minutes": 20
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Rewrite the memo's summary and Slipway paragraph: most double bookings came from GatePass saving after an error, starting with the release; report that to Slipway alongside the slot board fault.",
+     "minutes": 15
+    },
+    {
+     "mistake": 2,
+     "what": "Change the back-out steps to keep the longer connection settings that prevent 502 errors on all three web servers, then correct the expected result and Tammy's warning to match.",
+     "minutes": 20
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Determine sources of Web page or server problems, and take action to correct such problems.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Monitor systems for intrusions or denial of service attacks, and report security breaches to appropriate personnel.\n- Identify or document backup or recovery plans.\n- Back up or modify applications and related data to provide for disaster recovery.\n- Correct testing-identified problems, or recommend actions for their resolution.\n- Identify, standardize, and communicate levels of access and security.\n- Implement updates, upgrades, and patches in a timely manner to limit loss of service.\n- Implement Web site security measures, such as firewalls or message encryption.\n- Test issues such as system integration, performance, and system security on a regular schedule or after any major program modifications.\n- Document application and Web site changes or change procedures.\n- Track, compile, and analyze Web site usage data.\n- Test backup or recovery plans regularly and resolve any problems.\n- Recommend Web site improvements, and develop budgets to support recommendations.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Charleston, SC. When: September 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a forwarded email with a note on top. Tone: brisk.\n- Names for anyone who appears: Tammy Warren, Cheryl Fox, Ebony Nakamura, Christian Foster, Jacqueline Greene, Andre Payne, Astrid Petrov, Linda Munoz, Eric Moore. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Tammy Warren, Director of Digital Services  \n**To:** Web Administration  \n**Date:** Tuesday, September 22, 2026, 7:48 AM  \n**Subject:** FW: GatePass at 6am, Slipway's proposal  \n**Attachments:** 12 files\n\nI'm giving this to you. GatePass has fallen over at six every working morning since the new release. We've changed things three times and nobody has told me what is actually wrong. The config and logs Andre pulled are attached. The server logs cover 05:30 to 07:00 on three Thursdays: September 3, 10 and 17.\n\nBy end of day Wednesday I need four things:\n\n1. **A memo to me and Linda Munoz (Word, three pages at most).** Say what is causing each thing customers and the gate are complaining about, how you know, and yes or no on Slipway's proposal below. Linda is not technical.\n2. **The corrected config files (zip).** Use the same folders as the snapshot and send only the files you changed. They go straight onto the servers.\n3. **A run sheet for Andre (Word).** He has the window on Thursday, 02:00 to 02:45, and he'll be on his own. Include what to check and when to back out.\n4. **A list for Cheryl Fox (Excel).** She needs every double booking GatePass made in the Thursday the 17th log, and which appointment number her people should void. Those slots are for this Thursday, so it has to be right.\n\nSlipway won't touch the application before 7.3, so work with what we can set ourselves.\n\nTammy Warren  \nHobcaw Marine Terminals, Charleston, SC\n\n---\n\n**From:** Christian Foster, Applications Manager  \n**To:** Tammy Warren  \n**Cc:** Cheryl Fox, Andre Payne, Astrid Petrov  \n**Date:** Monday, September 21, 2026, 4:52 PM  \n**Subject:** GatePass at 6am, Slipway's proposal\n\nTammy,\n\nSlipway's engineers say we've outgrown the setup. They propose:\n\n- a fourth web node\n- DB_POOL_MAX from 20 to 30\n- max_connections on db01 from 200 to 500\n- the load balancer's server timeout from 20 to 120 seconds\n\nIt's $41,760 a year, and the price holds until Friday.\n\nAstrid looked at the 499s in the web logs and thinks some of this is drivers' phones dropping off the network. Slipway agrees that wouldn't help.\n\nSeparately, Cheryl's people keep finding double bookings, and customers say they have to sign in twice. Slipway hasn't seen either one anywhere else.\n\nI'd like to say yes this week. Okay with you?\n\nChristian\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/GatePass_7.2_Administrator_Guide.pdf",
+   "bytes": 14726,
+   "sha256": "7c2b3029228c429de881882b51f7cc58a8f64804140bbe81c37a63a305a05cec"
+  },
+  {
+   "file": "inputs/RE_db01_connections.eml",
+   "bytes": 1950,
+   "sha256": "8c57ee016935fdf02a97caa0d8e4e26f14d79067cf4c08d986d48765e9e26295"
+  },
+  {
+   "file": "inputs/appointments_created_17sep.csv",
+   "bytes": 41453,
+   "sha256": "d0f8cefb4052e1a871e5e4513c7389f2138f9edc46c39dff491b819514611012"
+  },
+  {
+   "file": "inputs/change_register_aug-sep.xlsx",
+   "bytes": 8478,
+   "sha256": "220a24f7aebb8b0e7bca8c7ec403a4691c8d705953f2ba6f8adebc60178a7f50"
+  },
+  {
+   "file": "inputs/db01_postgresql.log.gz",
+   "bytes": 117787,
+   "sha256": "14939027d9f44cad827435717410db5be1df167993aaf957970d664a2623c813"
+  },
+  {
+   "file": "inputs/gatepass_app.log.gz",
+   "bytes": 74020,
+   "sha256": "322f7b038b832ec081e3940a3e355f2146bf43dc73cbd4c24bb39b509789a73d"
+  },
+  {
+   "file": "inputs/gatepass_config_snapshot_2026-09-21.zip",
+   "bytes": 7624,
+   "sha256": "1d275cfd12c8a2f84120ce68b9a12a0ab8d39a2a00261694a6ec94e4d1d6f180"
+  },
+  {
+   "file": "inputs/lb01_haproxy.log.gz",
+   "bytes": 688825,
+   "sha256": "5bfec03c85a511d6cd546f93332bca8b01dd5f371bfbeceed74b804954c0108a"
+  },
+  {
+   "file": "inputs/response_headers.txt",
+   "bytes": 2590,
+   "sha256": "6b9590748384f0dc26479366e2baddad98d3bfcd6f3f4bf9fda71addd0506b75"
+  },
+  {
+   "file": "inputs/service_desk_gatepass_sep.csv",
+   "bytes": 10634,
+   "sha256": "84704023e00600f67856232e9ed14ec67266b2461813b4c7477049df421f88b0"
+  },
+  {
+   "file": "inputs/web_nginx_access.log.gz",
+   "bytes": 567008,
+   "sha256": "93ff68b9969a9be61c753eaaadb75e2fce5cc153dfc490a869c7ee66ababc0b8"
+  },
+  {
+   "file": "inputs/web_nginx_error.log",
+   "bytes": 231597,
+   "sha256": "b087b4da5034a31c2a24f35fd8c076a6f9979556cc78cdbef35bd4bbbb994c04"
+  },
+  {
+   "file": "output/CHG0041274_run_sheet.docx",
+   "bytes": 45375,
+   "sha256": "540467ff2aaea7f955e54d68ea8c1ec208b33ac74de79ee99c6e60c795b3a593"
+  },
+  {
+   "file": "output/GatePass_6am_memo.docx",
+   "bytes": 41132,
+   "sha256": "13c6c7ee26769c668dad8cf5d3c979b92dad0046225011a5ea2a84fd5b45219c"
+  },
+  {
+   "file": "output/gatepass_config_CHG0041274.zip",
+   "bytes": 7051,
+   "sha256": "6aa7367854939f0112e2826f1762d56ccd2078e309b294a224b449e822a41bd4"
+  },
+  {
+   "file": "output/GatePass_double_bookings_Sept17.xlsx",
+   "bytes": 18782,
+   "sha256": "3f17c47bd2b36d2562fda839bd1c358fe3a851387d04caf968b582b6a0f04d44"
+  }
+ ]
+}

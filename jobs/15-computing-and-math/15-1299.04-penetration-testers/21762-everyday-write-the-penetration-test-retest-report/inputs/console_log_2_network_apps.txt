@@ -1,0 +1,303 @@
+PT-2026-011-R1  console log 2 of 2: network, hardware and applications   (F-02 F-03 F-09 F-10 F-12 F-13)
+host redops-03 unless the prompt says otherwise, all times CDT
+
+
+# ----------------------------------------------------------------------------
+# E-11  F-12 management network from HQ office
+# ----------------------------------------------------------------------------
+[2026-07-14 13:05:17] tward@redops-03:~/pt-2026-011-r1$ ip -br a show eth0
+eth0             UP             10.20.40.212/24
+[2026-07-14 13:06:02] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn -p22,23,80,443,623,902,3389,5900,8443 --open 10.20.250.0/24 -oG - | grep -c Ports:
+0
+
+# ----------------------------------------------------------------------------
+# E-12  F-12 management network from IT administration network (control, to show the scan works)
+# ----------------------------------------------------------------------------
+[2026-07-14 13:40:26] tward@redops-03:~/pt-2026-011-r1$ ip -br a show eth0
+eth0             UP             10.20.30.88/24
+[2026-07-14 13:41:09] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn -p22,23,80,443,623,902,3389,5900,8443 --open 10.20.250.0/24 -oG - | grep -c Ports:
+62
+
+# ----------------------------------------------------------------------------
+# E-13  F-09 iDRAC factory login, from IT administration network
+# ----------------------------------------------------------------------------
+[2026-07-14 14:02:38] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn -p443 --open --script http-title 10.20.250.0/24 -oN idrac.nmap > /dev/null; grep -B8 -i 'idrac' idrac.nmap | grep 'scan report' | awk '{print $5}' > idrac_r1.txt; wc -l < idrac_r1.txt
+23
+[2026-07-14 14:09:55] tward@redops-03:~/pt-2026-011-r1$ for h in $(cat idrac_r1.txt); do echo "$h $(curl -sk -u root:calvin -o /dev/null -w '%{http_code}' https://$h/redfish/v1/Systems)"; done
+10.20.250.101 401
+10.20.250.102 401
+10.20.250.103 401
+10.20.250.104 401
+10.20.250.105 401
+10.20.250.106 401
+10.20.250.107 401
+10.20.250.108 401
+10.20.250.109 401
+10.20.250.110 401
+10.20.250.111 401
+10.20.250.112 401
+10.20.250.113 401
+10.20.250.114 401
+10.20.250.115 401
+10.20.250.116 401
+10.20.250.117 401
+10.20.250.118 401
+10.20.250.119 401
+10.20.250.120 401
+10.20.250.121 401
+10.20.250.122 401
+10.20.250.123 200
+# .104 .107 .111 .112 .118 were the five in April, all refuse it now. .123 was not there in April.
+[2026-07-14 14:13:20] tward@redops-03:~/pt-2026-011-r1$ curl -sk -u root:calvin https://10.20.250.123/redfish/v1/Systems/System.Embedded.1 | jq '{HostName,Model,PowerState,SKU}'
+{
+  "HostName": "THFS-HV19",
+  "Model": "PowerEdge R760",
+  "PowerState": "On",
+  "SKU": "7KQX2Z4"
+}
+# read only, changed nothing. phoned Stephanie Vega 14:20.
+
+# ----------------------------------------------------------------------------
+# E-14  F-10 SNMP default strings, same 31 switches, from HQ office
+# ----------------------------------------------------------------------------
+[2026-07-14 15:10:41] tward@redops-03:~/pt-2026-011-r1$ ip -br a show eth0
+eth0             UP             10.20.40.212/24
+[2026-07-14 15:11:30] tward@redops-03:~/pt-2026-011-r1$ cat comm.txt; onesixtyone -c comm.txt -i switches.txt
+public
+private
+Scanning 31 hosts, 2 communities
+10.31.250.27 [public] Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.5, RELEASE SOFTWARE (fc1) Technical Support: http://www.cisco.com/techsupport
+10.32.250.23 [public] Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.5, RELEASE SOFTWARE (fc1) Technical Support: http://www.cisco.com/techsupport
+# the 13 HQ switches are behind the new management filter, so repeated from the IT administration network
+[2026-07-14 15:38:12] tward@redops-03:~/pt-2026-011-r1$ ip -br a show eth0
+eth0             UP             10.20.30.88/24
+[2026-07-14 15:38:49] tward@redops-03:~/pt-2026-011-r1$ onesixtyone -c comm.txt -i switches.txt
+Scanning 31 hosts, 2 communities
+10.31.250.27 [public] Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.5, RELEASE SOFTWARE (fc1) Technical Support: http://www.cisco.com/techsupport
+10.32.250.23 [public] Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.5, RELEASE SOFTWARE (fc1) Technical Support: http://www.cisco.com/techsupport
+[2026-07-14 15:41:05] tward@redops-03:~/pt-2026-011-r1$ snmpwalk -v2c -c public 10.31.250.27 sysName; snmpwalk -v2c -c public 10.32.250.23 sysName
+SNMPv2-MIB::sysName.0 = STRING: GAR-IDF3-SW1.net.tolliverhayes.com
+SNMPv2-MIB::sysName.0 = STRING: MES-IDF1-SW1.net.tolliverhayes.com
+[2026-07-14 15:42:33] tward@redops-03:~/pt-2026-011-r1$ for h in 10.31.250.27 10.32.250.23; do snmpset -v2c -c private $h sysLocation.0 s test; done
+Timeout: No Response from 10.31.250.27
+Timeout: No Response from 10.32.250.23
+
+# ----------------------------------------------------------------------------
+# E-15  F-03 conveyor control PCs from Garland office
+# ----------------------------------------------------------------------------
+[2026-07-16 09:10:22] tward@redops-03:~/pt-2026-011-r1$ ip -br a show eth0
+eth0             UP             10.31.20.77/24
+[2026-07-16 09:11:04] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn 10.31.80.11-12
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-07-16 09:11 CDT
+Nmap scan report for gar-wcs-01 (10.31.80.11)
+Host is up.
+All 1000 scanned ports on gar-wcs-01 (10.31.80.11) are in ignored states.
+Not shown: 1000 filtered tcp ports (no-response)
+
+Nmap scan report for gar-wcs-02 (10.31.80.12)
+Host is up.
+All 1000 scanned ports on gar-wcs-02 (10.31.80.12) are in ignored states.
+Not shown: 1000 filtered tcp ports (no-response)
+
+Nmap done: 2 IP addresses (2 hosts up) scanned in 201.38 seconds
+
+# ----------------------------------------------------------------------------
+# E-16  F-03 and F-12 from Garland handheld wireless
+# ----------------------------------------------------------------------------
+[2026-07-16 09:40:51] tward@redops-03:~/pt-2026-011-r1$ ip -br a show wlan0
+wlan0            UP             10.31.60.91/24
+[2026-07-16 09:41:33] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn 10.31.80.11-12
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-07-16 09:41 CDT
+Nmap scan report for gar-wcs-01 (10.31.80.11)
+Host is up.
+All 1000 scanned ports on gar-wcs-01 (10.31.80.11) are in ignored states.
+Not shown: 1000 filtered tcp ports (no-response)
+
+Nmap scan report for gar-wcs-02 (10.31.80.12)
+Host is up.
+All 1000 scanned ports on gar-wcs-02 (10.31.80.12) are in ignored states.
+Not shown: 1000 filtered tcp ports (no-response)
+
+Nmap done: 2 IP addresses (2 hosts up) scanned in 204.11 seconds
+[2026-07-16 09:48:20] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn -p22,23,80,443,623,902,3389,5900,8443 --open 10.20.250.0/24 -oG - | grep -c Ports:
+0
+
+# ----------------------------------------------------------------------------
+# E-17  F-03 conveyor control PCs from HQ office
+# ----------------------------------------------------------------------------
+[2026-07-16 13:30:15] tward@redops-03:~/pt-2026-011-r1$ ip -br a show eth0
+eth0             UP             10.20.40.212/24
+[2026-07-16 13:30:58] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn 10.31.80.11-12
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-07-16 13:30 CDT
+Nmap scan report for gar-wcs-01 (10.31.80.11)
+Host is up.
+All 1000 scanned ports on gar-wcs-01 (10.31.80.11) are in ignored states.
+Not shown: 1000 filtered tcp ports (no-response)
+
+Nmap scan report for gar-wcs-02 (10.31.80.12)
+Host is up.
+All 1000 scanned ports on gar-wcs-02 (10.31.80.12) are in ignored states.
+Not shown: 1000 filtered tcp ports (no-response)
+
+Nmap done: 2 IP addresses (2 hosts up) scanned in 201.52 seconds
+
+# ----------------------------------------------------------------------------
+# E-18  F-03 from jump host thfs-jmp02 (10.20.250.40), temporary session set up by Server Operations
+# ----------------------------------------------------------------------------
+[2026-07-16 14:05:37] tward@redops-03:~/pt-2026-011-r1$ ssh rt-std01@10.20.250.40
+rt-std01@10.20.250.40: Permission denied (publickey,keyboard-interactive).
+# ordinary account is refused, tried from the IT administration network. now with the temporary admin account, which asks for the token code
+[2026-07-16 14:12:09] tward-tmp@thfs-jmp02:~$ ./nmap -Pn -p445,3389 --script smb-vuln-ms17-010 10.31.80.11-12
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-07-16 14:12 CDT
+Nmap scan report for gar-wcs-01 (10.31.80.11)
+Host is up (0.0041s latency).
+
+PORT     STATE SERVICE
+445/tcp  open  microsoft-ds
+3389/tcp open  ms-wbt-server
+
+Host script results:
+| smb-vuln-ms17-010: 
+|   VULNERABLE:
+|   Remote Code Execution vulnerability in Microsoft SMBv1 servers (ms17-010)
+|     State: VULNERABLE
+|     IDs:  CVE:CVE-2017-0143
+|     Risk factor: HIGH
+|_      A critical remote code execution vulnerability exists in Microsoft SMBv1
+|        servers (ms17-010).
+
+Nmap scan report for gar-wcs-02 (10.31.80.12)
+Host is up (0.0041s latency).
+
+PORT     STATE SERVICE
+445/tcp  open  microsoft-ds
+3389/tcp open  ms-wbt-server
+
+Host script results:
+| smb-vuln-ms17-010: 
+|   VULNERABLE:
+|   Remote Code Execution vulnerability in Microsoft SMBv1 servers (ms17-010)
+|     State: VULNERABLE
+|     IDs:  CVE:CVE-2017-0143
+|     Risk factor: HIGH
+|_      A critical remote code execution vulnerability exists in Microsoft SMBv1
+|        servers (ms17-010).
+
+Nmap done: 2 IP addresses (2 hosts up) scanned in 2.84 seconds
+[2026-07-16 14:20:44] tward-tmp@thfs-jmp02:~$ rm -rf ./nmap ./scripts; exit
+logout
+
+# ----------------------------------------------------------------------------
+# E-19  F-02 Jenkins
+# ----------------------------------------------------------------------------
+[2026-07-17 09:05:19] tward@redops-03:~/pt-2026-011-r1$ ip -br a show eth0
+eth0             UP             10.20.40.212/24
+[2026-07-17 09:06:40] tward@redops-03:~/pt-2026-011-r1$ for p in script scriptText asynchPeople/ computer/ credentials/; do echo "$p $(curl -s -o /dev/null -w '%{http_code}' http://thfs-jenk01:8080/$p)"; done
+script 403
+scriptText 403
+asynchPeople/ 403
+computer/ 403
+credentials/ 403
+[2026-07-17 09:08:02] tward@redops-03:~/pt-2026-011-r1$ curl -s http://thfs-jenk01:8080/script | tail -4
+Authentication required
+<!--
+-->
+
+</body></html>
+[2026-07-17 09:11:27] tward@redops-03:~/pt-2026-011-r1$ curl -s -u rt-std01:"$RT_PW" -o /dev/null -w '%{http_code}\n' http://thfs-jenk01:8080/script
+403
+# ordinary domain user can log in but is refused the console
+
+# ----------------------------------------------------------------------------
+# E-20  F-02 April wmsdeploy key against the 14 WMS servers
+# ----------------------------------------------------------------------------
+[2026-07-17 09:20:33] tward@redops-03:~/pt-2026-011-r1$ for s in gar mes hou sat aus okc tul lrk shv nol abq elp lbb mem; do ssh -o BatchMode=yes -o ConnectTimeout=5 -i wmsdeploy_key_april wmsdeploy@$s-wms01 id; done
+wmsdeploy@gar-wms01: Permission denied (publickey).
+wmsdeploy@mes-wms01: Permission denied (publickey).
+wmsdeploy@hou-wms01: Permission denied (publickey).
+wmsdeploy@sat-wms01: Permission denied (publickey).
+wmsdeploy@aus-wms01: Permission denied (publickey).
+wmsdeploy@okc-wms01: Permission denied (publickey).
+wmsdeploy@tul-wms01: Permission denied (publickey).
+wmsdeploy@lrk-wms01: Permission denied (publickey).
+wmsdeploy@shv-wms01: Permission denied (publickey).
+wmsdeploy@nol-wms01: Permission denied (publickey).
+wmsdeploy@abq-wms01: Permission denied (publickey).
+wmsdeploy@elp-wms01: Permission denied (publickey).
+wmsdeploy@lbb-wms01: Permission denied (publickey).
+wmsdeploy@mem-wms01: Permission denied (publickey).
+
+# ----------------------------------------------------------------------------
+# E-21  F-13 TLS versions
+# ----------------------------------------------------------------------------
+[2026-07-17 10:02:11] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn -p443 --script ssl-enum-ciphers 10.20.11.30,31,37
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-07-17 10:02 CDT
+Nmap scan report for thfs-wmsportal (10.20.11.30)
+Host is up (0.00091s latency).
+
+PORT     STATE SERVICE
+443/tcp  open  https
+| ssl-enum-ciphers: 
+|   TLSv1.2: 
+|     ciphers: 
+|       TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 (secp256r1) - A
+|       TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 (secp256r1) - A
+|     compressors: 
+|       NULL
+|     cipher preference: server
+|   TLSv1.3: 
+|     ciphers: 
+|       TLS_AKE_WITH_AES_256_GCM_SHA384 (secp256r1) - A
+|       TLS_AKE_WITH_AES_128_GCM_SHA256 (secp256r1) - A
+|     cipher preference: server
+|_  least strength: A
+
+Nmap scan report for thfs-tms01 (10.20.11.31)
+Host is up (0.00091s latency).
+
+PORT     STATE SERVICE
+443/tcp  open  https
+| ssl-enum-ciphers: 
+|   TLSv1.2: 
+|     ciphers: 
+|       TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 (secp256r1) - A
+|       TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 (secp256r1) - A
+|     compressors: 
+|       NULL
+|     cipher preference: server
+|_  least strength: A
+
+Nmap scan report for thfs-hrkiosk01 (10.20.11.37)
+Host is up (0.00091s latency).
+
+PORT     STATE SERVICE
+443/tcp  open  https
+| ssl-enum-ciphers: 
+|   TLSv1.2: 
+|     ciphers: 
+|       TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 (secp256r1) - A
+|       TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 (secp256r1) - A
+|     compressors: 
+|       NULL
+|     cipher preference: server
+|_  least strength: A
+
+Nmap done: 3 IP addresses (3 hosts up) scanned in 2.16 seconds
+[2026-07-17 10:04:50] tward@redops-03:~/pt-2026-011-r1$ nmap -Pn -p8443 --script ssl-enum-ciphers 10.20.11.33
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-07-17 10:04 CDT
+Nmap scan report for thfs-docimg01 (10.20.11.33)
+Host is up (0.00091s latency).
+
+PORT     STATE SERVICE
+8443/tcp open  https-alt
+| ssl-enum-ciphers: 
+|   TLSv1.2: 
+|     ciphers: 
+|       TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 (secp256r1) - A
+|       TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 (secp256r1) - A
+|     compressors: 
+|       NULL
+|     cipher preference: server
+|_  least strength: A
+
+Nmap done: 1 IP address (1 host up) scanned in 1.02 seconds

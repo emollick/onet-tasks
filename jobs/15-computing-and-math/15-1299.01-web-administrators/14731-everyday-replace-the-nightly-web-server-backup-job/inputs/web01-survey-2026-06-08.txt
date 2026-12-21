@@ -1,0 +1,115 @@
+web01 survey for the backup rework
+taken Mon 8 June 2026, about 10:40 am, E. Valdez
+
+root@web01:~# hostnamectl | egrep 'hostname|System|Kernel'
+ Static hostname: web01
+Operating System: Ubuntu 24.04.2 LTS
+          Kernel: Linux 6.8.0-60-generic
+
+root@web01:~# df -h / /srv /mnt/nas-web
+Filesystem                                   Size  Used Avail Use% Mounted on
+/dev/sda2                                     78G   33G   42G  45% /
+/dev/sdb1                                    245G   83G  150G  36% /srv
+nas01:/volume1/web                           2.0T  353G  1.7T  18% /mnt/nas-web
+
+root@web01:~# grep nas-web /etc/fstab
+nas01:/volume1/web  /mnt/nas-web  nfs  rw,hard,vers=4.1,_netdev,nofail  0 0
+
+root@web01:~# du -m  (trimmed to the directories that matter)
+9874	/srv/www/www/wp-content/uploads
+1922	/srv/www/www/wp-content/cache
+8913	/srv/www/www/wp-content/updraft
+612	/srv/www/www/wp-content/plugins
+148	/srv/www/www/wp-content/themes
+21472	/srv/www/www/wp-content
+21565	/srv/www/www
+874	/srv/www/members/node_modules
+286	/srv/www/members/vendor
+1088	/srv/www/members/storage/logs
+604	/srv/www/members/storage/framework
+12	/srv/www/members/storage/app
+96	/srv/www/members/public
+3001	/srv/www/members
+241	/srv/www/orders/vendor
+702	/srv/www/orders/storage/logs
+88	/srv/www/orders/storage/framework
+531	/srv/www/orders/storage/app/invoices
+164	/srv/www/orders/public/product-images
+57	/srv/www/orders/public/build
+1812	/srv/www/orders
+19873	/srv/www/staging
+11902	/srv/data/members-files/herd-reports
+2214	/srv/data/members-files/registrations
+452	/srv/data/members-files/tank-logs
+14568	/srv/data/members-files
+684	/srv/apps/sires/venv
+122	/srv/apps/sires/static
+869	/srv/apps/sires
+11436	/srv/media/sires/originals
+6738	/srv/media/sires/_thumbs
+388	/srv/media/sires/pedigrees
+18562	/srv/media/sires
+171	/srv/apps/callin/venv
+1604	/srv/apps/callin/data/voicemail
+96	/srv/apps/callin/data/callin.sqlite3
+1881	/srv/apps/callin
+
+root@web01:~# ls -l /srv/apps/callin/data
+drwxr-x--- 2 callin callin    118784 Jun  8 10:31 voicemail
+-rw-r----- 1 callin callin 100667392 Jun  8 10:38 callin.sqlite3
+-rw-r----- 1 callin callin     32768 Jun  8 10:40 callin.sqlite3-shm
+-rw-r----- 1 callin callin   2093312 Jun  8 10:40 callin.sqlite3-wal
+
+root@web01:~# mariadb --defaults-extra-file=/root/.my.cnf   (10.11.11-MariaDB)
+MariaDB> -- size in MB, data plus index, and number of tables
++---------------+--------+--------+--------+
+| database      | mb     | tables | engine |
++---------------+--------+--------+--------+
+| smbc_members  |   6184 |     88 | InnoDB |
+| smbc_orders   |   1127 |     41 | InnoDB |
+| smbc_wp       |    902 |     63 | InnoDB |
++---------------+--------+--------+--------+
+MariaDB> -- stored objects
+smbc_members    3 triggers, 2 procedures, 1 event
+smbc_orders     1 trigger
+smbc_wp         none
+MariaDB> SELECT user, host FROM mysql.user;
+backup@localhost  mariadb.sys@localhost  members@localhost  mysql@localhost
+orders@localhost  root@localhost  wp@localhost
+MariaDB> SHOW GRANTS FOR backup@localhost;      <- new, made for this job
+GRANT SELECT, RELOAD, PROCESS, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER ON *.* TO `backup`@`localhost`
+MariaDB> SHOW VARIABLES LIKE 'log_bin';
+log_bin  OFF
+
+root@web01:~# ls -l /etc/mysql/backup.cnf       <- [client] user and password for the above
+-rw------- 1 root root 58 Jun  8 10:12 /etc/mysql/backup.cnf
+
+root@web01:~# sudo -u postgres psql -l   (PostgreSQL 16.9, peer login as postgres)
+ sires      | sires_app | UTF8 | 1418 MB     extensions: plpgsql, pg_trgm
+ postgres, template0, template1
+ roles: postgres, sires_app, sires_ro
+
+test dumps, gzip -6
+ smbc_wp         118 MB     18 s
+ smbc_members    831 MB    121 s
+ smbc_orders     152 MB     22 s
+ sires           239 MB     35 s   (pg_dump -Fc)
+
+root@web01:~# what it takes to run the sites, outside /srv (all of it together is under 10 MB)
+ /etc/nginx/                        vhosts are in sites-enabled
+ /etc/php/8.3/                      fpm pools: www, members, orders
+ /etc/letsencrypt/
+ /etc/mysql/  /etc/postgresql/16/
+ /etc/smbc/                         sires.env  callin.env
+ /etc/systemd/system/               sires.service  callin.service  members-queue.service
+ /etc/cron.d/  /var/spool/cron/crontabs/
+ /etc/logrotate.d/smbc
+ /etc/msmtprc
+ /usr/local/bin/                    nightly-backup.sh  disk-report.sh  wp (wp-cli)
+
+services     nginx  php8.3-fpm  mariadb  postgresql  sires  callin  members-queue
+file owners  www-data:www-data   /srv/www/*  /srv/data/members-files
+             sires:sires         /srv/apps/sires  /srv/media/sires
+             callin:callin       /srv/apps/callin
+installed    rsync 3.2.7, openssh-client, sqlite3 3.45.1, gzip, pigz, zstd, bsd-mailx (through msmtp, tested OK)
+not there    restic, borg

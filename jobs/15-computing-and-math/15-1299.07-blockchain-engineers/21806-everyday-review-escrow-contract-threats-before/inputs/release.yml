@@ -1,0 +1,64 @@
+# .github/workflows/release.yml
+# Deploys DeliveryEscrow to Base and moves the production proxy to it.
+# Lint, tests, coverage and slither run in ci.yml on pull requests.
+name: release
+
+on:
+  push:
+    branches:
+      - "release/**"
+
+permissions:
+  contents: read
+
+env:
+  RPC_URL: ${{ secrets.BASE_RPC_URL }}
+  DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+  BASESCAN_API_KEY: ${{ secrets.BASESCAN_API_KEY }}
+  PROXY: "0xcd8bdCF91be1d686a2Ac55298eb89192bebAcfF4"
+  FEE_RECIPIENT: "0xdb2A042a571209c31fCCD7D790e85f23C6aD7705"
+  FEE_BPS: "25"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Build
+        run: forge build --sizes
+
+      - name: Deploy implementation
+        run: |
+          IMPL=$(forge create src/DeliveryEscrow.sol:DeliveryEscrow \
+            --rpc-url "$RPC_URL" --private-key "$DEPLOYER_PRIVATE_KEY" \
+            --broadcast --json | jq -r .deployedTo)
+          echo "IMPL=$IMPL" >> "$GITHUB_ENV"
+
+      - name: Upgrade proxy
+        run: |
+          cast send "$PROXY" "upgradeToAndCall(address,bytes)" "$IMPL" 0x \
+            --rpc-url "$RPC_URL" --private-key "$DEPLOYER_PRIVATE_KEY"
+
+      - name: Verify source on Basescan
+        run: |
+          forge verify-contract "$IMPL" src/DeliveryEscrow.sol:DeliveryEscrow \
+            --chain base --etherscan-api-key "$BASESCAN_API_KEY" --watch
+
+      - name: Initialize 2.3
+        run: |
+          cast send "$PROXY" "initializeV2_3(address,uint16)" "$FEE_RECIPIENT" "$FEE_BPS" \
+            --rpc-url "$RPC_URL" --private-key "$DEPLOYER_PRIVATE_KEY"
+
+      - name: Post to Slack
+        if: always()
+        uses: slackapi/slack-github-action@main
+        with:
+          webhook: ${{ secrets.SLACK_RELEASES_WEBHOOK }}
+          webhook-type: incoming-webhook
+          payload: |
+            text: "DeliveryEscrow ${{ github.ref_name }}: ${{ job.status }}"

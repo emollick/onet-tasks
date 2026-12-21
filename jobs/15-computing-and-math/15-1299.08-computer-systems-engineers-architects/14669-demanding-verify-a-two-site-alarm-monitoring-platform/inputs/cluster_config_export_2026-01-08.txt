@@ -1,0 +1,379 @@
+# CCS / Halyard production environment - cluster and application configuration export
+# Pulled 2026-01-08 14:12 EST by O. Day. Passwords and keys redacted. Files identical
+# between a pair are shown once and marked. Notes after a # on a settings line are mine (OD).
+
+===== col-db1$ patronictl -c /etc/patroni/patroni.yml list =====
++ Cluster: halyard (7448120365512098133) --+-----------+----+-----------+
+| Member  | Host        | Role         | State     | TL | Lag in MB |
++---------+-------------+--------------+-----------+----+-----------+
+| col-db1 | 10.10.30.11 | Leader       | running   | 10 |           |
+| col-db2 | 10.10.30.12 | Sync Standby | streaming | 10 |         0 |
+| gvl-db1 | 10.20.30.11 | Replica      | streaming | 10 |         0 |
++---------+-------------+--------------+-----------+----+-----------+
+
+===== col-db1$ patronictl -c /etc/patroni/patroni.yml version =====
+patronictl version 3.3.2
+(all members: Patroni 3.3.2, PostgreSQL 16.6)
+
+===== col-db1$ patronictl -c /etc/patroni/patroni.yml show-config =====
+loop_wait: 10
+maximum_lag_on_failover: 1048576
+postgresql:
+  parameters:
+    archive_command: pgbackrest --stanza=halyard archive-push %p
+    archive_mode: 'on'
+    checkpoint_timeout: 15min
+    hot_standby: 'on'
+    log_checkpoints: 'on'
+    max_connections: 200
+    max_replication_slots: 10
+    max_wal_senders: 10
+    max_wal_size: 16GB
+    password_encryption: scram-sha-256
+    shared_buffers: 16GB
+    ssl: 'on'
+    synchronous_commit: 'on'
+    wal_compression: 'off'
+    wal_keep_size: 8GB
+    wal_level: replica
+    wal_receiver_timeout: 60s
+    wal_sender_timeout: 60s
+  use_pg_rewind: true
+  use_slots: true
+retry_timeout: 10
+synchronous_mode: true
+synchronous_mode_strict: true   # per design review 10/21: no write without a second copy
+synchronous_node_count: 1
+ttl: 30
+
+===== col-etcd1$ etcdctl endpoint status --cluster -w table =====
++--------------------------+------------------+---------+---------+-----------+-----------+------------+
+|         ENDPOINT         |        ID        | VERSION | DB SIZE | IS LEADER | RAFT TERM | RAFT INDEX |
++--------------------------+------------------+---------+---------+-----------+-----------+------------+
+| https://10.10.30.21:2379 | 3a1c5be07f2d9e41 |  3.5.16 |  6.1 MB |      true |        14 |    2918844 |
+| https://10.20.30.21:2379 | 8de04b7715cc20fa |  3.5.16 |  6.1 MB |     false |        14 |    2918844 |
+| https://10.60.0.11:2379  | c97712e6a0b3d518 |  3.5.16 |  6.0 MB |     false |        14 |    2918844 |
++--------------------------+------------------+---------+---------+-----------+-----------+------------+
+
+===== all hosts:/etc/hosts (cluster entries, same on every host) =====
+10.10.30.11  col-db1
+10.10.30.12  col-db2
+10.20.30.11  gvl-db1
+10.10.30.21  col-etcd1
+10.20.30.21  gvl-etcd1
+10.60.0.11   wit-etcd1
+10.10.40.11  col-app1
+10.10.40.12  col-app2
+10.20.40.11  gvl-app1
+10.10.20.11  col-rcv1
+10.10.20.12  col-rcv2
+10.20.20.11  gvl-rcv1
+10.10.10.5   col-dc1 col-dc1.ccs.internal
+
+===== col-etcd1:/etc/etcd/etcd.conf.yml =====
+name: col-etcd1
+data-dir: /var/lib/etcd
+listen-peer-urls: https://10.10.30.21:2380
+listen-client-urls: https://10.10.30.21:2379,https://127.0.0.1:2379
+initial-advertise-peer-urls: https://10.10.30.21:2380
+advertise-client-urls: https://10.10.30.21:2379
+initial-cluster: col-etcd1=https://10.10.30.21:2380,gvl-etcd1=https://10.20.30.21:2380,wit-etcd1=https://10.60.0.11:2380
+initial-cluster-token: ccs-halyard-prod
+initial-cluster-state: existing
+heartbeat-interval: 100
+election-timeout: 1000
+auto-compaction-retention: "8"
+client-transport-security:
+  cert-file: /etc/etcd/pki/col-etcd1.crt
+  key-file: /etc/etcd/pki/col-etcd1.key
+  client-cert-auth: true
+  trusted-ca-file: /etc/etcd/pki/ccs-ca.crt
+peer-transport-security:
+  cert-file: /etc/etcd/pki/col-etcd1-peer.crt
+  key-file: /etc/etcd/pki/col-etcd1-peer.key
+  client-cert-auth: true
+  trusted-ca-file: /etc/etcd/pki/ccs-ca.crt
+
+===== gvl-etcd1:/etc/etcd/etcd.conf.yml =====
+name: gvl-etcd1
+data-dir: /var/lib/etcd
+listen-peer-urls: https://10.20.30.21:2380
+listen-client-urls: https://10.20.30.21:2379,https://127.0.0.1:2379
+initial-advertise-peer-urls: https://10.20.30.21:2380
+advertise-client-urls: https://10.20.30.21:2379
+initial-cluster: col-etcd1=https://10.10.30.21:2380,gvl-etcd1=https://10.20.30.21:2380,wit-etcd1=https://10.60.0.11:2380
+initial-cluster-token: ccs-halyard-prod
+initial-cluster-state: existing
+heartbeat-interval: 100
+election-timeout: 1000
+auto-compaction-retention: "8"
+client-transport-security:
+  cert-file: /etc/etcd/pki/gvl-etcd1.crt
+  key-file: /etc/etcd/pki/gvl-etcd1.key
+  client-cert-auth: true
+  trusted-ca-file: /etc/etcd/pki/ccs-ca.crt
+peer-transport-security:
+  cert-file: /etc/etcd/pki/gvl-etcd1-peer.crt
+  key-file: /etc/etcd/pki/gvl-etcd1-peer.key
+  client-cert-auth: true
+  trusted-ca-file: /etc/etcd/pki/ccs-ca.crt
+
+===== wit-etcd1:/etc/etcd/etcd.conf.yml =====
+name: wit-etcd1
+data-dir: /var/lib/etcd
+listen-peer-urls: https://10.60.0.11:2380
+listen-client-urls: https://10.60.0.11:2379,https://127.0.0.1:2379
+initial-advertise-peer-urls: https://10.60.0.11:2380
+advertise-client-urls: https://10.60.0.11:2379
+initial-cluster: col-etcd1=https://10.10.30.21:2380,gvl-etcd1=https://10.20.30.21:2380,wit-etcd1=https://10.60.0.11:2380
+initial-cluster-token: ccs-halyard-prod
+initial-cluster-state: existing
+heartbeat-interval: 100
+election-timeout: 1000
+auto-compaction-retention: "8"
+client-transport-security:
+  cert-file: /etc/etcd/pki/wit-etcd1.crt
+  key-file: /etc/etcd/pki/wit-etcd1.key
+  client-cert-auth: true
+  trusted-ca-file: /etc/etcd/pki/ccs-ca.crt
+peer-transport-security:
+  cert-file: /etc/etcd/pki/wit-etcd1-peer.crt
+  key-file: /etc/etcd/pki/wit-etcd1-peer.key
+  client-cert-auth: true
+  trusted-ca-file: /etc/etcd/pki/ccs-ca.crt
+
+===== col-db1:/etc/patroni/patroni.yml =====
+scope: halyard
+namespace: /ccs/
+name: col-db1
+restapi:
+  listen: 10.10.30.11:8008
+  connect_address: 10.10.30.11:8008
+  certfile: /etc/patroni/pki/col-db1.crt
+  keyfile: /etc/patroni/pki/col-db1.key
+  authentication:
+    username: patroni
+    password: "<redacted>"
+etcd3:
+  hosts: 10.10.30.21:2379,10.20.30.21:2379,10.60.0.11:2379
+  protocol: https
+  cacert: /etc/patroni/pki/ccs-ca.crt
+  cert: /etc/patroni/pki/col-db1-etcd.crt
+  key: /etc/patroni/pki/col-db1-etcd.key
+postgresql:
+  listen: 10.10.30.11:5432
+  connect_address: 10.10.30.11:5432
+  data_dir: /var/lib/postgresql/16/halyard
+  bin_dir: /usr/lib/postgresql/16/bin
+  authentication:
+    replication: {username: replicator, password: "<redacted>", sslmode: verify-full, sslrootcert: /etc/patroni/pki/ccs-ca.crt}
+    superuser: {username: postgres, password: "<redacted>"}
+  pg_hba:
+    - local   all          postgres                   peer
+    - hostssl replication  replicator  10.10.30.0/24  scram-sha-256
+    - hostssl replication  replicator  10.20.30.0/24  scram-sha-256
+    - hostssl halyard      halyard     10.10.40.0/24  scram-sha-256
+    - hostssl halyard      halyard     10.20.40.0/24  scram-sha-256
+    - hostssl all          postgres    10.10.30.0/24  scram-sha-256
+    - hostssl all          postgres    10.20.30.0/24  scram-sha-256
+tags:
+  nofailover: false
+  noloadbalance: false
+  clonefrom: false
+  site: col
+
+===== col-db2:/etc/patroni/patroni.yml =====
+scope: halyard
+namespace: /ccs/
+name: col-db2
+restapi:
+  listen: 10.10.30.12:8008
+  connect_address: 10.10.30.12:8008
+  certfile: /etc/patroni/pki/col-db2.crt
+  keyfile: /etc/patroni/pki/col-db2.key
+  authentication:
+    username: patroni
+    password: "<redacted>"
+etcd3:
+  hosts: 10.10.30.21:2379,10.20.30.21:2379,10.60.0.11:2379
+  protocol: https
+  cacert: /etc/patroni/pki/ccs-ca.crt
+  cert: /etc/patroni/pki/col-db2-etcd.crt
+  key: /etc/patroni/pki/col-db2-etcd.key
+postgresql:
+  listen: 10.10.30.12:5432
+  connect_address: 10.10.30.12:5432
+  data_dir: /var/lib/postgresql/16/halyard
+  bin_dir: /usr/lib/postgresql/16/bin
+  authentication:
+    replication: {username: replicator, password: "<redacted>", sslmode: verify-full, sslrootcert: /etc/patroni/pki/ccs-ca.crt}
+    superuser: {username: postgres, password: "<redacted>"}
+  pg_hba:
+    - local   all          postgres                   peer
+    - hostssl replication  replicator  10.10.30.0/24  scram-sha-256
+    - hostssl replication  replicator  10.20.30.0/24  scram-sha-256
+    - hostssl halyard      halyard     10.10.40.0/24  scram-sha-256
+    - hostssl halyard      halyard     10.20.40.0/24  scram-sha-256
+    - hostssl all          postgres    10.10.30.0/24  scram-sha-256
+    - hostssl all          postgres    10.20.30.0/24  scram-sha-256
+tags:
+  nofailover: false
+  noloadbalance: false
+  clonefrom: true
+  site: col
+
+===== gvl-db1:/etc/patroni/patroni.yml =====
+scope: halyard
+namespace: /ccs/
+name: gvl-db1
+restapi:
+  listen: 10.20.30.11:8008
+  connect_address: 10.20.30.11:8008
+  certfile: /etc/patroni/pki/gvl-db1.crt
+  keyfile: /etc/patroni/pki/gvl-db1.key
+  authentication:
+    username: patroni
+    password: "<redacted>"
+etcd3:
+  hosts: 10.10.30.21:2379,10.20.30.21:2379,10.60.0.11:2379
+  protocol: https
+  cacert: /etc/patroni/pki/ccs-ca.crt
+  cert: /etc/patroni/pki/gvl-db1-etcd.crt
+  key: /etc/patroni/pki/gvl-db1-etcd.key
+postgresql:
+  listen: 10.20.30.11:5432
+  connect_address: 10.20.30.11:5432
+  data_dir: /var/lib/postgresql/16/halyard
+  bin_dir: /usr/lib/postgresql/16/bin
+  authentication:
+    replication: {username: replicator, password: "<redacted>", sslmode: verify-full, sslrootcert: /etc/patroni/pki/ccs-ca.crt}
+    superuser: {username: postgres, password: "<redacted>"}
+  pg_hba:
+    - local   all          postgres                   peer
+    - hostssl replication  replicator  10.10.30.0/24  scram-sha-256
+    - hostssl replication  replicator  10.20.30.0/24  scram-sha-256
+    - hostssl halyard      halyard     10.10.40.0/24  scram-sha-256
+    - hostssl halyard      halyard     10.20.40.0/24  scram-sha-256
+    - hostssl all          postgres    10.10.30.0/24  scram-sha-256
+    - hostssl all          postgres    10.20.30.0/24  scram-sha-256
+tags:
+  nofailover: false
+  noloadbalance: false
+  clonefrom: true
+  site: gvl
+
+===== col-app1:/etc/haproxy/haproxy.cfg =====
+global
+  maxconn 2000
+  log /dev/log local0
+defaults
+  mode tcp
+  timeout connect 4s
+  timeout client 30m
+  timeout server 30m
+  log global
+listen halyard_rw
+  bind 127.0.0.1:5000
+  option httpchk OPTIONS /primary
+  http-check expect status 200
+  default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions check-ssl verify required ca-file /etc/haproxy/ccs-ca.crt
+  server col-db1 10.10.30.11:5432 maxconn 150 check port 8008
+  server col-db2 10.10.30.12:5432 maxconn 150 check port 8008
+  server gvl-db1 10.20.30.11:5432 maxconn 150 check port 8008
+# col-app2 and gvl-app1: identical
+
+===== col-app1:/etc/halyard/halyard.conf =====
+[general]
+version            = 7.4.2
+site_code          = COL
+timezone           = America/New_York
+log_level          = info
+[license]
+server             = col-dc1.ccs.internal:27011
+offline_grace_days = 30
+[database]
+dsn                = host=127.0.0.1 port=5000 dbname=halyard user=halyard sslmode=require
+processor_lock     = advisory
+statement_timeout  = 0
+[receiver]
+listen             = 10.10.20.10:10500
+transport          = tcp,udp
+protocols          = SIA-DCS,ADM-CID
+encryption         = required
+keystore           = /etc/halyard/keys/line_keys.db
+ack                = receipt
+poll_supervision   = on
+[processor]
+lines              = 12
+txn_mode           = step
+order              = strict
+[identity]
+provider           = ldaps
+url                = ldaps://col-dc1.ccs.internal:636
+base_dn            = DC=ccs,DC=internal
+operator_group     = CN=HalyardOperators,OU=Groups,DC=ccs,DC=internal
+session_lifetime_h = 12
+[console]
+listen             = 0.0.0.0:8443
+queue_alert_depth  = 250
+# col-app2: identical (receiver VIP 10.10.20.10 held by keepalived on col-rcv1/col-rcv2)
+
+===== gvl-app1:/etc/halyard/halyard.conf =====
+[general]
+version            = 7.4.2
+site_code          = GVL
+timezone           = America/New_York
+log_level          = info
+[license]
+server             = col-dc1.ccs.internal:27011
+offline_grace_days = 30
+[database]
+dsn                = host=127.0.0.1 port=5000 dbname=halyard user=halyard sslmode=require
+processor_lock     = advisory
+statement_timeout  = 0
+[receiver]
+listen             = 10.20.20.11:10500
+transport          = tcp,udp
+protocols          = SIA-DCS,ADM-CID
+encryption         = required
+keystore           = /etc/halyard/keys/line_keys.db
+ack                = receipt
+poll_supervision   = on
+[processor]
+lines              = 12
+txn_mode           = step
+order              = strict
+[identity]
+provider           = ldaps
+url                = ldaps://col-dc1.ccs.internal:636
+base_dn            = DC=ccs,DC=internal
+operator_group     = CN=HalyardOperators,OU=Groups,DC=ccs,DC=internal
+session_lifetime_h = 12
+[console]
+listen             = 0.0.0.0:8443
+queue_alert_depth  = 250
+
+===== col-rcv1:/etc/keepalived/keepalived.conf =====
+vrrp_instance RCV_VIP {
+  state MASTER
+  interface ens192
+  virtual_router_id 20
+  priority 150
+  advert_int 1
+  authentication { auth_type PASS auth_pass <redacted> }
+  virtual_ipaddress { 10.10.20.10/24 }
+}
+# col-rcv2: state BACKUP, priority 100
+
+===== all hosts: chronyc tracking (summary) =====
+col-*   stratum 3   offset +0.4 ms    sources: 4 public pool servers
+gvl-*   stratum 3   offset -0.7 ms    sources: 4 public pool servers
+wit-*   stratum 3   offset +0.2 ms    sources: provider time service
+
+===== virtual machine placement (from hypervisor consoles) =====
+colhv1  col-db1  col-app1  col-rcv1  col-etcd1
+colhv2  col-db2  col-app2  col-rcv2
+colhv3  col-dc1 (directory, internal DNS, license service)  col-pbx1  col-file1
+gvlhv1  gvl-db1  gvl-app1  gvl-rcv1  gvl-etcd1      (free: 10 vCPU, 48 GB RAM, 610 GB disk)
+cloud   wit-etcd1 and wit-fw1 (provider region in northern Virginia)
+# end of export

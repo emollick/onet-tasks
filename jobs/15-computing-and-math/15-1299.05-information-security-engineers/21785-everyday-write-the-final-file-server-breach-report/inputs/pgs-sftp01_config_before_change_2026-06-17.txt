@@ -1,0 +1,86 @@
+# PGS-SFTP01  10.40.0.11 (DMZ, VLAN 40)  public 203.0.113.18  Ubuntu 24.04 LTS
+# Saved 2026-06-17 10:09 CDT by fchoi before the INC-2026-014 changes
+
+===== /etc/ssh/sshd_config =====
+Port 22
+Protocol 2
+HostKey /etc/ssh/ssh_host_ed25519_key
+SyslogFacility AUTH
+LogLevel INFO
+LoginGraceTime 30
+MaxAuthTries 3
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM yes
+AuthorizedKeysFile /etc/ssh/keys/%u
+AllowTcpForwarding no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+PermitTunnel no
+X11Forwarding no
+Subsystem sftp internal-sftp -f AUTH -l INFO
+
+Match Group sftp_carriers
+    ChrootDirectory %h
+    ForceCommand internal-sftp -f AUTH -l INFO
+
+Match User xfer_ops
+    ChrootDirectory /data
+    ForceCommand internal-sftp -f AUTH -l INFO
+    # CHG-2025-118 temp for migration, take out after 12/31/2025
+    PasswordAuthentication yes
+
+===== /etc/fail2ban/jail.local =====
+[DEFAULT]
+ignoreip = 127.0.0.1/8 10.20.5.0/24
+bantime  = 1h
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true
+port    = 22
+backend = systemd
+
+===== fail2ban-client status sshd =====
+Status for the jail: sshd
+|- Filter
+|  |- Currently failed: 1
+|  `- Journal matches:  _SYSTEMD_UNIT=ssh.service + _COMM=sshd
+`- Actions
+   |- Currently banned: 0
+   |- Total banned:     0
+   `- Banned IP list:
+
+===== getent passwd (file transfer accounts) =====
+xfer_ops:x:1004:1004:PGS nightly transfer job:/data:/usr/sbin/nologin
+ft_blkj:x:1011:1010::/data/outbound/BLKJ:/usr/sbin/nologin
+ft_cima:x:1012:1010::/data/outbound/CIMA:/usr/sbin/nologin
+ft_flnt:x:1013:1010::/data/outbound/FLNT:/usr/sbin/nologin
+ft_glsm:x:1014:1010::/data/outbound/GLSM:/usr/sbin/nologin
+ft_nowt:x:1015:1010::/data/outbound/NOWT:/usr/sbin/nologin
+ft_osag:x:1016:1010::/data/outbound/OSAG:/usr/sbin/nologin
+ft_rbct:x:1017:1010::/data/outbound/RBCT:/usr/sbin/nologin
+ft_sltf:x:1018:1010::/data/outbound/SLTF:/usr/sbin/nologin
+ft_wsht:x:1019:1010::/data/outbound/WSHT:/usr/sbin/nologin
+
+===== ls -l /data =====
+drwx------  5 root       root       4096 Dec 12  2025 archive    # 24 months of past carrier files
+drwxr-x---  9 svc_ingest svc_ingest 4096 Jun 17 08:02 inbound    # uploads received through the portal
+drwxr-xr-x 11 root       root       4096 Nov 18  2025 outbound   # carrier pickups
+
+===== ls -l /data/outbound/FLNT (same on every carrier folder) =====
+drwxr-xr-x  2 xfer_ops   sftp_carriers 4096 Jun 15 01:20 roster
+drwxr-xr-x  2 xfer_ops   sftp_carriers 4096 Jun  5 01:30 settlement
+drwxr-xr-x  2 xfer_ops   sftp_carriers 4096 Jun 17 01:10 tickets
+
+===== crontab -l (root) =====
+30 5 * * * /usr/local/sbin/purge_outbound.sh 14    # delete pickups older than 14 days (05:30 UTC = 00:30 CDT)
+
+===== timedatectl =====
+               Local time: Wed 2026-06-17 15:09:52 UTC
+                Time zone: Etc/UTC (UTC, +0000)
+System clock synchronized: yes
+              NTP service: active

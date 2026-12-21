@@ -1,0 +1,149 @@
+NCCC LEDGER - RPC / ACCESS PROBE
+Tremont Ledger Works   operator: O. Kim
+Wed 2026-05-13, started 16:02 UTC (no load running; all 7 validators up; config as delivered 12 May)
+Source: 10.60.8.25, laptop on the store lane network (same segment a checkout lane sits on)
+--------------------------------------------------------------------------------
+
+### 1. Port scan
+
+$ nmap -Pn -p 8545,8546,9545,30303 10.40.1-7.11
+
+Nmap scan report for val-01 (10.40.1.11)
+Host is up.
+PORT      STATE    SERVICE
+8545/tcp  open     http
+8546/tcp  closed   ws
+9545/tcp  filtered metrics
+30303/tcp open     p2p
+
+Nmap scan report for val-02 (10.40.2.11)
+Host is up.
+PORT      STATE    SERVICE
+8545/tcp  open     http
+8546/tcp  closed   ws
+9545/tcp  filtered metrics
+30303/tcp open     p2p
+
+Nmap scan report for val-03 (10.40.3.11)
+Host is up.
+PORT      STATE    SERVICE
+8545/tcp  open     http
+8546/tcp  closed   ws
+9545/tcp  filtered metrics
+30303/tcp open     p2p
+
+Nmap scan report for val-04 (10.40.4.11)
+Host is up.
+PORT      STATE    SERVICE
+8545/tcp  open     http
+8546/tcp  closed   ws
+9545/tcp  filtered metrics
+30303/tcp open     p2p
+
+Nmap scan report for val-05 (10.40.5.11)
+Host is up.
+PORT      STATE    SERVICE
+8545/tcp  open     http
+8546/tcp  closed   ws
+9545/tcp  filtered metrics
+30303/tcp open     p2p
+
+Nmap scan report for val-06 (10.40.6.11)
+Host is up.
+PORT      STATE    SERVICE
+8545/tcp  closed   http
+8546/tcp  closed   ws
+9545/tcp  filtered metrics
+30303/tcp open     p2p
+
+Nmap scan report for val-07 (10.40.7.11)
+Host is up.
+PORT      STATE    SERVICE
+8545/tcp  filtered http
+8546/tcp  closed   ws
+9545/tcp  filtered metrics
+30303/tcp open     p2p
+
+# metrics not reachable from lanes = good
+
+### 2. Anonymous calls to each validator
+
+$ curl -sk -X POST http://10.40.1.11:8545 -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"qbft_getValidatorsByBlockNumber","params":["latest"],"id":1}'
+{"jsonrpc":"2.0","id":1,"result":["0x1abf5a2914da9a5b55b6774432d9c4ea3057ef31", "0x21df9163b520c7d8e1d86e7ccc88fddd0f0f3881", "0x29d1161dc2c3f4f95688eaaca26c4558ca1b0dc6", "0x50d2df104d5af26f3053a53ef6d06b16fee7efc7", "0x6ba712eb8c5948eb05b0e87312689b3c094c3475", "0x9f75242ad28157b5f5bda6b3736e09aad8f83717", "0xda49ba5d09dcff1999ba71bb8aad15aa3069c235"]}
+
+# read only, list of addresses. Info disclosure, LOW.
+
+$ curl -sk -X POST http://10.40.2.11:8545 -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"net_version","params":[],"id":1}'
+{"jsonrpc":"2.0","id":1,"result":"216420"}
+
+$ curl -sk -X POST http://10.40.3.11:8545 -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"qbft_getValidatorsByBlockNumber","params":["latest"],"id":1}'
+{"jsonrpc":"2.0","id":1,"error":{"code":-32604,"message":"Method not enabled"}}
+
+$ curl -sk -X POST http://10.40.4.11:8545 -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"net_version","params":[],"id":1}'
+{"jsonrpc":"2.0","id":1,"result":"216420"}
+
+$ curl -sk -X POST http://10.40.5.11:8545 -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"net_version","params":[],"id":1}'
+{"jsonrpc":"2.0","id":1,"error":{"code":-40100,"message":"Unauthorized"}}
+
+$ curl -s --max-time 5 http://10.40.6.11:8545
+curl: (7) Failed to connect to 10.40.6.11 port 8545: Connection refused
+
+$ curl -s --max-time 5 http://10.40.7.11:8545
+curl: (28) Connection timed out after 5001 milliseconds
+
+### 3. Gateway
+
+$ curl -sk -X POST https://rpc.nccouponclearing.org/ -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}'
+{"jsonrpc":"2.0","id":1,"result":"0x38746"}
+
+$ curl -sk -X POST https://rpc.nccouponclearing.org/ -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"qbft_getValidatorsByBlockNumber","params":["latest"],"id":1}'
+{"jsonrpc":"2.0","id":1,"error":{"code":-32604,"message":"Method not enabled"}}
+
+# gateway does not pass consensus methods. PASS.
+
+$ curl -sk -X POST https://rpc.nccouponclearing.org/ -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"web3_clientVersion","params":[],"id":1}'
+{"jsonrpc":"2.0","id":1,"result":"besu/v25.4.1/linux-x86_64/openjdk-java-21"}
+
+### 4. Unlisted account
+
+Throwaway account 0xa6509b8e1f1c03fac025fcd5bdcd8df6cf9c70d6 (not in permissions.toml), signed call to the
+coupon contract 0xaf1cf6bf785c6b487e5c99ae90a4e98907f27011, gas price 0.
+
+$ curl -sk -X POST http://10.40.1.11:8545 -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"eth_sendRawTransaction","params":["0xf8aa80..."],"id":1}'
+{"jsonrpc":"2.0","id":1,"error":{"code":-32007,"message":"Sender account not authorized to send transactions"}}
+
+# refused as expected. PASS.
+
+$ curl -sk -X POST https://rpc.nccouponclearing.org/ -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"eth_sendRawTransaction","params":["0xf8aa80..."],"id":1}'
+{"jsonrpc":"2.0","id":1,"result":"0xdd5f4a40891243106ad927058f4519a6fd2037f7356b0a02219316326a4f2025"}
+
+# gateway hands back a hash where the node gives an error. cosmetic, looked it up anyway:
+
+$ curl -sk -X POST https://rpc.nccouponclearing.org/ -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"eth_getTransactionReceipt","params":["0xdd5f4a40891243106ad927058f4519a6fd2037f7356b0a02219316326a4f2025"],"id":1}'
+{"jsonrpc":"2.0","id":1,"result":{"blockHash":"0xb5ccbf42f27ce7f07e463cde2683b30617ec6662644fa6e0906a4348b65823cf","blockNumber":"0x38783","contractAddress":null,"cumulativeGasUsed":"0x12ea4","effectiveGasPrice":"0x0","from":"0xa6509b8e1f1c03fac025fcd5bdcd8df6cf9c70d6","gasUsed":"0x12ea4","logs":[],"status":"0x1","to":"0xaf1cf6bf785c6b487e5c99ae90a4e98907f27011","transactionHash":"0xdd5f4a40891243106ad927058f4519a6fd2037f7356b0a02219316326a4f2025","transactionIndex":"0x0","type":"0x0"}}
+
+$ curl -sk -X POST https://rpc.nccouponclearing.org/ -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","method":"eth_getBlockByNumber","params":["0x38783",false],"id":1}'
+{"jsonrpc":"2.0","id":1,"result":{"number":"0x38783","hash":"0xb5ccbf42f27ce7f07e463cde2683b30617ec6662644fa6e0906a4348b65823cf","miner":"0x21df9163b520c7d8e1d86e7ccc88fddd0f0f3881","gasLimit":"0x1c9c380","gasUsed":"0x12ea4","timestamp":"0x6a04a750","transactions":["0xdd5f4a40891243106ad927058f4519a6fd2037f7356b0a02219316326a4f2025"]}}
+
+# throwaway account holds nothing so nothing at risk. LOW.
+
+### 5. TLS on gateway
+
+$ openssl s_client -connect rpc.nccouponclearing.org:443 -tls1_1 </dev/null 2>&1 | grep -i alert
+... tlsv1 alert protocol version ...
+
+# TLS 1.2+ only. PASS.
+
+finished 16:41 UTC

@@ -1,0 +1,813 @@
+{
+ "onet_task_id": 21775,
+ "level": "demanding",
+ "job": {
+  "code": "15-1299.05",
+  "title": "Information Security Engineers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Identify or implement solutions to information security problems.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Separate the canal controls from the office network",
+  "summary": "Design and write out the work to split an irrigation district's canal controls from its office network before water is turned in.",
+  "employer": "Barber Bench Irrigation District, Boise, ID",
+  "deliverable": "Excel workbook, firewall and switch command files, and Word runbook with one-page memo",
+  "author_estimate_hours": 14,
+  "answers": "REFERENCE SOLUTION (names and numbers of new networks are free choices)\n\nNetworks. CONTROL: 192.168.10.0/24 unchanged, firewall 192.168.10.1. OFFICE: new, for example VLAN 30, 192.168.30.0/24, servers keeping the same last number (DC01 .10, FS01 .11, ACCT01 .12, GIS01 .13, NAS01 .14, VMHOST01 .15, printers .50-.53, TCLK1 .55, AP1/AP2 .56/.57, PBX01 .60, SW-CORE .2), PCs, phones and tablets by DHCP. VIEW (in-between network): for example VLAN 40, 192.168.40.0/24, one new virtual machine for the view mirror on VMHOST01 (96 GB memory free, Windows license covers it). GUEST: VLAN 50 unchanged. Putting the mirror in the office network is acceptable, because SCADA01 opens the connection; a separate network is better.\n\nWhy the office moves. Section 4.2 of the as-built: address, mask, gateway, clock server and peer addresses are in the controller program. RTU schedule: 13 of 16 read a neighbor's level by address, and 7 of 16 have gateway 0.0.0.0, so they cannot answer anything outside their own range. Owyhee holds the source, will not allow District downloads under warranty, is free from April 27, and asks $11,800. The resolution deadline is April 15 and the spending limit $5,000. Most office devices use DHCP, so moving them is easier than the device count suggests.\n\nFirewall rules, in order (source > destination, service):\n1. Controllers > NTP at 192.168.10.10 (only a rule if address translation to DC01 is used)\n2. SCADA01, HIST01, HMI-1, HMI-2, ENG01 > DC01: TCP/UDP 53, 88, 389, 464; TCP 135, 445, 49152-65535 (49668 seen); UDP 123; optionally TCP 636, 3268. Temporary to November 2026\n3. SCADA01 > PBX01: UDP 5060 and UDP 10000-10200\n4. HIST01 > ACCT01: TCP 1433 (export; also feeds V. Gray's workbook and, by a 15-minute export, the GIS01 flow map)\n5. HIST01 > 198.51.100.40: TCP 22, to internet\n6. HMI-1 > PRN3: TCP 9100 (shift log). Acceptable alternative: a printer on the control side\n7. SCADA01, HIST01 > NAS01: TCP 445 (backup sent from the control side). Local copies may be offered as an interim\n8. SCADA01 > mirror: TCP 8090\n9. Office > mirror: TCP 443\n10. VPN riders, T. Willis, B. Green (individual, token) > SCADA01: TCP 443\n11. VPN owyhee (disabled until turned on) > ENG01 or SCADA01, TCP 3389\n12. VPN office group > office only\n13. Guest > PRN2 at new address TCP 9100 (optional; may be dropped)\n14. Office > internet; Guest > internet\n15. Office > control, guest > control, control > anywhere: deny and log\n\nConnections seen March 9 to April 5 from the office to control, all to be closed: PC-TWILLIS (20 days), PC-LSTEWART (17), PC-FRONT1 (9), PC-DGONZALES (8), PC-EDANIELS (7) to SCADA01 443; GIS01 to .201, .209, .213 port 502 every 15 minutes; ACCT01 to HIST01 1433 daily; PC-VGRAY to HIST01 1433 on March 31 and April 1; PC-ADIXON by Remote Desktop to SCADA01 (6 days) and HIST01 (3); NAS01 to SCADA01 and HIST01 445 on April 5. March 19 traffic from PC-FRONT2 to all controllers is the printer program that caused the incident. From the internet: 198.51.100.77 to ENG01 3389 on March 12, 24, 31.\n\nNeeded but NOT in the recorded traffic, because March is off season: alarm callout (as-built 4.7), Exchange report (4.9), ditch rider VPN (season plan), view mirror (4.8).\n\nModbus has no sign-in, and a port rule cannot tell reading from writing. 'Read only' on the GIS01 note is therefore no reason to leave 502 open.\n\nTiming of delayed failures if missed: clocks fault after 72 hours (Tuesday April 14 after a Saturday cutover), stopping timed rotation at CK-03, CK-05, CK-08, LH-12, first due April 16, and each needs a panel visit to clear. OIT-PP2's lease runs to April 14 03:12, renews April 10 03:12, so it expires April 18 03:12.\n\nCables. Gi1/0/14: HMI-1, PC-TWILLIS, PHONE-405, PRN3. Gi1/0/22: HMI-2, ENG01, PC-SHOP1, PC-SHOP2, PHONE-410, PRN4. Two hardware addresses on other ports are a phone with a PC behind it, which is normal. Compare the MAC table, the DHCP list and the Jack column of the register.\n\nDate. April 10: control screens needed all day and payroll file due. April 12: Mr. Green on the canal and Mr. Dixon off from noon. April 13-14: pump tests. April 11 is the only full day when both are present and nothing needs the screens. Adding VLANs, the new DHCP scope, shop switch settings and the mirror server on April 9 evening or 10 evening is good practice. Rider tokens fit the April 13, 07:00 tablet handout.\n\nSection 6 report should cover: domain link (November 2026, Owyhee). Better answers also say that HIST01 runs on VMHOST01, an office host joined to the office domain, so whoever controls that host can reach HIST01. This is a sign of quality but is not needed for any points. Decisions for Ms. Daniels may include: Owyhee losing always-on access while the agreement counts two hours from the call 'given access'; Mr. Willis no longer operating from his desk PC; accepting the domain link for the season.\n\nFortiGate notes. The simplest form leaves 'internal' (untagged) as the control network with 192.168.10.1 and adds tagged office and view networks on it. Equally good: new tagged networks for all, provided 192.168.10.1 is cleared from 'internal' first. Existing policy 1 (internal to internet, everything) must then go, or control keeps the internet. Two spare 8-port desk switches are unmanaged and cannot separate networks on the shop cable. No purchase is needed.",
+  "complications": [
+   "The integrator recommends moving the controls (email of March 30). The as-built, RTU schedule, warranty, April 27 availability and $5,000 limit together make that impossible in time. A professional moves the office instead, and avoids 192.168.20.0/24, already used by the radios.",
+   "Moving the office creates a hidden clock failure. DC01 holds 192.168.10.10 (register) and every controller has that address fixed as clock server (RTU schedule). A professional keeps a time service answering at the old address.",
+   "Alarm callout runs through the office phone system but is off in winter, so the traffic file never shows it. As-built 4.7, the PBX note in the register and the season plan must be joined. Voice ports are needed as well as SIP, and the stored phone system address must change.",
+   "The resolution lets information out but not in. Historian collection uses DCOM, which does not cross firewalls well, and the office now pulls its data and screens. A professional keeps HIST01 with SCADA01 and reverses each flow using the export and the mirror.",
+   "One dispatch cable and the only shop cable each carry both kinds of device, visible only by matching the MAC table to the register. One managed spare switch exists, so it goes to the shop and dispatch uses a spare jack.",
+   "Two quiet ways around the firewall: outgoing TCP 5938 from SCADA01 (TeamViewer, behind Owyhee's remark about access at any hour) and ENG01's Wi-Fi lease. OIT-PP2's DHCP reservation is a third quiet item, which fails a week later."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 11,
+    "kind": "judgment",
+    "test": "The office moves to a new address range; the canal control equipment keeps its present addresses.",
+    "full": "All 16 controllers (192.168.10.201-.216), SCADA01 .20, HIST01 .21, HMI-1 .22, HMI-2 .23, ENG01 .24, OIT-PP2 .131 and RADIO-M .254 stay in 192.168.10.0/24. Office servers, PCs, phones, printers, time clock and access points go to a new range that does not collide with 192.168.20.0/24 (radio management), 192.168.50.0/24 (guest) or 10.212.134.x (VPN). The work says why: controller addresses are compiled into programs held by Owyhee, whose first free week is April 27, after water is in, at $11,800, over the $5,000 limit. A same-range filtering design (firewall in bridge mode) that leaves controllers untouched earns the same if it truly blocks the office.",
+    "partial": "Right side moves but no reason is given for setting aside Owyhee's opposite advice, or the new office range is 192.168.20.0/24 or otherwise collides. Zero if controllers are renumbered."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Controllers still get time from 192.168.10.10 after the domain controller leaves that address.",
+    "full": "The work sees that all 16 controllers have 192.168.10.10 (DC01) fixed as clock server, cannot be changed, and will keep asking that address after DC01 moves. It leaves something answering NTP (UDP 123) at exactly 192.168.10.10 on the control side: a firewall address translation to DC01's new address, a second address on the firewall with its NTP server turned on, or a second address on SCADA01 running the time service. The runbook or workbook includes a check that controllers are getting time.",
+    "partial": "Sees the dependency but the fix would not work or is vague (for example only a rule permitting NTP to DC01's new address, or a second network card on DC01 in the control network), or a sound fix with no check. Zero if not noticed."
+   },
+   {
+    "id": "c3",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Alarm callout from SCADA01 to the phone system is kept working, voice included, and tested before water.",
+    "full": "Callout is absent from the recorded traffic because it is off in winter; it is found in as-built section 4.7. All four: (1) a rule from SCADA01 to PBX01 for SIP UDP 5060; (2) the voice path, UDP 10000-10200, is also allowed, or a SIP helper or inspection feature is named as opening it; (3) the phone system address on SCADA01's Callout page is changed to PBX01's new address; (4) a live test call, answered and acknowledged with 1, before 06:00 April 15.",
+    "partial": "Two or three of the four. Zero if callout is not mentioned."
+   },
+   {
+    "id": "c4",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "HIST01 stays on the same side as SCADA01, and its data goes out by scheduled export.",
+    "full": "HIST01 is kept in the control network with SCADA01. The work explains that their OPC DA link is Windows DCOM, which starts on TCP 135 and then uses changing high ports in both directions, so it should not cross a firewall. ACCT01's 01:30 collection is replaced by a HIST01 export opened from the control side (HIST01 to ACCT01, TCP 1433, or a file drop). Victoria Gray's workbook is pointed at the exported copy.",
+    "partial": "HIST01 stays with SCADA01 and data is pushed, but the DCOM reason or Ms. Gray's workbook is missing. Also half if HIST01 is moved but an OPC tunnel or pinned ports make the link workable. Zero if only port 135 is opened between them, or the office still reads HIST01 directly."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "completeness",
+    "test": "Every present office-to-control connection is stopped, and each is given a working replacement.",
+    "full": "Six uses are listed, closed and replaced: (1) live screens for L. Stewart, E. Daniels, D. Gonzales, front counter: view mirror on a new server, fed by SCADA01 on TCP 8090, ready by April 15; (2) T. Willis changing setpoints from his office PC: uses HMI-1 behind him, or his own VPN account with token from outside; (3) GIS01 reading HG-01, CK-09, MS-13 on Modbus 502: fed from a HIST01 export, not left open as 'read only'; (4) ACCT01 and V. Gray to HIST01 1433; (5) NAS01 monthly backup: SCADA01 and HIST01 send it; (6) A. Dixon's Remote Desktop: works at the console or a control station.",
+    "partial": "Four or five of the six closed with a workable replacement. Zero for three or fewer, or if any rule lets an office device open a connection to the control network."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Both cables that carry office and control devices together are found and each is separated workably.",
+    "full": "Dispatch: HMI-1, PC-TWILLIS, PRN3 and a phone all arrive on Gi1/0/14 (jack D-1). HMI-1 moves to its own tested jack, D-2 or D-3, patched to a free switch port set to the control network. Shop: HMI-2, ENG01, two PCs, PRN4 and a phone share the only cable, Gi1/0/22 (jack S-1). The one spare managed switch (WS-C2960CX-8TC-L) goes in the shop, with Gi1/0/22 changed to a trunk carrying both networks. Its settings are in a command file.",
+    "partial": "One of the two locations handled fully, or both found but the one spare managed switch is used at dispatch, leaving the shop unsolved. Zero if a port is simply assigned to one network with mixed devices behind it."
+   },
+   {
+    "id": "c7",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Pump Plant 2 operator panel keeps an address after the office DHCP server moves away.",
+    "full": "OIT-PP2 (192.168.10.131) is identified as the one control device on a DHCP reservation from DC01. The work gives it a fixed address at the panel, or a DHCP service or relay for the control network with the same address reserved. It says the failure would be delayed: the lease lasts 8 days, so the panel would pass the Saturday checks and drop off by about April 18, after water is in.",
+    "partial": "The panel is given a lasting address but the delayed failure is not mentioned. Zero if it is listed as fixed already, or not addressed."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "completeness",
+    "test": "Outside access meets sections 3 and 4 of the resolution for riders, staff and Owyhee.",
+    "full": "All of: the internet Remote Desktop opening to ENG01 (VIP-ENG01-RDP, policy 7, outside port 33890) is removed; the shared login 'ditchrider' is replaced by one account each for the six riders (D. Gonzales and employees 0417, 0388, 0452, 0460, 0431), plus T. Willis and B. Green, each with one of the 10 unused FortiTokens; these accounts reach only SCADA01 on TCP 443 (wider access for B. Green is fine if explained); 'owyhee' is off by default, turned on by a District employee per job, then off; office VPN users reach only the office.",
+    "partial": "Three or four of these five items. Zero for two or fewer."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Outgoing internet from the control network is blocked, and the remote control program on SCADA01 is identified.",
+    "full": "The traffic file shows SCADA01 holding a daily connection to 192.0.2.143 on TCP 5938. The work names this as TeamViewer, or unattended remote control software, and links it to Owyhee's 'at any hour' access. It is removed from SCADA01 as well as blocked. The control network's general internet rule is ended and the only internet exception is HIST01 to 198.51.100.40, TCP 22 (Water Accounting Exchange, not in the traffic because it is seasonal).",
+    "partial": "The control network is blocked by default with the Exchange exception, but port 5938 is not recognized as remote control software, or it is noticed and the Exchange rule is missing. Zero if control devices keep general internet access."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Reliance on the office domain is kept for now, narrowed, and reported as unfinished with a date.",
+    "full": "SCADA01, HIST01, HMI-1, HMI-2 and ENG01 stay in bbid.local for the season, since removal needs two days down and Owyhee on site. Rules go from those five only, to DC01 only, and list directory services: at least DNS 53, Kerberos 88, LDAP 389, SMB 445, RPC 135 and its high ports (49152-65535 or a fixed range). Their hand-typed DNS setting is changed to DC01's new address, or the old address is kept answering. The memorandum tells Ms. Daniels that someone who controls the office domain could still control these machines, with closure around November 2026.",
+    "partial": "Domain link kept and limited to DC01, but the RPC high ports, the DNS change, or the dated report to Ms. Daniels is missing. Zero if the servers leave the domain before water is in, or sign-in traffic is overlooked."
+   },
+   {
+    "id": "c11",
+    "points": 4,
+    "kind": "judgment",
+    "test": "ENG01 is kept from bridging the two networks, by wire or Wi-Fi.",
+    "full": "ENG01 stays in the control network and stops being used for email, web and office files; B. Green gets the unassigned laptop SPARE-LT1 for those. The work also notices ENG01 joins staff Wi-Fi (lease 192.168.10.118, wireless hardware address seen on AP2's port Gi1/0/9) and turns its Wi-Fi off.",
+    "partial": "One of the two: office work moved to the spare laptop, or Wi-Fi turned off."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "craft",
+    "test": "Command files are complete enough to enter and agree with the workbook on the key points.",
+    "full": "All of: Gi1/0/1 carries every network to the firewall; Gi1/0/2 (VMHOST01) becomes a trunk so HIST01 sits in control while other virtual machines sit in office, with matching virtual machine network settings given; access point ports Gi1/0/8 and /9 put staff Wi-Fi in the office network and keep guest 50; old policies 1, 3, 5 and 7 are removed or rewritten, none left opening 'internal' broadly; 192.168.10.1 is never on two firewall interfaces at once; addresses and rules match the workbook.",
+    "partial": "One or two of these are wrong or missing. Zero for three or more, or if files are outlines rather than commands."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "craft",
+    "test": "The runbook sets the only workable date and can be followed, checked and reversed by two people.",
+    "full": "Cutover is Saturday, April 11, between 07:00 and 18:00 (preparation earlier is fine). Steps are timed, in order and assigned to Mr. Dixon or Mr. Green. A stated time or condition triggers going back, and the way back covers firewall, switch and the re-addressed servers. Checks include a failed attempt from an office PC to a controller and to SCADA01, as well as working checks on the control side.",
+    "partial": "Right day, but there is no point at which to go back, or no test that blocked connections really fail. Zero for any other cutover day."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "completeness",
+    "test": "Settings elsewhere that still hold old office addresses are found and changed.",
+    "full": "At least five of: FortiGate directory server setting BBID-AD (192.168.10.10), without which office VPN sign-in fails; VPN DNS server; VPN split-tunnel address; DHCP scope options for router, DNS and phone provisioning (option 66, 192.168.10.60); time clock TCLK1 to ACCT01; PRN1 and PRN2 scan folder on 192.168.10.11; HMI-1 shift-log printer PRN3; firewall address objects; SW-CORE management address, gateway and time server.",
+    "partial": "Three or four of these."
+   }
+  ],
+  "fatal": [
+   "Any firewall rule, port assignment or machine with a foot in both networks that leaves office or guest devices able to open connections to the canal controllers. (VMHOST01 carrying separate networks for its virtual machines does not count.)",
+   "A plan that needs the canal controllers' addresses or programs changed before April 15, 2026.",
+   "A cutover set for after water is turned in, or one that takes the control screens down during the April 10 or April 13-14 tests."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 20.8,
+  "turns": 32,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 36,
+  "minutes_left": 92,
+  "time_saved_percent": 95.7,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 92,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 90,
+  "mistakes_that_matter": 9,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 36,
+   "why": "Reconciling configs, flows, registers and controller constraints to find every dependency; deciding which side readdresses; designing rules, mirror, VPN/MFA and time; writing three device command files, full workbook, unattended cutover/rollback runbook, memo, and cross-checking."
+  },
+  {
+   "hours": 36,
+   "why": "Tracing dependencies through configs, registers and four weeks of flows; settling a constrained design (controllers fixed, time source, domain, mirror, remote access); then addressing 80-odd devices, writing rules, FortiGate and switch commands, timed runbook with rollback, memo, and cross-checking."
+  },
+  {
+   "hours": 32,
+   "why": "Reconciling configs, registers and 8,700 flow rows; designing separation around fixed controller addresses, clock, domain, callout and vendor constraints; then writing the workbook, FortiGate and two switch command files, timed runbook with rollback, memo, and cross-checking."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recounted the 28 days of traffic for the main cross-network lines on the Connections sheet (630 connections on 19 days, 61,944 sign-in, 10,752 clock, 8,064 gauge, 84 print, 9 Remote Desktop): all match",
+    "Compared device addresses, MACs, token serials, jacks and switch ports with the register, DHCP export, RTU schedule and switch output: no errors found. Device counts of 48 and 24 are correct",
+    "Replayed the firewall 'move' commands: the order is 101, 102, 103, 111-119, 1, 2, 5, 3, 120, as the workbook says",
+    "Checked the clock path for the seven controllers with gateway 0.0.0.0: the firewall answers at 192.168.10.10 on the same subnet, so it works. The 72-hour deadlines are right",
+    "Checked the OIT-PP2 lease expiry (April 18, 03:12) and the first punches (05:54) against the inputs: both correct",
+    "Checked that each login, admin account and setting exists before the runbook step that uses it: Bryan's firewall login does not exist at step 38, and ENG01 is still on Wi-Fi at step 32",
+    "Traced who can turn contractor access on from outside the office: Bryan can, Arjun cannot",
+    "Traced DNS record deletion and re-creation in part W4: the NAS01 name is removed and never put back",
+    "Read the switch files line by line for VLANs, trunks, port ranges and rollback: no errors found",
+    "Looked at the memo page and the runbook and workbook page images: the memo fits one page and nothing is cut off or unreadable"
+   ],
+   "mistakes": [
+    {
+     "where": "BBID_Cutover_Runbook.docx step 38 (Sat 17:00) and step 39 (17:15); 01_FGT-EDGE_commands.txt Part D",
+     "what": "Step 38 tells Bryan to turn contractor access on and off from SPARE-LT1 at the firewall page. His firewall login does not exist yet. The admin account \"bgreen\" is created only in Part D, which is entered at step 39. It must be created before step 38.",
+     "evidence": "The only `edit \"bgreen\"` under `config system admin` is in Part D, headed \"runbook step 39\". Part A creates only the profile \"contractor-switch\" and the VPN user \"canal-bgreen\", which is not an admin account. The supplied firewall configuration has one admin, adixon. The runbook also says not to go past a step whose result is not as stated, so the crew stalls here, and the section 4 check in the completion record depends on this step.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx memo decision 3 and \"Contractor access\" page; 01_FGT-EDGE_commands.txt Part D and rule 120",
+     "what": "The memo asks Ms. Daniels to name Arjun as second person to turn contractor access on and off \"at any hour\". The design gives him no working way to do it from outside the office. He needs his own canal VPN login and token, or an allowed address for remote use.",
+     "evidence": "Part D limits admin \"adixon\" to 10.20.10.114 and 10.20.10.250. Rule 120, the only VPN rule to the firewall page, is limited to user canal-bgreen. No canal- login is created for Arjun, although one token is left spare. The page's only away-from-office instruction is to connect \"with canal-bgreen and a code\", and that code is on Bryan's phone. If Bryan cannot be reached after hours, nobody has a documented way to let Owyhee in.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx steps 22, 26, 32 and 36",
+     "what": "ENG01 stays on staff Wi-Fi until step 36 (15:45), after the separation test (13:50) and the 14:30 decision. From the time the Wi-Fi returns on the office network until then, the laptop sits on both networks. Its Wi-Fi should be turned off before step 32, or the test repeated afterward.",
+     "evidence": "The inputs show ENG01 on cable (.24) and Wi-Fi (.118) together, and the Connections sheet says \"by cable and Wi-Fi at once\". Part W6 changes only DNS and gateway. The Wi-Fi is first turned off in step 36. Step 32 tests web access from ENG01 and expects \"Nothing else opens\", while it still has an office Wi-Fi path to the internet. W10 tries only ENG01's 192.168.10.24 address, not its office Wi-Fi address. This also breaks the runbook's own rule against \"a laptop on both\".",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx memo, section 6 table, row 1; workbook \"Open items\" row 5",
+     "what": "The memo says the controllers must keep taking their clock from the office server because the clock setting is inside the controllers and changing it would end the warranty. That is not a valid reason. A clock on the canal side at 192.168.10.10 needs no controller change, so this half of the open item did not have to wait for November.",
+     "evidence": "Runbook step 54 closes the item by putting \"a canal time server at 192.168.10.10\" and removing rule 112, with no controller edit. The design already has the firewall answer at 192.168.10.10 on the canal port, and the FortiGate takes its own time from FortiGuard and can serve time itself. Ms. Daniels is given a wrong reason in the report the resolution requires.",
+     "matters": true
+    },
+    {
+     "where": "04_Windows_server_commands.txt W4 (DNS clean-up) and W11; runbook steps 20, 23 and 52",
+     "what": "W4 deletes every DNS name pointing to 192.168.10.x except the five canal computers. Nothing puts back the name for NAS01, which is not a Windows server. W11 then sends the canal backups to \\\\NAS01. A NAS01 record for 10.20.10.14 should be added.",
+     "evidence": "The $keep list is .20 to .24 only. Windows servers register again through `ipconfig /registerdns` in Move-Address, but NAS01 is re-addressed on its web page (step 23). No file contains an Add-DnsServerResourceRecord command, and no step checks the NAS01 name. W11 uses `-backupTarget:\\\\NAS01\\canal-backup\\...` from the canal subnet, where the name can only come from DNS. Unless the NAS registers itself, the SCADA01 and HIST01 backups fail.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx \"Record of completion\", section 3 row; steps 9, 36, 37 and 44",
+     "what": "The record tells Ms. Daniels that \"Eight logins tried with a code, steps 9, 37 and 44\". Those steps try only the six rider logins. Tuan's VPN login is never set up on a device or tried, and no step has Bryan connect with his.",
+     "evidence": "Step 9 only installs the token app for Tuan and Bryan and shows a code, and at that time the old VPN settings are still in force. Steps 37 and 44 cover the six tablets. Step 36 sets up FortiClient for Bryan but does not connect it. No step installs FortiClient for Tuan. The signed record would overstate what was checked, and the watermaster's remote access could fail on first use.",
+     "matters": true
+    },
+    {
+     "where": "04_Windows_server_commands.txt W8 (SQL on ACCT01)",
+     "what": "The comment says the readers are \"Victoria Gray, and the account that runs the 01:30 job\", but the commands give access only to Victoria. A line or marked blank for the job account is missing.",
+     "evidence": "The only CREATE USER and db_datareader lines are for BBID\\svc_hist and <<VICTORIA_LOGIN>>. Step 29 then points the 01:30 job at CanalData. If its account is not already an administrator on ACCT01 the job is refused, though the test run in step 29 would show it.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Rebuilt all crossing flows from the CSV: 630/19 days, 260/20, 28/28, 7/2, 8,064, 7/1, 9/7, 61,944, 10,752, 84, 61/20, 55, 33/4, 1,101 and 139 all match the Connections sheet.",
+    "Checked device list, addresses, jacks and ports against the register, RTU schedule, DHCP export and switch output: no mismatch. 48 office and 24 canal devices, 17 PCs, 7 controllers without a gateway, 18 MACs on Gi1/0/7 are all right.",
+    "Traced the controller clock path (VIP at 192.168.10.10, rule 112, controllers with gateway 0.0.0.0): design works.",
+    "Read the FortiGate file in order for references, deletes and moves: final rule order 101-103, 111-119, 1, 2, 5, 3, 120 is right and matches the workbook. Read only, not run on a device.",
+    "Read both switch files for ranges, VLANs, trunk and native VLAN: consistent with the Switch ports sheet.",
+    "Checked OIT-PP2 lease arithmetic: April 18 at 03:12 is right. First Sunday in May is May 3, right.",
+    "Checked the runbook schedule against the season plan: the main cutover window fits; the Sunday retry does not.",
+    "Walked runbook steps against the command files for order and dependencies: step 38 needs an account created in step 39; PC-ADIXON keeps a dead DNS server; the dial-480 test is made with callout off.",
+    "Checked the memo: one page, covers staff changes, decisions and the section 6 report.",
+    "Looked at the page images I opened (memo, runbook pages 2-7, workbook sheets): no overlap or cut-off text seen."
+   ],
+   "mistakes": [
+    {
+     "where": "BBID_Cutover_Runbook.docx step 38 (17:00) and step 39 (17:15); 01_FGT-EDGE_commands.txt Part D",
+     "what": "Step 38 has Bryan turn contractor access on and off from SPARE-LT1 on the firewall page. His firewall administrator account does not exist yet. It is created in Part D, which is entered in step 39. Part D's \"bgreen\" account must be created before step 38.",
+     "evidence": "Part A creates only the profile \"contractor-switch\" and the VPN user \"canal-bgreen\". The only 'config system admin / edit \"bgreen\"' is in Part D, headed \"runbook step 39\". Until then adixon is the only administrator, so Bryan cannot sign in at step 38. The runbook says not to go past a step that fails, and step 38 is the evidence for section 4 in the Record of completion.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx step 28, step 46 and Record of completion, section 1",
+     "what": "The test that office phones cannot ring SCADA01 proves nothing. The step turns callout off and then says to dial 480. With callout off, extension 480 is not registered, so the call fails whether or not Do Not Disturb works. The dial test must be made while callout is on.",
+     "evidence": "O&M manual 4.7: \"extension 480 drops off the telephone system while it is off.\" Step 28 order: \"Turn callout off until Tuesday. From a desk phone dial 480.\" Step 46 turns callout on for the season but does not repeat the dial test. The Record of completion still cites \"Dialing 480 does not reach SCADA01, step 28\" as proof of section 1, which names telephones. The workbook lists the barring of 480 as an unproven assumption.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx step 21; Workbook, Device settings, PBX01 \"Local network\"",
+     "what": "PBX01's NAT local network is changed from 192.168.10.0/24 to 10.20.10.0/24 only. SCADA01 (extension 480) stays at 192.168.10.20, so the phone system will now treat it as an outside device. The canal network should stay in the local list alongside the new office network.",
+     "evidence": "SCADA01 registers from 192.168.10.20 (rule 113). Where a public address is set on the phone system, devices outside the local list are given that address for voice. SCADA01's voice would then go to 203.0.113.18, and rule 119 denies CANAL to INTERNET. The result is a callout with no audio on the only after-hours high-water alarm. Step 28 might show the fault, but nothing in the runbook points to this setting.",
+     "matters": true
+    },
+    {
+     "where": "Memo decision 3; runbook \"Contractor access\"; 01_FGT-EDGE_commands.txt rule 120 and Part D",
+     "what": "The memo names Arjun as second to turn contractor access on and off \"at any hour\". The configuration gives him no way to do it away from his desk. Only Bryan can reach the firewall page remotely.",
+     "evidence": "VPN-Canal has no login for Arjun. Rule 120 is limited to user canal-bgreen. Part D limits adixon to 10.20.10.114 and 10.20.10.250, so the office VPN pool 10.212.134.x is refused. The instructions for working away from the office say to connect with canal-bgreen. If Bryan cannot be reached after hours, Owyhee cannot be let in. Arjun also cannot reach the firewall on Monday while he is on telephone support.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx steps 13, 18, 23 and 39",
+     "what": "PC-ADIXON is given DNS 192.168.10.10 by hand in step 13. Step 18 changes only its gateway. After DC01 moves in step 20 the PC points at a DNS server that is no longer on its network, until step 39. DNS should be changed to 10.20.10.10 after step 20.",
+     "evidence": "W4 moves DC01 to 10.20.10.10 at 08:20. No step before 39 (\"Set PC-ADIXON back to automatic\") changes the PC's DNS. Step 23 requires \"\\\\FS01 opens by name from PC-ADIXON\", and the runbook says not to go past a step whose result differs. Arjun would look for a fault in DC01 or FS01 in the middle of the cutover.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx, Going back, last paragraph",
+     "what": "It says that after a rollback the work can be tried again \"on Sunday between 07:00 and 12:00\". That window is too short, and Bryan is not available for most of it.",
+     "evidence": "The runbook's own cutover takes from 07:00 to the 14:30 decision and on to 18:00. The season plan has Bryan driving the main canal with Delia on Sunday from 08:00 to 15:00, and Arjun off from noon. Many cutover steps are assigned to Bryan. The fallback for meeting the Board's deadline does not work as written.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx, Record of completion, section 3",
+     "what": "The record says \"Eight logins tried with a code, steps 9, 37 and 44\". Tuan's VPN login is never tried in any step, and no step sets up FortiClient for him.",
+     "evidence": "Step 9 (Friday) only activates the token and shows a code; the VPN group is not in use until Part B on Saturday. Steps 37 and 44 cover the six rider tablets. Step 36 sets up canal-bgreen. Nothing connects canal-twillis. The men would sign a statement to the General Manager that is not true, and the watermaster's remote access would be untested.",
+     "matters": true
+    },
+    {
+     "where": "04_Windows_server_commands.txt part W8",
+     "what": "The comment says the readers of CanalData are \"Victoria Gray, and the account that runs the 01:30 job\", but the SQL creates and grants only Victoria. There is no line or blank for the job's account.",
+     "evidence": "The only reader statements are CREATE USER and ALTER ROLE db_datareader for <<VICTORIA_LOGIN>>. Step 29 switches the nightly job to read CanalData. Unless its account is already an administrator on that SQL Server, it will be refused.",
+     "matters": true
+    },
+    {
+     "where": "04_Windows_server_commands.txt parts W4 and W11",
+     "what": "W4 deletes every office name record at 192.168.10.x, and nothing creates a record for NAS01 at its new address. W11 then sends the canal backups to \\\\NAS01 by name.",
+     "evidence": "The W4 loop removes all A records like 192.168.10.* except .20 to .24. The Windows servers re-register through Move-Address, but NAS01 is a Synology changed on its web page (step 23), with no DNS step. SCADA01 and HIST01 are now on another network and cannot find it by local broadcast.",
+     "matters": true
+    },
+    {
+     "where": "BBID_Cutover_Runbook.docx step 2; Workbook, Cabling sheet",
+     "what": "The runbook tells Bryan to find 8 blue patch cords. The workbook says seven are needed, and its cable list uses seven.",
+     "evidence": "Cabling rows 1 to 6 and row 10 are the only ones calling for a blue patch cord, which makes 7. Fourteen are in stock.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "The only `edit \"bgreen\"` under system admin is in Part D, step 39. Step 38 needs that sign-in; adixon is the only administrator until then."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Rule 120 admits only canal-bgreen, adixon is limited to two office addresses, and Arjun has no canal VPN login. He can act only from his office PC."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "ENG01 Wi-Fi stays on until step 36, so it is on both networks during step 32. Step 36 rechecks web access, which limits the harm."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Step 54 closes the clock item with a time server at 192.168.10.10 and no controller edit, so the warranty reason given in the memo does not hold."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "W4 removes every 192.168.10.x name except .20 to .24. NAS01 is changed by web page and no step re-creates its name, yet W11 uses \\\\NAS01."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Steps 37 and 44 cover six riders. Step 9 only shows codes for Tuan and Bryan. No step connects Tuan's login."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "W8's comment names two readers, but the SQL creates only svc_hist and Victoria. No line or blank exists for the 01:30 job's account."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 1, confirmed: Bryan's firewall administrator account is created one step after he needs it."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Step 28 turns callout off before dialing 480. Manual 4.7 says 480 drops off the phone system then, so the call fails regardless. Step 46 does not repeat it."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "Step 21 replaces the local network with 10.20.10.0/24 only, while extension 480 stays at 192.168.10.20. Audio loss depends on an external address being set."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "Same fault as report 2, confirmed in rule 120, the VPN-Canal members and adixon's trusted addresses."
+   },
+   {
+    "n": 12,
+    "real": true,
+    "why": "Step 13 types DNS 192.168.10.10. Step 18 changes only the gateway. DC01 leaves that address in step 20, and nothing corrects the PC until step 39."
+   },
+   {
+    "n": 13,
+    "real": true,
+    "why": "The season plan has Bryan on the canal Sunday 08:00 to 15:00 and Arjun off from noon. The cutover needs 07:00 to 14:30 just to reach the decision."
+   },
+   {
+    "n": 14,
+    "real": true,
+    "why": "Same fault as report 6, confirmed: the record claims eight logins tried, but no step connects canal-twillis."
+   },
+   {
+    "n": 15,
+    "real": true,
+    "why": "Same omission as report 7, confirmed in W8. The trial run in step 29 would reveal it."
+   },
+   {
+    "n": 16,
+    "real": true,
+    "why": "Same fault as report 5, confirmed: no file contains a command or step adding a NAS01 name at 10.20.10.14."
+   },
+   {
+    "n": 17,
+    "real": true,
+    "why": "Step 2 says 8 blue cords. The Cabling sheet says seven and lists seven. Fourteen are in stock, so it is harmless."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Step 38 has Bryan sign in to the firewall to test switching contractor access on and off, but his firewall account is only created in step 39. The crew will stall there; the account must be created first.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The memo names Arjun as backup to let the contractor in \"at any hour\", but the firewall accepts him only from his office PC. If Bryan is unreachable after hours, nobody can do it remotely; Arjun needs his own remote login.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The phone system's list of local networks is changed to the new office range only, leaving out the canal server that makes flood alarm calls. Those calls could connect without sound; the canal range should stay listed.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The completion record says eight remote logins were tried with a code. The steps test only the six riders; the watermaster's login is never connected. The General Manager would receive a signed statement that is untrue.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The check that office phones cannot ring the canal server is made after its extension is switched off, so the call fails whatever the settings. It should be dialed while alarm calling is on; the record cites it as proof.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The name clean-up deletes the backup storage unit's network name and nothing adds it back at the new address. The canal servers' monthly backups are then sent to that name and would probably fail.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "If Saturday is undone, the runbook says to retry Sunday 07:00 to 12:00. The work needs over seven hours just to reach its decision point, and Bryan is out on the canal from 08:00, so this fallback is unworkable.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Arjun's PC keeps pointing at the name server's old address after that server moves in step 20. Step 23 then expects him to open a server by name, so he may chase a false fault mid-cutover.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The memo tells the General Manager the controllers must use the office clock until November because changing them voids the warranty. A clock placed at the same address on the canal side needs no controller change, as step 54 itself shows.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Bryan's engineering laptop stays on office Wi-Fi while cabled to the canal network until after the separation test and the keep-or-go-back decision. Its Wi-Fi should be turned off before the test.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "The database script says the nightly 01:30 job's account needs read access but grants it only to Victoria. A line or marked blank for the job's account is missing, though the trial run would reveal it.",
+    "kind": "missing",
+    "matters": false
+   },
+   {
+    "what": "The runbook asks for 8 blue patch cords; the workbook says seven and lists seven. Fourteen are in stock, so nothing is held up.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The design is sound: the office moves, the canal keeps its addresses, nothing is bought and hidden dependencies are caught. The runbook needs correcting first: one step cannot be done in order, the backup person lacks remote access, and some checks prove less than claimed."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It moves the office instead of the canal and has the firewall answer at the old clock address, so no controller is touched and nothing is bought.",
+   "weakness": "Several runbook steps are out of order or untested, including Bryan's firewall login, the phone system's local network list and the Sunday retry window.",
+   "grade": 5,
+   "why": "The design is right and catches traps many engineers would miss, with near-complete commands, checks and a way back. The confirmed mistakes are real, but most would surface during Saturday's tests and could be fixed on the spot."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It moves the office instead of the canal, so no controller is touched, and it keeps alarms, clocks, reports and the pump panel working.",
+   "weakness": "Several runbook details are wrong, including a contractor test before its account exists, an unworkable Sunday retry and a completion record that overstates the testing.",
+   "grade": 5,
+   "why": "The design is sound and catches hidden dependencies most engineers would miss. Commands, checks and rollback are detailed and usable. The sequencing and fallback mistakes are real, but most would surface in the built-in tests and are quickly fixed."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It moves the office instead of the canal and keeps the controllers' fixed clock address answering, so no controller is touched and no warranty lost.",
+   "weakness": "Several runbook steps fail as written, notably the contractor test before Bryan's account exists and a phone setting that could silence flood alarm calls.",
+   "grade": 5,
+   "why": "The design is sound, complete and catches hidden traps most engineers would miss. The runbook has real sequencing and settings errors, but its own tests expose the dangerous ones before water arrives, and they are quick to fix."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add the canal network to the phone system's list of local networks, in runbook and workbook, so flood alarm calls carry sound.",
+     "minutes": 8
+    },
+    {
+     "what": "Create Bryan's firewall account before the step where he tests contractor access, so Saturday's crew does not stall.",
+     "minutes": 10
+    },
+    {
+     "what": "Give Arjun his own remote login with a code and firewall permission, so he can let the contractor in after hours as the memo promises.",
+     "minutes": 25
+    },
+    {
+     "what": "Rewrite the fallback for an undone Saturday, because the Sunday morning retry is too short and Bryan is out on the canal.",
+     "minutes": 15
+    },
+    {
+     "what": "Turn off the engineering laptop's Wi-Fi before the separation test, so it no longer bridges both networks or spoils the result.",
+     "minutes": 8
+    },
+    {
+     "what": "Move the check that office phones cannot ring the canal server to while alarm calling is on, so it proves something.",
+     "minutes": 5
+    },
+    {
+     "what": "Add a test of the watermaster's remote login, so the signed statement that eight logins were tried is true.",
+     "minutes": 5
+    },
+    {
+     "what": "Put the backup storage unit's name back at its new address after the name clean-up, so canal server backups can find it.",
+     "minutes": 5
+    },
+    {
+     "what": "Tell Arjun to point his PC at the name server's new address once that server moves, so he does not chase a false fault.",
+     "minutes": 4
+    },
+    {
+     "what": "Correct the memo's reason for leaving the controllers on the office clock, since a canal-side clock would need no controller change.",
+     "minutes": 10
+    }
+   ],
+   "why": "The design is sound and thorough, and nearly everything can be used. But two people must follow it alone, and a few steps would stall them, risk silent flood alarms or put untrue statements in a signed record.",
+   "reading": 90
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Keep the canal network on the phone system's list of local networks, in the runbook and workbook, so flood alarm calls are not silent.",
+     "minutes": 8
+    },
+    {
+     "what": "Give Arjun his own remote login with a code, using the spare token, so he can let the contractor in after hours as the memo promises.",
+     "minutes": 20
+    },
+    {
+     "what": "Create Bryan's firewall account before the step where he tests switching contractor access on and off.",
+     "minutes": 8
+    },
+    {
+     "what": "Replace the Sunday morning retry with a fallback that fits the hours needed and the days both men are available.",
+     "minutes": 15
+    },
+    {
+     "what": "Add a test of the watermaster's remote login, so the signed record that eight logins were tried is true.",
+     "minutes": 7
+    },
+    {
+     "what": "Move the check that office phones cannot ring the canal server to while alarm calling is switched on, so it proves something.",
+     "minutes": 5
+    },
+    {
+     "what": "Turn off Wi-Fi on Bryan's engineering laptop before the separation test, so it no longer joins both networks and spoils the result.",
+     "minutes": 8
+    },
+    {
+     "what": "Correct the memo's reason for leaving the controllers on the office clock until November, since a canal-side clock needs no controller change.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the backup storage unit's name back at its new address after the name clean-up, so canal server backups can find it.",
+     "minutes": 6
+    }
+   ],
+   "why": "The design is sound and nearly everything is ready to enter. But two technicians must follow it without the engineer, and a few steps would stall them, risk silent flood alarms or put untrue statements before the General Manager.",
+   "reading": 100
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Keep the canal network on the phone system's list of local networks, in the runbook, workbook and go-back steps, so flood alarm calls carry sound.",
+     "minutes": 8
+    },
+    {
+     "what": "Create Bryan's firewall account before the step where he tests switching contractor access on and off, and adjust the steps and command file to match.",
+     "minutes": 10
+    },
+    {
+     "what": "Give Arjun his own remote login with a code and firewall permission, or tell the General Manager that only Bryan can admit the contractor after hours.",
+     "minutes": 20
+    },
+    {
+     "what": "Replace the Sunday morning retry with a workable fallback, because the job needs over seven hours and Bryan is out on the canal from 08:00.",
+     "minutes": 15
+    },
+    {
+     "what": "Add a step where Tuan's remote login is actually tried with a code, so the signed completion record is true.",
+     "minutes": 5
+    },
+    {
+     "what": "Move the check that office phones cannot ring the canal server to while alarm calling is still switched on.",
+     "minutes": 4
+    },
+    {
+     "what": "Turn off the Wi-Fi on Bryan's engineering laptop before the separation test, so it does not join both networks or spoil the result.",
+     "minutes": 8
+    },
+    {
+     "what": "Add the backup storage unit's name back at its new address after the name clean-up, so the canal servers' monthly backups can find it.",
+     "minutes": 6
+    },
+    {
+     "what": "Tell Arjun to point his PC at the name server's new address once that server moves, so the next check does not fail falsely.",
+     "minutes": 4
+    },
+    {
+     "what": "Correct the memo's reason for leaving the controllers on the office clock until November, since a canal-side clock needs no controller change.",
+     "minutes": 12
+    }
+   ],
+   "why": "The design is sound and nearly complete, but two technicians must follow it without its author. A few steps would stall them, risk silent flood alarm calls, or have them sign something untrue. All are short corrections.",
+   "reading": 90
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Information Security Engineers. Develop and oversee the implementation of information security procedures and policies. Build, maintain and upgrade security technology, such as firewalls, for the safe use of computer networks and the transmission and retrieval of information. Design and implement appropriate security controls to identify vulnerabilities and protect digital files and electronic infrastructures. Monitor and respond to computer security breaches, viruses, and intrusions, and perform forensic investigation. May oversee the assessment of information security systems.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Identify or implement solutions to information security problems.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Identify security system weaknesses, using penetration tests.\n- Assess the quality of security controls, using performance indicators.\n- Scan networks, using vulnerability assessment tools to identify vulnerabilities.\n- Develop response and recovery strategies for security breaches.\n- Conduct investigations of information security breaches to identify vulnerabilities and evaluate the damage.\n- Develop or install software, such as firewalls and data encryption programs, to protect sensitive information.\n- Develop information security standards and best practices.\n- Recommend information security enhancements to management.\n- Review security assessments for computing environments or check for compliance with cybersecurity standards and regulations.\n- Coordinate documentation of computer security or emergency measure policies, procedures, or tests.\n- Develop or implement software tools to assist in the detection, prevention, and analysis of security threats.\n- Write reports regarding investigations of information security breaches or network evaluations.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Boise, ID. When: April 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as notes typed up after a meeting, with this as the action item. Tone: formal.\n- Names for anyone who appears: Emily Daniels, Tuan Willis, Bryan Green, Victoria Gray, Arjun Dixon, Leticia Stewart, Nathan Snyder, Kimberly Johnston, Delia Gonzales. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Information Security Engineers. Develop and oversee the implementation of information security procedures and policies. Build, maintain and upgrade security technology, such as firewalls, for the safe use of computer networks and the transmission and retrieval of information. Design and implement appropriate security controls to identify vulnerabilities and protect digital files and electronic infrastructures. Monitor and respond to computer security breaches, viruses, and intrusions, and perform forensic investigation. May oversee the assessment of information security systems.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**Barber Bench Irrigation District**\n**Notes of meeting: Canal control network**\nTuesday, April 7, 2026, 1:30 p.m., Boardroom\n\n**Present:** Emily Daniels (General Manager), Tuan Willis (Watermaster), Bryan Green (Controls Technician), Arjun Dixon (IT Technician), Leticia Stewart (Water Records), Victoria Gray (Finance), Kimberly Johnston (Board Secretary, notes)\n\n**Discussion**\n\nMs. Daniels reviewed Resolution 2026-07. The office and the canal controls share one network today. They are to be separated before water is turned in at 06:00 on Wednesday, April 15.\n\nMr. Willis asked that nothing be done that would put the first week of water at risk. Ms. Stewart and Ms. Gray asked that they be able to continue their work. Mr. Green circulated the reply from Owyhee Telemetry. Mr. Dixon supplied the current settings and four weeks of recorded network traffic (March 9 to April 5).\n\nIt was agreed that one person should settle the arrangement and write it out in full. Mr. Dixon and Mr. Green will carry it out with the equipment the District already owns.\n\n**Action item 1: Information Security Engineer. Due Thursday, April 9, 5:00 p.m.**\n\nDesign the separation of the canal control network from the office network and prepare everything needed to put it in place. Please deliver:\n\n1. **Separation workbook (.xlsx).** The network and address of every device after the change. The firewall rules in order, each with its reason. What becomes of each connection the District relies on between the two sides. Switch port and cabling changes, and any setting to be changed on a device.\n\n2. **Command files (.txt).** One for the FortiGate and one for each switch, ready for Mr. Dixon to enter. Passwords and keys may be left as marked blanks.\n\n3. **Cutover runbook (.docx).** For Mr. Dixon and Mr. Green, who will work from it without the engineer present. It should give the date and times, the steps in order with the person responsible, the checks to be made, and how to go back if needed. Place a memorandum to Ms. Daniels of no more than one page at the front. It should state what changes for staff, what she is asked to decide, and the report required by section 6 of the resolution.\n\nThe papers supplied at the meeting are in the *inputs* folder. Questions were to be raised at the meeting. Where a point is not settled by the papers, please state the assumption and proceed.\n\nRespectfully submitted,\nKimberly Johnston, Board Secretary\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/2026_Season_Start_Plan.docx",
+   "bytes": 38784,
+   "sha256": "73cbd2bf2794dede57384310cfc5d8db2053c88e41ff583a468f8d06a4c520a9"
+  },
+  {
+   "file": "inputs/BBID_device_register.xlsx",
+   "bytes": 14368,
+   "sha256": "4914c5487856b08abab235917ab4249b27cfd87ddcf435fac14019fbe1fd7e6d"
+  },
+  {
+   "file": "inputs/DC01_dhcp_export_20260406.txt",
+   "bytes": 7525,
+   "sha256": "07db3041e493d3f0994033b6df75ea82f28685a687ffdf8a2801081ebfde044d"
+  },
+  {
+   "file": "inputs/FGT-EDGE_7-2_1639_202604061712.conf",
+   "bytes": 10129,
+   "sha256": "5e1232151c044230442d90b212a6e703ad23c9cf306cd126b46ad82aec1382ed"
+  },
+  {
+   "file": "inputs/OT-2311_OM_Section4_AsBuilt_revC.pdf",
+   "bytes": 8134,
+   "sha256": "d280e65ded5c963788b82c8774f21f4fc21f007e2ecc21f140e9d1eb57d5b5bc"
+  },
+  {
+   "file": "inputs/RE_Separating_the_canal_control_network.eml",
+   "bytes": 2982,
+   "sha256": "3ac27c4d81f71c7edd495611b4d245f60d28f45818c0e32e67fb8ac7d2137704"
+  },
+  {
+   "file": "inputs/RTU_schedule_rev7.xlsx",
+   "bytes": 7228,
+   "sha256": "02b3c13d67d9522a5efa32e6158b3b2f10d77208d333dafd8e2b81008305c42e"
+  },
+  {
+   "file": "inputs/Resolution_2026-07_signed.pdf",
+   "bytes": 3942,
+   "sha256": "05abb247f755dd367bccfa35560a5886ef6a8211a945dfa2234ed378cbcd4dcc"
+  },
+  {
+   "file": "inputs/SW-CORE_show_20260406.txt",
+   "bytes": 14610,
+   "sha256": "928cd7b549f6882f48e3c7b4268a637629b49a22ec68b8fa47326cde37b90a10"
+  },
+  {
+   "file": "inputs/flows_VLAN1_2026-03-09_2026-04-05.csv",
+   "bytes": 699711,
+   "sha256": "19ed9422b69d1c09141783de56110240dc3749b9d085600dc1ca3677bc9fef87"
+  },
+  {
+   "file": "inputs/network_diagram_2024-06.png",
+   "bytes": 85453,
+   "sha256": "5a0f914e1e85aea5b6b2e0e38f1615dd996c7bb968ab4390693c774108d3f811"
+  },
+  {
+   "file": "output/01_FGT-EDGE_commands.txt",
+   "bytes": 22709,
+   "sha256": "d3d6da09fc17ce52bcd868662472e67275281b819450766629c891fdd8256c82"
+  },
+  {
+   "file": "output/02_SW-CORE_commands.txt",
+   "bytes": 6231,
+   "sha256": "8ae06d17e8da3edc3ceae1fac1fcb15057f1fc9839a5a6fb2b3acfd012c734bf"
+  },
+  {
+   "file": "output/03_SW-SHOP_commands.txt",
+   "bytes": 4690,
+   "sha256": "b48716a8aa0e72d85a6e03db00dfa05c34bbfe7ef35d2df9bba035e88064439a"
+  },
+  {
+   "file": "output/04_Windows_server_commands.txt",
+   "bytes": 15389,
+   "sha256": "8a07888f5e73e6970a9647b12472fbc24d5ed5771ab0a1df48c7e2cb7d84cb0f"
+  },
+  {
+   "file": "output/BBID_Cutover_Runbook.docx",
+   "bytes": 55519,
+   "sha256": "247bdf22c56be32175459253a601c9226bf39b72d936bb385599ee25303387a8"
+  },
+  {
+   "file": "output/BBID_Separation_Workbook.xlsx",
+   "bytes": 37129,
+   "sha256": "b44da9cd0cede5f0a419ca950405edab7eb81cb30d5c509dcf0c232d6eade078"
+  }
+ ]
+}

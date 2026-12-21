@@ -1,0 +1,46 @@
+DockBook log notes                                   Lars Reid, rev. 2026-07-14
+==============================================================================
+
+LAYOUT
+  carriers --> edge01 (nginx, dockbook.ormewoodcold.com) --> app01:8080 (10.20.4.21)
+                                                         --> app02:8080 (10.20.4.22)
+  edge01 takes the two app servers in turn. Both use one PostgreSQL database.
+  Dock-office kiosks (10.20.8.11 to .14) call app01/app02 directly on the LAN.
+
+REQUEST SOURCES THAT ARE NOT CARRIERS
+  198.18.44.7   UptimeProbe/2.1. Outside monitoring service, GET /healthz once a
+                minute. /healthz is answered by the app server and checks the database.
+  10.20.2.9     DockBook-SynthCheck/1.4. Our scripted booking, every 15 minutes: books
+                PO TEST-0000 on the hrm account and cancels it. Carrier code ZZTEST.
+
+ACCOUNTS
+  hrm = Harvest Row Markets. pbd, cfs and swp are other customers.
+
+edge01-access-YYYYMM.log     nginx access log, edge01 local time
+  ip - - [time] "request" status bytes "agent" rt= uaddr= ust= urt= rid=
+    rt     $request_time, seconds
+    uaddr  $upstream_addr        ust  $upstream_status     urt  $upstream_response_time
+    rid    request id made by edge01 and passed to the app server
+  Static files are not logged.
+
+app01-/app02-dockbook-YYYYMM.log     application log, UTC
+  RequestLog      one line when a request finishes: rid, source, account, carrier,
+                  request, status, time taken in the app server
+  BookingService  what was asked for and what was done with it. Same rid.
+  Requests that did not come through edge01 get a rid beginning lan-
+  Status codes: create 201, change 200, cancel 204. Refusals 409 or 422 with a reason.
+  A PO can hold one active appointment. A second create for it is refused
+  PO_ALREADY_BOOKED.
+
+app01-/app02-gc-YYYYMM.log     Java garbage collector log (-Xlog:gc), server local time
+  G1, -Xms4g -Xmx4g, -XX:+ExitOnOutOfMemoryError. systemd restarts the service.
+
+app02-poimport-YYYYMM.log     nightly Harvest Row purchase order load. Runs on app02 from
+  cron at 03:30, app02 local time. When a load ends the app servers are sent an
+  "import event" and reload their PO cache.
+
+syslog-all-hosts-YYYYMM.log     syslog of edge01, app01 and app02, one host after another.
+  Each line carries the sending server's own time.
+
+sar-all-hosts-YYYYMM.txt     sar -u and sar -r, 10-minute samples, one day after another.
+  app01 and app02: 4 vCPU, 16 GB. edge01: 2 vCPU, 4 GB.

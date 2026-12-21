@@ -1,0 +1,174 @@
+NEW MONITORING ON MON1 - STEPS FOR BRYAN
+
+Switch on Monday, October 19. Start at 6:00 am and be done by 7:45. Buffalo Ridge
+sells at 9:00, so the agreement has us watching it from 8:00.
+If it is not right by 7:45, put the old files back (step 8) and tell Janet and Tunde.
+
+The folders here are laid out like mon1 itself:
+  etc/prometheus/        prometheus.yml, rules.yml, blackbox.yml
+  etc/prometheus/calendar/sales.csv         every sale, October 12 to December 19
+  etc/prometheus/tests/rules_test.yml       made-up incidents with the right answers
+  etc/alertmanager/      alertmanager.yml, templates/srss.tmpl
+  etc/cron.d/srss-calendar                  picks up calendar changes every 10 minutes
+  usr/local/bin/         make_sale_calendar.py, check_mon1.py
+  var/lib/node_exporter/textfile/           the calendar, already made
+
+I have called the services prometheus, alertmanager and blackbox_exporter. If yours
+are named differently (systemctl list-units | grep -i -E 'prom|alert|blackbox'),
+use your names.
+
+
+PART 1 - FRIDAY OR THE WEEKEND. Nothing changes until something is restarted.
+
+1. Save what is there now.
+     sudo mkdir -p /root/mon1-before
+     sudo cp -a /etc/prometheus /etc/alertmanager /root/mon1-before/
+
+2. Copy the new files in. From inside this folder:
+     sudo cp -r etc usr var /
+     sudo chmod 755 /usr/local/bin/make_sale_calendar.py /usr/local/bin/check_mon1.py
+     sudo chown root:root /etc/cron.d/srss-calendar && sudo chmod 644 /etc/cron.d/srss-calendar
+     sudo chmod -R a+rX /etc/prometheus /etc/alertmanager/templates /etc/alertmanager/alertmanager.yml
+   Then copies of the Pushover keys without the line end. The key files are 31 bytes
+   for a 30-letter key, and Alertmanager may send that extra character along, which
+   Pushover would refuse:
+     sudo sh -c 'cd /etc/alertmanager/secrets
+       for k in pushover_token pushover_duty pushover_everyone; do
+         tr -d "\r\n" < $k > $k.clean
+         chown alertmanager:alertmanager $k.clean; chmod 400 $k.clean
+       done; ls -l *.clean'
+   All three should be 30 bytes.
+
+3. Check the files. DO NOT GO ON unless every one of these passes. They have been
+   replayed against the summer's history with a stand-in program, but not yet through
+   the real promtool and amtool, which were not to hand.
+     promtool check config /etc/prometheus/prometheus.yml
+     promtool test rules /etc/prometheus/tests/rules_test.yml
+     amtool check-config /etc/alertmanager/alertmanager.yml
+     blackbox_exporter --config.file=/etc/prometheus/blackbox.yml --config.check
+     python3 /usr/local/bin/make_sale_calendar.py        (lists 108 sales)
+   And who gets a daytime alarm - should print duty_phone,email :
+     amtool config routes test --config.file=/etc/alertmanager/alertmanager.yml \
+       tier=day alertname=WebsiteDown
+
+4. On healthchecks.io:
+   a. The spare check (ends 90f35). Name: "EVERYTHING OFF THE AIR, or mon1 is dead".
+      Period 1 minute, grace 1 minute. Turn on Pushover "everyone" at Emergency
+      priority for down and lowest for up, and tech@. It stays quiet until the first heartbeat arrives.
+   b. The nightly dump check. Turn OFF Pushover, leave tech@ on. As it stands, a
+      missed backup wakes all of us at 2 am.
+   On pushover.com: "duty" holds one person. "everyone" holds you, Tunde, Amber and
+   Juan, plus Janet if she wants it.
+   On each phone: in the Pushover app, allow emergency/critical alerts to break
+   through silent mode and Do Not Disturb.
+
+
+PART 2 - MONDAY, OCTOBER 19
+
+5. 6:00 am. Switch.
+     sudo systemctl restart blackbox_exporter prometheus alertmanager
+     systemctl status blackbox_exporter prometheus alertmanager
+   Wait six minutes, then
+     python3 /usr/local/bin/check_mon1.py
+   It must end with ALL GOOD. It also lists what is wrong right now. Expect to see
+   CertExpiring for bid and stream, CertNotLoaded for Cross K and Elkhorn Fork, and
+   MarketReportLate for Danish Hills, unless somebody has fixed those.
+
+6. Prove it rings. Warn whoever holds the duty phone and everybody else first. (Ask
+   Evelyn to move "duty" to Tunde by 7:45 today. Until then it is still Amber.)
+
+   a. One phone, one message. On mon1:
+        amtool --alertmanager.url=http://127.0.0.1:9093 alert add \
+          alertname=BiddingDown tier=sale barn=boyerbend test=yes
+      The duty phone, and no other, rings within half a minute: "TEST. BIDDING DOWN:
+      Boyer Bend". Put it on silent first. It should ring anyway, and keep ringing
+      each minute until it is acknowledged.
+   b. Second barn. Within five minutes, the same again with barn=grandriver. One new
+      message that names both barns. A quiet "Over" follows about five minutes later.
+   c. Everybody.
+        amtool --alertmanager.url=http://127.0.0.1:9093 alert add \
+          alertname=EverythingDown tier=everyone test=yes
+      All phones ring.
+   d. The whole chain, bidding. Nobody is selling yet, so this is safe until 8:00.
+      Add a pretend sale to /etc/prometheus/calendar/sales.csv:
+        danishhills,ring,2026-10-19 07:00,,America/Chicago,1,DRILL
+      and run make_sale_calendar.py. Then in /etc/hosts ON MON1 ONLY, change the
+      address for bid.soldierriversales.com to 127.0.0.1. Bidders are not touched,
+      only mon1's view. Inside three minutes the duty phone says BIDDING DOWN: Danish
+      Hills, and no other barn. PUT /etc/hosts BACK, take the DRILL line out, run
+      make_sale_calendar.py again.
+   e. The 7 o'clock rule, website. At about 6:45 change the address for
+      www.threeriverssheepandgoat.com in mon1's /etc/hosts to 127.0.0.1. At 6:56 an
+      email comes. At 7:00 the phone rings WEBSITE DOWN: Three Rivers. Put it back.
+   f. The outside alarm.
+        sudo systemctl stop alertmanager
+      Within two to three minutes all phones ring from Healthchecks.io. Then
+        sudo systemctl start alertmanager
+
+7. Run check_mon1.py once more (six minutes after the last restart). ALL GOOD, and
+   /etc/hosts and sales.csv back as they were? Tell Janet, Tunde and Evelyn it is live.
+
+8. To go back to the old setup:
+     sudo rm /etc/cron.d/srss-calendar
+     sudo cp -a /root/mon1-before/prometheus /root/mon1-before/alertmanager /etc/
+     sudo systemctl restart blackbox_exporter prometheus alertmanager
+   and pause the spare check on healthchecks.io.
+
+
+PART 3 - NOT ON MON1, BUT NEEDED. In order of urgency.
+
+A. stream1, by Friday October 23: the recordings disk will not hold calf run. At 3.1 GB
+   per hour of sale and 45 days kept it is full between October 24 and 28, and the
+   picture stops for every barn when it fills. The peak in mid to late November needs
+   about 1,550 to 1,850 GB and we have 1,314, so allow 700 GB more. The sums are in the
+   workbook, "Disk forecast". Janet has been asked to decide. If new space cannot be in
+   by the 23rd, move the oldest recordings to db1 for a few days (it had 208 GB free on
+   October 12; leave it at least 60).
+   Do not shorten the purge below 45 days. That is agreement 6.1.
+
+B. web1, now: nginx is still handing out the old certificates for Elkhorn Fork (good
+   until Nov 4, 9:13 pm Central) and Cross K (Nov 8, 7:46 am). The new ones are on the
+   disk. This is October 3 all over again. Fix today, and for good:
+     sudo systemctl reload nginx
+     printf '#!/bin/sh\nsystemctl reload nginx\n' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+     sudo chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+   All the other barns renew between now and November 28 and each would do the same.
+
+C. db1, before Friday November 6: the nightly dump locks the whole database, so every
+   barn's bidding is off from 2:10 am for over three minutes, and longer every month
+   (a minute and a half in July). In a timed sale that is a real outage and the phone
+   will ring for it. All our tables are InnoDB, so in /usr/local/bin/dump_all.sh change
+     --lock-all-tables     to     --single-transaction --quick
+   (The two do not work together, so take the old one out.) Try it by day with no sale
+   on and watch check_mon1.py's bidding line stay good. After November 1 it runs at
+   1:10 am our time.
+
+D. web2 and stream1, about the end of October: put on the new *.soldierriversales.com
+   certificate as soon as Evelyn has it, and reload. The old one dies Saturday,
+   November 14, 5:59 pm. If it is still in place on November 4, the phone rings.
+
+E. The card for the duty phone has a blank for the Loess Bluffs support number. I did not have it.
+   Write it in before anybody tapes one up.
+
+F. Your Sunday 9:20 pm Ringman restarts: not on November 8, November 22 or December 6.
+   A timed sale is open (agreement 7.1), and the duty phone would ring.
+
+
+LIVING WITH IT
+
+Calendar change or a new sale: edit /etc/prometheus/calendar/sales.csv, barn's own local
+time, then run make_sale_calendar.py to see that it took (cron does it anyway within ten
+minutes). A mistake leaves the old calendar in force and sends an email. January's dates
+go in here too, before January 4.
+
+Working on mon1 itself, or rebooting it: pause the spare check on healthchecks.io first,
+or everybody's phone rings. Un-pause it after.
+
+New barn: prometheus.yml (three places), blackbox.yml, templates/srss.tmpl (two lists),
+BARNS in make_sale_calendar.py, and the numbers in check_mon1.py.
+
+Theme change on the websites: "barn-<code>" must stay in the <body> tag.
+
+Why not the old text addresses: the email-to-text ones never reached the AT&T phones.
+Why not the Ringman text service as a backup: it runs on web2 beside Ringman, so it is
+likely to be down at the same moment, and I could not tell whose phones it would text.

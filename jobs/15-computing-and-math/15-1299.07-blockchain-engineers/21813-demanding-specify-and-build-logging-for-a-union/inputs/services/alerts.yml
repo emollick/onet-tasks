@@ -1,0 +1,52 @@
+# LogHarbor alert rules, pushed with `lh rules apply alerts.yml`
+#
+#   match      regex, tested against each line as it arrives
+#   group_by   count separately for each value of this capture group
+#   min/within fire when at least `min` matches land inside `within`
+#   absent_for fire when nothing has matched for this long
+#   unless     hold fire if this regex matches inside `within` (\1, \2 refer back to match)
+#
+# phone = rings whoever has the on-call phone.   support = message to Tammy.
+
+rules:
+  - name: batch-failed
+    match: 'relay BATCH \d+ FAILED'
+    min: 1
+    within: 1m
+    notify: phone
+
+  - name: batch-not-confirmed
+    match: 'relay BATCH (\d+) FLUSH'
+    unless: 'relay BATCH \1 CONFIRMED'
+    within: 20m
+    notify: phone
+
+  - name: relay-stopped
+    match: 'relay tick'
+    absent_for: 2m
+    notify: phone
+
+  - name: node-trouble
+    match: 'RPC ERR'
+    min: 8
+    within: 5m
+    notify: phone
+
+  - name: pin-guessing
+    match: 'desk PIN BAD member=(\d+)'
+    group_by: 1
+    min: 5
+    within: 10m
+    notify: support
+
+  - name: got-credential-no-ballot
+    match: 'desk ISSUED member=(\d+) sid=(\w+)'
+    unless: 'relay BALLOT OK .* sid=\2'
+    within: 45m
+    notify: support          # Tammy rings the member
+
+  - name: bad-token
+    match: 'relay BALLOT BAD TOKEN'
+    min: 3
+    within: 10m
+    notify: phone

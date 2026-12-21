@@ -1,0 +1,126 @@
+{
+  "registry": "trip-time",
+  "exported": "2026-01-09T16:42:00-05:00",
+  "exported_by": "chidi.miller@marshlinedispatch.com",
+  "target": "on-board minutes, rider on board to rider off the vehicle",
+  "models": [
+    {
+      "model_id": "tt-lookup-3.2",
+      "role": "champion",
+      "in_production_since": "2025-09-15",
+      "type": "Lookup table",
+      "complexity_tier": 1,
+      "data": {
+        "train_start": "2025-01-02",
+        "train_end": "2025-08-31",
+        "train_trips": 23253,
+        "check_start": "2025-09-01",
+        "check_end": "2025-09-30",
+        "check_trips": 3015
+      },
+      "p50": "Median minutes for origin zone x destination zone x time band, from AMB trips. Cells with fewer than 5 trips use a minutes-per-mile rate. Fixed add-on by mobility type (WC 4.1 min, STR 9.8 min).",
+      "p90": "1.35 x P50 + 1 min",
+      "inputs": [
+        "orig_zone",
+        "dest_zone",
+        "time_band",
+        "mobility",
+        "route_miles"
+      ],
+      "latency_ms_p95": 2,
+      "cost_per_1000_calls_usd": 0,
+      "notes": "Table rebuilt 2025-09-12 with January to August trips (3.1 -> 3.2)."
+    },
+    {
+      "model_id": "tt-linq-1.0",
+      "role": "challenger",
+      "type": "Linear quantile regression, one fit per quantile",
+      "complexity_tier": 2,
+      "data": {
+        "train_start": "2025-01-02",
+        "train_end": "2025-08-31",
+        "train_trips": 23253,
+        "check_start": "2025-09-01",
+        "check_end": "2025-09-30",
+        "check_trips": 3015
+      },
+      "p50": "Direct fit at 0.5",
+      "p90": "Direct fit at 0.9",
+      "inputs": [
+        "route_miles",
+        "sqrt(route_miles)",
+        "river_crossing",
+        "mobility (AMB/WC/STR)",
+        "discharge flag",
+        "saturday flag",
+        "time_band",
+        "time_band x route_miles",
+        "AM/PM x river_crossing"
+      ],
+      "latency_ms_p95": 3,
+      "cost_per_1000_calls_usd": 0,
+      "notes": "No zone terms. 17 inputs after coding."
+    },
+    {
+      "model_id": "tt-gbq-1.1",
+      "role": "challenger",
+      "type": "Gradient-boosted trees, quantile loss, one fit per quantile",
+      "complexity_tier": 3,
+      "data": {
+        "train_start": "2025-01-02",
+        "train_end": "2025-08-31",
+        "train_trips": 23253,
+        "check_start": "2025-09-01",
+        "check_end": "2025-09-30",
+        "check_trips": 3015
+      },
+      "p50": "Direct fit at 0.5",
+      "p90": "Direct fit at 0.9, floored at P50",
+      "inputs": [
+        "route_miles",
+        "pickup_hour",
+        "day_of_week",
+        "river_crossing",
+        "mobility (AMB / not AMB)",
+        "origin centroid lat/lon",
+        "destination centroid lat/lon",
+        "purpose"
+      ],
+      "params": {
+        "trees": 420,
+        "learning_rate": 0.045,
+        "max_leaves": 15,
+        "min_leaf": 40,
+        "l2": 1.0
+      },
+      "latency_ms_p95": 11,
+      "cost_per_1000_calls_usd": 0,
+      "notes": "1.1 groups WC and STR together because STR was thin in training."
+    },
+    {
+      "model_id": "tt-waymark-0.4",
+      "role": "challenger",
+      "type": "Vendor routing API (Waymark Matrix v2) plus fixed load/unload minutes",
+      "complexity_tier": 3,
+      "data": {
+        "train_start": "2025-01-02",
+        "train_end": "2025-08-31",
+        "train_trips": 23253,
+        "check_start": "2025-09-01",
+        "check_end": "2025-09-30",
+        "check_trips": 3015
+      },
+      "p50": "Waymark typical-traffic drive time + minutes by mobility type (AMB 2.0, WC 4.5, STR 8.0)",
+      "p90": "1.326 x P50, ratio set on September check trips",
+      "inputs": [
+        "orig_zone",
+        "dest_zone",
+        "sched_pickup",
+        "mobility"
+      ],
+      "latency_ms_p95": 240,
+      "cost_per_1000_calls_usd": 4.0,
+      "notes": "Load/unload minutes are from the 2024 driver survey. 3-second timeout, no retry; a timeout is written as a blank prediction."
+    }
+  ]
+}

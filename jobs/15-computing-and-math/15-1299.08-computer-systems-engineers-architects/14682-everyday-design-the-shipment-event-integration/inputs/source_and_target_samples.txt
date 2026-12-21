@@ -1,0 +1,123 @@
+SVE source and target samples
+Collected by Kai Vargas from production, 20-21 October 2026. Names changed.
+PRO numbers: nine digits plus a check digit (the nine digits mod 7).
+
+======================================================================
+1. DockTrak   ScanLog rows, edge server LOU (Louisville, Eastern)
+======================================================================
+ScanID    TermCode  ScanType  HUBarcode       PRO        Door  TrailerNo  ScanTime             ScanUser  ExcCode
+88410267  LOU       U         4182207315001   4182207315   42   534471     2026-10-20 23:51:07  MTAYLOR2  NULL
+88410268  LOU       U         4182207315002   4182207315   42   534471     2026-10-20 23:51:15  MTAYLOR2  NULL
+88410269  LOU       X         4182207315003   4182207315   42   534471     2026-10-20 23:51:40  MTAYLOR2  DMG
+88410533  LOU       L         4182207315001   4182207315   17   281906     2026-10-21 00:34:22  JBOONE    NULL
+
+ScanType: U = HU_UNLOAD, L = HU_LOAD, X = HU_EXCEPTION
+ExcCode:  DMG damaged, SHT short, OVR over
+HUBarcode is the PRO plus a three-digit piece number. ScanID is unique on that edge server only.
+
+======================================================================
+2. CubeStation   one line per shipment, edge folder D:\Cube\out
+======================================================================
+STATION,SEQ,PRO,L_IN,W_IN,H_IN,PCS,WGT_LB,CAPTURED
+NSH-C2,004417,4182209441,48,40,61,3,1184,10/20/2026 21:17:05
+
+CAPTURED is local time. SEQ restarts at 000001 each day.
+
+======================================================================
+3. StopMate   webhook, one message per event
+======================================================================
+{
+  "id": "6f0b1c62-93a4-4b0e-8f0e-5a2f1d7c9e11",
+  "type": "DELIVERED",
+  "occurredAt": "2026-10-21T19:42:31Z",
+  "pro": "418-220731-5",
+  "stopId": "R0417-11",
+  "driver": { "id": "D20883", "name": "Carl Whitmore" },
+  "geo": { "lat": 38.19527, "lon": -85.68012 },
+  "delivery": { "pieces": 3, "exceptionCode": null, "signedBy": "R. MEEKS", "signatureRef": "sig/2026/10/21/6f0b1c62.png" }
+}
+
+type: PICKUP_COMPLETE, OUT_FOR_DELIVERY, STOP_ARRIVE, DELIVERED, DELIVERY_EXCEPTION
+
+======================================================================
+4. RoadSense   geofence webhook
+======================================================================
+{
+  "eventId": 771930284416,
+  "kind": "GEOFENCE_ENTER",
+  "ts": 1792554312000,
+  "site": "HMF-LOU",
+  "asset": { "tractor": "T-1187", "trailer": "T53-4471" },
+  "driverId": "D20417"
+}
+
+ts is milliseconds since 1970, UTC. Trailer T53-4471 is 534471 in FreightDesk and DockTrak.
+
+======================================================================
+5. RoadSense   position, one element of a batch
+======================================================================
+{ "eventId": 771930285020, "kind": "POSITION", "ts": 1792554330000, "asset": { "tractor": "T-1187", "trailer": "T53-4471" },
+  "driverId": "D20417", "lat": 38.13391, "lon": -85.73204, "mph": 31, "hdg": 12, "odo": 418822.4 }
+
+======================================================================
+6. FreightDesk   journal entries as the connector delivers them
+======================================================================
+-- PRO created (shipment header)
+{ "JOSEQN": 5520899310, "JOENTT": "PT", "JOUSPF": "BILL07", "JOTMST": "2026-10-20-12.31.18.904112",
+  "LIB": "FDPROD", "FILE": "SHHDR", "SHPRO": 4182207315, "SHBOL": "BL-7719043", "SHACCT": 41876, "SHSNME": "Calloway Fixture Co", "SHSCTY": "NASHVILLE", "SHSST": "TN",
+  "SHCNME": "Meeks Supply", "SHCCTY": "LOUISVILLE", "SHCST": "KY", "SHORIG": "NSH", "SHDEST": "LOU", "SHPCS": 3, "SHWGT": 1920, "SHCRDT": 1261020, "SHCRTM": 123118 }
+
+-- shipment status, changed by a user
+{ "JOSEQN": 5520917733, "JOENTT": "PT", "JOUSPF": "KPARRISH", "JOTMST": "2026-10-20-14.08.55.317664",
+  "LIB": "FDPROD", "FILE": "SHSTAT", "SHPRO": 4182209441, "SHSTCD": "APD", "SHSTDT": 1261020, "SHSTTM": 140855, "SHTERM": "NSH", "SHAPDT": 1261022, "SHAPTM": 90000 }
+
+-- shipment status, posted by an interface
+{ "JOSEQN": 5520918002, "JOENTT": "PT", "JOUSPF": "IFCDOCK", "JOTMST": "2026-10-20-14.09.02.004410",
+  "LIB": "FDPROD", "FILE": "SHSTAT", "SHPRO": 4182207315, "SHSTCD": "ULD", "SHSTDT": 1261020, "SHSTTM": 134712, "SHTERM": "NSH", "SHAPDT": 0, "SHAPTM": 0 }
+
+-- linehaul manifest close, then one of its PRO lines
+{ "JOSEQN": 5520931140, "JOENTT": "UP", "JOUSPF": "LHDESK3", "JOTMST": "2026-10-20-19.22.40.550127",
+  "LIB": "FDPROD", "FILE": "LHMANH", "MHMAN": 70418855, "MHTRLR": 534471, "MHORIG": "NSH", "MHDEST": "LOU", "MHSTAT": "C", "MHPROS": 21 }
+{ "JOSEQN": 5520931152, "JOENTT": "PT", "JOUSPF": "LHDESK3", "JOTMST": "2026-10-20-19.22.40.561873",
+  "LIB": "FDPROD", "FILE": "LHMANL", "MLMAN": 70418855, "MLPRO": 4182207315, "MLPCS": 3, "MLWGT": 1920 }
+
+Dates are CYYMMDD (1261020 = 20 Oct 2026), times HHMMSS without leading zeros. Both are Central, as is JOTMST.
+MHSTAT: O = open, loading   C = closed, in transit   B = broken at destination
+SHSTCD APD = delivery appointment set (SHAPDT, SHAPTM). Other user codes: HLD hold, RLS release, RCN reconsign, COR correction.
+
+======================================================================
+7. PaperTrail   change row from dbo.DocIndex
+======================================================================
+DocID=31877204  DocType=POD  PRO=4182207315  Pages=1  ScannedUtc=2026-10-21T20:15:44.213  Station=LOU-S1
+DocType: BOL, POD, WRI (weight and inspection)
+
+======================================================================
+8. FreightDesk posting API   request
+======================================================================
+POST /fd/v2/status
+{ "pro": "4182207315", "statusCode": "ULD", "effective": "2026-10-20T22:51:07-05:00", "terminal": "LOU",
+  "hu": "001", "trailer": "534471", "extRef": "up to 36 characters", "userText": "" }
+
+POST /fd/v2/manifest-status
+{ "manifest": "70418855", "statusCode": "ARV", "effective": "2026-10-20T22:45:12-05:00", "terminal": "LOU", "extRef": "up to 36 characters" }
+
+Dimensions: statusCode DIM, plus "dims": { "l": 48, "w": 40, "h": 61, "wgt": 1184 }. Documents: statusCode DOC, plus "doc": { "type": "POD", "id": "31877204" }.
+Delivery: statusCode DLV, plus "signedBy".
+
+statusCode for /status:            PUP picked up   ULD unloaded   LDD loaded   EXC handling-unit exception   OFD out for delivery
+                                   ARC arrived at consignee   DLV delivered   DEX delivery exception   DIM dimensions   DOC document
+statusCode for /manifest-status:   DEP departed   ARV arrived
+
+GET /fd/v2/status?extRef=...      200 if already posted, 404 if not. GETs do not count toward the session limit.
+Returns 201 when posted, 409 for an unknown PRO or manifest, 503 during day-end.
+
+======================================================================
+9. TransLink   inbound status layout SF214IN, fixed width, one line per status
+======================================================================
+Pos  1-10  PRO              Pos 11-12  AT7 status code    Pos 13-20  Date CCYYMMDD, local at the event
+Pos 21-24  Time HHMM        Pos 25-26  Time code (ET/CT)  Pos 27-46  City       Pos 47-48  State
+Pos 49-56  Customer account Pos 57-76  SCAC + sender reference
+
+4182207315D1202610211542ETLOUISVILLE          KY00041876HMFT4182207315
+
+TransLink takes any file named SF214IN_*.txt and archives it after transmission.

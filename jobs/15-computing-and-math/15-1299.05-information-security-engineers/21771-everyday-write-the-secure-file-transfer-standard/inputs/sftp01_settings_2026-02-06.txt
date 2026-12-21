@@ -1,0 +1,104 @@
+# sftp01 settings for Hassan                                  O. Petrov, 02/06/2026
+# One file so you don't have to log in. Comments with my initials are mine.
+
+===== lsb_release -ds ; ssh -V =====
+Ubuntu 22.04.5 LTS
+OpenSSH_8.9p1 Ubuntu-3ubuntu0.13, OpenSSL 3.0.2 15 Mar 2022
+
+===== lsblk -o NAME,SIZE,TYPE,MOUNTPOINT =====
+NAME                   SIZE TYPE  MOUNTPOINT
+sda                     80G disk
+|-sda1                   1G part  /boot
+`-sda2                  79G part
+  `-rootvg-root         79G lvm   /
+sdb                    500G disk
+`-sdb1                 500G part
+  `-sftpdata           500G crypt /srv/sftp
+
+===== for k in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf $k; done =====
+256 SHA256:UeiCx+74d+hbWuyY8fT6kqgVNwN8h9K4AYQpJVR+lB0 root@sftp01 (ECDSA)
+256 SHA256:nBYj8NOOKOlZTy7zGn7JCSkcT9sFp3fczS6Tan9AYBE root@sftp01 (ED25519)
+2048 SHA256:9faRaLujz6HiqA3/g5tI2zbfNvqHbBzZ19UI86swh0Q root@ftp (RSA)
+
+===== /etc/ssh/sshd_config =====
+Port 22
+ListenAddress 10.20.5.15
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKey /etc/ssh/ssh_host_ecdsa_key
+HostKey /etc/ssh/ssh_host_ed25519_key
+
+# 2022 migration: new OpenSSH turned these off and 6 partners dropped. Put back. OP 5/22
+HostKeyAlgorithms +ssh-rsa
+PubkeyAcceptedAlgorithms +ssh-rsa
+KexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1
+Ciphers +aes128-cbc,aes192-cbc,aes256-cbc,3des-cbc
+
+SyslogFacility AUTH
+LogLevel INFO
+LoginGraceTime 120
+MaxAuthTries 6
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+UsePAM yes
+X11Forwarding no
+ClientAliveInterval 300
+ClientAliveCountMax 3
+AllowGroups sftp-partners it-admins
+
+Subsystem sftp internal-sftp
+
+# it-admins only get in from the admin VLAN (firewall rule 14). OP
+Match Group sftp-partners
+    ChrootDirectory /srv/sftp/%u
+    ForceCommand internal-sftp
+    AllowTcpForwarding no
+
+===== sshd -T | grep -E '^(kex|ciphers|macs|hostkeyalg|pubkeyaccepted)' =====
+kexalgorithms curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,sntrup761x25519-sha512@openssh.com,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256,diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1
+ciphers chacha20-poly1305@openssh.com,aes128-ctr,aes192-ctr,aes256-ctr,aes128-gcm@openssh.com,aes256-gcm@openssh.com,aes128-cbc,aes192-cbc,aes256-cbc,3des-cbc
+macs umac-64-etm@openssh.com,umac-128-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha1-etm@openssh.com,umac-64@openssh.com,umac-128@openssh.com,hmac-sha2-256,hmac-sha2-512,hmac-sha1
+hostkeyalgorithms ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256,ssh-rsa
+pubkeyacceptedalgorithms ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256,ssh-rsa
+
+===== /etc/ssh/ssh_config.d/partners.conf   (outbound jobs) =====
+Host clearpane
+    HostName sftp.clearpane.example
+    User flss_prod
+    IdentityFile /home/jobs/.ssh/clearpane_rsa
+    StrictHostKeyChecking yes
+
+Host piedmont
+    HostName sftp.piedmontprint.example
+    User ftloudoun
+    IdentityFile /home/jobs/.ssh/piedmont_rsa
+    PubkeyAcceptedAlgorithms +ssh-rsa
+    StrictHostKeyChecking no
+
+# Postal Address Direct is not here, it goes out through lftp (FTPS, login and password).
+
+===== /etc/vsftpd.conf   (FTPS, Cedar Bluff only) =====
+listen=YES
+listen_port=990
+implicit_ssl=YES
+ssl_enable=YES
+ssl_tlsv1=YES
+# Cedar Bluff's program only does TLS 1.0. OP
+ssl_ciphers=DEFAULT@SECLEVEL=0
+ssl_sslv2=NO
+ssl_sslv3=NO
+force_local_logins_ssl=YES
+force_local_data_ssl=YES
+local_enable=YES
+write_enable=YES
+chroot_local_user=YES
+userlist_enable=YES
+userlist_deny=NO
+xferlog_enable=YES
+
+===== crontab -l (root) =====
+# clear out old partner files
+15 2 * * *  find /srv/sftp -type f -mtime +90 -delete
+# copy logs to log01
+40 23 * * * /usr/local/sbin/pushlogs.sh auth.log vsftpd.log log01

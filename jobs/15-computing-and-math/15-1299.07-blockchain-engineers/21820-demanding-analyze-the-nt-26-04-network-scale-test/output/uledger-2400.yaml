@@ -1,0 +1,64 @@
+# uledgerd 3.8.2 - candidate fleet config for 2,400 nodes, all nodes
+# Based on uledger.yaml git 7c1e0f, 2026-06-30. Written 2026-09-16 for the cage run
+# that starts 21 September (NT-26-04 report, section 5, runs C and D).
+# Not for production until that run passes. Roll back to 7c1e0f.
+#
+# Every change is in class_overrides at the bottom. Everything above it is the
+# same as 7c1e0f. "Forecast" means the model in NT-26-04_results.xlsx, sheets
+# Model and Forecasts. T95 figures are run figures at 2,400 nodes.
+
+network:
+  id: uwharrie-interval-ledger
+  topic: /uledger/block/2
+  transport: tcp
+  slot_seconds: 30
+  block_max_bytes: 131072
+
+consensus:
+  engine: bft
+  validators: 21            # fixed set, core class only
+  vote_timer_ms: 1200       # from proposer publish
+
+connections:
+  max_peers: 50             # inbound + outbound
+  target_outbound: 12
+  dial_timeout_s: 10
+  discovery: kad-dht
+
+gossip:                     # gossipsub v1.1
+  D: 6
+  D_low: 5
+  D_high: 12
+  D_out: 2
+  D_lazy: 6
+  gossip_factor: 0.25
+  heartbeat_ms: 1000
+  history_length: 5
+  history_gossip: 3
+  prune_backoff_s: 60
+  flood_publish: false
+  validate_before_forward: true
+  peer_score:
+    enabled: true
+    first_message_deliveries_weight: 1.0
+    mesh_message_deliveries_weight: -0.5
+    ip_colocation_weight: 0     # off since 3.6, co-op offices share egress IPs
+
+# Values set here replace the ones above for that node class.
+# Any key under connections: or gossip: may be given. Unknown keys stop the daemon.
+class_overrides:
+  core:                     # 1 Gbps uplink, so core nodes carry the fan-out
+    D: 40                   # was 6. A copy costs a core node 0.5 ms of uplink, an office 24 ms, a gateway 96 ms
+    D_low: 30               # was 5. Keeps a core node refilling its mesh after a site or carrier outage
+    D_high: 60              # was 12. Adds about 4,600 block-feed slots for gateways, which can only dial out.
+                            #   With these three left at 6/5/12 and the rest of this file: about 1,830 ms, fails
+    max_peers: 200          # was 50. Forecast need is about 90 per core node, more when a site is down.
+                            #   With 50 here and on office, about 1 gateway in 4 gets no block feed
+    target_outbound: 30     # was 12. More core-to-core links. With CLT1 down: about 810 ms, against 1,010 at 12
+  office:                   # 20 Mbps uplink: block fan-out stays at 6/5/12
+    max_peers: 120          # was 50. Forecast need is about 70 per office once 1,860 gateways each dial 12 peers
+  gateway:                  # LTE behind carrier NAT, 28 GB a month pooled from 1 October
+    D: 3                    # was 6. Data use follows this number: about 36 GB a month at 6, 20 to 22 GB at 3
+    D_low: 2                # was 5. Must not exceed D
+    D_high: 4               # was 12. Caps block traffic per SIM when many core nodes ask for a link
+    D_out: 1                # was 2. gossipsub needs D_out below D_low and no more than D/2

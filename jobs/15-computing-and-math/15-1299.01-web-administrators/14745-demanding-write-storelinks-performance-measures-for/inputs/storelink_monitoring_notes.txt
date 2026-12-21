@@ -1,0 +1,62 @@
+STORELINK - WHAT WE RECORD AND HOW
+Benjamin Simmons, Systems Operations
+Last touched 03/02/2026
+
+All timestamps in the exports are UTC. Our incident log and the cutoff list are not;
+those are local clock time.
+
+1. FIVE-MINUTE CHECKS   storelink_checks_5min_P1-P2.csv
+   A script runs every 5 minutes, day and night, from Charlotte (CLT), Atlanta (ATL)
+   and Chicago (ORD). Two checks each time:
+     home_   opens the StoreLink front page. The front page is served from the edge
+             network's copy, so it's quick.
+     order_  signs in, opens the order pad, adds an item, goes to Review and stops
+             there. We don't press Send because we don't want test orders in the
+             warehouse.
+   A number is milliseconds and means it worked. Otherwise:
+     TMO   gave up after 30 seconds
+     F503  site answered "unavailable"
+     F401  sign-in refused
+   If there's no row, the checker itself wasn't running.
+   Ops gets paged when 2 of the 3 cities fail the same check.
+
+2. ORDER LOG   storelink_order_log_P1-P2.csv
+   One line each time somebody presses Send.
+     cart_id           stays with the order until it goes through. If they press Send
+                       again on the same order it's the same cart_id.
+     http_status       what the web server answered
+     result            SUBMITTED       screen says "Order submitted, thank you"
+                       ERROR           screen says try again
+                       SIGNIN_FAIL     signed out, couldn't get back in
+                       REFUSED_CREDIT  account on credit hold
+                       REFUSED_ITEM    item discontinued or not authorized for store
+                       DUPLICATE       warehouse already has this cart
+     host_confirm_utc  when the warehouse system confirmed it had the order. Blank if
+                       it never did. With a 504 the order sometimes gets there anyway
+                       even though the screen showed an error.
+   "Submitted" goes up as soon as the order is in our outbound queue. The warehouse
+   system picks up from the queue, normally inside a minute or so.
+   If a store can't get in, or gives up and phones, the order desk keys it straight
+   into the warehouse system and there is nothing in this log.
+
+3. PAGE TIMINGS   storelink_page_timings_P1-P2.csv
+   A bit of script on each page reports timings from real visits. It sends when the
+   person leaves the page. If a page never opens it sends nothing.
+   We only keep a sample. sample_rate is the share of visits kept, so 0.05 = 1 in 20.
+   Changed the rates at midnight going into 02/02 because the handhelds were
+   filling the disk.
+     ttfb_ms   first byte
+     lcp_ms    largest thing on the page painted (LCP)
+     inp_ms    slowest tap or click to response (INP)
+     load_ms   browser load event
+   Blank = browser didn't report one.
+   Devices: handheld = the Android scanners we lease to stores. desktop = back
+   office PCs. ipad = store-owned iPads, mostly older ones.
+   The five-minute checker runs the page script too. It shows as SLProbe/2.1.
+
+4. SCORECARD
+   Uptime = home_ check, 2 of 3 cities, round the clock. Page load = average of load_ms
+   over everything in the page timings, scaled up by sample rate.
+
+5. KEEPING
+   Raw files for 13 months, then daily totals only.

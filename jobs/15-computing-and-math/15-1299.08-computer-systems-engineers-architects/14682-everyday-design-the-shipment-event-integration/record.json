@@ -1,0 +1,907 @@
+{
+ "onet_task_id": 14682,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.08",
+  "title": "Computer Systems Engineers/Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop system engineering, software engineering, system integration, or distributed system architectures.",
+ "kind_of_work": "plans and schedules",
+ "simulated": true,
+ "assignment": {
+  "title": "Design the shipment event integration architecture",
+  "summary": "Design how a freight carrier's 26 terminals and its back-office systems will share live shipment status, in an architecture document with diagrams and a sizing workbook.",
+  "employer": "Harpeth Motor Freight, Inc., Nashville, TN (less-than-truckload carrier, about 3,100 employees)",
+  "deliverable": "Architecture description in Word with diagrams, and Excel workbook",
+  "author_estimate_hours": 15.0,
+  "answers": [
+   "Interface disposition: 38 in the inventory. 17 active interfaces are replaced (IF-003, 004, 007, 008, 011, 012, 013, 015, 018, 019, 021, 022, 023, 024, 026, 027, 029), 18 active ones are kept unchanged, and 3 retired ones (IF-005, 014, 025) are not carried. Follows from the SV-02 payload rule and the Status column.",
+   "FreightDesk posting after day-end governs the concurrency. Worst night is Thu 22 Oct: postable source events (everything from DockTrak, CubeStation, StopMate and PaperTrail, plus geofence events once per trailer) are 11,220 + 12,078 held from 01:00 to 03:00, and 12,599 arriving from 03:00 to 04:00, total 35,897. /3600 x 1.09^3 (1.295) x 1.5 = 19.4 calls/s. At 2.5 calls/s per session that is 7.75, so at least 8 sessions, within the 12 available (16 less 4 reserved).",
+   "Canonical shipment event topic: 12 partitions (6 is too few, 24 would allow more workers than the 12 sessions). Run 12 posting workers, not 8: with 8 workers on 12 partitions some hold two partitions and need about 3.2 calls/s against 2.5. Topics joined on the same key need the same partition count.",
+   "Peak ingest: the busiest hour is 00:00 CT on Thu 22 Oct with 34,694 messages of all types, or 9.6/s; design rate 18.7 messages/s. Bytes are about 0.007 MB/s at design rate against 10 MB/s per broker. Throughput does not size the cluster; site survival and posting concurrency do.",
+   "Canonical volume: geofence events fan out by 59,539 / 3,125 = 19.05 shipments per manifest, giving about 171,700 canonical events a day measured and 222,300 projected. Excludes positions, interface-posted status (echoes) and manifest records. Storage per replica is about 10.5 GB: (1.78 GB raw for 7 days + 7.78 GB canonical for 35 days) x 1.1, against a 60% limit of 300 GB on the smallest broker (Chattanooga). A separate driver-free position topic, signer topic and state topics add a little and change nothing.",
+   "Durability and placement: one broker at each of NDC, SMY and CHA on a large host, replication factor 3 with one replica per site, min.insync.replicas 2, acks=all, unclean leader election off, and one KRaft controller per site on small hosts. This is the natural fit, since CHA has one large host and the other large hosts at NDC and SMY are needed for PostgreSQL primary and synchronous standby, with the third etcd vote at CHA. Anything taking terminal, vendor or customer traffic runs only at NDC and SMY.",
+   "Latency budget: RoadSense at 20 s is the slowest source. What is left for the backbone and processing is portal 60-20-15 = 25 s (governs), webhook 120-20-5 = 95 s, FreightDesk 120-20-0.4 = about 99.6 s, EDI 214 300-20-120-40 = 120 s.",
+   "Terminal offline: the worst 12 hours are at Nashville, from 18:00 on Wed 21 Oct to 06:00 on Thu 22 Oct, 17,694 scans and dimension records (3.82 MB). Projected with the 1.5 factor: about 34,400 messages and 7.4 MB, needing about 0.033 Mbps to clear in 30 minutes against the 1 Mbps limit (more with envelope and TLS, still far below). DockTrak already keeps 30 days of scans, so the forwarder only needs a ScanID watermark. The longest real outage was 545 minutes at Tupelo."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 32.5,
+  "turns": 108,
+  "tries": 1,
+  "internet_blocked": false
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 50,
+  "minutes_left": 90,
+  "time_saved_percent": 97.0,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 90,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 75,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 50,
+   "why": "Designing ordering, deduplication, day-end, offline and site-loss behavior within twelve hosts; live sizing workbook from 14,000 count rows; field mappings for six sources; about eight diagrams; writing eleven Board-ready sections, traceability and checking consistency."
+  },
+  {
+   "hours": 52,
+   "why": "Designing around interlocking constraints (day-end hold, duplicates, site loss, twelve hosts), analyzing 14,000 count rows into live sizing formulas, mapping six sources, drawing about eight diagrams, writing eleven sections, and checking consistency across document and workbook."
+  },
+  {
+   "hours": 50,
+   "why": "Working through the durability, ordering, duplicate and day-end constraints across twelve hosts; live-formula sizing from 14,000 count rows; about eight diagrams; field-level event mappings; failure walkthroughs; writing eleven sections and cross-checking 38 interfaces and 16 requirements."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Interface disposition: applied SV-02 to all 38 rows myself and got 17 replaced, 18 kept, 3 dropped, with the same IDs as the submission.",
+    "Counts tab: 14,134 rows, 3,902,790 messages and total bytes all match the supplied CSV. No formula errors in the workbook.",
+    "Rates, partitions and storage: recalculated peak hours, x1.295 growth and the 1.5 factor. The figures match, including 6.8 postings/s peak, 8.56 GB shipment events, 17.7 GB positions and 32 GB per broker.",
+    "Day-end: recalculated 45,257 held, 19.4/s needed, caught up at 03:33, latest reopening 03:21, and 03:57 with eight sessions. All correct.",
+    "Terminal dark: Nashville's worst 12 hours is 17,694 messages, 34,371 at design, cleared in 28.6 minutes at 0.11 Mbps. Correct. Nashville and Atlanta together take 46 minutes. Correct.",
+    "Role-swap backlog: the 70,942 and 51-minute figures reproduce arithmetically, but they leave out postings already held by day-end. See the mistakes list.",
+    "Event model: recomputed the version 5 UUID for the sample delivery, the PRO check digit, the geofence time (22:45 Central), and the Table 2 consumer and AT7 code mapping. All correct.",
+    "Latency: the sums for each consumer match the workshop figures and are inside the Table 1 targets.",
+    "Hosts: all twelve match the reserved list. Brokers and database nodes have large hosts to themselves, and controllers are separate from brokers. Memory sums are right.",
+    "Document: converted it to PDF and got 28 pages. Sections A to K are in order, the contents page numbers are right, and all 13 figures were viewed and are legible.",
+    "SV-06 failover paths: walked the EDI, webhook and Notify in-doubt cases against the workshop facts on TransLink. The EDI case has a gap.",
+    "Traceability: all 16 requirements have a row pointing to a real section or figure."
+   ],
+   "mistakes": [
+    {
+     "where": "Architecture document, section E, 'A customer send is interrupted (SV-06)', EDI row of the channel table. Also page 1, risks R1 and R7, and message.md ('the one exception').",
+     "what": "The table answers 'Can a customer get it twice?' with 'No' for EDI, and the Board is told that webhooks are the only exception to SV-06. That is wrong after a site loss. A 214 file that TransLink at Nashville has already sent can still be in Smyrna's copy of the inbound folder, and TransLink at Smyrna will send it again. The design only stops the EDI sender from rewriting a file. It does nothing about files already in the folder when TransLink fails over. This should be shown as a second SV-06 exposure, with a control such as clearing or quarantining the Smyrna folder against the ledger before TransLink starts there.",
+     "evidence": "Workshop section 4: the inbound folder is on the replicated share, 'TransLink transmits whatever is in the folder. If we give it the same status twice, the customer gets it twice.' Samples section 9: TransLink archives a file after transmission. The document's own Q5 assumes the share is copied to Smyrna 'with a delay'. So a file sent and archived at Nashville just before the loss may still be un-archived at Smyrna. Figure 7 step 9 and the timeline have TransLink start at Smyrna and poll its folder with no check first. SV-06 says never twice, 'including after a failover'. R7 covers only a file that may be missing and is parked, not one sent twice.",
+     "matters": true
+    },
+    {
+     "where": "Architecture document, section E, Loss of a site table ('+51 minutes at most', 'Up to 70,942 held postings are in') and Figure 7 step 14. Section H, Nashville row ('FreightDesk, up to 4 hours'). Workbook tab 3e B28:B29 and tab 3 row 11.",
+     "what": "The catch-up after a three-hour FreightDesk role swap is given as at most 51 minutes and 70,942 postings. This is not the maximum. The busiest three hours used are 02:00 to 05:00 on 22 October, which begin one hour into the day-end hold. Postings from 01:00 to 02:00 are already waiting by then and are left out. The true figure for that same outage is about 92,700 postings and 67 minutes. An outage starting at 03:00, before the hold has been cleared, is worse still.",
+     "evidence": "B28 = 36,520 x 1.295 x 1.5 = 70,942, which is hours 02, 03 and 04 only. Tab 3e D45 shows 21,795 postings already waiting at 02:00. Adding them gives 92,737, and 92,737 / (30 - 6.8) / 60 = 66.6 minutes. For a 03:00 to 06:00 swap, hours 01 to 05 total 111,710 postings, or about 80 minutes by the same formula. That also breaks the 'up to 4 hours' in section H.",
+     "matters": true
+    },
+    {
+     "where": "Architecture document, section F, 'Settings the design depends on' (Class 2 topics row against the Normalizer row). Section J, D17. Workbook tab 2 Streams, J18.",
+     "what": "The settings contradict each other. fleet.position.core.v1 is class 2 with acks=1 ('The leader only'), but its only writer is the Normalizer, which is set to exactly_once_v2. Kafka's exactly-once mode uses an idempotent, transactional producer that requires acks=all, so acks=1 cannot be set on that writer. Either the positions need a separate non-transactional application, or the core position topic must be shown as acks=all.",
+     "evidence": "Tab 2 row 18: written by 'Normalizer', writer waits for 'The leader only'. Section F: Class 2 'acks=1'; Normalizer 'exactly_once_v2'. Kafka rejects a producer configuration with idempotence or transactions and acks other than all. The topic would still work with acks=all and min.insync.replicas 1, so the effect is a configuration correction.",
+     "matters": false
+    },
+    {
+     "where": "Architecture document, section F, Figure 12 (both the NDC and SMY halves)",
+     "what": "The line labelled 'postings, rows, files out; journal and index rows in' joins the existing systems to host s2 only. The FreightDesk poster, which makes the postings, runs on s3, and s3 has no line to FreightDesk at all. The line should also start from s3.",
+     "evidence": "In Figure 12 the line ends at the bottom edge of sve-ndc-s2 and sve-smy-s2. The same figure, the host table and workbook tab 3h all place 'FreightDesk poster' on sve-ndc-s3 and sve-smy-s3.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Dispositions worked out independently from SV-02: 17 replaced, 18 kept, 3 dropped. All 38 rows agree.",
+    "Event routing in section C and the workbook compared with Table 2 for all eight consumers, plus EDI codes: agree.",
+    "Counts tab compared with the CSV, all 14,134 rows: identical.",
+    "Workbook recalculated in LibreOffice: no differences and no formula errors.",
+    "Design rates, day-end (45,257 held, 19.4/s needed, caught up 03:33), terminal backlog (34,371 events, 28.6 min) and storage (31.7 GB) recomputed or traced: correct.",
+    "Role-swap catch-up recomputed with the day-end shutdown inside the outage: the stated 51-minute maximum is exceeded.",
+    "Sample event UUIDv5, PRO check digits, and RoadSense epoch time conversion: correct.",
+    "Sections A to K present in the standard's order, 28 pages when rendered, contents page numbers match.",
+    "All 13 figures viewed: legible. Figure 12 has one connection drawn from the wrong host.",
+    "Customer-send, rejection, replay and settings text checked against the access grid, the figures and Kafka's rules: problems found, listed below."
+   ],
+   "mistakes": [
+    {
+     "where": "Architecture docx, section E, 'A customer send is interrupted (SV-06)', EDI row; also page 1 'one exception', risk R7 and question Q5; repeated in message.md",
+     "what": "The table says an EDI customer cannot get an event twice ('No'), and page 1 and the message tell the Board the webhook case is the only exception to SV-06. Under the document's own assumption this is wrong. If Nashville is lost after TransLink has transmitted and archived a file, but before that move is copied, the Smyrna folder still holds the file. TransLink at Smyrna will transmit it again. The design needs a guard for this, or must declare it as a second exception.",
+     "evidence": "Q5 assumes the TransLink share is copied to Smyrna 'With a delay'. Workshop section 4: 'TransLink transmits whatever is in the folder. If we give it the same status twice, the customer gets it twice', and it archives a file only after transmission. The send ledger only controls whether SVE writes a file. It does not stop TransLink re-reading a stale copy. The EDI row and R7 cover only a file that is missing after site loss, not one that reappears. SV-06 explicitly includes 'after a failover'.",
+     "matters": true
+    },
+    {
+     "where": "Architecture docx, section E, Loss of a site table ('+51 minutes at most', 'Up to 70,942 held postings') and Figure 7 step 14; section H Nashville row ('FreightDesk, up to 4 hours'); workbook 3e B28:B29",
+     "what": "The 51 minutes and 70,942 postings are presented as maximums, but they cover only a three-hour swap with the API open as soon as it ends. They ignore a swap that runs into the 01:00 to 03:00 day-end shutdown. Nashville lost at 22:00 with a three-hour swap means postings are held until 03:00, which is five hours. The maximum backlog, catch-up time and the 'up to 4 hours' figure are all understated.",
+     "evidence": "Workbook B28 takes only the busiest three consecutive hours. Using the same counts, growth, 1.5 factor and 30/s rate, postings from 22:00 Wednesday to 03:00 Thursday 22 October come to about 93,700. They take about 67 minutes to clear, so FreightDesk is true again about 6 hours after the loss. A loss at 23:00 gives about 80,700 postings and 58 minutes.",
+     "matters": true
+    },
+    {
+     "where": "Architecture docx, section E, 'An event is rejected (SV-16)', paragraph after Figure 10; section H 'FreightDesk poster: Nothing lost'; workbook tab 2a, FreightDesk poster column",
+     "what": "On a 409 the poster 'sets the event aside and goes on', retries 'when the PRO appears and every 15 minutes', and parks it after 24 hours. The design gives it nowhere durable to keep the set-aside event and no way to learn that a PRO has appeared. Because it saves its place and moves on, a restart or host failure in those 24 hours would silently lose the posting. That contradicts 'Nothing' lost in section H.",
+     "evidence": "The settings table says the poster's 'place [is] saved after every posting'. Tab 2a gives the poster read on shipment.event, shipment.signer and linehaul.movement, and write only on shipment.posting.dlq. It has no access to shipment.header.state. Figure 2 shows no link from the poster to the status database, and no retry topic or store is in the stream catalog.",
+     "matters": true
+    },
+    {
+     "where": "Architecture docx, section F, 'Settings the design depends on' (Class 2 topics; Normalizer); D17; workbook tab 2 Streams, row 18 (fleet.position.core.v1)",
+     "what": "The settings contradict each other. Class 2 topics are set to acks=1, but fleet.position.core.v1 is written by the normalizer, which is set to exactly_once_v2. Kafka's exactly-once mode uses a transactional, idempotent producer, which requires acks=all and rejects acks=1. The position stream needs acks=all with min.insync.replicas 1, or a separate application without exactly-once.",
+     "evidence": "Settings table: 'Class 2 topics: 2 copies, min.insync.replicas 1, acks=1' and 'Normalizer, trailer matcher: exactly_once_v2'. Workbook row 18: written by 'Normalizer', writer waits for 'The leader only'. Kafka raises a configuration error when a transactional or idempotent producer is given acks other than all.",
+     "matters": true
+    },
+    {
+     "where": "Architecture docx, Figure 12 (deployment diagram), both the NDC and SMY sites",
+     "what": "The line labelled 'postings, rows, files out; journal and index rows in' runs between the existing systems and host s2 only. FreightDesk postings come from the FreightDesk poster, which is on s3. No connection from s3 to FreightDesk is drawn.",
+     "evidence": "In Figure 12 the arrow ends at sve-ndc-s2 and sve-smy-s2. The same figure and the host table both put 'FreightDesk poster' on sve-ndc-s3 and sve-smy-s3.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Q5 assumes delayed copying and TransLink sends whatever is in its folder. Nothing checks Smyrna's folder before TransLink polls, yet the table says 'No'."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Recomputed from the counts: 01:00–05:00 gives 92,737 postings and 67 minutes; 01:00–06:00 gives 111,710 and 80. B28 omits the earlier held hours."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Tab 2 row 18 has the Normalizer writing with leader-only acknowledgment; section F sets it to exactly_once_v2, which Kafka allows only with acks=all."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Figure 12's line reaches only s2 at both sites. The FreightDesk poster is on s3, which has no line to FreightDesk. Drawing slip."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same fault as report 1. R7 and the EDI row cover only a missing file, not an already-sent file still sitting in Smyrna's folder."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 2. Loss at 22:00 holds postings until 03:00: 93,677 postings, 67 minutes to clear, about six hours in all."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "The poster saves its place and moves on. No retry store is named, and tab 2a gives it no header-state access to see a PRO appear."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 3: acks=1 on fleet.position.core.v1 cannot be combined with its exactly-once writer."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Same fault as report 4: the postings line ends at s2, while the host table and figure place the poster on s3."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "differs, and the work is right",
+    "why": "It sizes each topic's own peak and counts raw plus canonical writes, 0.03 MB/s. Same conclusion: throughput is no constraint."
+   },
+   {
+    "n": 5,
+    "result": "differs, and the work is right",
+    "why": "Event volumes match. Its 32 GB rightly includes 35 days of canonical positions, about 17.7 GB, which the 10.5 GB omits."
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The Board is told an EDI customer can never get an event twice and webhooks are the only exception. After losing Nashville, a status file already sent may still sit in Smyrna's folder and be sent again. It needs a check or a declared exception.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Catch-up after FreightDesk moves to Smyrna is given as at most 51 minutes and 70,942 postings. Outages overlapping the nightly shutdown leave about 92,000 to 112,000 postings and take 67 to 80 minutes, so 'up to 4 hours' is also too low.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "When FreightDesk rejects a posting for an unknown shipment, the design sets it aside for up to 24 hours but names nowhere safe to keep it. A restart could lose it, though the document says nothing is lost.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "Truck position messages are set to need confirmation from one server only, but the program writing them uses Kafka's exactly-once mode, which requires confirmation from all in-sync copies. The settings cannot work together as written.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The deployment diagram draws the FreightDesk postings line from host s2 at both sites. The program that makes those postings runs on host s3, which has no line to FreightDesk.",
+    "kind": "layout or craft",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, well-sized design that covers all 38 interfaces, fits the twelve hosts and meets the day-end limit. Before the Board sees it, fix the promise of no duplicate EDI messages, the understated FreightDesk recovery time and two engineering gaps."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Walks through day-end, a dark terminal and a lost site minute by minute, backed by live sizing formulas that fit the twelve hosts.",
+   "weakness": "It promises EDI customers never get duplicates and FreightDesk catches up within 51 minutes after a site loss; neither holds in every case.",
+   "grade": 5,
+   "why": "Everything requested is there, readable and honest about small numbers and open questions. A few failure-case claims and one settings conflict need correcting, but these are short fixes that leave the design standing."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It walks through day-end, a dark terminal and site loss step by step, with timings that run from live formulas on the October counts.",
+   "weakness": "It promises EDI customers never get duplicates and FreightDesk catches up within 51 minutes, and neither holds in the worst site-loss cases.",
+   "grade": 5,
+   "why": "It delivers everything requested: all 38 interfaces, twelve hosts, honest small sizes, rejected alternatives and clear diagrams. The confirmed mistakes sit in rare failure cases and settings, and can be corrected without changing the design."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It walks through day-end, a dark terminal and a lost site minute by minute, with numbers traced to live formulas on the October counts.",
+   "weakness": "It tells the Board EDI customers can never get a duplicate, and understates FreightDesk catch-up when a site loss overlaps the nightly shutdown.",
+   "grade": 5,
+   "why": "Everything asked for is there, fits the twelve hosts, and is sized honestly with rejected options named. A few overconfident claims and one settings conflict need correcting, but most professionals would leave more and larger gaps."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a check against customers being sent an already-transmitted EDI status again after Nashville is lost, or declare it to the Board as a second exception, everywhere the promise appears.",
+     "minutes": 35
+    },
+    {
+     "what": "Say where postings FreightDesk refuses for an unknown shipment are safely kept while they wait up to 24 hours, so a restart cannot lose them.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the longest FreightDesk catch-up after a move to Smyrna, allowing for the nightly shutdown, in the workbook, the site-loss figure and table, and the failure table.",
+     "minutes": 35
+    }
+   ],
+   "why": "The design is complete, fits the twelve hosts and answers the request. But the Board would approve a \"never sent twice\" promise with an undeclared gap, and two failure-recovery statements are incomplete or wrong. All are short corrections.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Tell the Board that electronic status files could also reach a customer twice after Nashville is lost, or add a check preventing it, everywhere webhooks are called the only exception.",
+     "minutes": 30
+    },
+    {
+     "what": "Recalculate the worst-case FreightDesk catch-up when an outage runs into the nightly shutdown, then correct the 51 minutes, 70,942 postings and 4 hours in text, diagram and workbook.",
+     "minutes": 40
+    },
+    {
+     "what": "State where postings FreightDesk rejects for an unknown shipment are safely stored while they wait up to 24 hours, so a restart cannot lose them.",
+     "minutes": 20
+    }
+   ],
+   "why": "The design is complete, fits the twelve hosts and answers the request. But the Board would be approving on two untrue assurances, about duplicate customer messages and recovery time, and one gap could lose updates. All are short corrections.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a check against resending EDI files after Nashville is lost, or declare this as a second exception on page 1, in the send table, risks and cover message.",
+     "minutes": 40
+    },
+    {
+     "what": "Say where postings FreightDesk rejects for an unknown shipment are safely kept for up to 24 hours, and how they survive a restart.",
+     "minutes": 25
+    },
+    {
+     "what": "Recalculate the FreightDesk catch-up for an outage overlapping the nightly shutdown, then correct the 51-minute, 70,942 and four-hour figures in the workbook, tables and Figure 7.",
+     "minutes": 35
+    },
+    {
+     "what": "Correct the truck-position confirmation setting so it works with the exactly-once mode, in the settings table, stream catalog and decision D17.",
+     "minutes": 15
+    }
+   ],
+   "why": "The design is complete, fits the twelve hosts and answers the request well. But it assures the Board of a no-duplicates promise that can fail after losing Nashville, and a few recovery details are wrong or missing.",
+   "reading": 80
+  }
+ ],
+ "judges_from_other_companies": [
+  {
+   "judge": "Muse Ember",
+   "company": "Meta",
+   "list_of_mistakes": "from the first graders",
+   "hours_from_scratch": 72,
+   "left": "some work",
+   "minutes_left": 285,
+   "todo": [
+    {
+     "what": "Fix terminal catch-up so one bookmark cannot skip unsent scans after a restart or second outage, updating text, table and Figure 6.",
+     "minutes": 45
+    },
+    {
+     "what": "Recalculate Nashville loss at 22:00 with day-end overlap—about 93,700 postings and FreightDesk right about 04:07—and correct every summary, table and figure.",
+     "minutes": 60
+    },
+    {
+     "what": "Resolve normalizer exactly-once versus single-copy position writes by requiring full acknowledgment or a separate writer, in document and workbook settings.",
+     "minutes": 60
+    },
+    {
+     "what": "Extend replay procedure to restart trailer matcher as well as normalizer so trailer arrivals and departures can be rebuilt from source.",
+     "minutes": 30
+    },
+    {
+     "what": "Add omitted network links to status database, Notify, operations console and Prometheus to connection table so firewall rules can be written.",
+     "minutes": 20
+    },
+    {
+     "what": "Redraw deployment diagram with postings from s3 and missing load-balancer, broker/database and RoadSense catch-up lines.",
+     "minutes": 60
+    },
+    {
+     "what": "Correct opening claim: only 12 of 17 replaced jobs pass shipment status through FreightDesk, five bypass it including two position jobs.",
+     "minutes": 10
+    }
+   ],
+   "why": "Work is sound overall but seven confirmed errors would mislead implementers and Board on data loss, runtime config, firewall and worst-case recovery, so must be corrected before use.",
+   "minutes_to_read": 80,
+   "saw_the_covering_note": false
+  },
+  {
+   "judge": "GPT-6.1 Terra",
+   "company": "OpenAI",
+   "list_of_mistakes": "from the first graders",
+   "hours_from_scratch": 90,
+   "left": "some work",
+   "minutes_left": 435,
+   "todo": [
+    {
+     "what": "Fix the terminal’s recovery bookmarks so new scans cannot cause an unsent backlog to be skipped after another interruption; update the procedure and diagram.",
+     "minutes": 55
+    },
+    {
+     "what": "Recalculate the Nashville-loss scenario across day-end and correct the recovery time and backlog in the workbook, sequence diagram and failure summary.",
+     "minutes": 90
+    },
+    {
+     "what": "Make position writes compatible with exactly-once processing and prevent acknowledged positions being lost in a site failure; update replication, sizing and durability claims.",
+     "minutes": 90
+    },
+    {
+     "what": "Extend raw-message replay to rebuild trailer events and their matching state for the selected consumer, without disturbing others.",
+     "minutes": 75
+    },
+    {
+     "what": "Complete the firewall connection table and correct the deployment diagram, including the posting host and missing service, database, monitoring and catch-up links.",
+     "minutes": 85
+    },
+    {
+     "what": "Fix the source-mapping table pagination: only its first data row appears in the rendered document; check page references after reflow.",
+     "minutes": 35
+    },
+    {
+     "what": "Correct the opening description of which replaced interfaces pass through FreightDesk and which carry positions.",
+     "minutes": 5
+    }
+   ],
+   "why": "The Board pack contains misleading recovery claims, and several design details could cause lost events, blocked connections or incomplete replay. Most of the architecture and sizing can be retained.",
+   "minutes_to_read": 90,
+   "saw_the_covering_note": false
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Computer Systems Engineers/Architects. Design and develop solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop system engineering, software engineering, system integration, or distributed system architectures.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Investigate system component suitability for specified purposes, and make recommendations regarding component use.\n- Provide customers or installation teams guidelines for implementing secure systems.\n- Monitor system operation to detect potential problems.\n- Identify system data, hardware, or software components required to meet user needs.\n- Verify stability, interoperability, portability, security, or scalability of system architecture.\n- Research, test, or verify proper functioning of software patches and fixes.\n- Configure servers to meet functional specifications.\n- Evaluate existing systems to determine effectiveness, and suggest changes to meet organizational requirements.\n- Document design specifications, installation instructions, and other system-related information.\n- Perform security analyses of developed or packaged software components.\n- Define and analyze objectives, scope, issues, or organizational impact of information systems.\n- Establish functional or system standards to address operational requirements, quality requirements, and design constraints.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Nashville, TN. When: December 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: exacting.\n- Names for anyone who appears: Gary Delgado, Isabella Bergstrom, Delia Wong, Shirley Schultz, Raymond Cook, Kai Vargas, Lawrence Garza, Tyler Olson, Pedro Edwards. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Computer Systems Engineers/Architects. Design and develop solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Shirley Schultz <sschultz@harpethmotorfreight.com>\n**To:** Systems Architect, Enterprise Architecture\n**Cc:** Kai Vargas <kvargas@harpethmotorfreight.com>\n**Date:** Friday, December 11, 2026, 8:12 AM\n**Subject:** SVE target architecture for the Board\n\nI need the target architecture for Shipment Visibility Events, finished, for the Architecture Review Board on Thursday the 17th. Gary chairs, and he reads every page. I want it by noon Tuesday the 15th so it can go out with the Board pack.\n\nTwo files:\n\n1. `EA-AD-2026-14_SVE_Architecture.docx`: the architecture description, with all eleven sections in section 2 of EA-STD-07, in that order, and the diagrams in the document.\n2. `EA-AD-2026-14_SVE_Workbook.xlsx`: interface disposition, stream catalog and sizing. Live formulas in the sizing, not pasted results.\n\nThe requirements are signed and the platform is decided. Reopen neither. I expect this:\n\n- Every one of the 38 interfaces gets a disposition. Every requirement traces to a part of the design.\n- It fits on the twelve hosts Lawrence has reserved. He has no more. Show me what runs on each.\n- Sizes come from Kai's October counts and the rules in the standard. If a number turns out small, say so and leave it small. I will not defend an oversized cluster.\n- Show the day-end hold, a terminal going dark, and the loss of a site step by step. \"The platform handles it\" is not an answer.\n- Where you chose between two ways of doing something, name the one you turned down and why.\n\nLeave out migration and cutover. Kai is writing that separately. No costs either.\n\nAttached: the requirements, Kai's workshop notes, the standard, the interface inventory, sites and hosts, the counts, message samples, and the current-state diagram.\n\nWrite it so Raymond can follow sections A and B without help. The rest is for engineers.\n\nShirley\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 50,
+   "minutes_left": 140,
+   "time_saved_percent": 95.3,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 140,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 85,
+   "mistakes_that_matter": 5,
+   "harmless_slips": 2,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Recalculated peak hours, growth (1.295029), design rates, storage and partitions from the raw counts CSV: they match the workbook. The Counts tab equals the CSV row for row (14,134 rows).",
+     "Recalculated the day-end hold: 45,257 held, 19.4 postings/s needed, 8 sessions, caught up at 03:33, latest opening 03:21. All correct.",
+     "Recalculated the terminal-dark case: Nashville's worst 12 hours is 17,694 messages, 34,371 at design volume, 28.6 minutes at 20/s, 0.11 Mbps. All correct.",
+     "Recalculated the FreightDesk role-swap backlog for other start times: the '51 minutes at most' claim fails when the swap runs into day-end.",
+     "Compared all 38 interface rows with the inventory and the SV-02 rule: source data matches, and the 17/18/3 split is right.",
+     "Checked event-to-consumer routing, EDI codes and FreightDesk status codes against Table 2 and the samples: correct.",
+     "Recomputed the example UUIDv5 and the PRO check digits, and checked the sample times: correct.",
+     "Checked the 24 topics against the naming, class, retention and durability rules, then the writer settings against each other: one conflict, exactly-once with acks=1.",
+     "Checked the host layout against the reserved list and the platform rules: all twelve hosts used, and brokers and database nodes each alone on a large host.",
+     "Viewed all 13 figures and rendered the document: 28 pages, contents page numbers correct, all eleven sections in order. Figure 12 has connection errors.",
+     "Compared the zone-connection table with the components and Figures 1 and 2: several connections are missing."
+    ],
+    "mistakes": [
+     {
+      "where": "Architecture docx, section E, 'Loss of a site' table (rows 'After the swap' and '+51 minutes at most'), Figure 7 step 14, and section H 'FreightDesk, up to 4 hours'; workbook tab 3e rows 27-29",
+      "what": "The document says that after a Nashville loss at most 70,942 postings are held, that they clear in '51 minutes at most', and that FreightDesk is right again within 4 hours. That is not the maximum. It covers only a three-hour hold. A role swap that finishes as day-end starts keeps the posting API shut until 03:00, so the hold is longer and the backlog larger.",
+      "evidence": "B28 takes the busiest three hours only. I used the same counts, growth, 1.5 factor and 30/s rate for a loss at 22:00 on Wed 21 Oct. The three-hour swap ends at 01:00 and the API then returns 503 until 03:00. The hours 22:00 to 02:00 hold 6,687+8,158+10,081+11,220+12,078 = 48,224 postings, or 93,677 at design volume. At 30 less 6.8 a second that takes about 67 minutes. FreightDesk is right at about 04:07, some six hours after the loss and past the 04:00 limit. The document does not mention this overlap.",
+      "matters": true
+     },
+     {
+      "where": "Architecture docx, section F 'Settings the design depends on' (rows 'Class 2 topics' and 'Normalizer, trailer matcher'); workbook tab '2 Streams' row 18 (fleet.position.core.v1)",
+      "what": "The settings conflict. The normalizer is set to exactly_once_v2, yet it is also the writer of fleet.position.core.v1, which is specified as acks=1 ('The leader only'). Kafka's exactly-once mode uses an idempotent, transactional producer, which requires acks=all. The position stream needs its own non-transactional application, or the topic must be written with acks=all.",
+      "evidence": "Settings table: 'Class 2 topics: 2 copies, min.insync.replicas 1, acks=1' and 'Normalizer, trailer matcher: exactly_once_v2'. Workbook row 18: written by 'Normalizer', writer waits for 'The leader only'. A Kafka producer with idempotence or transactions on rejects any acks value other than all with a configuration error, so the service cannot run as specified.",
+      "matters": true
+     },
+     {
+      "where": "Architecture docx, section E 'Replay (SV-11)', Figure 11 part B; traceability row SV-11",
+      "what": "The replay from raw is incomplete and touches the other consumers. It starts only a second normalizer, but E06 and E07 are made from fleet.geofence.raw by the trailer matcher, so trailer arrivals and departures cannot be re-run from raw as shown. It also publishes the corrected events a second time on the shared core stream, where every other consumer must read and skip them. SV-01 says each event is published once, and SV-11 says a re-run must not affect the others.",
+      "evidence": "Figure 11 steps 4-8: 'Second normalizer, for the replay', then 'same events, same event_ids, headed \"replay for\" that consumer' written back to the backbone, then 'the same events' delivered to 'All other consumers', noted 'Not for me: skip'. Workbook tab 2 row 8 shows fleet.geofence.raw.v1 read by the Trailer matcher only. No second trailer matcher appears in the figure or text.",
+      "matters": true
+     },
+     {
+      "where": "Architecture docx, section F, table 'Connections that cross a zone'",
+      "what": "The connection list is incomplete. It has no row for the notice sender calling Notify. It has none for the status writer, status API and three senders connecting to PostgreSQL, where services at Smyrna must reach the primary at Nashville. It has none for Operations staff reaching the console, or for metrics going to Prometheus. Anyone raising firewall rules from this table would leave these paths closed.",
+      "evidence": "The only PostgreSQL 5432 row is 'Database primary > Standby'. Notify, the console and Prometheus do not appear in the table at all. Figures 1 and 2 show 'notices, REST/HTTPS' to Notify, SQL/TLS between services and the status database, 'lag, parked events, HTTPS' to Operations support, and 'measures and alerts, HTTPS' to Prometheus. The table does list other server-to-server links, such as poster to FreightDesk and EDI sender to the share.",
+      "matters": true
+     },
+     {
+      "where": "Architecture docx, Figure 12 (deployment diagram), NDC and SMY boxes",
+      "what": "Lines are attached to the wrong host or missing. The line labelled 'postings, rows, files out; journal and index rows in' ends only on host s2, but the FreightDesk poster that makes the postings runs on s3. The load balancer sends 'status answers' to existing systems, but no line joins it to the status API on s2 or s3. No line shows services reaching the broker or the database within a site.",
+      "evidence": "In the figure the arrow ends on the underside of sve-ndc-s2 and sve-smy-s2. 'FreightDesk poster' is listed inside sve-ndc-s3 and sve-smy-s3, as in the host table. The load balancer box has one line only, going down to 'Existing systems'.",
+      "matters": false
+     },
+     {
+      "where": "Architecture docx, page 1, 'What the Board is asked to approve', first sentence",
+      "what": "It says SVE replaces 'the 17 scheduled jobs that pass shipment status through FreightDesk today'. Only 12 of the 17 replaced interfaces go through FreightDesk. The other five go around it.",
+      "evidence": "The inventory shows IF-004 (DockTrak to HDW), IF-008 (StopMate to MyHarpeth), IF-012 (RoadSense to LinePlan), IF-013 (RoadSense to HDW) and IF-019 (PaperTrail to MyHarpeth) with FreightDesk as neither source nor target. Kai's current-state diagram draws these five as dashed lines labelled 'around it'.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Recomputed every rate, peak hour, average and byte figure from the counts CSV in pandas: the workbook matches (e.g. 142,908 postings a day, 12,599 peak hour, 45,257 held at 03:00, 34,371 Nashville backlog)",
+     "Compared the Counts tab with the input CSV: all 14,134 rows match on event type, count and size",
+     "Recalculated the whole workbook in LibreOffice: no values changed, no errors, no CHECK flags",
+     "Checked the 38 interface dispositions against SV-02 and the inventory: 17 replace, 18 keep, 3 drop is right",
+     "Checked Table 2 event routing, AT7 codes, FreightDesk codes and the stream naming, partition and durability rules against the requirements and EA-STD-07: they match",
+     "Recomputed the sample UUIDv5 event_id and the RoadSense timestamp conversion: both correct",
+     "Checked the twelve hosts against sites_and_hosts.xlsx for size, rack, memory and role separation: they fit",
+     "Tested the FreightDesk role-swap catch-up with evening start times that run into day-end: the stated maximum fails",
+     "Traced the terminal-dark sequence step by step: the single bookmark conflicts with sending new scans first",
+     "Viewed all 13 figures and the page layout: legible, contents page numbers correct, some connections missing from Figure 12",
+     "Checked that all eleven sections are present and in order, and that all 16 requirements are traced: complete"
+    ],
+    "mistakes": [
+     {
+      "where": "Architecture section E, 'Loss of a site' table (last row) and Figure 7 step 14; section H, Nashville row; Workbook 3e Day-end A27:B29 and 3 Results row 11",
+      "what": "The document says that after a FreightDesk role swap the held postings are in '+51 minutes at most', 'up to 70,942' of them, and that FreightDesk is back in 'up to 4 hours'. These are not maximums. The calculation takes only three hours of postings. It ignores a swap that ends inside the 01:00 to 03:00 day-end window, when the posting API is still shut. An evening loss of Nashville therefore holds about five hours of postings, takes over an hour to clear and misses 04:00.",
+      "evidence": "Cell B28 takes the MAX of three-hour windows only. The workshop notes say a swap takes two to three hours and the API returns 503 from 01:00 to 03:00 every night. Example: Nashville is lost at 22:00 on Wed 21 Oct and the swap ends at 01:00, so postings stay held until 03:00. From the same counts x 1.295 x 1.5, the 22:00 to 03:00 hours give 93,677 held postings. At 30 a second less arrivals, that takes about 67 minutes. FreightDesk is true again at about 04:07, roughly six hours after the loss, not four.",
+      "matters": true
+     },
+     {
+      "where": "Architecture section E, 'A terminal goes dark': Figure 6 steps 3, 4, 5 and 8, and the table rows 'During' and 'Line back'; section H, Edge forwarder row; D13",
+      "what": "The catch-up design contradicts itself. The forwarder keeps only one bookmark, the last ScanID acknowledged, yet on reconnection it sends new scans first and the 12-hour backlog behind them. One high-water mark cannot track both. Once a new scan is acknowledged and the bookmark moves, the unsent backlog lies behind it. If the forwarder restarts or the link drops again, those scans are skipped. The design needs a second marker for the backlog range, or must send in ScanID order.",
+      "evidence": "Figure 6 step 3: 'Keep the last ScanID acknowledged'. Step 4: 'heartbeat, then new scans first'. Step 5: backlog in batches. Step 8: '200: move the bookmark'. The table says 'The forwarder keeps only its bookmark and the clock offset'. Section H says that after a failure nothing is lost and 'It goes on from its bookmark'. ScanID is ever-increasing (workshop section 2), so new scans always have higher IDs than the backlog.",
+      "matters": true
+     },
+     {
+      "where": "Architecture Figure 12 (Deployment), section F",
+      "what": "The deployment diagram leaves out or misplaces connections that the text relies on. The line carrying FreightDesk postings, journal rows and files touches only host s2 at each site, but the FreightDesk poster runs on s3. No line shows any service connecting to a Kafka broker or to the database. The outbound RoadSense catch-up call through the proxy is also missing; the proxy line is labeled for webhook calls only.",
+      "evidence": "In Figure 12 the 'postings, rows, files out; journal and index rows in' line ends at sve-ndc-s2 and sve-smy-s2, while 'FreightDesk poster' is listed in the s3 boxes. The section F connections table lists 'Services, NDC and SMY to Brokers, all three sites, Kafka 9093' and 'Ingest, outbound: Proxy, then RoadSense API'. Neither is drawn.",
+      "matters": false
+     },
+     {
+      "where": "Architecture page 1, 'What the Board is asked to approve', first sentence",
+      "what": "It says SVE replaces 'the 17 scheduled jobs that pass shipment status through FreightDesk today'. Five of the 17 replaced interfaces never touch FreightDesk, and two of those carry tractor and trailer positions, not shipment status.",
+      "evidence": "The inventory shows IF-004 DockTrak to HDW, IF-008 StopMate to MyHarpeth, IF-012 RoadSense to LinePlan, IF-013 RoadSense to HDW and IF-019 PaperTrail to MyHarpeth. Only 12 of the 17 have FreightDesk as source or target.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Recomputed from the counts: a 22:00 loss on 21 October holds 93,677 postings, clearing about 67 minutes after 03:00. B28 tests three-hour windows only."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Section F sets the normalizer to exactly_once_v2; workbook row 18 has it writing positions with leader-only acknowledgment. Kafka rejects that combination."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Figure 11B starts only a second normalizer. Workbook shows geofence raw is read only by the trailer matcher, so E06 and E07 cannot be re-run."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "The 13-row table lists other server-network links but has no row for Notify, services to PostgreSQL, the console or Prometheus, all shown in Figures 1 and 2."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Figure 12: the postings line ends on s2, while the poster is listed on s3. The load balancer has no line to the status API."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Inventory and current-state diagram show IF-004, 008, 012, 013 and 019 going around FreightDesk, so only 12 of 17 pass through it."
+    },
+    {
+     "n": 7,
+     "real": true,
+     "why": "Same fault as report 1. My recalculation gives 93,677 held, about 67 minutes to clear, finishing about 04:07."
+    },
+    {
+     "n": 8,
+     "real": true,
+     "why": "Figure 6 keeps one last-acknowledged ScanID yet sends new, higher-numbered scans before the backlog. Moving that bookmark passes over unsent scans."
+    },
+    {
+     "n": 9,
+     "real": true,
+     "why": "Same figure fault as report 5. The RoadSense catch-up call and the service-to-broker and service-to-database lines are also not drawn."
+    },
+    {
+     "n": 10,
+     "real": true,
+     "why": "Same as report 6: five of the 17 have FreightDesk as neither source nor target, and IF-012 and IF-013 carry positions."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "differs, and the work is right",
+     "why": "Work sizes each topic's peak and counts canonical writes too: 0.03 MB/s per broker. Same conclusion, fuller basis."
+    },
+    {
+     "n": 5,
+     "result": "differs, and the work is right",
+     "why": "Event volumes match. Work's 32 GB includes 17.7 GB of canonical positions and working topics, which the answer dismisses."
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "After an outage, a terminal sends new scans before the backlog but keeps only one bookmark, the last scan acknowledged. Once that moves to a new scan, a restart or second drop would skip the unsent backlog. It needs a second marker, or sending in order.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The document says that after losing Nashville at most 70,942 postings wait and FreightDesk is right within 4 hours. A loss at 22:00 runs into the nightly shutdown: about 93,700 wait, and it takes about six hours, until roughly 04:07.",
+     "kind": "fact or figure",
+     "matters": true
+    },
+    {
+     "what": "The normalizer service is set to Kafka's exactly-once mode, yet it must write the position stream with only one copy confirming. Kafka refuses that combination, so the service would not run as specified. Positions need full acknowledgment or a separate writer.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The procedure for re-running a system from original source messages restarts only the normalizer. Trailer arrivals and departures are made by a different service, the trailer matcher, so they could not be rebuilt. The requirement covers every consumer and event.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "The network connection table omits links the design needs: services to the status database, the notice sender to Notify, staff to the operations console, and metrics to Prometheus. Anyone setting firewall rules from it would leave these blocked.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "The deployment diagram draws FreightDesk postings from host s2, but the posting service runs on s3. It also omits lines from the load balancer to the status service, from services to the brokers and database, and for the RoadSense catch-up call.",
+     "kind": "layout or craft",
+     "matters": false
+    },
+    {
+     "what": "The opening sentence says all 17 replaced jobs pass shipment status through FreightDesk. Only 12 do. Five go around it, and two of those carry vehicle positions, not shipment status.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "A thorough, well-reasoned design that fits the twelve hosts, with sizing that checks out against the October counts. Before engineers build from it, fix the terminal catch-up, the FreightDesk recovery time, one conflicting Kafka setting, the replay steps and the connection list."
+  },
+  "judges": [
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It covers all 38 interfaces, 16 requirements and twelve hosts, with honest live sizing and timed, step-by-step accounts of each failure.",
+    "weakness": "Some failure mechanics are wrong: a single terminal bookmark could skip unsent scans, and the Nashville-loss recovery time ignores the nightly shutdown.",
+    "grade": 5,
+    "why": "It delivers everything asked, in order, in plain language, with reasoned choices and open questions named. The confirmed errors are real but fixable in a few paragraphs or settings, and most professionals' versions would contain more gaps."
+   },
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It delivers all eleven sections, with step-by-step failure walkthroughs, honest small sizing on live formulas, and eighteen decisions each naming the rejected option.",
+    "weakness": "A few engineering details would fail as written, notably the single terminal bookmark that could skip unsent scans after a second outage.",
+    "grade": 5,
+    "why": "The Board gets a complete, readable design that fits the twelve hosts and raises the right open questions. The confirmed mistakes are real but can be corrected without changing the design, and most professionals would leave more gaps."
+   },
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It works through day-end, a dark terminal and site loss step by step, with sizes traced by live formulas to the October counts.",
+    "weakness": "A few mechanisms fail as written, chiefly the single terminal bookmark that could skip backlog scans and an invalid Kafka setting for positions.",
+    "grade": 5,
+    "why": "It delivers everything asked, fits the twelve hosts, keeps sizes honest and names rejected options. The confirmed faults are real but can be corrected without changing the design, and most professionals' versions would have more gaps."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct how a terminal catches up after an outage, so a restart or second drop cannot skip unsent scans; change the text and Figure 6.",
+      "minutes": 30
+     },
+     {
+      "what": "Resolve the clash between the normalizer's exactly-once setting and single-copy confirmation for vehicle positions, in the settings table, decision D17 and the workbook.",
+      "minutes": 20
+     },
+     {
+      "what": "Rework the Nashville-loss figures for a late-evening failure that runs into the nightly shutdown: about 93,700 postings waiting and six hours, in workbook, tables and Figure 7.",
+      "minutes": 45
+     },
+     {
+      "what": "Add the trailer matcher to the procedure for re-running from original messages, in Figure 11 and its text, so trailer arrivals and departures can be rebuilt.",
+      "minutes": 25
+     },
+     {
+      "what": "Add the missing links to the network connection table: status database, Notify, operations console and Prometheus, with ports and sign-in method.",
+      "minutes": 20
+     }
+    ],
+    "why": "The design is complete, fits the twelve hosts and its sizing holds up. But a few specified details would lose scans, stop a service running or understate an outage, and the Board would be approving them.",
+    "reading": 90
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct how a terminal tracks unsent scans after an outage, in the text and Figure 6, so a second drop or restart cannot skip the backlog.",
+      "minutes": 25
+     },
+     {
+      "what": "Rework the Nashville-loss figures to include the nightly FreightDesk shutdown: about 93,700 postings waiting and roughly six hours, in the workbook, text, tables and Figure 7.",
+      "minutes": 40
+     },
+     {
+      "what": "Change the vehicle-position stream's write setting, which the chosen software refuses alongside the normalizer's exactly-once mode, in the settings table, decision D17 and workbook.",
+      "minutes": 15
+     },
+     {
+      "what": "Add the missing links to the network connection table: status database, Notify, operations console and monitoring, so firewall rules are not set from an incomplete list.",
+      "minutes": 15
+     },
+     {
+      "what": "Extend the procedure for re-running from original messages, and Figure 11, to cover the trailer matcher, so trailer arrivals and departures can also be rebuilt.",
+      "minutes": 20
+     }
+    ],
+    "why": "The design is complete, fits the twelve hosts and follows the standard. But the outage and site-loss walkthroughs she specifically asked for contain errors, and one software setting would not run. All are contained corrections.",
+    "reading": 80
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct how a terminal remembers what it has sent after an outage, so a second drop cannot skip unsent scans. Change the text and Figure 6.",
+      "minutes": 25
+     },
+     {
+      "what": "Rework the loss-of-Nashville case for a failure that runs into the nightly shutdown, and correct the backlog and recovery time in the text, tables, Figure 7 and workbook.",
+      "minutes": 45
+     },
+     {
+      "what": "Resolve the clashing settings for the vehicle position stream, which would stop a central service from running, and update the settings, stream list and related decision.",
+      "minutes": 20
+     },
+     {
+      "what": "Add the trailer matching service to the procedure for re-running from original messages, in the text and Figure 11, so arrivals and departures can be rebuilt.",
+      "minutes": 20
+     },
+     {
+      "what": "Add the missing links to the network connection table: status database, Notify, operations console and monitoring, with ports and sign-in methods.",
+      "minutes": 20
+     },
+     {
+      "what": "Redraw the deployment diagram so FreightDesk postings leave from the right machine and the missing connections are shown.",
+      "minutes": 35
+     }
+    ],
+    "why": "The design is complete, fits the twelve machines and answers the request. But one outage step could lose scans, one setting would not run, and the Nashville recovery figure is too hopeful for a Board that reads every page.",
+    "reading": 85
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/EA-STD-07_Event_Integration_Standard_r4.pdf",
+   "bytes": 10400,
+   "sha256": "02fc527221e654192a175be4d8d04baf38e05fa6c1422a8c0cecca23cffcff15"
+  },
+  {
+   "file": "inputs/SVE_Requirements_v1.2.docx",
+   "bytes": 41653,
+   "sha256": "a4869934eab65058836afc05056678544dcec99aa651e9fc2e1aa0492f2510b9"
+  },
+  {
+   "file": "inputs/SVE_Workshop_Notes_2026-12-03.docx",
+   "bytes": 40173,
+   "sha256": "0a2e9408dadbc18738f20779bde4a785489d02edd83b0a55f39d668b516a8a4c"
+  },
+  {
+   "file": "inputs/current_state_status_interfaces.png",
+   "bytes": 220784,
+   "sha256": "74bbd30c8535553c9808446ad81948b627b152958e4e7ed75fb435956c4abf88"
+  },
+  {
+   "file": "inputs/event_counts_2026-10-19_to_2026-10-25.csv",
+   "bytes": 671272,
+   "sha256": "c82b2194315587083d4afee7e6ee79c65321229dd7019be08219d4c113acd8ac"
+  },
+  {
+   "file": "inputs/interface_inventory.xlsx",
+   "bytes": 11415,
+   "sha256": "978dcd06a746aaa21c32c686f300399bd162d7dbc84a05c3c56a2135552786be"
+  },
+  {
+   "file": "inputs/sites_and_hosts.xlsx",
+   "bytes": 12352,
+   "sha256": "9c828f546869e26fd227ac5971bc0d4c28708c63cee4bc5a72a2815e7974f809"
+  },
+  {
+   "file": "inputs/source_and_target_samples.txt",
+   "bytes": 7414,
+   "sha256": "83a8ab674c7e8c2aef6dc63a396f2a7211274e1c03623f40194b9a6b4da25cf8"
+  },
+  {
+   "file": "output/EA-AD-2026-14_SVE_Architecture.docx",
+   "bytes": 5182235,
+   "sha256": "ed6224987a4d06b1c8c4093fc3dbe26b18fd516fadb298fc824e8efb99b95b47"
+  },
+  {
+   "file": "output/EA-AD-2026-14_SVE_Workbook.xlsx",
+   "bytes": 585777,
+   "sha256": "7a5719546b8a00d06d85a6db4dc9bccae63e64ff8081132c3db0441eb40e6972"
+  }
+ ]
+}

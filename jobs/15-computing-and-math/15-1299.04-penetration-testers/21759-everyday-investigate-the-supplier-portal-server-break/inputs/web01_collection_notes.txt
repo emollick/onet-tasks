@@ -1,0 +1,121 @@
+WEB01 COLLECTION NOTES
+Dylan Carter, Systems
+Alapaha Timber Products, Valdosta
+Mon 13 April 2026, finished up Tue 14 April before the 9:00 meeting
+
+
+WHAT HAPPENED MONDAY (all times Eastern)
+
+07:10  Peter Riley was going through the weekly firewall deny review and saw web01
+       trying the same outside address on 443 once an hour since Wednesday night.
+       Nothing on that box should be doing that.
+07:36  I shut its switch port. Portal has been down since. Box is still powered on.
+08:02  Logged in at the console. Found jquery.compat.phtml in the assets folder and
+       a crontab for www-data that isn't ours. Our jobs are in /etc/cron.d/portal.
+       Didn't delete or change anything.
+08:06  Started copying logs to /root/ir-0413, then out by USB to the evidence share.
+08:31  File listing.
+09:20  VM snapshot (disk and memory) saved on the evidence share.
+
+
+THE BOX
+
+web01          172.20.10.21, DMZ. Ubuntu 24.04, Apache 2.4, PHP 8.3 (mod_php).
+               Only job is suppliers.alapahatimber.com, the wood supplier portal.
+db02           10.40.5.30, server VLAN. MySQL, holds the portal database. web01 logs
+               in as portal_app, which can read and write the portal database only.
+10.40.5.0/24   server VLAN (ERP, file servers, db02)
+10.40.2.0/24   office, AP staff review uploads from here. I'm 10.40.2.15.
+10.40.9.50     vulnerability scanner. Runs against web01 first Thursday of the month
+               at 20:00.
+10.40.1.10/11  domain controllers, DNS
+10.40.1.25     mail relay
+
+includes/config.php has the portal_app password and the relay address. No other
+credentials in it.
+
+Anyone can register on the portal. The account works right away as Pending so they
+can send in their W-9, ACH form and insurance certificate, and AP flips it to Active
+after looking at the paperwork. One login per supplier. There are 14 staff logins on top
+of that. All of them are in the portal_users table: login name, email, supplier number,
+bcrypt password hash. Tax IDs and bank account numbers are not fields in the portal
+database, they're keyed into the ERP. They are only on the uploaded forms.
+
+
+SITE CONFIG
+
+/etc/apache2/sites-available/suppliers.conf (comments and SSL lines cut)
+
+  <VirtualHost *:443>
+    ServerName suppliers.alapahatimber.com
+    DocumentRoot /var/www/portal
+    <Directory /var/www/portal>
+      Options -Indexes
+      AllowOverride None
+      Require all granted
+    </Directory>
+    ErrorDocument 404 /404.php
+    LogFormat "%h %l %u %t \"%r\" %>s %b \"%{Referer}i\" \"%{User-Agent}i\"" portal
+    CustomLog ${APACHE_LOG_DIR}/suppliers_access.log portal
+  </VirtualHost>
+
+/etc/apache2/mods-available/php8.3.conf (stock)
+
+  <FilesMatch ".+\.ph(?:ar|p|tml)$">
+    SetHandler application/x-httpd-php
+  </FilesMatch>
+
+
+ABOUT THE FILES
+
+- Access log is local time with the offset. Audit log is epoch. Firewall is UTC. File
+  listing and the supplier register are local time.
+- We rotate logs daily and keep 12 plus the current day, so 1 April is as far back as
+  either log goes.
+- Audit rules on web01:
+    -a always,exit -F arch=b64 -S execve -F euid=33 -k www_exec
+    -a always,exit -F arch=b64 -S execve -F euid=0 -k root_exec
+  I kept SYSCALL, EXECVE and CWD and dropped PATH and PROCTITLE for size. I also took
+  out routine root noise (cron.hourly, cron.daily, apt's own child processes). Any
+  root entry that isn't one of those is still in there, and www_exec is complete.
+- File listing covers /var/www/portal, /tmp, /var/tmp, the crontabs, /etc/cron.d and
+  /etc/apache2. Apache runs with PrivateTmp, so its /tmp is really the long
+  systemd-private path.
+- d2.tgz in that tmp folder opens fine. tar -tzf shows 640 files, all W-9s and ACH
+  forms out of uploads/2024. Left in place, copy on the evidence share.
+- When a supplier removes a document on the portal, the file comes off the disk right
+  then. The register keeps the row and fills in removed_at.
+- tin_type in the register is what the supplier ticked at registration, SSN or EIN.
+
+
+NOT DONE YET (as of Tuesday morning)
+
+- portal_app password has not been changed. db02 is up, nothing else uses that login.
+- Portal logins have not been reset and suppliers have only been told the site is down.
+- web01 has not been rebuilt.
+- upload_document.php has not been touched.
+
+
+SHA-256 OF WHAT I HANDED OVER
+
+  suppliers_access.log
+      Apache access log for the portal, 1 Apr 00:00 to shutdown
+      e1565cc2039c2beafb410433398a5db5ec3d115736dd3c4eaa3d7a088001c546
+  web01_audit.log
+      auditd, execve only, same dates
+      af102a7aca6901b26e369fed04f215a477c905b71058b186b01882e0eba2f89b
+  fw_web01_sessions.csv
+      Peter's export, everything web01 opened outbound or inbound to the LAN
+      e5e3457420f27ec6ab563ba60a91b546f0a63e60cd7224437ef841e71fcb4604
+  web01_filelist.csv
+      file listing taken Mon 13 Apr 08:31
+      805777285418cce1ed6ee8307d5bb75bbc5aafa659d454e510898c601ba09b65
+  upload_document.php
+      the upload page as it was live
+      93ec8bdff04bce1b8c43c98ea7dd51f43ecc161f1776c6ae476686453a8e295d
+  jquery.compat.phtml.txt
+      the file I did not recognize, renamed .txt
+      e42a6be76c5bcef6a0f402fba2579890918a526cbc03303f3069cbca764b7cdb
+  portal_supplier_register.xlsx
+      Nicholas's export from the portal database, 13 Apr 10:05
+      dba12a887d6213205a0da8dee6acf137224559ce3c352717469221a532eeab35

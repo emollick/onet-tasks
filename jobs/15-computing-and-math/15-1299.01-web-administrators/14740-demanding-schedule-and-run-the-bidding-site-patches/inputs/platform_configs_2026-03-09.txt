@@ -1,0 +1,263 @@
+# Production web platform: configuration files as deployed, copied 2026-03-09
+# One section per file. Comments stripped where they were only vendor boilerplate.
+
+======================================================================
+lb1 and lb2 (identical): /etc/haproxy/haproxy.cfg
+======================================================================
+global
+    log 10.20.5.10:514 local0
+    user haproxy
+    group haproxy
+    master-worker
+    maxconn 20000
+    stats socket /run/haproxy/admin.sock mode 660 level admin
+    ssl-default-bind-options ssl-min-ver TLSv1.2
+    tune.ssl.default-dh-param 2048
+
+defaults
+    mode http
+    log global
+    option httplog
+    option forwardfor
+    timeout connect 4s
+    timeout client 60s
+    timeout server 60s
+    timeout tunnel 2h
+
+frontend fe_bid
+    bind 10.20.1.10:443 ssl crt /etc/haproxy/certs/bid.saladocreekauction.com.pem alpn h2,http/1.1
+    bind 10.20.1.10:80
+    http-request redirect scheme https unless { ssl_fc }
+    stick-table type ip size 200k expire 2m store http_req_rate(60s)
+    http-request track-sc0 src
+    # 2025-08-19 JC  Comal Ridge portfolio system pulls /api/v2/lots/export
+    #                every hour at :10, exempt from rate limit (ticket 4471)
+    acl cref_feed src 198.51.100.64/28
+    http-request deny deny_status 429 if { sc_http_req_rate(0) gt 180 } !cref_feed
+    acl is_live path_beg /live/
+    use_backend be_rt if is_live
+    default_backend be_web
+
+backend be_web
+    balance leastconn
+    cookie SRV insert indirect nocache httponly secure
+    option httpchk GET /healthz
+    default-server check inter 3s fall 3 rise 2 ssl verify required ca-file /etc/haproxy/ca-int.pem maxconn 400
+    server web1 10.20.2.11:443 cookie w1
+    server web2 10.20.2.12:443 cookie w2
+    server web3 10.20.2.13:443 cookie w3
+    server web4 10.20.2.14:443 cookie w4
+
+backend be_rt
+    balance leastconn
+    option httpchk GET /live/healthz
+    default-server check inter 3s fall 3 rise 2 ssl verify required ca-file /etc/haproxy/ca-int.pem maxconn 9000
+    server rt1 10.20.2.21:8443
+    server rt2 10.20.2.22:8443
+
+======================================================================
+lb1: /etc/keepalived/keepalived.conf
+======================================================================
+vrrp_script chk_haproxy {
+    script "/usr/bin/pgrep haproxy"
+    interval 2
+    fall 2
+    rise 2
+}
+vrrp_instance VI_BID {
+    state MASTER
+    interface ens192
+    virtual_router_id 51
+    priority 150
+    advert_int 1
+    virtual_ipaddress {
+        10.20.1.10/24
+    }
+    track_script {
+        chk_haproxy
+    }
+}
+
+======================================================================
+lb2: /etc/keepalived/keepalived.conf
+======================================================================
+vrrp_script chk_haproxy {
+    script "/usr/bin/pgrep haproxy"
+    interval 2
+    fall 2
+    rise 2
+}
+vrrp_instance VI_BID {
+    state BACKUP
+    interface ens192
+    virtual_router_id 51
+    priority 100
+    advert_int 1
+    virtual_ipaddress {
+        10.20.1.10/24
+    }
+    track_script {
+        chk_haproxy
+    }
+}
+
+======================================================================
+web1-web4 (identical): /etc/nginx/conf.d/bidframe.conf
+======================================================================
+server {
+    listen 443 ssl;
+    server_name bid.saladocreekauction.com;
+    ssl_certificate     /etc/nginx/certs/int.crt;
+    ssl_certificate_key /etc/nginx/certs/int.key;
+
+    root /srv/bidframe/current/public;
+    index index.php;
+
+    set_real_ip_from 10.20.1.11;
+    set_real_ip_from 10.20.1.12;
+    real_ip_header X-Forwarded-For;
+
+    # old feed address, still printed in the consignor handbook (KB-212)
+    rewrite ^/feeds/lots\.csv$ /api/v2/lots/export?format=csv last;
+
+    location = /healthz {
+        access_log off;
+        fastcgi_param SCRIPT_FILENAME $document_root/health.php;
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php-fpm/bidframe.sock;
+    }
+    location / {
+        try_files $uri /index.php?$query_string;
+    }
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_read_timeout 45s;
+        fastcgi_pass unix:/run/php-fpm/bidframe.sock;
+    }
+}
+
+======================================================================
+web1-web4 (identical): /etc/php-fpm.d/bidframe.conf
+======================================================================
+[bidframe]
+user = bidframe
+group = bidframe
+listen = /run/php-fpm/bidframe.sock
+listen.acl_users = nginx
+pm = static
+pm.max_children = 60
+pm.max_requests = 2000
+request_terminate_timeout = 45s
+php_admin_value[opcache.validate_timestamps] = 0
+php_value[session.save_handler] = redis
+php_value[session.save_path] = "sentinel://10.20.3.11:26379,10.20.3.12:26379,10.20.3.21:26379?master=bidsess"
+
+======================================================================
+web1-web4, rt1, rt2, job1 (identical): /etc/pgbouncer/pgbouncer.ini
+======================================================================
+[databases]
+bidframe = host=10.20.4.11 port=5432 dbname=bidframe
+[pgbouncer]
+listen_addr = 127.0.0.1
+listen_port = 6432
+auth_type = scram-sha-256
+auth_file = /etc/pgbouncer/userlist.txt
+pool_mode = transaction
+max_client_conn = 600
+default_pool_size = 30
+query_wait_timeout = 120
+server_tls_sslmode = require
+admin_users = pgbadmin
+
+======================================================================
+db1: /var/lib/pgsql/15/data/conf.d/20-site.conf
+======================================================================
+listen_addresses = '*'
+ssl = on
+ssl_cert_file = 'server.crt'
+ssl_key_file = 'server.key'
+max_connections = 400
+shared_buffers = 16GB
+effective_cache_size = 44GB
+maintenance_work_mem = 1GB
+wal_level = replica
+max_wal_senders = 8
+max_replication_slots = 8
+wal_keep_size = 4GB
+max_slot_wal_keep_size = 60GB
+hot_standby = on
+synchronous_commit = on
+# 2026-01-20 PS  no accepted bid may be lost if db1 dies. Board request after
+#                the Waco sale.
+synchronous_standby_names = 'db2'
+
+======================================================================
+db2: /var/lib/pgsql/15/data/conf.d/20-site.conf
+======================================================================
+# same as db1 except:
+# synchronous_standby_names is not set on this host
+primary_conninfo = 'host=10.20.4.11 user=repl application_name=db2 sslmode=require'
+primary_slot_name = 'db2_slot'
+
+======================================================================
+db3: /var/lib/pgsql/15/data/conf.d/20-site.conf
+======================================================================
+# same as db1 except:
+# synchronous_standby_names is not set on this host
+primary_conninfo = 'host=10.20.4.11 user=repl application_name=db3 sslmode=require'
+primary_slot_name = 'db3_slot'
+max_standby_streaming_delay = 900s
+
+======================================================================
+redis1 and redis2 (identical apart from the replicaof line Sentinel writes)
+/etc/redis/redis.conf
+======================================================================
+bind 0.0.0.0
+port 6379
+protected-mode yes
+maxmemory 6gb
+maxmemory-policy volatile-lru
+# 2026-01-22 AR  snapshots were causing 200 ms stalls at close of sale
+save ""
+appendonly no
+repl-diskless-sync yes
+tcp-keepalive 60
+
+======================================================================
+redis1, redis2, job1 (identical): /etc/redis/sentinel.conf
+======================================================================
+port 26379
+sentinel monitor bidsess 10.20.3.11 6379 2
+# 2026-01-22 AR  was 5000, flapped twice in January
+sentinel down-after-milliseconds bidsess 60000
+sentinel failover-timeout bidsess 120000
+sentinel parallel-syncs bidsess 1
+
+======================================================================
+job1: crontab -l -u bidframe
+======================================================================
+# m h dom mon dow   command
+# settlement: invoices, deposits and consignor statements for every sale that
+# closed since the last run. Takes 30 to 35 min. Do not kill part way through,
+# it posts to the bank file as it goes.
+0 8 * * *     /usr/bin/php /srv/bidframe/current/bf settlement:run
+*/5 * * * *   /usr/bin/php /srv/bidframe/current/bf mail:retry
+40 10 * * *   /usr/bin/php /srv/bidframe/current/bf sitemap:build
+
+======================================================================
+all hosts: /etc/dnf/automatic.conf and timer override
+======================================================================
+[commands]
+upgrade_type = default
+random_sleep = 0
+download_updates = yes
+apply_updates = yes
+[emitters]
+emit_via = stdio
+[base]
+excludepkgs = kernel*,haproxy*,keepalived*,postgresql15*,redis*
+# dnf-automatic.timer
+[Timer]
+OnCalendar=*-*-* 6:00
+RandomizedDelaySec=60m

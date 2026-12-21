@@ -1,0 +1,717 @@
+{
+ "onet_task_id": 21806,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.07",
+  "title": "Blockchain Engineers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Assess blockchain threats, such as untested code and unprotected keys.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Review escrow contract threats before release",
+  "summary": "Review a grain-payment smart contract release, its tests and its keys for ways money could be lost, and say whether it can ship Thursday.",
+  "employer": "Sheyenne Grain Settlement, Fargo, ND",
+  "deliverable": "Threat review report (Word document)",
+  "author_estimate_hours": 7.0,
+  "answers": [
+   "Decision: do not deploy on Thursday 2/19/2026. Two findings are Critical on the October scale (no exceptions allowed), several are High, and both October exceptions have ended (TR-2025-10-01 ends when 2.3.0 ships, TR-2025-10-02 ended 1/31/2026).",
+   "Critical, deferred payments are not reserved. _pay() (lines 227-231) books deferredOwed but does not add to c.paid, so closeContract() line 167 refunds the buyer the growers' deferred money in normal use after expiry or full delivery. claimDeferred() (193-201) then pays from other buyers' pooled USDC or reverts when the pool is short. Line 225 also lets the same funds be committed twice. Fix: move c.paid += gross above the deferral branch and delete line 198 (or track a reserved total used at lines 167 and 225). Modelled: $204,930 owed, buyer refunded in full $207,000.",
+   "Critical, ticket replay through settleBatch(). Lines 183-190 set usedTickets but never check it, and anyone may call it with a public signature. A ticket already paid by settle(), or repeated in one batch, pays again until contract bushels or funding run out. Modelled: one 900 bu load ($9,315) paid 22 times ($204,930) on a 20,000 bu contract. Fix: check and set usedTickets before paying, best inside the shared internal function. The batch test is a happy path only, so 100% line coverage there hides it.",
+   "High, initializer can be front-run. initializeV2_3() (line 124) has no access control or fee cap, and release.yml upgrades with empty calldata (0x), waits for Basescan verification, then initializes in a separate transaction. An outsider can set their own feeRecipient and 10,000 bps and take whole payouts until noticed. Fix: pass the initializer calldata in upgradeToAndCall, and enforce MAX_FEE_BPS (50) and a nonzero recipient.",
+   "High or Critical, and live today on 2.2.0: the attestor-pilot key (K-03) is marked Retired in the register but still holds ATTESTOR_ROLE on chain. Its private key is in the contracts repo history (scripts/pilot/seed.ts), readable by 31 people including 6 contractors. The holder can sign tickets to any payee. Exposure is up to the $1,846,220.37 in escrow (41 open contracts; 4,912,350.00 funded less 3,066,129.63 paid). Revoke the role now through an admin, without waiting for the release.",
+   "High, deployer key (K-01) still has DEFAULT_ADMIN_ROLE and is the only UPGRADER_ROLE holder, so TR-2025-10-01 is not done. Any of 14 people with GitHub write can trigger release.yml by pushing to unprotected release/**. The key is exposed to every step through workflow-level env, including slackapi action pinned to @main, with no approval and no test gate. Fix: move upgrade rights to the Safe, revoke both roles from the deployer, protect the branch and environment, pin actions to commit hashes, scope the secret to its step.",
+   "High, production attestor key (K-02) is still in plain .env files and overdue. Since 1/14/2026 staging uses the same key (K-12, same address), so 23 staging SSH users including 8 contractors and the firmware vendor can reach it, up from 9. Fix: new non-exportable KMS key for production, separate staging key, grant the new address, revoke the old. Also Medium: departed signer Jorge Phillips' Safe key (K-06) is still an owner of the 2-of-3 Safe with PIN and seed in a vault read by 19 people; swap the owner.",
+   "Untested code: coverage is 81.82% lines, 40% branches. Never executed: claimDeferred() past its date check (195-200), the nonzero fee transfer (240; tests initialize at 0 bps while production uses 25), setFee() (247-252), unpause() (259-260), emergencyWithdraw() (264-265), _authorizeUpgrade() (268). Also no test of a repeated batch ticket or of close with deferrals outstanding. October items: 01 open, 02 open and overdue, 03 still accepted to 3/31/2026 (though the deployer alone can use it), 04 closed for settle() only, 05 open, 06 closed (line 169)."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 8.8,
+  "turns": 24,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 14,
+  "minutes_left": 4,
+  "time_saved_percent": 99.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 4,
+  "judges_who_say_nothing_is_left": 1,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 14,
+   "why": "Line-by-line review of a 269-line contract, confirming exploit paths, reconciling roles against the key register, pipeline and coverage checks, closing October items, then writing a Word report with fixes, tests, owners, dates and plain-language decision."
+  },
+  {
+   "hours": 14,
+   "why": "Line-by-line contract review and confirming exploits, cross-checking on-chain roles against key register and release workflow, mapping coverage gaps, closing October items, then writing about a dozen precise findings with fixes, tests, owners and a plain-language decision page."
+  },
+  {
+   "hours": 14,
+   "why": "Line-by-line contract review and confirming exploit paths, cross-checking roles, keys, coverage and release workflow, closing out October items, then writing about a dozen findings with fixes, tests, owners and dates in a matching Word report."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Worked out the findings from the contract, tests, CI log, lcov, release.yml, role dump and key register first. The review catches the main ones: batch replay, unreserved deferred money, live pilot key, shared staging key, open initializer, deployer rights and ungated release branch.",
+    "Recalculated the dollar figures: 22 x $9,315 = $204,930; $207,000 - $9,315 = $197,685; 25 bps fee $23.2875 / $9,291.7125; $4,912,350.00 - $3,066,129.63 = $1,846,220.37; fee on that $4,615.55. All correct.",
+    "Parsed lcov.info: 81 of 99 lines and 8 of 20 branches. The 18 missed lines match the first six rows of section 4.",
+    "Checked addresses, role hash, group sizes, contractor counts and dates against the role dump and key register. All match.",
+    "Read through the proposed fixes for 01, 02, 05, 12 and 13 against the source. The logic is sound (not compiled, no Solidity compiler here).",
+    "Checked the Slither tally (10 results) and cited line numbers. Correct.",
+    "Checked the six October items: two closed and four carried is right.",
+    "Looked at all 12 page images. Nothing is clipped or overlapping.",
+    "Compared page one with the detailed findings. It understates which threats are live and what Aaron must sign."
+   ],
+   "mistakes": [
+    {
+     "where": "Section 1, page one: 'Do these first' sentence and 'How much is at risk' paragraph (also the message's 'Either signing key could draw up to $1,846,220.37')",
+     "what": "Page one says only 'the first two' urgent items threaten the contract running now, and ties the $1.85M exposure only to the two signing keys. The third item, the release workflow and its deployer key, also threatens the live contract. It can take all the escrow in one transaction. Page one should say so.",
+     "evidence": "The same table's third row says pushing a release/ branch 'puts whatever is on it live'. Section 3 says findings 06 and 07 'apply to the system running today'. TR-2026-02-06 says the key can 'take all the escrow in one transaction' and also reach buyers' approved wallet funds. The role dump shows 0x77C4...c08e holding DEFAULT_ADMIN_ROLE and UPGRADER_ROLE on the live proxy, and release.yml line 18 targets that proxy. Aaron and Angela read page one for the decision and are told the workflow is not a current threat.",
+     "matters": true
+    },
+    {
+     "where": "Section 3 opening paragraph, and TR-2026-02-12 (Severity and Status rows)",
+     "what": "The list of findings that apply to the system running today (03, 04, 06, 07, 08, 09) leaves out TR-2026-02-12, buyer closes before the last loads are paid. The finding is also rated Medium as needing 'an early close', but the close it describes is an ordinary one after expiry. It should be listed as live, and the rating should reflect loss in normal use.",
+     "evidence": "TR-2026-02-12 itself says 'This is not new'. closeContract() line 165 lets a buyer close once block.timestamp > expiresAt, and _pay() line 220 then refuses any delivered but unsettled ticket, so the grower's money goes back to the buyer. The severity scale defines Critical as money 'lost in normal use'. TR-2026-02-02 is rated Critical for the same act, a buyer closing an expired contract 'as normal. No bad intent is needed'. Nothing tells readers that growers on the 41 open contracts face this now, and no interim step is offered.",
+     "matters": true
+    },
+    {
+     "where": "Section 1, page one: second row of the 'Do these first' table and the 'What we need from you: Aaron' bullet (also the message, 'This one is Jason's')",
+     "what": "Replacing the live signing key by Tuesday 2/17 is assigned to Jason alone, and Aaron's list of asks does not mention signing for it. Jason cannot do it alone: granting the new attestor and revoking the old one need Safe signatures from Aaron and Anna. The 2/20 signer swap and deployer role removal also need their signatures, and page one does not say so.",
+     "evidence": "TR-2026-02-04 step 1 says 'From the Safe, grant it ATTESTOR_ROLE ... then revoke', and its owner row says 'Safe signatures: Anna, Aaron'. TR-2026-02-06 and TR-2026-02-08 also require K-05 and K-07. In the role dump the only admins are the Safe (2 of 3) and the deployer key; Jason holds neither. Page one asks Aaron only to sign the pilot-key change, name a signer and decide the exception, so the next-day deadline could slip for want of signatures.",
+     "matters": true
+    },
+    {
+     "where": "TR-2026-02-13, 'What can happen'",
+     "what": "It says that after a ticket with a bad date or blank payee, 'only emergencyWithdraw could get the money out'. That is not true of rc2, the version the finding cites. The money is never set aside, so it can still be paid on a replacement ticket or refunded to the buyer on close.",
+     "evidence": "In rc2 _pay() returns at line 230 before c.paid is increased at line 232. closeContract() line 167 therefore refunds the full funded minus paid, including the 'locked' amount, and line 225 still treats it as available for a new ticket number. The statement becomes true only after the TR-2026-02-02 fix. The recommended fix is still right.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Traced settleBatch, settle, _pay, claimDeferred and closeContract by hand: both Critical faults are real, and the proposed fixes close them on reading (no Solidity compiler available)",
+    "Recalculated the dollar figures: 22 x $9,315 = $204,930; refund $197,685; fee $23.2875; $4,615.55 on escrow held; $1,846,220.37 balance. All correct",
+    "Checked the cited contract, test and release.yml line numbers against the source: correct",
+    "Checked lcov: 81 of 99 lines, 8 of 20 branches, and all 18 missed lines fall in the first six rows as claimed. Correct",
+    "Counted the Slither results: ten, split as the review says",
+    "Matched role dump to key register: pilot key still an attestor, K-02 and K-12 are the same address, deployer is admin and upgrader, Safe has no upgrader role, 17 buyers. Correct",
+    "Checked group sizes, contractor counts, review dates and weekdays: correct",
+    "Checked all six October items are closed or carried: two closed, four carried, with correct reasons",
+    "Compared page one and the message with the detailed findings: two inconsistencies on page one",
+    "Viewed all 12 page images: no overlapping or cut-off text"
+   ],
+   "mistakes": [
+    {
+     "where": "Submission docx, page 1, section 1, 'Do these first' line and table row 3 (TR-2026-02-07)",
+     "what": "Page one says only 'The first two threaten the contract that is running now, whether or not we ship.' That is wrong. The third item, the release workflow, also threatens the live contract today. All three should be described as live threats.",
+     "evidence": "release.yml lines 6-9 run on any push to release/**. Lines 18 and 42-45 then upgrade the production proxy 0xcd8b...cfF4 using the deployer key, which holds UPGRADER_ROLE in the 2/12 role dump. The key register says there is no branch protection on release/**. The review contradicts itself: section 3 says 'Findings 03, 04, 06, 07, 08 and 09 apply to the system running today.' Aaron and Angela, who read page one, are told the opposite about 07.",
+     "matters": true
+    },
+    {
+     "where": "Submission docx, page 1, 'Do these first' row 2 and 'What we need from you: Aaron'; also message.md item 2 ('This one is Jason's')",
+     "what": "Replacing the live signing key by Tuesday 2/17 is assigned to Jason alone. He cannot finish it. Granting the new attestor and revoking the old one are admin calls that need Anna and Aaron to sign on the Safe. Page one should name them as signers for Tuesday, as it does for the pilot key.",
+     "evidence": "In the role dump only the Safe (2 of 3) and the deployer key hold DEFAULT_ADMIN_ROLE. Jason owns neither. The review's own TR-2026-02-04 says 'From the Safe, grant it ATTESTOR_ROLE ... then revoke' and 'Safe signatures: Anna, Aaron'. Page one asks Aaron only to sign the pilot-key change today, name a signer and decide on the exception. The message asks Anna for nothing on this item. An urgent next-day fix could stall waiting for signatures.",
+     "matters": true
+    },
+    {
+     "where": "Submission docx, section 4 test T11, with section 7 step 3 and TR-2026-02-06/08",
+     "what": "T11 forks live Base, has the Safe upgrade the proxy, and expects 'deployer cannot upgrade'. Section 7 wants rc3 cut with T1 to T15 passing, and lists the role changes after that. Against the live roles, T11 as written would fail. It needs the role changes made first, or made inside the fork, and the review does not say so.",
+     "evidence": "The role dump shows UPGRADER_ROLE held only by the deployer 0x77C4...c08e, not by the Safe 0x0286...cA84. _authorizeUpgrade (line 268) requires UPGRADER_ROLE. On a fork before TR-2026-02-06 is done, the Safe's upgrade reverts and the deployer's succeeds. TR-2026-02-06 in turn waits for the new Safe signer in TR-2026-02-08.",
+     "matters": false
+    },
+    {
+     "where": "Submission docx, section 3 opening paragraph, compared with TR-2026-02-12",
+     "what": "The list of findings that apply to the system running today (03, 04, 06, 07, 08, 09) leaves out TR-2026-02-12, a buyer closing before the last loads are paid. By the review's own account that weakness is already live.",
+     "evidence": "TR-2026-02-12 says 'This is not new, but sending tickets once a day makes the gap longer.' The October review shows closeContract() already in 2.2.0, which is the live version, and the 2.3.0 change list shows no change to the closing rule. Finding 12 should be in the live list.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Page one says only the first two threaten the running contract. release.yml upgrades the live proxy with a key holding admin and upgrade roles; section 3 lists 07 as live."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Finding 12 says \"not new\" yet is missing from the live list. The Medium rating is arguable, but the omission is a plain inconsistency."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Only the Safe and deployer are admins. Finding 04 needs Anna's and Aaron's signatures; page one names Jason alone and Aaron's asks omit it."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "In rc2 a deferred ticket returns before c.paid rises, so closeContract() refunds that money to the buyer. emergencyWithdraw is not the only way out."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same as report 1: a push to release/** upgrades the production proxy today, contradicting \"the first two\" and agreeing with section 3."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same as report 3: granting and revoking the attestor role needs two Safe signers, whom page one and the message do not name for Tuesday."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Role dump gives UPGRADER_ROLE to the deployer only. On a fork before the role change, the Safe's upgrade reverts; section 7 lists passing tests first."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same omission as report 2: finding 12 admits the weakness is not new, and the 2.3.0 change list shows no change to the closing rule."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Page one gives replacing the live signing key by Tuesday to Jason alone. He cannot finish it: the contract change needs Anna and Aaron to sign, as the detailed finding says. Neither is asked to on page one or in the message, so the urgent fix could stall.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "Page one says only the first two urgent items threaten the contract running now. The third, the release workflow, does too: anyone with write access can replace the live contract's code today and take all the escrow. Section 3 of the review says it is live.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The list of problems affecting today's system leaves out finding 12, where a buyer closes an expired contract before delivered loads are paid. The finding itself says this is not new, so readers are not clearly told that growers face it now.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Test T11 expects the shared Safe wallet to upgrade a copy of the live contract, but today only the deployer key has that right. The test fails unless the role change is made first, and the review does not say so.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "Finding 13 says only an emergency withdrawal could recover money from a ticket with a bad date. In the version reviewed that money is never set aside, so closing the contract would refund it to the buyer. The recommended fix is still right.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A strong review: it rightly says not to ship, finds both serious payment faults and the exposed keys, and gives workable fixes. Page one, though, understates the live danger from the release workflow and omits who must sign for Tuesday's key replacement."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds both money-losing code faults and the retired signing key that still works, each with an exact fix, owner and date.",
+   "weakness": "Page one gives the live key replacement to Jason alone and understates that the release workflow threatens today's contract.",
+   "grade": 5,
+   "why": "The no-ship decision is right and plain, the serious dangers are all found, and engineers can act on the fixes. The page-one slips on who signs and what is live are corrected in the detailed findings."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds both money-losing code faults and the live key exposures, and gives each a precise line reference, workable fix, owner, date and test.",
+   "weakness": "Page one assigns the live key replacement to Jason alone and wrongly implies the release workflow does not threaten today's contract.",
+   "grade": 5,
+   "why": "The no-go decision is right and plainly put, urgent actions come first, and engineers get fixes they can use. The page-one slips matter, but the detailed findings correct them. Most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "about the same",
+   "strength": "It finds both money-losing code faults and the retired signing key that still works, and gives exact, workable fixes for each.",
+   "weakness": "Page one gives the live key replacement to Jason alone and understates that the release workflow threatens today's contract.",
+   "grade": 5,
+   "why": "It makes the right no-ship call, puts the urgent key problems first, and gives engineers precise fixes, tests, owners and dates. The page-one slips are real, but the detailed findings correct most of them."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "On page one, say that Anna and Aaron must both sign Tuesday's replacement of the live signing key, and add it to Aaron's list of actions.",
+     "minutes": 3
+    },
+    {
+     "what": "Fill in the reviewer's name, which is still a bracketed blank at the top of page one.",
+     "minutes": 1
+    }
+   ],
+   "why": "The no-ship decision, the serious faults and their fixes are sound and well evidenced. Page one only needs a quick touch-up, so an urgent key change doesn't wait on signers nobody asked.",
+   "reading": 30
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The no-go decision, urgent actions and main fixes are right and clear. The small slips on page one change nobody's actions, because the detailed findings name the signers and the urgent dates already stand.",
+   "reading": 35
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "On page one, say that Anna and Aaron must also sign the replacement of the live signing key by Tuesday, and add it to Aaron's list of requests.",
+     "minutes": 5
+    },
+    {
+     "what": "Fill in the reviewer's name, which is still a bracketed placeholder at the top of the document going to the executives.",
+     "minutes": 1
+    }
+   ],
+   "why": "The no-ship decision, main faults and fixes are right and match the files. Page one only needs to tell the two signers about Tuesday's urgent key change, and carry a reviewer's name, before it goes to executives.",
+   "reading": 35
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Assess blockchain threats, such as untested code and unprotected keys.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Implement catastrophic failure handlers to identify security breaches and prevent serious damage.\n- Test the security and performance of blockchain infrastructures.\n- Design and deploy blockchain design patterns to make transactions secure, transparent, and immutable.\n- Design and verify cryptographic protocols to protect private information.\n- Evaluate blockchain processes or risks based on security assessments or control matrix reviews.\n- Run infrastructure tests to examine the behavior of large peer-to-peer networks.\n- Automate the deployment of software updates over geographically distributed network nodes.\n- Develop a maintainable code base using object-oriented design principles, practices, or patterns.\n- Update client and server applications responsible for integration and business logic.\n- Design and implement data repositories to integrate data.\n- Determine specifications for, or implement, logging.\n- Evaluate new blockchain technologies and vendor products.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Fargo, ND. When: February 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: brisk.\n- Names for anyone who appears: Jason Hansen, Anna Cooper, Ashley Ryan, Kwame Hudson, Aaron Rogers, Vikram Santos, Angela Patterson, Latoya Alvarado, Jorge Phillips. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**#escrow-release**, Monday, February 16, 2026\n\n**Anna Cooper** 8:41 AM\nNeed the threat review on DeliveryEscrow 2.3.0-rc2. Deploy is booked for Thursday 2/19, 10 AM. Vikram's on leave until March so this one's yours.\n\n**Anna Cooper** 8:42 AM\nWhat I need to know: what in this release, or in how we hold the keys, can lose a grower's or buyer's money. Code nobody has tested, keys that aren't locked down, all of it. And do we ship Thursday or not.\n\n**Kwame Hudson** 8:47 AM\nFolder has the contract, the tests, CI run 1187 with its lcov file, and release.yml. rc2 is frozen, what you see is what would go out. New since 2.2: batch settle, deferred payment, the service fee. Fee starts at 25 bps.\n\n**Ashley Ryan** 8:50 AM\nRole dump is from Thursday the 12th, straight off Base. Nobody has touched roles since. Latoya's key register is current as of Friday.\n\n**Anna Cooper** 8:53 AM\nWord doc, same layout and severity scale as Vikram's October review (also in the folder). Number them TR-2026-02-01 and up. Close out or carry forward every October item.\n\n**Anna Cooper** 8:54 AM\nIt goes to Aaron and Angela, so decision on page one in plain words. Angela isn't reading Solidity. Kwame, Jason and Ashley work from the findings, so give them line numbers, the actual fix, an owner and a date.\n\n**Kwame Hudson** 8:55 AM\nDon't patch the contract, just tell me what to change and what tests you want. I'll cut rc3.\n\n**Anna Cooper** 8:56 AM\nNoon Wednesday please. If anything can't wait for Thursday, put it at the very top.\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 14,
+   "minutes_left": 5,
+   "time_saved_percent": 99.4,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 5,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 30,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 4,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Compiled rc2 (solc 0.8.26, OpenZeppelin 5.0.2) and ran it on a local chain: one $9,315 ticket batched 22 times paid $204,930, as TR-01 says",
+     "Ran the deferral case on rc2: the buyer was refunded the full $207,000 and the grower's $9,315 then came out of another buyer's escrow, as TR-02 says",
+     "Ran the outsider call to initializeV2_3 with a 100% fee on rc2: it succeeds, as TR-05 says",
+     "Applied the proposed fixes for 01, 02, 05, 12 and 13 together: they compile, the replay, over-promise, outsider, blank-payee and millisecond-date cases all revert, and the refund is $197,685 as T4 expects",
+     "Recalculated $1,846,220.37, $4,615.55, $23.2875, $9,291.7125 and $197,685: all correct",
+     "Checked coverage against lcov: 81/99 lines, 8/20 branches, and all 18 missed lines fall in the first six rows as stated",
+     "Checked the Slither count and split (10 = 1+2+4+3): correct",
+     "Checked addresses, role hash, role holders, 17 buyers, group sizes and dates against the role dump and key register: all match",
+     "Checked the cited line numbers in the contract, tests and release.yml: correct",
+     "Checked all six October items: each is closed or carried forward, with correct reasons",
+     "Viewed the page images: readable, no overlaps, decision is on page one"
+    ],
+    "mistakes": [
+     {
+      "where": "Section 1, 'Do these first' table, row 2, and the 'What we need from you' bullet for Aaron",
+      "what": "Page one gives the live signing-key replacement (due Tue 2/17) to Jason alone, and asks Aaron to sign only the pilot-key change. Jason cannot do it alone. Granting the new key ATTESTOR_ROLE and revoking the old one both need Safe signatures from Anna and Aaron. Page one should list them as signers for Tuesday, as it does in row 1.",
+      "evidence": "TR-2026-02-04 says 'From the Safe, grant it ATTESTOR_ROLE ... then revoke' and 'Safe signatures: Anna, Aaron'. In the role dump, admin is held only by the 2-of-3 Safe and the deployer key. Page one row 2 'Who' reads only 'Jason', and Aaron's bullet says only 'sign the pilot-key change today'. An executive reading page one would not know a second signing is needed the next day.",
+      "matters": true
+     },
+     {
+      "where": "Section 1, sentence above the 'Do these first' table",
+      "what": "It says only 'the first two threaten the contract that is running now'. The third item, the release workflow, also threatens the live contract whether or not 2.3.0 ships.",
+      "evidence": "Row 3 itself says 'Today, pushing any branch named release/… puts whatever is on it live'. Section 3 lists finding 07 among those that 'apply to the system running today'. release.yml lines 6-9 and 42-45 upgrade the production proxy on any push to release/**.",
+      "matters": false
+     },
+     {
+      "where": "Section 3 introduction, compared with TR-2026-02-12",
+      "what": "The list of findings that apply to the system running today (03, 04, 06, 07, 08, 09) leaves out 12, the buyer closing before the last loads are paid. The review's own text says that problem is not new, so growers on the live contract are exposed to it now.",
+      "evidence": "TR-2026-02-12 says 'This is not new, but sending tickets once a day makes the gap longer.' The 2.3.0 change list shows no change to the close rule apart from the new event.",
+      "matters": false
+     },
+     {
+      "where": "TR-2026-02-13, 'What can happen'",
+      "what": "It says that for a deferred ticket with a bad date or blank payee, 'only emergencyWithdraw could get the money out'. That is wrong for rc2, the code under review. The deferred amount is never set aside, so the buyer gets it back by closing the contract. The statement becomes true only after the TR-02 fix.",
+      "evidence": "I ran rc2 with a blank-payee deferred ticket and a millisecond-date ticket on a $207,000 contract. closeContract after expiry refunded the full $207,000. This follows from line 167 (funded minus paid) and the early return at line 230.",
+      "matters": false
+     },
+     {
+      "where": "TR-2026-02-11, 'What can happen'",
+      "what": "It says of the deferred payout and the fee, 'I read both and the arithmetic is right'. This contradicts TR-2026-02-02, which names claimDeferred() as part of a Critical accounting fault and tells Kwame to delete its line 198.",
+      "evidence": "TR-02 'Where' cites 'claimDeferred(), lines 193-201, pays from the shared balance without checking the contract', and says claims can push paid above funded so that lines 167 and 225 fail. On rc2, two $9,315 deferrals were accepted against $9,315 of funding.",
+      "matters": false
+     },
+     {
+      "where": "Header table, 'Reviewer' row",
+      "what": "The reviewer is left as the placeholder '[name to be filled in]'. The document is addressed to the CTO and finance and is not ready to send until this is filled.",
+      "evidence": "Page 1 shows 'Reviewer: [name to be filled in]'. The October review it was told to match names Vikram Santos.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Read the contract, tests, CI log, lcov, release.yml, role dump, key register and October review first. Every main fault I found is in the review: batch replay, unreserved deferred money, open initializer, live pilot key, shared staging key, deployer rights, unprotected release branch, vaulted Safe signer.",
+     "Recalculated the figures: 22 x $9,315 = $204,930; refund $197,685; fee $23.2875; $4,615.55 fee on escrow; $4,912,350.00 - $3,066,129.63 = $1,846,220.37. All correct.",
+     "Checked cited line numbers against the .sol, .t.sol and release.yml. No wrong citation found.",
+     "Checked coverage against lcov: 81/99 lines, 8/20 branches, 18 missed lines all in the first six rows. Correct.",
+     "Counted the Slither results: 1 + 2 + 4 + 3 = 10. Correct.",
+     "Checked addresses, role hash, role holders, 17 buyers, group sizes and dates against the role dump and key register. They match.",
+     "Applied the proposed fixes for TR-01, 02, 05, 12 and 13 to the contract and compiled with solc 0.8.26 and OpenZeppelin 5.0.2. No errors. I did not execute the proposed tests.",
+     "Checked the October items: all six are closed or carried forward, and the reasons match the files.",
+     "Checked weekdays for 2/16, 2/20, 2/24, 2/25 and 2/26/2026. Correct.",
+     "Looked at all 12 page images. Nothing is clipped or overlapping; the layout and severity scale follow the October review."
+    ],
+    "mistakes": [
+     {
+      "where": "Page 1, section 1, the line above the 'Do these first' table",
+      "what": "It says 'The first two threaten the contract that is running now, whether or not we ship.' That implies the third item, the release workflow and its deployer key, is only a release risk. All three threaten the running contract. The deployer key can replace the code or withdraw all escrow today.",
+      "evidence": "The role dump shows 0x77C4…c08e holding DEFAULT_ADMIN_ROLE and UPGRADER_ROLE on the live proxy. release.yml runs on any push to release/**. The review's own section 3 says findings 06 and 07 'apply to the system running today'. The harm is limited because the row still says to act today.",
+      "matters": false
+     },
+     {
+      "where": "Section 3 introduction, page 2",
+      "what": "The list of findings that apply to the system running today (03, 04, 06, 07, 08, 09) leaves out TR-2026-02-12, a buyer closing before the last loads are paid. The review itself says that one is not new.",
+      "evidence": "TR-2026-02-12 says 'This is not new, but sending tickets once a day makes the gap longer.' The change list in DeliveryEscrow.sol shows only the ContractClosed event as new around closing in 2.3.0.",
+      "matters": false
+     },
+     {
+      "where": "Title table, page 1, Reviewer row",
+      "what": "A placeholder was left in the finished document: '[name to be filled in]'. The reviewer's name must be entered before it goes to Aaron and Angela.",
+      "evidence": "Page 1 image and the docx text both show the placeholder. The October review names its reviewer, Vikram Santos, in that row.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Page one row 2 names only Jason; TR-04 needs Safe signatures from Anna and Aaron for the grant and revoke. Aaron's bullet omits it."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Row 3 says any release/ push goes live today, and section 3 lists 07 as applying now. The lead sentence says only the first two."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "TR-12 says the gap 'is not new', and the 2.3.0 change list shows no new close rule, yet section 3's live list omits 12."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "In rc2 the deferred path returns before c.paid is increased, so closeContract() refunds that money to the buyer. emergencyWithdraw is not the only way out."
+    },
+    {
+     "n": 5,
+     "real": false,
+     "why": "The sums inside claimDeferred() and the fee are correct in isolation. The fault is _pay() not reserving funds, which TR-02 states plainly."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Page one shows '[name to be filled in]'. The name was not in the files, so it is a small gap to fill before sending."
+    },
+    {
+     "n": 7,
+     "real": true,
+     "why": "Same as report 2: the deployer key and release workflow threaten the live contract today, but the sentence limits that to the first two."
+    },
+    {
+     "n": 8,
+     "real": true,
+     "why": "Same as report 3: finding 12 is described as not new but is missing from the list of findings that apply today."
+    },
+    {
+     "n": 9,
+     "real": true,
+     "why": "Same as report 6: the reviewer placeholder is visible in the page one title table."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "Page one gives Tuesday's replacement of the live signing key to Jason alone. He cannot finish it without Anna and Aaron signing from the shared admin wallet, and Aaron's to-do list never mentions this second signing.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "Page one says only the first two urgent items threaten the contract running now. The third, the release workflow and its key, does too: anyone with write access can replace the live code today. The row itself does say to act today.",
+     "kind": "fact or figure",
+     "matters": false
+    },
+    {
+     "what": "The list of findings that affect today's live system leaves out number 12, a buyer closing before the last loads are paid. That finding's own text says the problem is not new.",
+     "kind": "fact or figure",
+     "matters": false
+    },
+    {
+     "what": "Finding 13 says only the emergency withdrawal could release money from a deferred ticket with a bad date or blank payee. In the code reviewed, that money is never set aside, so the buyer gets it back by closing the contract.",
+     "kind": "fact or figure",
+     "matters": false
+    },
+    {
+     "what": "The reviewer line on page one still reads '[name to be filled in]'. A name has to be added before the document goes to the executives.",
+     "kind": "layout or craft",
+     "matters": false
+    }
+   ],
+   "verdict": "A strong, accurate review: it rightly says not to ship, finds both money-losing code faults and the exposed keys, and gives workable fixes and tests. Its main flaw is that page one does not tell Aaron he must also sign Tuesday's key replacement."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It catches the retired and shared signing keys that threaten live money now, and gives exact, workable fixes, tests, owners and dates.",
+    "weakness": "Page one assigns the live key replacement to Jason alone, though Anna and Aaron must sign, so Tuesday's deadline could slip.",
+    "grade": 5,
+    "why": "It gives a clear no-go, puts the urgent live dangers first and finds both money-losing faults. Engineers get fixes they can use. The missing co-signers on page one appear in the detailed finding, so harm is limited."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It finds both money-losing code faults and the supposedly retired signing key that still works, then gives exact, workable fixes with owners, dates and tests.",
+    "weakness": "Page one gives Tuesday's signing-key replacement to Jason alone, without telling Aaron and Anna they must sign for it again.",
+    "grade": 5,
+    "why": "It gives a clear no-go, puts today's emergencies first, and catches dangers many reviewers would miss by comparing live records with the key list. The missed second signing is stated in the detailed finding and easily corrected."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It finds both money-losing code faults and the still-active retired key, then gives exact fixes, tests, owners and dates.",
+    "weakness": "Page one gives Tuesday's live-key replacement to Jason alone, without telling Aaron and Anna they must sign again.",
+    "grade": 5,
+    "why": "It gives executives a clear no-go, puts urgent live dangers first and gives engineers fixes they can use. The missed second signing on page one is covered in the detailed finding, and the other slips are small."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "On page one, show that Anna and Aaron must also sign Tuesday's replacement of the live signing key, and add that signing to Aaron's to-do list.",
+      "minutes": 4
+     },
+     {
+      "what": "Replace the \"[name to be filled in]\" placeholder on page one with the reviewer's name.",
+      "minutes": 1
+     }
+    ],
+    "why": "The no-ship decision, the main faults and the fixes hold up against the files. But page one goes to executives with a blank name, and it doesn't tell Aaron he must sign again on Tuesday.",
+    "reading": 30
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "On page one, say that Tuesday's signing-key replacement also needs Anna and Aaron to sign, and add that signing to Aaron's list.",
+      "minutes": 4
+     },
+     {
+      "what": "Put the reviewer's name in the blank on page one.",
+      "minutes": 1
+     }
+    ],
+    "why": "The decision, main dangers and fixes are sound and specific enough to act on. Page one needs two quick edits first, because executives may read only that page and Aaron would miss a signature needed Tuesday.",
+    "reading": 35
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "On page one, say that Anna and Aaron must also sign Tuesday's replacement of the live signing key, and add that signing to Aaron's to-do list.",
+      "minutes": 4
+     },
+     {
+      "what": "Replace the '[name to be filled in]' placeholder on page one with the reviewer's name before it goes to the executives.",
+      "minutes": 1
+     }
+    ],
+    "why": "The no-ship decision, the main faults and the fixes are sound and well evidenced. Page one only needs a reviewer's name and a clear note that Aaron and Anna must sign again on Tuesday.",
+    "reading": 30
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/DeliveryEscrow-2.2.0-threat-review.docx",
+   "bytes": 42297,
+   "sha256": "92b5e2e785e9714f71275d956eb6e4dac72a19a39654222fbed429c53ab8199f"
+  },
+  {
+   "file": "inputs/DeliveryEscrow.sol",
+   "bytes": 10870,
+   "sha256": "6320a5c51fc2325ba968bc46093a9a8bdfea4edaf92eeedb8eef87defd092832"
+  },
+  {
+   "file": "inputs/DeliveryEscrow.t.sol",
+   "bytes": 6787,
+   "sha256": "6bdf1758d399e925cbcbba25d0dc103c654377dd0dbf7227cc068017dcda1503"
+  },
+  {
+   "file": "inputs/ci-run-1187.log",
+   "bytes": 4935,
+   "sha256": "e83447aff66073cf7abb63e08d6211392732cfa219bf230d23204b47df8dd53c"
+  },
+  {
+   "file": "inputs/key-register.xlsx",
+   "bytes": 9756,
+   "sha256": "2eb48b3ea85a79723a897ae131931c666ba31eb48adbb051a5be66e613fe3445"
+  },
+  {
+   "file": "inputs/lcov.info",
+   "bytes": 2510,
+   "sha256": "10a64d4db577b2ba5c9f1f7184c1c435d114aff33aec2e71f222fcb93eccbd9b"
+  },
+  {
+   "file": "inputs/onchain-roles-2026-02-12.json",
+   "bytes": 9820,
+   "sha256": "319a95016e63c81edc8af803a079dda8b2f5ba96bb23508bc22bb2488e53b0f0"
+  },
+  {
+   "file": "inputs/release.yml",
+   "bytes": 1997,
+   "sha256": "2eb26262d5157cafd89c0a11c2e5c7f49186242d3d00d450ad750cd221df9f76"
+  },
+  {
+   "file": "output/DeliveryEscrow-2.3.0-threat-review.docx",
+   "bytes": 54541,
+   "sha256": "f9c96998a1706d3a3e4d1176e8a898ed2d6915aa871c764bf7b9caf68f553096"
+  }
+ ]
+}

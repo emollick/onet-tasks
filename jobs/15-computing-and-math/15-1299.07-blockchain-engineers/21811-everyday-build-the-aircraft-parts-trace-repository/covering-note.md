@@ -1,0 +1,31 @@
+Sergio,
+
+The build is done: `parts_trace.zip` has `schema.sql`, `load.py`, `trace.db` and Jack's one-page `README.md`. The database is loaded with everything you attached: 254 parts on chain, 172 of them ours.
+
+I recalculated the exceptions list and the other four required views separately from the source files, and they matched. I also tried about 30 bad drops (cut-off files, a missing pull, a mistyped wallet). Each one stopped the load and left the old database unchanged. I tested on Linux with Python 3.11 to 3.13, not on Jack's server.
+
+**Exceptions as of December 9: 44**
+
+| Code | Rows | What stands out |
+|---|---|---|
+| NOT_REGISTERED | 9 | Two look like keying errors; see below. |
+| OWNER_MISMATCH | 5 | Four are parts we bought whose seller never moved title, one (SL103335) received back in April. The fifth, SL103418, is still RESERVED, but title went to High Plains on November 24. |
+| TRANSFER_PENDING | 6 | Four shipped December 8–9. SL103386 (October 30) and SL103419 (November 17) are overdue; title normally moves within four days. |
+| SCRAP_NOT_POSTED | 2 | SL103298 and SL103546. |
+| NO_STOCK_LINE | 3 | Two are the other half of those keying errors. |
+| NO_RELEASE_CERT | 6 | For five, the cert is in our files but was never anchored. For SL103344 I found none anywhere. |
+| HASH_NOT_IN_INDEX | 13 | For eight, the PDF we hold under that number was scanned after anchoring and is not the file on chain. The other five are other members' documents we never filed. |
+
+**For Emma and Mason**
+- **Serials:** SL103162 is keyed 04176, but our token says 04716. SL103176 is keyed 09484, but our token says 09844. I left both unmatched; someone should read the data plates.
+- **Wallets:** three parts we sold are now held by two addresses not on Mason's list. `part_current` shows them.
+
+**Before Thursday the 17th:** Jack needs to run the December 16 drop that night. Emma will then be working that list, not this one.
+
+**My choices**
+- The load stops if the chain, ERP and scan files carry different dates.
+- It stops if more than 10% of the ERP lines or scans disappear, or if one of our wallets drops off the list. Jack can override this.
+- I read scan times as Phoenix time.
+- I added four views to answer Emma's section 6 questions.
+
+**Before auditors get access in the spring:** unit cost is not in the database, but every customer's names and sales order numbers are. Decide then what each auditor may see.

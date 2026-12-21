@@ -1,0 +1,585 @@
+{
+ "onet_task_id": 14732,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.01",
+  "title": "Web Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Determine sources of Web page or server problems, and take action to correct such problems.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Fix a school district's broken website launch",
+  "summary": "Find the causes of seven problems on a school district's newly launched website, correct the four server files, and explain the fixes in plain language.",
+  "employer": "Southwest Hills Educational Service Center, Cincinnati, OH",
+  "deliverable": "Zip of four corrected server and plugin files, plus a one-page Word letter",
+  "author_estimate_hours": 6.0,
+  "answers": [
+   "Old links: the rewrite lines for /site/Default.aspx?PageID=N can never match, because nginx rewrite tests only the path and not the query string; $arg_PageID or a map is needed. Joining the tracker to the site export gives 61 old pages (57 redirect, 4 dropped: PageID 15, 46, 62, 102), 26 old documents (23 redirect, 3 dropped) and 8 printed short links, of which /delays, /forms, /sports, /levy and /records have no rule today. Rules must also cover /Page/N, any letter case, spaces in file names, and bare /site/Default.aspx to home. Examples: PageID=33 and /delays to /transportation/delays-closings/; /Downloads/ParentHandbook2627.pdf to /wp-content/uploads/2026/11/student-parent-handbook-2026-27.pdf. Dropped items return 410/404 or go to a sensible section page. If a map is used, map_hash_bucket_size must be raised above 64 or nginx -t fails, and the map must sit outside the server block (harrowcreek.conf, not the redirects include).",
+   "PageID=51 goes to Gifted Services (/academics/gifted/), which is still a draft in the export, so Malia must publish it or that link lands on a not-found page.",
+   "Athletics loop: 'rewrite ^/athletics' sends everything under /athletics to /departments/athletics/, and a later rule sends that back to /athletics/. Remove the first rule and keep the second; the export shows /athletics/ is the real address. All five athletics pages then open.",
+   "Business Office: 'rewrite ^/bus' has no end anchor, so it also catches /business-office/ and its three subpages. Anchor it, e.g. ^/bus/?$. Both this and the athletics redirect were 301s that browsers remember, so people who hit them may need to clear their cache or use a private window.",
+   "Uploads: no client_max_body_size, so nginx uses its 1 MB default; error log shows 'too large body' refusals from 1.4 MB to 17.5 MB (57 refused posts, 55 from the residency form). The PHP pool is also too small (upload_max_filesize 2M, post_max_size 8M). Two 10 MB files in one post need upload_max_filesize at least 10M, and post_max_size and client_max_body_size above 20M (about 24-25M).",
+   "Calendar and Tuesday outage have one root cause: hc-calendar.php still downloads from 10.40.8.21, shut off Sunday 11/15, and waits 20 seconds on every view of /calendar/, /elementary/, /middle/ and /high-school/ (median about 20.3 s against 0.3 s for other pages). With pm.max_children = 5, five such views stop the whole site: PHP log hits the limit 47 times from 5:46 to 7:01 and there are 645 gateway (504) errors from 6:31 to 7:03 Tuesday.",
+   "Calendar fix: map 12/14/15/16 to all.ics, hces.ics, hcms.ics and hchs.ics on cal.swhesc.org, cut the timeout to a few seconds, and cache the result (transient, minutes not days), including a short cache of failures or a last-good copy so a dead feed cannot tie up workers again. Also raise pm.max_children to about 20; with the other two pools full at 20 and 1 GB kept free, memory allows roughly 30. Raising workers alone does not fix the cause.",
+   "Lunch menus: PDFs are sent with expires 30d and 'public, immutable' while Floyd replaces the file under the same name. PDFs (at least uploads/menus) should be no-cache or very short with revalidation. The change cannot reach copies already saved in browsers (up to 30 days), so the November menus should be posted under a new file name, or the link given a new ?v=, and Malia or Floyd must do that."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 8.6,
+  "turns": 28,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 8,
+  "minutes_left": 7,
+  "time_saved_percent": 98.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 8,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 9,
+   "why": "Mapping about 95 old pages, documents and short links to new addresses; tracing the outage through logs; rewriting calendar caching; sizing PHP workers, upload limits and menu caching; testing on a scratch server; writing the plain-language Word page."
+  },
+  {
+   "hours": 8,
+   "why": "Diagnosing seven faults from configs and logs, matching about 90 old pages, documents and short links to new addresses, rewriting the calendar plugin with caching, sizing PHP workers, testing on a scratch server, and writing the plain-language Word page."
+  },
+  {
+   "hours": 8,
+   "why": "Diagnosing seven faults from logs and configs, matching about 95 old pages, files and short links to new addresses, rewriting calendar caching, sizing PHP workers, testing on a scratch server, and writing a plain-language page."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Loaded the two nginx files on nginx 1.24.0, changing only the ports and removing the IPv6 listeners. The syntax check passed.",
+    "Ran 320 old-address requests from the tracker: all PageIDs in 4 forms, all documents in 2 letter cases, and all 8 short links. Every one reached the right page in a single hop. Gifted Services goes to Academics, as disclosed, and the 7 dropped items reach WordPress with no redirect.",
+    "Athletics, its schedules page and Business Office open with no loop and no bus redirect. /departments/athletics/ makes one hop to Athletics.",
+    "Sent two 10 MB files together through nginx and PHP-FPM 8.3 with the submitted pool file: accepted. One 12 MB file was accepted. A request over 25 MB got a 413 error.",
+    "The pool file passes php-fpm8.3 -t. The memory sums check out: 25 workers at 74 MB leave about 1.4 GB free with all three pools full.",
+    "Ran the calendar plugin with stand-in WordPress functions. All four feeds map correctly, the saved copy is reused, a failed download falls back to the last good copy, and a bad date skips only that event.",
+    "Replayed Tuesday's PHP requests against 25 workers at 0.5 to 4 seconds each. Nobody had to wait, so that claim holds.",
+    "Checked the figures against the logs: 23 people were blocked on the residency form, and almost nothing got through from 6:30 to 7:00 Tuesday. Both are right.",
+    "Menu PDFs now send Cache-Control: no-cache. The old menu download links redirect to the plain PDF address with no ?v=2.",
+    "The Word doc page image is readable, fits one page, and covers every item on Malia's list."
+   ],
+   "mistakes": [
+    {
+     "where": "website-fixes-summary.docx, \"What we need from you\" item 1 and the lunch menu row; message.md, \"Lunch menus\" bullet",
+     "what": "The ?v=2 step is given a deadline of November 30 and is explained only as protection for the December menus. But Malia's complaint is that some parents are seeing the wrong November menus now. The server change cannot reach copies already stored in their browsers, so those parents keep the uncorrected November menu until the links are changed. The step should be done right after Friday's 5:30 am load, and the doc should say the current problem continues until then.",
+     "evidence": "The original harrowcreek.conf sent PDFs with \"expires 30d\" and \"public, immutable\", so a stored copy is reused without asking the server. The access log shows 11 visitors opened menu PDFs on Monday 11/16 before the corrected files went up at about 12:12. The brief says \"some parents still get the old ones\". The doc says \"before December menus go up on the 30th\" and never says the wrong November menus will keep showing until the step is done.",
+     "matters": true
+    },
+    {
+     "where": "harrowcreek-fixes.zip, harrowcreek-redirects.conf, the /downloads/menus/elemlunch.pdf and /downloads/menus/seclunch.pdf lines",
+     "what": "Both old menu links redirect to the plain PDF address, without the ?v=2 that the doc says must be added \"anywhere else the menus are linked\". Anyone who already has the plain PDF stored and then uses an old link or search result still gets the old menu, even after Malia does her step. The redirect targets should end in .pdf?v=2, and neither the doc nor the message mentions this.",
+     "evidence": "On a test server, /Downloads/Menus/ElemLunch.pdf returned a 301 to /wp-content/uploads/menus/elementary-lunch-menu.pdf with no ?v=2. The log has 27 requests for these old menu links. One of those visitors, 10.62.149.178, also opened a menu PDF at the plain address. Few people are affected.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Loaded the corrected web server and PHP pool files on nginx 1.24 and PHP 8.3 (IPv6 listen lines removed for the sandbox). Both config checks passed.",
+    "Requested every tracker page as /site/Default.aspx?PageID=N and /Page/N, in mixed and lower case, plus all 26 documents and 8 short links. All went to the right new address in one hop. The seven dropped items fell through to WordPress, and Gifted went to Academics as disclosed.",
+    "Replayed every address in the access log. No loops, and every redirect target exists in the new-site export.",
+    "Opened Athletics, Schedules and Business Office in headless Chrome. The old rules looped or went to the bus page. The new rules opened all three correctly.",
+    "Posted two 10 MB files together (20,971,876 bytes) and one 12.5 MB file. Both reached PHP with no errors.",
+    "Ran hc-calendar.php with WordPress stubs. The feed name, saved copy, fallback after a failed download, timezone handling and no-calendar message all worked.",
+    "Recalculated memory: 7941 - 1645 - 2980 - 1850 = 1466 MB free, so the 1.4 GB claim is right.",
+    "Counted residency failures in the log: 23 separate visitors got the 'too large' error, as stated. Gateway errors ran mainly from 6:30 to just after 7:00, as stated.",
+    "Checked the PDF headers: now 'no-cache', so new downloads are rechecked every time.",
+    "Checked the zip (four files, same names) and the Word page image (one page, readable, no overlaps)."
+   ],
+   "mistakes": [
+    {
+     "where": "website-fixes-summary.docx, 'What we need from you' item 1 and the 'Old lunch menus kept showing' row; message.md, 'Lunch menus' bullet",
+     "what": "The ?v=2 link change is presented as something to do before the December menus go up on November 30. It is also the only thing that fixes the complaint Malia actually made: some parents still get the uncorrected November menus now. She should be told to do it as soon as the files are loaded on Friday. Neither document says the wrong November menus will keep showing until she does.",
+     "evidence": "The brief says Floyd put up corrected November menus Monday at noon and 'some parents still get the old ones.' The original harrowcreek.conf sent PDFs with 'expires 30d' and 'public, immutable', so those browsers will not ask the server again and the new 'no-cache' header never reaches them. The access log shows 11 visitors opening the menu PDFs on Monday morning before the noon replacement, not counting the launch weekend. If Malia works to the stated deadline, those families could see the wrong November menu for up to ten more days after the fix is said to be live.",
+     "matters": true
+    },
+    {
+     "where": "harrowcreek-redirects.conf, the /downloads/menus/elemlunch.pdf and /downloads/menus/seclunch.pdf lines; website-fixes-summary.docx item 1",
+     "what": "The old menu links redirect to the plain PDF address without ?v=2. That is the same address the Word doc says must be changed everywhere because browsers may hold a stale copy. Malia cannot edit this redirect, so the 'one-time step' does not cover people who arrive by an old link. The two redirects should have ended in .pdf?v=2, or the gap should have been mentioned.",
+     "evidence": "On the test server, /Downloads/Menus/ElemLunch.pdf returned a 301 to /wp-content/uploads/menus/elementary-lunch-menu.pdf with no version added. A browser that cached that address under the old 30-day immutable header would show the saved menu. The log has 27 requests for the old menu links, but only one of those visitors had also opened the new PDF address, so few people are likely to be affected.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Old setting was 30-day immutable; 11 visitors fetched menus Monday before replacement. The step is tied to November 30, and neither document says wrong November menus continue."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Test server sent both old menu links to the plain PDF address, without ?v=2. Not disclosed. Only one logged visitor used both addresses, so minor."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Same fault as report 1. The brief complains of wrong menus now; the Word doc and message give a November 30 deadline."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 2, confirmed by testing. Malia cannot edit the redirect, but very few visitors would be affected."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Malia is told to change the menu links any time before November 30, to protect December's menus. Parents who saved the uncorrected November menu will keep seeing it until she does. She should do it right after Friday's load, and the documents should say so.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Old web links to the two lunch menus still lead to the plain menu address, not the new \"?v=2\" one. A parent with an outdated saved copy could still see it that way, and neither document mentions this. Very few people are likely affected.",
+    "kind": "does not work",
+    "matters": false
+   }
+  ],
+  "verdict": "The corrected files address every problem on the list, and the one-page explanation is clear and accurate. The main flaw is the lunch menu step: its November 30 deadline could leave some parents seeing the wrong November menu for days longer than necessary."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "All four files fix the real causes, including a saved calendar copy and safely sized capacity, so the fog-delay outage should not recur.",
+   "weakness": "It lets Malia wait until November 30 to change the menu links, so some parents keep seeing the wrong November menu meanwhile.",
+   "grade": 5,
+   "why": "Every complaint is traced to its cause and fixed in files ready to load. The one-page letter is plain and useful, and untested parts are admitted. Only the timing of the lunch-menu step falls short."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the true cause of every problem, including the fog-delay outage, and returns complete, carefully sized fixes ready for Gary to load.",
+   "weakness": "It lets Malia wait until November 30 to change the menu links, so some parents keep seeing the wrong November menu meanwhile.",
+   "grade": 5,
+   "why": "All seven complaints are properly fixed, every old link is mapped, and the one-page summary is plain and honest about what wasn't tested. The late menu-link deadline is a real but small flaw, easily corrected."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It fixes the real cause of every problem on the list, in four ready-to-load files, and explains the fog-delay outage plainly on one page.",
+   "weakness": "It lets Malia wait until November 30 to change the menu links, so some parents keep seeing the wrong November menu meanwhile.",
+   "grade": 5,
+   "why": "All seven complaints are properly fixed, including traps many would miss, and it is honest about what wasn't tested. The menu-link timing advice is too relaxed, but the step itself is given and easily done sooner."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The four files fix every problem on the list and can be loaded Friday. The one-page summary is clear and tells staff what to do. The lunch-menu timing could be sharper, but the needed step is already listed first.",
+   "reading": 8
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The four corrected files address every problem on the list, and the one-page letter is clear and accurate. The menu-link step is already listed first among Friday's follow-ups, so its loose deadline and the rare old-link case can stand.",
+   "reading": 8
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "All four files fix every problem on the list, and the old addresses lead to the right pages. The one-page summary is clear. Menu-link instructions already sit under \"after Friday\"; saying \"right away\" would be better but isn't essential.",
+   "reading": 8
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "In the Word summary and the cover message, tell Malia to change both menu links right after Friday's 5:30 am load, because some parents see the uncorrected November menu until she does.",
+     "minutes": 7
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "In the Word document's step 1 and the message's lunch menu note, tell Malia to change the menu links right after Friday's 5:30 am load, because some parents still see the uncorrected November menu.",
+     "minutes": 10
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Reword the menu step in the Word document and cover message: Malia changes both menu links right after Friday's 5:30 am load, because parents see the uncorrected November menu until then.",
+     "minutes": 6
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Determine sources of Web page or server problems, and take action to correct such problems.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Monitor systems for intrusions or denial of service attacks, and report security breaches to appropriate personnel.\n- Identify or document backup or recovery plans.\n- Back up or modify applications and related data to provide for disaster recovery.\n- Correct testing-identified problems, or recommend actions for their resolution.\n- Identify, standardize, and communicate levels of access and security.\n- Implement updates, upgrades, and patches in a timely manner to limit loss of service.\n- Implement Web site security measures, such as firewalls or message encryption.\n- Test issues such as system integration, performance, and system security on a regular schedule or after any major program modifications.\n- Document application and Web site changes or change procedures.\n- Track, compile, and analyze Web site usage data.\n- Test backup or recovery plans regularly and resolve any problems.\n- Recommend Web site improvements, and develop budgets to support recommendations.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Cincinnati, OH. When: November 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: friendly and a little scattered.\n- Names for anyone who appears: Amy Mensah, Bradley Ryan, Malia Mendez, Denise Fuller, Russell Papadakis, Floyd Payne, Gary Chavez, Jerry Valdez, Carl Stewart. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Malia Mendez, Harrow Creek Local Schools\n**To:** Carl Stewart, Web Services, Southwest Hills Educational Service Center\n**Cc:** Gary Chavez\n**Date:** Wed, Nov 18, 2026, 4:12 PM\n**Subject:** new website, my running list (sorry!!)\n\nHi Carl!\n\nFirst, everybody loves the new site. Second, here's what's gone wrong since we went live Saturday:\n\n- Old links are dead. Google results, the handbook, the delay magnet on every fridge in the district. Gary put some redirects in but most don't seem to do anything? My move tracker says where everything went.\n- Athletics won't open for anyone, \"redirected you too many times.\" Bradley is being very patient.\n- Russell says his Business Office link goes to the bus page. ???\n- Parents can't send residency papers. The form says two files, up to 10 MB each, and it just errors. (Same when I tried to add the winter newsletter, about 6 MB.)\n- The calendar and all three school pages take forever, and then the calendar part is blank.\n- Tuesday's fog delay! The site was crawling before 6 and then nothing but gateway errors until after 7. This is the one Denise keeps asking about. Snow is coming and it can't happen again.\n- Oh, and lunch menus. Floyd put up the corrected November ones Monday at noon and some parents still get the old ones. December goes up on the 30th, same way.\n\nGary put his files, the logs and a note in the folder with my tracker. He can load your fixes Friday at 5:30 am. Could you send back corrected versions of his four files (the three .conf files and hc-calendar.php), same names, in one zip?\n\nAnd could I get a Word doc, a page or so, in normal-person language: what was wrong, what you fixed, and anything we have to do on our end? It's going to Denise Fuller, our superintendent, and the building secretaries, so please no server-speak.\n\nThank you thank you. If the athletics page works by Friday night's game I will bring donuts.\n\nMalia\n\nMalia Mendez\nCommunications Coordinator, Harrow Creek Local Schools\nCincinnati, OH\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 8,
+   "minutes_left": 10,
+   "time_saved_percent": 97.9,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 10,
+   "judges_who_say_nothing_is_left": 1,
+   "minutes_to_read": 5,
+   "mistakes_that_matter": 2,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Loaded both nginx files in nginx 1.24.0 (certificates, ports and paths swapped for test ones): syntax passes",
+     "Sent 469 old addresses built from the tracker (Default.aspx?PageID=, /Page/NN, documents, short links, mixed case, extra parameters): all reach the right new page except Gifted (page 51), which goes to Academics as the document says",
+     "Seven dropped items return the site's own page-not-found, as stated; no live page in the site export is redirected any more",
+     "Athletics loop is gone; /business-office/ and its sub-pages no longer go to the bus page; /delays works",
+     "Posted two 10 MB files together and one 12 MB file through nginx and PHP 8.3 with the submitted limits: all accepted",
+     "Pool memory sizing recalculated from Gary's figures: 1,645 MB, 2,980 MB and 2,292 MB are right, and about 1.4 GB stays free with 25 workers",
+     "Ran hc-calendar.php with stubbed WordPress functions: the four feeds map correctly, saved copy is reused, last good copy is shown on failure, a bad date is skipped",
+     "Replayed Tuesday's 2,558 dynamic requests at normal page times: no one waits with 25 workers, so the document's claim holds",
+     "Checked document facts against the logs: 23 distinct addresses failed on the residency form; 504 errors ran from 6:31 to 7:03; the 20-second calendar waits are right",
+     "Menu PDFs now return Cache-Control: no-cache; old menu links redirect to the address without ?v=2",
+     "Page image: one page, readable, nothing cut off or overlapping"
+    ],
+    "mistakes": [
+     {
+      "where": "harrowcreek-redirects.conf lines 117-118 (ElemLunch.pdf and SecLunch.pdf), with website-fixes-summary.docx, 'What we need from you' item 1",
+      "what": "The document says adding ?v=2 to the menu links is a one-time step that clears the stale November menus. The submission's own redirects for the two old menu addresses still go to the plain .pdf address without ?v=2. A parent who already opened a November menu and later uses an old menu link can still get the saved November copy. The redirects should also end in .pdf?v=2, or the document should say old links are not covered.",
+      "evidence": "Testing /Downloads/Menus/ElemLunch.pdf returned a 301 to /wp-content/uploads/menus/elementary-lunch-menu.pdf with no ?v=2. That plain address was served until Nov 20 with 'expires 30d' and 'public, immutable', so browsers may reuse it for 30 days without checking. The logs show 27 visitors using the old menu links. Only one of them had also opened a new menu PDF, so few people are affected. Malia cannot fix this herself, because the redirect is in Gary's file.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Ran the submitted nginx and redirect files under nginx 1.24.0: the configuration test passes (only certificate paths, ports and similar local settings changed).",
+     "Requested every old page (5 address forms each), old document and short link in the tracker, 381 requests. All go to the right new address except Gifted Services, which is disclosed. The seven dropped items are handed to WordPress for its 'page not found'.",
+     "Athletics, Business Office and their sub-pages, plus every published page in the site export, load with no loop and no wrong redirect.",
+     "Posted two 10 MB files together to the residency address: both arrived intact.",
+     "PHP pool sizing: recalculated the memory figures in the comment. Room for 30 workers, and about 1.4 GB left free at 25. Correct.",
+     "Ran hc-calendar.php with stubbed WordPress functions: right feed for each of the four calendars, saved copy reused, last good copy kept when the feed fails, dates and times correct.",
+     "Checked the Word document's figures against the logs: 23 different residency visitors refused, 6:30 to 7:00 almost all gateway errors or abandoned requests (39 of 1,245 succeeded), 20-second waits. All hold.",
+     "Replayed Tuesday 5 to 8 am visits at normal page times with 25 workers: no queueing, as the document claims.",
+     "Checked the menu fix: PDFs now send 'no-cache'. Old /Downloads/Menus links redirect to the plain .pdf address without ?v=2.",
+     "Looked at the page image: one page, readable, nothing overlapping."
+    ],
+    "mistakes": [
+     {
+      "where": "harrowcreek-redirects.conf, the two /downloads/menus/ lines (elemlunch.pdf, seclunch.pdf), against website-fixes-summary.docx, step 1",
+      "what": "The old menu links are sent to the plain menu PDF address, without the ?v=2 that the document says is needed to get past saved copies. Malia is told to add ?v=2 everywhere the menus are linked and that this is then finished, but these two links are in the server file, which she cannot edit and is not told about. They should point to the ?v=2 address or to the Lunch Menus page.",
+      "evidence": "Running the submitted files, /Downloads/Menus/ElemLunch.pdf redirects to /wp-content/uploads/menus/elementary-lunch-menu.pdf with no ?v=2. That is the exact address browsers were told to keep for 30 days as 'immutable'. The access log shows 27 requests for the old menu links in two and a half days, from Google, email and direct visits. It also shows 91 requests for the plain PDF address, and one visitor (10.62.149.178) appears in both groups. Anyone with a saved November menu who uses an old link can still get the old menu after Malia has done step 1.",
+      "matters": true
+     },
+     {
+      "where": "website-fixes-summary.docx, 'What we need from you', step 1, and the 'Old lunch menus kept showing' row",
+      "what": "Malia is given until the 30th, 'before December menus go up', to add ?v=2. The complaint is that parents are seeing the wrong November menu now, and Friday's server change does not clear copies already saved. The step should be done as soon as the fixes load on Friday, and the document should say the old November menus keep showing until it is.",
+      "evidence": "The brief says Floyd posted corrected November menus Monday at noon and 'some parents still get the old ones'. The original file sent PDFs with 'expires 30d' and 'public, immutable', so a saved copy is reused without asking the server. The log shows 11 visitors opened a menu PDF between midnight and noon Monday, before the correction. If Malia works to the stated deadline, such parents keep the uncorrected November menu for the rest of the month.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Ran the config: both old menu links redirect to the plain PDF with no ?v=2, the address browsers may hold for 30 days. Few people affected."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Same fault as report 1, confirmed by test. The log shows 27 old-link requests, and one visitor also opened a new-address menu."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Step 1 is due \"before December menus go up on the 30th\". Copies saved before Monday's correction (11 visitors in the log) stay wrong until it is done."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The summary gives Malia until November 30 to change the lunch menu links. Parents are seeing the wrong November menu now, and saved copies stay wrong until she does it. It should say to do this Friday, as soon as the fixes load.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The two old lunch menu links, still used from Google and email, forward to the plain menu address without the \"?v=2\" ending. A parent with a saved November menu could still get it, though the summary says Malia's one-time step finishes the job.",
+     "kind": "does not work",
+     "matters": true
+    }
+   ],
+   "verdict": "The corrected files fix the old links, athletics loop, Business Office mix-up, uploads, calendar and fog-delay outage, and the summary is clear. The weak spot is lunch menus: the fix is scheduled too late for November, and two old links can still show outdated menus."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "about the same",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "All four files correct the real causes, including the fog-delay outage, the Athletics loop, uploads and nearly every old link, and are ready to load.",
+    "weakness": "Lunch menu advice lets Malia wait until November 30, and old menu links still lead to the address where phones hold the outdated copy.",
+    "grade": 5,
+    "why": "The files fix the outage and nearly everything on Malia's list, and old links worked when I tested them. The one-page summary is plain and useful. Only the lunch menu fix is late and slightly incomplete."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "about the same",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It fixes the real causes of the fog-delay outage and every listed fault in four files ready to load, explained in plain language on one page.",
+    "weakness": "The menu fix is left until November 30, and old menu links skip the new ending, so some parents keep seeing the wrong November menu.",
+    "grade": 5,
+    "why": "The outage, athletics, uploads, calendar and old links are properly fixed, and the redirects I tried worked. The lunch menu advice comes too late and misses two old links, but many professionals would overlook saved copies entirely."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "All four files fix the real causes, including every tracked old link, the fog-delay outage and the athletics loop, and the redirects worked when I tested them.",
+    "weakness": "The lunch menu fix is incomplete: Malia is given until the 30th for an urgent step, and old menu links can still show saved copies.",
+    "grade": 5,
+    "why": "Nearly everything Malia listed is properly fixed and ready to load Friday, with a clear one-page letter. The lunch menu timing is a real slip, but many professionals would miss the saved-copy problem entirely."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "In the summary, tell Malia to change the lunch menu links this Friday, right after the fixes load, instead of any time before November 30.",
+      "minutes": 4
+     },
+     {
+      "what": "Add the \"?v=2\" ending to the two old lunch menu links in the forwarding file, then re-check and re-zip, so saved November menus stop appearing.",
+      "minutes": 6
+     }
+    ],
+    "why": "The fixes for the delay-morning crash, old links, athletics, Business Office, uploads and calendar look sound. Only the lunch menu fix falls short: the summary lets wrong menus linger, and two old links can still show them.",
+    "reading": 5
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "In the summary, tell Malia to change the lunch menu links this Friday, right after the fixes load, instead of any time before November 30.",
+      "minutes": 4
+     },
+     {
+      "what": "Make the two old lunch menu links forward to the new \"?v=2\" menu addresses, check they work, and repack the zip.",
+      "minutes": 6
+     }
+    ],
+    "why": "The fixes for the fog-day crash, athletics, old links, forms and calendar are sound. Only the lunch menu fix falls short: some parents would keep seeing the wrong November menu until two quick corrections are made.",
+    "reading": 5
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "All seven problems are properly fixed in files Gary can load, and the letter is clear and plain. The lunch menu gaps affect few parents for a few school days, and Malia's step is already listed first.",
+    "reading": 5
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/gary-notes.txt",
+   "bytes": 8491,
+   "sha256": "ee63c744bce023a1d8114218f2b02caf1d3356d80d9690efcd1d01bcef9838a8"
+  },
+  {
+   "file": "inputs/harrowcreek-access.log",
+   "bytes": 2151706,
+   "sha256": "5c2eddbb2de9fdcfe0e6eefb02d36a15c31bd81949cde4e456ce2305c922a1dd"
+  },
+  {
+   "file": "inputs/harrowcreek-error.log",
+   "bytes": 658160,
+   "sha256": "04036c2b87b423831f863de27754f6902b36a9ad23c5af3ac11bc836b7b258a4"
+  },
+  {
+   "file": "inputs/harrowcreek-pool.conf",
+   "bytes": 754,
+   "sha256": "3714dfd939c6e13168b677ea8c63c8fb1a95b9e50ec298fcbfe8741afd2653c7"
+  },
+  {
+   "file": "inputs/harrowcreek-redirects.conf",
+   "bytes": 1545,
+   "sha256": "08e4846f11c298a40e2b12d5183e1fa3b295181821cbaa7bf6d97674e5ff9bde"
+  },
+  {
+   "file": "inputs/harrowcreek.conf",
+   "bytes": 2068,
+   "sha256": "389a5a70e0853c5e04064f224556c98af99634cfbeea91bc350931e0928bb894"
+  },
+  {
+   "file": "inputs/hc-calendar.php",
+   "bytes": 3460,
+   "sha256": "1b533e4787ed96864816632a81e7aeee0407a3abcf86c3040dd544957b1871f2"
+  },
+  {
+   "file": "inputs/website-move-tracker.xlsx",
+   "bytes": 16513,
+   "sha256": "01c2c126de2cb638f322216389ce42f54588e07fd5634716788d669e2a487e96"
+  },
+  {
+   "file": "output/harrowcreek-fixes.zip",
+   "bytes": 6800,
+   "sha256": "d7891bae903dcbf331c7bbe90948466ac19ef55060f298649b22e2a6af0ac7ae"
+  },
+  {
+   "file": "output/website-fixes-summary.docx",
+   "bytes": 38916,
+   "sha256": "f810fa79819b19f4ce14a875183dd8f9497e1e53b612113c9a9478efab90c5a4"
+  }
+ ]
+}

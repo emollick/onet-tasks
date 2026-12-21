@@ -1,0 +1,459 @@
+! netaudit-collect 2.3   job NA-2026-0810-P07   read-only (svc-netaudit)
+! target YRK-WAN-RTR01 (10.47.255.1)   from OMA-JUMP02 (10.2.12.18)
+! started 2026-08-10 09:14:22 CDT
+!
+YRK-WAN-RTR01#terminal length 0
+
+YRK-WAN-RTR01#show clock
+09:14:22.319 CDT Mon Aug 10 2026
+
+YRK-WAN-RTR01#show version
+Cisco IOS XE Software, Version 17.12.04
+Cisco IOS Software [Dublin], ISR Software (X86_64_LINUX_IOSD-UNIVERSALK9-M), Version 17.12.4, RELEASE SOFTWARE (fc3)
+Technical Support: http://www.cisco.com/techsupport
+Copyright (c) 1986-2024 by Cisco Systems, Inc.
+Compiled Tue 23-Jul-24 09:42 by mcpre
+
+ROM: IOS-XE ROMMON
+YRK-WAN-RTR01 uptime is 37 weeks, 2 days, 6 hours, 11 minutes
+Uptime for this control processor is 37 weeks, 2 days, 6 hours, 11 minutes
+System returned to ROM by Reload Command
+System image file is "bootflash:isr4300-universalk9.17.12.04.SPA.bin"
+Last reload reason: Reload Command
+
+cisco ISR4331/K9 (1RU) processor with 1795979K/6147K bytes of memory.
+Processor board ID FLM2438W0NK
+3 Gigabit Ethernet interfaces
+32768K bytes of non-volatile configuration memory.
+4194304K bytes of physical memory.
+3223551K bytes of flash memory at bootflash:.
+
+Configuration register is 0x2102
+
+YRK-WAN-RTR01#show running-config
+Building configuration...
+
+Current configuration : 9060 bytes
+!
+! Last configuration change at 06:12:40 CDT Sun Jul 19 2026 by s.munoz
+! NVRAM config last updated at 06:12:40 CDT Sun Jul 19 2026 by s.munoz
+!
+version 17.12
+service timestamps debug datetime msec localtime show-timezone
+service timestamps log datetime msec localtime show-timezone
+service password-encryption
+!
+hostname YRK-WAN-RTR01
+!
+boot-start-marker
+boot system flash bootflash:isr4300-universalk9.17.12.04.SPA.bin
+boot-end-marker
+!
+!
+vrf definition INET
+ rd 65047:99
+ !
+ address-family ipv4
+ exit-address-family
+!
+vrf definition Mgmt-intf
+ !
+ address-family ipv4
+ exit-address-family
+!
+logging buffered 128000 informational
+no logging console
+enable secret 9 $9$bYy.Er5.nLsyLL$XOD.ep.Ve8r6XTSH2Ou47dAZky1n4GGFyPuHb9Z6xNr
+!
+aaa new-model
+!
+!
+aaa group server tacacs+ ISE-TACACS
+ server name ISE-OMA-1
+ server name ISE-OMA-2
+!
+aaa authentication login default group ISE-TACACS local
+aaa authentication enable default group ISE-TACACS enable
+aaa authorization config-commands
+aaa authorization exec default group ISE-TACACS local 
+aaa authorization commands 15 default group ISE-TACACS local 
+aaa accounting exec default start-stop group ISE-TACACS
+aaa accounting commands 15 default start-stop group ISE-TACACS
+!
+aaa session-id common
+clock timezone CST -6 0
+clock summer-time CDT recurring
+!
+login block-for 60 attempts 5 within 60
+login on-failure log
+login on-success log
+ip domain name sandhillsprovision.com
+no ip source-route
+!
+subscriber templating
+multilink bundle-name authenticated
+!
+key chain OSPF-KC
+ key 1
+  key-string 7 09184504350A16103B192B030574053F000D40
+  cryptographic-algorithm hmac-sha-256
+!
+crypto pki trustpoint TP-self-signed-1804204035
+ enrollment selfsigned
+ subject-name cn=IOS-Self-Signed-Certificate-1804204035
+ revocation-check none
+ rsakeypair TP-self-signed-1804204035
+!
+crypto pki trustpoint SPC-ISSUING-CA2
+ enrollment terminal pem
+ fqdn yrk-wan-rtr01.sandhillsprovision.com
+ subject-name cn=yrk-wan-rtr01.sandhillsprovision.com,ou=Network,o=Sandhills Provision Company
+ revocation-check crl
+ rsakeypair YRK-RTR01-IPSEC 3072
+!
+crypto pki certificate chain TP-self-signed-1804204035
+ certificate self-signed 01 nvram:IOS-Self-Sig#1.cer
+crypto pki certificate chain SPC-ISSUING-CA2
+ certificate 5C0000031A7E nvram:SPC-ISSUING#31A7.cer
+ certificate ca 4A00000002 nvram:SPC-ISSUING#2CA.cer
+!
+license udi pid ISR4331/K9 sn FLM2438W0NK
+license boot level securityk9
+memory free low-watermark processor 69096
+!
+spanning-tree extend system-id
+!
+username sp-brkglass privilege 15 secret 9 $9$QsJW7HnF.d5Bk5$llJdFq27iMshHYBEW/iuYP8S0GlGPAZ2BM0L/uO7aHq
+!
+redundancy
+ mode none
+!
+archive
+ log config
+  logging enable
+  logging size 500
+  notify syslog contenttype plaintext
+  hidekeys
+!
+crypto ikev2 proposal DMVPN-PROP 
+ encryption aes-cbc-256
+ integrity sha256
+ group 14
+!
+crypto ikev2 policy DMVPN-POL 
+ match fvrf INET
+ proposal DMVPN-PROP
+!
+crypto ikev2 profile DMVPN-IKE
+ match fvrf INET
+ match identity remote fqdn domain sandhillsprovision.com
+ identity local fqdn yrk-wan-rtr01.sandhillsprovision.com
+ authentication remote rsa-sig
+ authentication local rsa-sig
+ pki trustpoint SPC-ISSUING-CA2
+ dpd 40 5 on-demand
+!
+cdp run
+!
+class-map match-any VOICE-BEARER
+ match dscp ef 
+class-map match-any VOICE-SIGNAL
+ match dscp cs3  af31 
+!
+policy-map WAN-EDGE
+ class VOICE-BEARER
+  priority percent 20
+ class VOICE-SIGNAL
+  bandwidth percent 5 
+ class class-default
+  fair-queue
+  random-detect dscp-based
+policy-map WAN-SHAPE-100M
+ class class-default
+  shape average 100000000   
+   service-policy WAN-EDGE
+!
+crypto ipsec transform-set TS-AES256 esp-aes 256 esp-sha256-hmac 
+ mode transport
+!
+crypto ipsec profile DMVPN-IPSEC
+ set transform-set TS-AES256 
+ set pfs group14
+ set ikev2-profile DMVPN-IKE
+!
+!
+interface Loopback0
+ description Router ID / management
+ ip address 10.47.255.1 255.255.255.255
+!
+interface Tunnel100
+ description DMVPN backup to OMA hubs
+ bandwidth 50000
+ ip address 10.250.0.47 255.255.255.0
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ ip mtu 1400
+ ip nhrp network-id 100
+ ip nhrp nhs 10.250.0.1 nbma 203.0.113.10 multicast
+ ip nhrp nhs 10.250.0.2 nbma 203.0.113.74 multicast
+ ip tcp adjust-mss 1360
+ ip ospf authentication key-chain OSPF-KC
+ ip ospf network point-to-multipoint
+ ip ospf cost 500
+ tunnel source GigabitEthernet0/0/1
+ tunnel mode gre multipoint
+ tunnel key 100
+ tunnel vrf INET
+ tunnel protection ipsec profile DMVPN-IPSEC
+!
+interface GigabitEthernet0/0/0
+ description MPLS - Great Plains Fiber ckt GPF-88214-NE
+ ip address 172.20.47.2 255.255.255.252
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ negotiation auto
+ no cdp enable
+ no lldp transmit
+ no lldp receive
+ service-policy output WAN-SHAPE-100M
+!
+interface GigabitEthernet0/0/1
+ description INTERNET - Bluestem Cable ckt 31-KGXX-20947
+ vrf forwarding INET
+ ip address 198.51.100.46 255.255.255.252
+ ip access-group INET-IN in
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ negotiation auto
+ no lldp transmit
+ no lldp receive
+!
+interface GigabitEthernet0/0/2
+ description LAN to YRK-CORE-SW01 Gi1/0/24
+ ip address 10.47.254.1 255.255.255.252
+ no ip redirects
+ no ip unreachables
+ ip ospf authentication key-chain OSPF-KC
+ ip ospf network point-to-point
+ negotiation auto
+!
+interface GigabitEthernet0
+ vrf forwarding Mgmt-intf
+ no ip address
+ shutdown
+ negotiation auto
+!
+router ospf 47
+ router-id 10.47.255.1
+ passive-interface default
+ no passive-interface GigabitEthernet0/0/2
+ no passive-interface Tunnel100
+ network 10.47.254.0 0.0.0.3 area 47
+ network 10.47.255.1 0.0.0.0 area 47
+ network 10.250.0.0 0.0.0.255 area 0
+ default-information originate
+!
+router bgp 65047
+ bgp router-id 10.47.255.1
+ bgp log-neighbor-changes
+ no bgp default ipv4-unicast
+ neighbor 172.20.47.1 remote-as 64620
+ neighbor 172.20.47.1 description Great Plains Fiber PE YORKNE01
+ neighbor 172.20.47.1 password 7 11283B5D011B5B16123D26062C626524451725
+ !
+ address-family ipv4
+  network 10.47.0.0 mask 255.255.0.0
+  neighbor 172.20.47.1 activate
+  neighbor 172.20.47.1 send-community
+  neighbor 172.20.47.1 prefix-list P07-OUT out
+ exit-address-family
+!
+no ip http server
+no ip http secure-server
+ip forward-protocol nd
+ip route 10.47.0.0 255.255.0.0 Null0 250
+ip route vrf INET 0.0.0.0 0.0.0.0 198.51.100.45
+ip ssh time-out 60
+ip ssh version 2
+ip ssh server algorithm mac hmac-sha2-256-etm@openssh.com hmac-sha2-512-etm@openssh.com
+ip ssh server algorithm encryption aes256-gcm aes256-ctr
+!
+ip access-list standard MGMT-VTY
+ 10 permit 10.2.10.0 0.0.0.255
+ 20 permit 10.2.12.0 0.0.0.63
+ 30 deny   any log
+ip access-list standard SNMP-NMS
+ 10 permit 10.2.10.40
+ 20 permit 10.2.10.41
+ 30 deny   any log
+ip access-list extended INET-IN
+ 10 permit udp host 203.0.113.10 host 198.51.100.46 eq isakmp
+ 20 permit udp host 203.0.113.10 host 198.51.100.46 eq non500-isakmp
+ 30 permit esp host 203.0.113.10 host 198.51.100.46
+ 40 permit udp host 203.0.113.74 host 198.51.100.46 eq isakmp
+ 50 permit udp host 203.0.113.74 host 198.51.100.46 eq non500-isakmp
+ 60 permit esp host 203.0.113.74 host 198.51.100.46
+ 70 permit icmp any host 198.51.100.46 echo-reply
+ 80 permit icmp any host 198.51.100.46 unreachable
+ 90 permit icmp any host 198.51.100.46 time-exceeded
+ 95 remark temp SSH for Bluestem turn-up CHG0118842
+ 96 permit tcp any host 198.51.100.46 eq 22
+ 100 deny ip any any log
+!
+ip prefix-list P07-OUT seq 5 permit 10.47.0.0/16
+logging source-interface Loopback0
+logging host 10.2.10.51
+logging host 10.2.10.52
+!
+snmp-server group NMS-RO v3 priv read NMS-VIEW access SNMP-NMS
+snmp-server view NMS-VIEW iso included
+snmp-server trap-source Loopback0
+snmp-server location Plant 07 York NE, MDF rack A2
+snmp-server contact Network Operations 402-555-0148
+snmp-server enable traps snmp authentication linkdown linkup coldstart warmstart
+snmp-server enable traps config
+snmp-server enable traps cpu threshold
+snmp-server host 10.2.10.40 version 3 priv oma-nms 
+snmp-server host 10.2.10.41 version 3 priv oma-nms 
+ip tacacs source-interface Loopback0
+!
+tacacs server ISE-OMA-1
+ address ipv4 10.2.10.21
+ key 7 105D30033C14082A2A363F12352E2B013A2A0D3017
+ timeout 5
+tacacs server ISE-OMA-2
+ address ipv4 10.2.10.22
+ key 7 09456B1A385C43000E2B1C103B3D3119023A422D38
+ timeout 5
+!
+!
+control-plane
+!
+banner login ^C
+*******************************************************************
+  SANDHILLS PROVISION COMPANY - AUTHORIZED USE ONLY
+  This system is the property of Sandhills Provision Company.
+  Access is limited to authorized users for company business.
+  All activity is logged and monitored and may be disclosed to
+  law enforcement. Disconnect now if you are not authorized.
+*******************************************************************
+^C
+!
+line con 0
+ exec-timeout 5 0
+ logging synchronous
+ stopbits 1
+line aux 0
+ stopbits 1
+line vty 0 4
+ access-class MGMT-VTY in
+ exec-timeout 10 0
+ logging synchronous
+ transport input ssh
+line vty 5 15
+ access-class MGMT-VTY in
+ exec-timeout 10 0
+ logging synchronous
+ transport input ssh
+!
+ntp authentication-key 47 md5 030652181E0A244D1D03123C4E 7
+ntp authenticate
+ntp trusted-key 47
+ntp source Loopback0
+ntp server 10.2.10.12 key 47
+ntp server 10.2.10.11 key 47 prefer
+!
+!
+!
+end
+
+YRK-WAN-RTR01#show ip ssh
+SSH Enabled - version 2.0
+Authentication methods:publickey,keyboard-interactive,password
+Encryption Algorithms:aes256-gcm,aes256-ctr
+MAC Algorithms:hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com
+Authentication timeout: 60 secs; Authentication retries: 3
+Minimum expected Diffie Hellman key size : 2048 bits
+IOS Keys in SECSH format(ssh-rsa, base64 encoded): YRK-WAN-RTR01.sandhillsprovision.com
+Modulus Size : 3072 bits
+ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCghryK0t3qKPIaX2A2FC4lcrSbuK4x0ktm
+QtVf08r3lxMqNC9Bf71VHosY0kdnxPwVTcdAqJCYicKMhQUzT9NwCWxPrUEqfn0WXj1ZyGK/
+nJh5N8IjHC1aCyF2VvVGkL7SOePZtX9asNfU/QVe+m2kzPBE4+NjCOCPqKGKX0Cf7WTDSXze
+WRJDaFUWZ8XBX1ebN8E91Mk4txSq9D8aFe7ht+WyrM7hzvviAidUCBLReyDnpdhSOVAKNzlI
+1I/CCmLGM7yzNTqBlYOWWJHDAuLXLPczx0Ox74nLEHmLwSvL1PpiodSpPlNzZGd80c1Do1CP
+j7XFf/Nn666Elj+4wxU6VTAKomqC37epW8b5mEnDVBCHVrAF0R/TU27tjlnPl8Jg2tbWQA1U
+fTxngwrFgsduyqp1IhHKq4msrRksMa1uFvDP7qvJ00KTfXko4RDHRlh91hGAo7mIzcj8IWzH
+TUHFN2ZE/RrsevAUd8MFJybDVq5WRKaBQcvN+jBNzEBnecA=
+
+YRK-WAN-RTR01#show snmp user
+
+User name: oma-nms
+Engine ID: 800000090300C4B239A16E00
+storage-type: nonvolatile	 active
+Authentication Protocol: SHA
+Privacy Protocol: AES256
+Group-name: NMS-RO
+
+YRK-WAN-RTR01#show logging | include logging:|Logging to
+Syslog logging: enabled (0 messages dropped, 33 messages rate-limited, 0 flushes, 0 overruns, xml disabled, filtering disabled)
+    Console logging: disabled
+    Monitor logging: level debugging, 0 messages logged, xml disabled,
+    Buffer logging:  level informational, 17146 messages logged, xml disabled,
+    Trap logging: level informational, 69709 message lines logged
+        Logging to 10.2.10.51  (udp port 514, audit disabled,
+        Logging to 10.2.10.52  (udp port 514, audit disabled,
+
+YRK-WAN-RTR01#show ntp status
+Clock is synchronized, stratum 3, reference is 10.2.10.11
+nominal freq is 250.0000 Hz, actual freq is 249.9937 Hz, precision is 2**10
+ntp uptime is 2257245367 (1/100 of seconds), resolution is 4016
+reference time is EE245A37.859BF61A (09:09:59.521 CDT Mon Aug 10 2026)
+clock offset is 0.213 msec, root delay is 11.66 msec
+root dispersion is 19.86 msec, peer dispersion is 1.97 msec
+loopfilter state is 'CTRL' (Normal Controlled Loop), drift is 0.000033647 s/s
+system poll interval is 1024, last update was 263 sec ago.
+
+YRK-WAN-RTR01#show ntp associations
+  address         ref clock       st   when   poll reach  delay  offset   disp
+*~10.2.10.11      10.2.10.5        2    758   1024   377  9.157   0.656  1.898
++~10.2.10.12      10.2.10.5        2    363   1024   377  9.647   0.262  1.558
+ * sys.peer, # selected, + candidate, - outlyer, x falseticker, ~ configured
+
+YRK-WAN-RTR01#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   172.20.47.2     YES NVRAM  up                    up      
+GigabitEthernet0/0/1   198.51.100.46   YES NVRAM  up                    up      
+GigabitEthernet0/0/2   10.47.254.1     YES NVRAM  up                    up      
+GigabitEthernet0       unassigned      YES NVRAM  administratively down down    
+Loopback0              10.47.255.1     YES NVRAM  up                    up      
+Tunnel100              10.250.0.47     YES NVRAM  up                    up      
+
+YRK-WAN-RTR01#show ip ospf neighbor
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+10.47.255.2       0   FULL/  -        00:00:36    10.47.254.2     GigabitEthernet0/0/2
+10.2.255.11       0   FULL/  -        00:01:44    10.250.0.1      Tunnel100
+10.2.255.12       0   FULL/  -        00:01:51    10.250.0.2      Tunnel100
+
+YRK-WAN-RTR01#show cdp interface
+GigabitEthernet0/0/1 is up, line protocol is up
+  Encapsulation ARPA
+  Sending CDP packets every 60 seconds
+  Holdtime is 180 seconds
+GigabitEthernet0/0/2 is up, line protocol is up
+  Encapsulation ARPA
+  Sending CDP packets every 60 seconds
+  Holdtime is 180 seconds
+GigabitEthernet0 is administratively down, line protocol is down
+  Encapsulation ARPA
+  Sending CDP packets every 60 seconds
+  Holdtime is 180 seconds
+
+ cdp enabled interfaces : 3
+ interfaces up          : 2
+ interfaces down        : 1
+
+YRK-WAN-RTR01#exit
+! collection complete, 12 commands, 0 errors

@@ -1,0 +1,147 @@
+! ======================================================================
+! SW-SHOP  (Cisco WS-C2960CX-8TC-L, IOS 15.2, new in box)
+! Barber Bench Irrigation District
+! Separation of the canal control network, Saturday, April 11, 2026
+!
+! WHO    Arjun Dixon
+! WHEN   Part A  Thursday April 9, evening, on the bench (runbook step 4).
+!                The switch is not connected to anything.
+!        Part B  Saturday April 11, after Bryan installs it (step 22)
+! HOW    Console port of the switch to a laptop, 9600 baud. Answer "no" to
+!        the initial configuration dialog, then type "enable".
+! BLANKS Marked <<LIKE_THIS>>. Fill them in before pasting.
+!
+! PORTS  Gi0/1  HMI-2        canal      Gi0/5  PRN4                office
+!        Gi0/2  ENG01 dock   canal      Gi0/6  PHONE-410           office
+!        Gi0/3  PC-SHOP1     office     Gi0/7  SPARE-LT1 (B.Green) office
+!        Gi0/4  PC-SHOP2     office     Gi0/8  unused, off
+!        Gi0/9  jack S-1, to SW-CORE Gi1/0/22
+! This switch does not supply power to phones. PHONE-410 uses its adapter.
+! ======================================================================
+
+
+! ======================================================================
+! PART A.  ALL SETTINGS
+! ======================================================================
+enable
+configure terminal
+hostname SW-SHOP
+no ip domain-lookup
+ip domain-name bbid.local
+service timestamps log datetime msec localtime
+service password-encryption
+clock timezone MST -7 0
+clock summer-time MDT recurring
+enable secret <<SWITCH_ENABLE_SECRET>>
+username adixon privilege 15 secret <<SWITCH_PASSWORD_ADIXON>>
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+no ip http server
+no ip http secure-server
+vtp mode transparent
+spanning-tree mode rapid-pvst
+spanning-tree extend system-id
+! SW-CORE stays in charge of the spanning tree
+spanning-tree vlan 1,30 priority 61440
+vlan 30
+ name CANAL-CONTROL
+exit
+vlan 999
+ name UNUSED
+exit
+interface GigabitEthernet0/1
+ description CANAL HMI-2
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet0/2
+ description CANAL ENG01 dock
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet0/3
+ description OFFICE PC-SHOP1
+ switchport mode access
+ switchport access vlan 1
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet0/4
+ description OFFICE PC-SHOP2
+ switchport mode access
+ switchport access vlan 1
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet0/5
+ description OFFICE PRN4
+ switchport mode access
+ switchport access vlan 1
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet0/6
+ description OFFICE PHONE-410
+ switchport mode access
+ switchport access vlan 1
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet0/7
+ description OFFICE SPARE-LT1 (B. Green)
+ switchport mode access
+ switchport access vlan 1
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet0/8
+ description UNUSED
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+interface GigabitEthernet0/9
+ description TRUNK to SW-CORE Gi1/0/22 (jack S-1)
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 1,30
+ switchport mode trunk
+ switchport nonegotiate
+ no shutdown
+interface range GigabitEthernet0/10 - 12
+ description UNUSED
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+exit
+! Management from the office side only
+interface Vlan1
+ ip address 10.20.10.3 255.255.255.0
+ no shutdown
+exit
+ip default-gateway 10.20.10.1
+ntp server 10.20.10.10
+access-list 10 permit 10.20.10.114
+access-list 10 permit 10.20.10.250
+line con 0
+ logging synchronous
+line vty 0 15
+ login local
+ transport input ssh
+ access-class 10 in
+end
+write memory
+
+! Look: Gi0/1 and Gi0/2 in VLAN 30; Gi0/3 to Gi0/7 in VLAN 1
+show vlan brief
+show running-config | include secret
+
+
+! ======================================================================
+! PART B.  CHECK AFTER INSTALLATION  (ssh adixon@10.20.10.3)
+! ======================================================================
+! Gi0/9 trunking, native 999, VLANs 1,30
+show interfaces GigabitEthernet0/9 trunk
+show interfaces status
+show mac address-table dynamic
+
+
+! ======================================================================
+! GOING BACK.  Unplug S-1 from this switch and put the old desk switch back
+! as it was. Nothing to enter here.
+! ======================================================================

@@ -1,0 +1,37 @@
+# /opt/edge/docker-compose.yml
+# up/down with: cd /opt/edge && docker compose up -d
+name: edge
+
+services:
+  redis:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--protected-mode", "no"]
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  relay:
+    # realtime transcript feed, one websocket per viewer
+    image: registry.int.cedarspringsdepo.com/relay:1.14.2
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      ALLOWED_ORIGIN: https://portal.cedarspringsdepo.com
+    depends_on: [redis]
+    ports:
+      - "9001:9001"
+
+  clamav-rest:
+    # every upload is scanned before it is filed
+    image: registry.int.cedarspringsdepo.com/clamav-rest:0.9.7
+    restart: unless-stopped
+    environment:
+      MAX_FILE_SIZE: 4000M
+      FRESHCLAM_CHECKS: 12
+    volumes:
+      - clamdb:/var/lib/clamav
+    ports:
+      - "9310:9000"
+
+volumes:
+  clamdb:

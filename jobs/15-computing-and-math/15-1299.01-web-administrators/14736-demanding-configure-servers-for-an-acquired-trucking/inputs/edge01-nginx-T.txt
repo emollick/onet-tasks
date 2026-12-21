@@ -1,0 +1,122 @@
+[root@edge01 ~]# nginx -v
+nginx version: nginx/1.26.2
+[root@edge01 ~]# nginx -T
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+# configuration file /etc/nginx/nginx.conf:
+user  nginx;
+worker_processes  auto;
+error_log  /var/log/nginx/error.log notice;
+pid        /run/nginx.pid;
+
+events {
+    worker_connections  4096;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+
+    log_format  main  '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent '
+                      '"$http_referer" "$http_user_agent" $host $request_time';
+    access_log  /var/log/nginx/access.log  main;
+
+    sendfile             on;
+    keepalive_timeout    65;
+    server_tokens        off;
+    client_max_body_size 8m;
+
+    ssl_protocols        TLSv1.2 TLSv1.3;
+    ssl_session_cache    shared:SSL:20m;
+    ssl_prefer_server_ciphers off;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    include /etc/nginx/conf.d/*.conf;
+}
+
+# configuration file /etc/nginx/snippets/proxy.conf:
+# house proxy settings, include in every proxied location
+proxy_http_version  1.1;
+proxy_set_header    Host              $http_host;
+proxy_set_header    X-Real-IP         $remote_addr;
+proxy_set_header    X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header    X-Forwarded-Proto $scheme;
+proxy_connect_timeout 5s;
+proxy_read_timeout  30s;
+proxy_send_timeout  30s;
+
+# configuration file /etc/nginx/conf.d/00-default.conf:
+# everything on 80 goes to https on the main site
+server {
+    listen 80 default_server;
+    server_name _;
+    location /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://www.norumbegafreight.com$request_uri; }
+}
+
+# configuration file /etc/nginx/conf.d/10-www.conf:
+# certs on this box: certbot, http-01, Let's Encrypt, renew timer twice daily
+server {
+    listen 203.0.113.10:443 ssl default_server;
+    server_name norumbegafreight.com norumbegalogistics.com www.norumbegalogistics.com;
+    ssl_certificate     /etc/letsencrypt/live/www.norumbegafreight.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/www.norumbegafreight.com/privkey.pem;
+    return 301 https://www.norumbegafreight.com$request_uri;
+}
+
+server {
+        listen 203.0.113.10:443 ssl;
+        server_name www.norumbegafreight.com;
+        ssl_certificate     /etc/letsencrypt/live/www.norumbegafreight.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/www.norumbegafreight.com/privkey.pem;
+        root /srv/www/current;
+
+        # 2024 site rebuild
+        rewrite ^/(.+)/$ https://www.norumbegafreight.com/$1 permanent;
+        location = /services                { return 301 https://www.norumbegafreight.com/shipping; }
+        location = /services/reefer         { return 301 https://www.norumbegafreight.com/shipping/temperature-controlled; }
+        location = /locations               { return 301 https://www.norumbegafreight.com/terminals; }
+        location = /locations/presqueisle   { return 301 https://www.norumbegafreight.com/terminals/presque-isle; }
+        location = /tools/fuel              { return 301 https://www.norumbegafreight.com/resources/fuel-surcharge; }
+        location = /rates                   { return 301 https://www.norumbegafreight.com/quote; }
+        location = /customs                 { return 301 https://www.norumbegafreight.com/shipping/cross-border; }
+        location = /claims                  { return 301 https://www.norumbegafreight.com/resources/claims; }
+        location = /osd                     { return 301 https://www.norumbegafreight.com/claims; }
+        location = /forms                   { return 301 https://www.norumbegafreight.com/resources/forms; }
+        location = /about-us                { return 301 https://www.norumbegafreight.com/about; }
+        location = /employment              { return 301 https://www.norumbegafreight.com/careers; }
+        location = /jobs/drivers            { return 301 https://www.norumbegafreight.com/careers/drivers; }
+        location = /home                    { return 301 https://www.norumbegafreight.com/; }
+        location = /insurance               { return 301 https://www.norumbegafreight.com/resources/insurance-certificate; }
+        location ~ ^/services/(ltl|truckload|expedited|cross-border|hazmat)$ { return 301 https://www.norumbegafreight.com/shipping/$1; }
+        location ~ ^/locations/([a-z-]+)$ { return 301 https://www.norumbegafreight.com/terminals/$1; }
+
+        location ~ ^/(fr/suivi|track|quote|pickup|fr/ramassage)$ {
+            include /etc/nginx/snippets/proxy.conf;
+            proxy_pass http://10.10.60.31:8080;
+        }
+
+        location / {
+            try_files $uri $uri.html $uri/index.html =404;
+        }
+        error_page 404 /404.html;
+}
+
+# configuration file /etc/nginx/conf.d/20-portal.conf:
+server {
+    listen 203.0.113.11:443 ssl;
+    server_name portal.norumbegafreight.com api.norumbegafreight.com;
+    ssl_certificate     /etc/letsencrypt/live/portal.norumbegafreight.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/portal.norumbegafreight.com/privkey.pem;
+    client_max_body_size 20m;
+    location / {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_pass http://10.10.60.35:8080;
+    }
+}
+[root@edge01 ~]# ip -br addr
+lo      UNKNOWN  127.0.0.1/8
+ens192  UP       203.0.113.10/27 203.0.113.11/27 203.0.113.14/27
+ens224  UP       10.10.60.10/24

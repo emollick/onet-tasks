@@ -1,0 +1,624 @@
+# ====================================================================
+# wds-mfb-fw01   Mifflinburg edge firewall   additions for Milton
+# FortiGate 100F, FortiOS 7.4.8. THIS BOX IS LIVE.
+# Change window: Tuesday, December 1, 2026, 6 to 9 PM
+# Standard: ITS-014 rev 3. Flows: Milton flow list, final 11/16/2026
+# Written against the running config of November 16, 2026
+#
+# Load over SSH from MGMT, top to bottom.
+# One vault value to swap in on your own copy: VPN-PSK-MFB-MIL
+#
+# One existing object changes: GRP-VPN-PEERS gains one member.
+# Everything else is new: VPN-MIL, routes 4 and 5, policies 301-332 and
+# the objects they use. Policy numbers: 300 + flow number.
+# The way back is at the end of this file, commented out.
+# ====================================================================
+
+# --------------------------------------------------------------------
+# 1. Addresses
+# --------------------------------------------------------------------
+config firewall address
+    edit "HOST-PEER-MIL"
+        set comment "Milton firewall, public"
+        set subnet 203.0.113.42 255.255.255.255
+    next
+    edit "NET-MIL-SERVERS"
+        set subnet 10.30.10.0 255.255.255.0
+    next
+    edit "NET-MIL-OFFICE"
+        set subnet 10.30.20.0 255.255.255.0
+    next
+    edit "NET-MIL-PROD"
+        set subnet 10.30.30.0 255.255.255.0
+    next
+    edit "NET-MIL-VOICE"
+        set subnet 10.30.40.0 255.255.255.0
+    next
+    edit "NET-MIL-MGMT"
+        set subnet 10.30.99.0 255.255.255.0
+    next
+    edit "HOST-mil-spool01"
+        set comment "Print spool"
+        set subnet 10.30.10.11 255.255.255.255
+    next
+    edit "HOST-mil-off-mrios"
+        set comment "Site manager PC, DHCP reservation"
+        set subnet 10.30.20.51 255.255.255.255
+    next
+    edit "HOST-mil-off-shift"
+        set comment "Shift desk PC, DHCP reservation"
+        set subnet 10.30.20.52 255.255.255.255
+    next
+    edit "HOST-mil-cam01"
+        set comment "Dock door"
+        set subnet 10.30.50.31 255.255.255.255
+    next
+    edit "HOST-mil-cam02"
+        set comment "Dock interior"
+        set subnet 10.30.50.32 255.255.255.255
+    next
+    edit "HOST-mil-cam03"
+        set comment "Main entrance"
+        set subnet 10.30.50.33 255.255.255.255
+    next
+    edit "HOST-mil-cam04"
+        set comment "Press room"
+        set subnet 10.30.50.34 255.255.255.255
+    next
+    edit "HOST-mil-cam05"
+        set comment "Inserter line east"
+        set subnet 10.30.50.35 255.255.255.255
+    next
+    edit "HOST-mil-cam06"
+        set comment "Inserter line west"
+        set subnet 10.30.50.36 255.255.255.255
+    next
+    edit "HOST-mil-cam07"
+        set comment "Tray staging"
+        set subnet 10.30.50.37 255.255.255.255
+    next
+    edit "HOST-mil-cam08"
+        set comment "Waste/shred cage"
+        set subnet 10.30.50.38 255.255.255.255
+    next
+    edit "HOST-mil-door01"
+        set comment "Badge panel"
+        set subnet 10.30.50.21 255.255.255.255
+    next
+    edit "HOST-wds-mil-fw01"
+        set comment "Milton firewall, MGMT address"
+        set subnet 10.30.99.1 255.255.255.255
+    next
+    edit "HOST-mil-sw01"
+        set comment "Core/access switch"
+        set subnet 10.30.99.2 255.255.255.255
+    next
+    edit "HOST-mil-sw02"
+        set comment "Plant floor switch"
+        set subnet 10.30.99.3 255.255.255.255
+    next
+    edit "HOST-mil-ap01"
+        set comment "AP office"
+        set subnet 10.30.99.11 255.255.255.255
+    next
+    edit "HOST-mil-ap02"
+        set comment "AP press room"
+        set subnet 10.30.99.12 255.255.255.255
+    next
+    edit "HOST-mil-ap03"
+        set comment "AP inserter line"
+        set subnet 10.30.99.13 255.255.255.255
+    next
+    edit "HOST-mil-ap04"
+        set comment "AP dock"
+        set subnet 10.30.99.14 255.255.255.255
+    next
+    edit "HOST-mil-ups01"
+        set comment "UPS card"
+        set subnet 10.30.99.20 255.255.255.255
+    next
+end
+config firewall addrgrp
+    edit "GRP-MIL-CAMERAS"
+        set member "HOST-mil-cam01" "HOST-mil-cam02" "HOST-mil-cam03" "HOST-mil-cam04" "HOST-mil-cam05" "HOST-mil-cam06" "HOST-mil-cam07" "HOST-mil-cam08"
+    next
+    edit "GRP-MIL-NVR-VIEWERS"
+        set member "HOST-mil-off-mrios" "HOST-mil-off-shift"
+        set comment "Two PCs only, F-18"
+    next
+    edit "GRP-MIL-APS"
+        set member "HOST-mil-ap01" "HOST-mil-ap02" "HOST-mil-ap03" "HOST-mil-ap04"
+    next
+    edit "GRP-MIL-MGMT-DEVICES"
+        set member "HOST-wds-mil-fw01" "HOST-mil-sw01" "HOST-mil-sw02" "HOST-mil-ap01" "HOST-mil-ap02" "HOST-mil-ap03" "HOST-mil-ap04" "HOST-mil-ups01"
+        set comment "Firewall, switches, APs, UPS"
+    next
+end
+
+# --------------------------------------------------------------------
+# 2. Let the Milton peer reach IKE and ESP on wan1
+# append adds one member and keeps HOST-PEER-DR. Do not change it to set.
+# --------------------------------------------------------------------
+config firewall addrgrp
+    edit "GRP-VPN-PEERS"
+        append member "HOST-PEER-MIL"
+    next
+end
+
+# --------------------------------------------------------------------
+# 3. Services
+# UDP only, as the flow list asks. The built-in SNMP and NTP services
+# also open TCP, and SNMP opens 162. Existing policies keep the built-ins.
+# --------------------------------------------------------------------
+config firewall service custom
+    edit "SVC-SNMP-161"
+        set udp-portrange 161
+    next
+    edit "SVC-NTP-123"
+        set udp-portrange 123
+    next
+end
+
+# --------------------------------------------------------------------
+# 4. Tunnel to Milton (ITS-014 section 6)
+# VPN-DR keeps its 2022 settings.
+# --------------------------------------------------------------------
+config vpn ipsec phase1-interface
+    edit "VPN-MIL"
+        set interface "wan1"
+        set ike-version 2
+        set keylife 28800
+        set peertype any
+        set net-device disable
+        set proposal aes256gcm-prfsha384
+        set comments "Mifflinburg to Milton, ITS-014 rev 3"
+        set dhgrp 20
+        set dpd on-idle
+        set remote-gw 203.0.113.42
+        set psksecret "<<VAULT:VPN-PSK-MFB-MIL>>"
+    next
+end
+config vpn ipsec phase2-interface
+    edit "VPN-MIL"
+        set phase1name "VPN-MIL"
+        set proposal aes256gcm
+        set pfs enable
+        set dhgrp 20
+        set auto-negotiate enable
+        set keylifeseconds 3600
+        set src-subnet 10.20.0.0 255.255.0.0
+        set dst-subnet 10.30.0.0 255.255.0.0
+    next
+end
+config system interface
+    edit "VPN-MIL"
+        set alias "Milton plant"
+    next
+end
+
+# --------------------------------------------------------------------
+# 5. Routes
+# --------------------------------------------------------------------
+config router static
+    edit 4
+        set dst 10.30.0.0 255.255.0.0
+        set device "VPN-MIL"
+        set comment "Milton"
+    next
+    edit 5
+        set dst 10.30.0.0 255.255.0.0
+        set distance 254
+        set blackhole enable
+        set comment "Hold MIL traffic when tunnel is down"
+    next
+end
+
+# --------------------------------------------------------------------
+# 6. Policies
+# Policy 300+n carries flow F-n. Flows that stay inside Milton or go
+# from Milton to the internet have no policy here.
+# New policies land below 999, where they would never match.
+# The move lines put them above it.
+# --------------------------------------------------------------------
+config firewall policy
+    edit 301
+        set name "MIL-SERVERS-AD"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "NET-MIL-OFFICE" "NET-MIL-PROD" "NET-MIL-SERVERS"
+        set dstaddr "GRP-DCS"
+        set schedule "always"
+        set service "SG-AD-CLIENT"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-01 Logon, DNS, time"
+    next
+    edit 302
+        set name "MIL-OFFICE-SERVERS-FILE"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "NET-MIL-OFFICE"
+        set dstaddr "HOST-wds-file01"
+        set schedule "always"
+        set service "SMB"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-02 Shared drives"
+    next
+    edit 303
+        set name "MIL-OFFICE-SERVERS-MES"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "NET-MIL-OFFICE"
+        set dstaddr "HOST-wds-mes01"
+        set schedule "always"
+        set service "HTTPS"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-03 Job tracking screens"
+    next
+    edit 304
+        set name "MIL-PROD-SERVERS-MES"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "NET-MIL-PROD"
+        set dstaddr "HOST-wds-mes01"
+        set schedule "always"
+        set service "HTTPS" "SVC-MES-8443"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-04 Operator screens and piece scans"
+    next
+    edit 305
+        set name "SERVERS-MIL-SERVERS-SFTP"
+        set srcintf "SERVERS"
+        set dstintf "VPN-MIL"
+        set action accept
+        set srcaddr "HOST-wds-compose01"
+        set dstaddr "HOST-mil-spool01"
+        set schedule "always"
+        set service "SSH"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-05 Print-ready AFP and insert run files. Live client data"
+    next
+    edit 313
+        set name "MIL-VOICE-VOICE-PHONES"
+        set srcintf "VPN-MIL"
+        set dstintf "VOICE"
+        set action accept
+        set srcaddr "NET-MIL-VOICE"
+        set dstaddr "HOST-wds-pbx01"
+        set schedule "always"
+        set service "SVC-SIP-5060" "SVC-RTP" "HTTPS"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-13 Phones register, audio, provisioning"
+    next
+    edit 314
+        set name "VOICE-MIL-VOICE-CALLS"
+        set srcintf "VOICE"
+        set dstintf "VPN-MIL"
+        set action accept
+        set srcaddr "HOST-wds-pbx01"
+        set dstaddr "NET-MIL-VOICE"
+        set schedule "always"
+        set service "SVC-SIP-5060" "SVC-RTP"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-14 Inbound calls to phones"
+    next
+    edit 315
+        set name "MIL-VOICE-SERVERS-NTP"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "NET-MIL-VOICE"
+        set dstaddr "GRP-DCS"
+        set schedule "always"
+        set service "SVC-NTP-123"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-15 Phone clocks"
+    next
+    edit 316
+        set name "FACILITY-MIL-FACILITY-VIDEO"
+        set srcintf "FACILITY"
+        set dstintf "VPN-MIL"
+        set action accept
+        set srcaddr "HOST-wds-nvr01"
+        set dstaddr "GRP-MIL-CAMERAS"
+        set schedule "always"
+        set service "SVC-RTSP-554" "HTTPS"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-16 Recorder pulls video"
+    next
+    edit 317
+        set name "MIL-FACILITY-FACILITY-BADGE"
+        set srcintf "VPN-MIL"
+        set dstintf "FACILITY"
+        set action accept
+        set srcaddr "HOST-mil-door01"
+        set dstaddr "HOST-wds-door01"
+        set schedule "always"
+        set service "SVC-BADGE-3001"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-17 Badge panel to badge server"
+    next
+    edit 318
+        set name "MIL-OFFICE-FACILITY-NVR"
+        set srcintf "VPN-MIL"
+        set dstintf "FACILITY"
+        set action accept
+        set srcaddr "GRP-MIL-NVR-VIEWERS"
+        set dstaddr "HOST-wds-nvr01"
+        set schedule "always"
+        set service "HTTPS"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-18 View Milton cameras. Two PCs only"
+    next
+    edit 320
+        set name "MGMT-MIL-MGMT-ADMIN"
+        set srcintf "MGMT"
+        set dstintf "VPN-MIL"
+        set action accept
+        set srcaddr "NET-MFB-MGMT"
+        set dstaddr "NET-MIL-MGMT"
+        set schedule "always"
+        set service "SSH" "HTTPS" "SVC-FWGUI-10443" "PING"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-20 Admin of firewall, switches, APs, UPS"
+    next
+    edit 321
+        set name "MGMT-MIL-MGMT-MONITOR"
+        set srcintf "MGMT"
+        set dstintf "VPN-MIL"
+        set action accept
+        set srcaddr "HOST-wds-mon01"
+        set dstaddr "NET-MIL-MGMT"
+        set schedule "always"
+        set service "SVC-SNMP-161" "PING"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-21 Monitoring"
+    next
+    edit 322
+        set name "MIL-MGMT-SERVERS-SYSLOG"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "GRP-MIL-MGMT-DEVICES"
+        set dstaddr "HOST-wds-siem01"
+        set schedule "always"
+        set service "SYSLOG"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-22 Syslog"
+    next
+    edit 323
+        set name "MIL-MGMT-SERVERS-DNSNTP"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "GRP-MIL-MGMT-DEVICES"
+        set dstaddr "GRP-DCS"
+        set schedule "always"
+        set service "DNS" "SVC-NTP-123"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-23 Time and names"
+    next
+    edit 324
+        set name "MIL-MGMT-MGMT-CAPWAP"
+        set srcintf "VPN-MIL"
+        set dstintf "MGMT"
+        set action accept
+        set srcaddr "GRP-MIL-APS"
+        set dstaddr "HOST-wds-wlc01"
+        set schedule "always"
+        set service "SVC-CAPWAP"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-24 APs to controller"
+    next
+    edit 325
+        set name "MIL-MGMT-SERVERS-RADIUS"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "HOST-wds-mil-fw01"
+        set dstaddr "HOST-wds-nps01"
+        set schedule "always"
+        set service "RADIUS"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-25 Admin logins on wds-mil-fw01"
+    next
+    edit 326
+        set name "SERVERS-MIL-SERVERS-BACKUP"
+        set srcintf "SERVERS"
+        set dstintf "VPN-MIL"
+        set action accept
+        set srcaddr "HOST-wds-backup01"
+        set dstaddr "HOST-mil-spool01"
+        set schedule "always"
+        set service "SMB" "SVC-VEEAM"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-26 Nightly backup"
+    next
+    edit 327
+        set name "MIL-SERVERS-WSUS"
+        set srcintf "VPN-MIL"
+        set dstintf "SERVERS"
+        set action accept
+        set srcaddr "NET-MIL-OFFICE" "NET-MIL-PROD" "NET-MIL-SERVERS"
+        set dstaddr "HOST-wds-patch01"
+        set schedule "always"
+        set service "SVC-WSUS-8531"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-27 Windows updates"
+    next
+    edit 328
+        set name "MGMT-MIL-SUPPORT"
+        set srcintf "MGMT"
+        set dstintf "VPN-MIL"
+        set action accept
+        set srcaddr "NET-MFB-MGMT"
+        set dstaddr "NET-MIL-OFFICE" "NET-MIL-PROD" "NET-MIL-SERVERS"
+        set schedule "always"
+        set service "RDP" "SVC-WINRM-5986"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-28 Desktop and server support"
+    next
+    edit 332
+        set name "OFFICE-MIL-SERVERS-STATUS"
+        set srcintf "OFFICE"
+        set dstintf "VPN-MIL"
+        set action accept
+        set srcaddr "NET-MFB-OFFICE"
+        set dstaddr "HOST-mil-spool01"
+        set schedule "always"
+        set service "HTTPS"
+        set utm-status enable
+        set ips-sensor "WDS-IPS-SITE"
+        set logtraffic all
+        set comments "F-32 Job status page for client services"
+    next
+    move 301 before 999
+    move 302 before 999
+    move 303 before 999
+    move 304 before 999
+    move 305 before 999
+    move 313 before 999
+    move 314 before 999
+    move 315 before 999
+    move 316 before 999
+    move 317 before 999
+    move 318 before 999
+    move 320 before 999
+    move 321 before 999
+    move 322 before 999
+    move 323 before 999
+    move 324 before 999
+    move 325 before 999
+    move 326 before 999
+    move 327 before 999
+    move 328 before 999
+    move 332 before 999
+end
+
+# ---- end of the change. Nothing below this line runs. ----
+
+# --------------------------------------------------------------------
+# BACK OUT - full removal
+# Ahead of the window, copy the lines below that start with #~ to a
+# separate file and replace the #~ and the space after it with nothing.
+# Load that file only to back out. It returns the box to its state
+# before this change, without a restart.
+# --------------------------------------------------------------------
+#~ config firewall policy
+#~     delete 301
+#~     delete 302
+#~     delete 303
+#~     delete 304
+#~     delete 305
+#~     delete 313
+#~     delete 314
+#~     delete 315
+#~     delete 316
+#~     delete 317
+#~     delete 318
+#~     delete 320
+#~     delete 321
+#~     delete 322
+#~     delete 323
+#~     delete 324
+#~     delete 325
+#~     delete 326
+#~     delete 327
+#~     delete 328
+#~     delete 332
+#~ end
+#~ config router static
+#~     delete 4
+#~     delete 5
+#~ end
+#~ config vpn ipsec phase2-interface
+#~     delete "VPN-MIL"
+#~ end
+#~ config vpn ipsec phase1-interface
+#~     delete "VPN-MIL"
+#~ end
+#~ config firewall addrgrp
+#~     edit "GRP-VPN-PEERS"
+#~         unselect member "HOST-PEER-MIL"
+#~     next
+#~     delete "GRP-MIL-CAMERAS"
+#~     delete "GRP-MIL-NVR-VIEWERS"
+#~     delete "GRP-MIL-APS"
+#~     delete "GRP-MIL-MGMT-DEVICES"
+#~ end
+#~ config firewall address
+#~     delete "HOST-PEER-MIL"
+#~     delete "NET-MIL-SERVERS"
+#~     delete "NET-MIL-OFFICE"
+#~     delete "NET-MIL-PROD"
+#~     delete "NET-MIL-VOICE"
+#~     delete "NET-MIL-MGMT"
+#~     delete "HOST-mil-spool01"
+#~     delete "HOST-mil-off-mrios"
+#~     delete "HOST-mil-off-shift"
+#~     delete "HOST-mil-cam01"
+#~     delete "HOST-mil-cam02"
+#~     delete "HOST-mil-cam03"
+#~     delete "HOST-mil-cam04"
+#~     delete "HOST-mil-cam05"
+#~     delete "HOST-mil-cam06"
+#~     delete "HOST-mil-cam07"
+#~     delete "HOST-mil-cam08"
+#~     delete "HOST-mil-door01"
+#~     delete "HOST-wds-mil-fw01"
+#~     delete "HOST-mil-sw01"
+#~     delete "HOST-mil-sw02"
+#~     delete "HOST-mil-ap01"
+#~     delete "HOST-mil-ap02"
+#~     delete "HOST-mil-ap03"
+#~     delete "HOST-mil-ap04"
+#~     delete "HOST-mil-ups01"
+#~ end
+#~ config firewall service custom
+#~     delete "SVC-SNMP-161"
+#~     delete "SVC-NTP-123"
+#~ end
+# ---- end of file ----

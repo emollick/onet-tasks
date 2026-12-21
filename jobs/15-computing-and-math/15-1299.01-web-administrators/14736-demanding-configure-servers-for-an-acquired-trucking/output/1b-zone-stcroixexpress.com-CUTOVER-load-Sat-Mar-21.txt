@@ -1,0 +1,87 @@
+; =====================================================================
+; stcroixexpress.com          FILE 2 OF 2: CUTOVER ZONE
+; ns1.norumbegafreight.com (BIND 9.18)
+; Load Saturday, March 21, 2026, 06:00. G. Young
+; =====================================================================
+;
+; Load this after Postfix on mx1 and mx2 (file 3) and edge01 (file 2) are up.
+; File 1a must have been live, and the name servers changed, since Tuesday,
+; March 17, 06:00 at the latest.
+;
+;   dig +short SOA stcroixexpress.com @203.0.113.13     must be below 2062021920,
+;                                                       or raise the serial here
+;   named-checkzone stcroixexpress.com stcroixexpress.com.zone
+;   rndc reload stcroixexpress.com                      on ns1, ns2 follows
+;   dig +short SOA stcroixexpress.com @203.0.113.12     2062021920
+;   dig +short SOA stcroixexpress.com @203.0.113.13     2062021920
+;   dig +short MX  stcroixexpress.com @203.0.113.13     mx1 and mx2
+;   dig +short A   mail.stcroixexpress.com @203.0.113.13     203.0.113.25
+;
+; To go back: load file 1a again with serial 2062021930. Only possible while
+; the Downeast rack is still running.
+; Monday, March 30, if all is quiet: change the 300s to 3600, add 1 to the serial.
+; =====================================================================
+
+$ORIGIN stcroixexpress.com.
+$TTL 3600
+@                    IN SOA   ns1.norumbegafreight.com. hostmaster.norumbegafreight.com. (
+                              2062021920 ; serial. Count up from here, see file 1a
+                              10800      ; refresh
+                              3600       ; retry
+                              604800     ; expire
+                              300 )      ; negative answers
+@                    IN NS    ns1.norumbegafreight.com.
+@                    IN NS    ns2.norumbegafreight.com.
+
+; --- mail in: our gateways ---
+@             300    IN MX    10 mx1.norumbegafreight.com.
+@             300    IN MX    20 mx2.norumbegafreight.com.
+
+; --- mail out: mx1 and mx2 outbound addresses (SCX-APP1), ShipNotify, PayBridge ---
+; 7 lookups, limit 10. Do not include norumbegafreight.com's SPF: it would go over
+; again, and our staff do not send from this domain.
+@             300    IN TXT   "v=spf1 ip4:203.0.113.27 ip4:203.0.113.28 include:spf.shipnotify.net include:_spf.paybridge.net ~all"
+_dmarc               IN TXT   "v=DMARC1; p=quarantine; adkim=s; aspf=s; rua=mailto:dmarc@stcroixexpress.com"
+
+; --- copiers, the Calais scale PC and SCX-APP1 send to these two names ---
+; Keep until Dwight's copier round is finished and SCX-APP1 is off (9/30).
+mail          300    IN A     203.0.113.25
+smtp          300    IN CNAME mail
+
+; --- web: edge01, 203.0.113.14 ---
+@             300    IN A     203.0.113.14
+www           300    IN A     203.0.113.14
+edi           300    IN A     203.0.113.14
+track         300    IN A     203.0.113.14
+careers       300    IN A     203.0.113.14
+
+; --- PayBridge: invoices and pay. until 12/31/2026 ---
+pay                  IN CNAME stcroix.hosted.paybridge.net.
+pb2025._domainkey    IN CNAME pb2025.dkim.paybridge.net.
+
+; --- ShipNotify: tracking notices until 9/30/2026 ---
+notify               IN MX    10 feedback.shipnotify.net.
+notify               IN TXT   "v=spf1 include:spf.shipnotify.net -all"
+sn1._domainkey       IN CNAME sn1.dkim.shipnotify.net.
+sn2._domainkey       IN CNAME sn2.dkim.shipnotify.net.
+
+; --- ownership and certificates ---
+@             300    IN TXT   "google-site-verification=Zk3vQe0mT1cX9b7rWn5uL2yHs8dPfA6gJ4oRtE_iKqM"
+@             300    IN TXT   "MS=ms38412077"
+; DigiCert issued the wildcard in use now. Let's Encrypt is what certbot on edge01
+; uses; without its line certbot cannot get a certificate for this domain.
+@                    IN CAA   0 issue "digicert.com"
+@                    IN CAA   0 issue "letsencrypt.org"
+
+; --- left out on purpose ---
+; MX mxbackup.downeastcolo.net    Downeast contract is ending
+; webmail, imap, autodiscover     pointed at SCX-MAIL1. Staff use MBX01 from Monday
+; lbp._domainkey                  LoadBoard Pro, cancelled in January
+; careers -> ApplyHub             ended 2/28. The name stays, as a redirect on edge01
+; ftp, vpn, dev                   Downeast addresses
+; oldwww, lync                    point at other people's servers; nobody here owns them
+; intranet                        10.44.10.12 is a private address and does not belong in
+;                                 public DNS. It is in the Calais office network, so Dwight
+;                                 is to say by Wednesday, March 18, if anyone opens it by
+;                                 this name. If so, take the semicolon off until it moves:
+;intranet     300    IN A     10.44.10.12

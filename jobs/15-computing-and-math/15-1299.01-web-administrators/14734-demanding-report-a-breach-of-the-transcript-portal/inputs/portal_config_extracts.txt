@@ -1,0 +1,74 @@
+# portal_config_extracts.txt
+# Pulled from origin01 (portal.garfieldplacereporting.com) Tue 18 Aug 2026 07:41 EDT
+# Server clock: America/New_York, NTP in sync. App and edge exports are in UTC.
+
+=== /etc/nginx/nginx.conf (http block, part) ===
+log_format portal '$remote_addr - - [$time_local] "$request" $status $body_bytes_sent '
+                  '"$http_referer" "$http_user_agent" xff="$http_x_forwarded_for" '
+                  'range="$http_range" sid=$pvsid_short rt=$request_time rid=$request_id_short';
+access_log /var/log/nginx/portal_access.log portal;
+gzip off;
+
+=== /etc/nginx/conf.d/portal.conf ===
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name portal.garfieldplacereporting.com _;
+
+    proxy_set_header Host            $host;
+    proxy_set_header X-Forwarded-For $http_x_forwarded_for;
+    proxy_set_header X-Request-Id    $request_id;
+    proxy_read_timeout 60s;
+    add_header Cache-Control "private, no-store";
+
+    location /            { proxy_pass http://app_portal; }
+    location /s/          { proxy_pass http://app_portal; proxy_force_ranges on; }
+    # old print module, still used by the 2019 iPad app. LR 03/2023
+    location /legacy/     { proxy_pass http://app_legacy; proxy_force_ranges on; }
+    location /assets/     { root /srv/portal/static; expires 1h; }
+    location = /healthz   { return 200 "portal origin ok\n"; }
+}
+
+=== /srv/portal/config/app.ini (part) ===
+[session]
+cookie            = pvsid
+store             = redis://127.0.0.1:6379/2
+lifetime_days     = 14
+sliding           = true
+
+[auth]
+client_ip_source  = x-forwarded-for:first
+mfa_staff         = required
+mfa_clients       = off
+mfa_trusted       = 74.219.86.130/32
+lockout           = 8 failures in 10 min per user per ip
+
+[audit]
+modules           = auth, documents, share, admin, user
+export            = /admin/audit/export
+
+[receipts]
+modules           = documents, legacy
+user_can_disable  = true
+
+=== /etc/logrotate.d/nginx ===
+/var/log/nginx/portal_access.log {
+    weekly
+    rotate 2
+    compress
+    missingok
+    create 0640 www-data adm
+}
+
+=== address register (IT, last edited 22 Jul 2026 LR) ===
+208.94.27.114        origin01 public address
+185.201.140.0/22     Palisade Edge, all edge nodes
+74.219.86.130        Garfield Place office, 5th floor
+207.154.201.66       uptime monitor
+198.244.176.40/29    TriVista Assurance Group (assessor)
+clients who gave us a fixed address:
+  77.242.248.82      ACL   Ackerly & Linhart
+  66.42.183.18       HPD   Harlan Pryce & Dunmore
+  37.119.252.156     LVM   Licking Valley Mutual
+  158.235.229.150    QRH   Queen Ridge Health, OGC
+  86.3.191.59        SBO   Sayler Brandt & Ochs

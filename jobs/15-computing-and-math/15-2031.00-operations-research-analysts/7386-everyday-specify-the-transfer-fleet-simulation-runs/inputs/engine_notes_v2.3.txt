@@ -1,0 +1,59 @@
+TRANSFER FLEET MODEL - ENGINE NOTES, v2.3
+Igor Rivera, 5 May 2026
+For whoever is setting up runs. The model itself is in the model description.
+
+1. CONTROL FILE
+The engine reads run_control.xlsx, sheets "Runs" and "Streams". One row in Runs is one scenario
+for a block of replications. It stops at the first blank row. Field meanings and allowed values
+are on the "Fields" sheet. Nothing in the code needs changing between runs.
+
+2. LENGTHS
+warmup_weeks and stats_weeks are whole weeks. The engine simulates warmup + stats weeks and then
+drains the lists. It writes every week to the output, warm-up weeks included. Dropping the
+warm-up weeks is the job of the post-processing, which reads warmup_weeks from the control file.
+Each replication starts again from empty. A run cannot be saved and extended later.
+
+3. RANDOM NUMBERS
+Generator: MRG32k3a with streams and substreams (L'Ecuyer et al. 2002). Streams are 2^127 apart
+and substreams 2^76 apart. One replication uses well under 10^6 numbers per stream.
+ - There are twelve random sources. They are listed on the Streams sheet. Each needs a stream
+   number from 1 to 99.
+ - Replication r uses substream r of every stream. So rep 1 always means the same substreams, in
+   any scenario and on any night, for a given master seed.
+ - master_seed is one integer. The engine expands it to the six MRG32k3a seeds.
+ - draw_mode says when a value is drawn. "at_request" draws it when the request is created and the
+   value travels with the request. "at_event" draws it when the model gets to that step, so the
+   order depends on which unit did what. Breakdown sources belong to a unit, not a request, so for
+   them only at_event is allowed.
+ - Lognormals are by inversion, one uniform each.
+ - antithetic = Y makes rep 2k use 1-u where rep 2k-1 used u. Not used so far.
+
+4. OUTPUT
+Weekly file: one row per scenario, rep and week. Same layout as the pilot file:
+   p1_requests            P1 requests made that week
+   p1_wait_sum_min        total wait of those requests, minutes
+   p1_within_90           how many of them waited 90 minutes or less
+   p2_requests            P2 requests made that week
+   p2_wait_sum_hr         total wait of those requests, hours
+   p2_open_sun_midnight   P2 patients still waiting for a unit when the week closes
+   busy_unit_hr           busy unit hours
+   rostered_unit_hr       rostered unit hours
+Event log (event_log = Y): one row per request with scenario, rep, week, request_id, priority,
+site, city, request_time, bedside_time, slot. About 0.3 MB per rep for a 78-week run, and there is plenty
+of disk. The time below already includes writing it.
+
+5. SPEED
+About 9.5 seconds per simulated week on one worker, near enough the same for every scenario. The
+modeling PC has 8 workers. Each rep goes to one worker and reps run side by side. I can have
+the machine from 18:00 to 06:00 on a run night. The office backup takes it over at 06:00, so
+everything has to be finished by then.
+
+6. PILOT, 4 MAY 2026
+File: pilot_weekly_2026-05-04.csv. Scenarios S0 to S5, 12 reps each, 78 weeks, no warm-up removed.
+5,616 simulated weeks, 1 h 51 min on 8 workers.
+Master seed 20260504, reps 1 to 12 in every scenario. Streams 1 to 12 in the order on the Streams
+sheet. Sources 1 to 7 drawn at_request, breakdowns at_event. antithetic N, event_log N.
+
+7. NOT BUILT YET
+Post-processing for the production runs. At the moment it only lists the weekly file. I will code
+the estimates, intervals and the check on precision from the run specification.

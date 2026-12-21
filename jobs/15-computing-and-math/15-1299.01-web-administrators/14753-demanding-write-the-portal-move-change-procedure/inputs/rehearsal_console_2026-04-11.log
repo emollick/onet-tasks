@@ -1,0 +1,265 @@
+# ---------------------------------------------------------------
+# SVF bridge console capture - CHG0048213 rehearsal
+# Saturday 11 April 2026   all stamps UTC (Z)
+# env: rehearsal (pgsal-reh, portal-reh01..04, edge-reh01/02, Northgate space svf-reh)
+# on bridge: P Kaplan, S Gray, F Alvarez, A Cooper
+# job scheduler sched01 and mainframe not attached to rehearsal env
+# ---------------------------------------------------------------
+14:00:00Z == bridge open ==
+14:01:00Z acooper@edge-reh01$ edgectl state show
+14:01:01Z     edge-reh01 state=normal  since=2026-04-09T15:11Z
+14:01:02Z     edge-reh02 state=normal  since=2026-04-09T15:11Z
+14:01:22Z sgray@pgsal-reh$ repctl status
+14:01:23Z     subscription   portal_to_northgate
+14:01:24Z     publisher      pgsal-reh
+14:01:25Z     subscriber     pgnew-reh
+14:01:26Z     tables         10 of 10 streaming
+14:01:27Z     lag            0 bytes / 00:00:00
+14:01:52Z pkaplan@ops2$ ngctl --space svf-reh release list
+14:01:53Z     2026.04.2   built 2026-04-10T21:37Z   state=staged
+14:01:54Z     2026.04.1   built 2026-04-03T19:02Z   state=superseded
+14:02:24Z falvarez@ops2$ dnsctl show my-reh.solomonvalleyfreight.com portal-db-reh.svf.internal
+14:02:25Z     my-reh.solomonvalleyfreight.com.   60  IN CNAME edge-reh.solomonvalleyfreight.com.
+14:02:26Z     portal-db-reh.svf.internal.        60  IN CNAME pgsal-reh.svf.internal.
+14:10:00Z pkaplan@ops2$ ngctl --space svf-reh release activate 2026.04.2 --mode preview
+14:10:08Z     rolling 6 instances ...
+14:11:18Z     instances 2/6 ready
+14:12:32Z     instances 4/6 ready
+14:13:43Z     instances 6/6 ready
+14:13:49Z     mode=preview  db=pgnew-reh (read only)  OK
+14:14:00Z pkaplan@ops2$ ngctl --space svf-reh redirects import url_map.csv
+14:14:05Z     62 rules read, 62 loaded, 0 rejected
+14:14:05Z     status: 301 x 62
+14:14:25Z pkaplan@ops2$ ngctl --space svf-reh purge --all
+14:14:31Z     purged
+14:15:00Z acooper@ops2$ svfcheck run --target 203.0.113.60 --checks 1-14
+14:16:36Z     check 01  PASS  Home page and sign-in page load on my
+14:18:21Z     check 02  PASS  Sign in as test shipper SVTEST01
+14:19:38Z     check 03  PASS  Track by PRO, delivered shipment
+14:20:43Z     check 04  PASS  Track by PRO, shipment in transit
+14:21:35Z     check 05  PASS  Track by customer reference
+14:22:48Z     check 06  PASS  Open BOL PDF
+14:24:09Z     check 07  PASS  Open invoice image
+14:25:12Z     check 08  PASS  Shipment history, 12 months, export CSV
+14:26:15Z     check 09  PASS  Rate lookup, dry van LTL, 3 lanes
+14:27:25Z     check 10  PASS  Terminal and service-area lookup
+14:28:32Z     check 11  PASS  API GET /v2/shipments/{pro}
+14:29:58Z     check 12  PASS  API GET /v2/rates
+14:31:01Z     check 13  PASS  API GET /v2/pickups/{id}
+14:32:00Z     check 14  PASS  Old bookmark /webship/home.do reaches new home page
+14:39:00Z == ready to freeze. P Kaplan running, A Cooper on edge, S Gray on database ==
+14:41:00Z acooper@edge-reh01$ edgectl state freeze --nodes all
+14:41:03Z     edge-reh01 -> freeze  nginx reloaded
+14:41:06Z     edge-reh02 -> freeze  nginx reloaded
+14:41:15Z acooper@edge-reh01$ curl -s -D - -o /dev/null -X POST --resolve api-reh.solomonvalleyfreight.com:443:198.51.100.30 https://api-reh.solomonvalleyfreight.com/v2/pickups | egrep -i 'HTTP|retry'
+14:41:16Z     HTTP/1.1 503 Service Unavailable
+14:41:16Z     Retry-After: 1800
+14:41:24Z acooper@ops2$ portalctl inflight --wait 0
+14:41:25Z     portal-reh01 in-flight writes 3
+14:41:55Z     portal-reh03 in-flight writes 1
+14:43:30Z     all nodes in-flight writes 0
+14:43:42Z sgray@pgsal-reh$ psql -d portal -c "ALTER SYSTEM SET default_transaction_read_only = on" -c "SELECT pg_reload_conf()"
+14:43:43Z     ALTER SYSTEM
+14:43:44Z      t
+14:43:59Z sgray@pgsal-reh$ pgsessions recycle --db portal --keep-replication
+14:44:59Z     84 sessions recycled, 0 left writable
+14:46:00Z sgray@pgsal-reh$ repctl wait --lag 0 --stable 120
+14:46:04Z     lag 41.8 MB
+14:47:04Z     lag 17.2 MB
+14:48:09Z     lag 2.1 MB
+14:49:07Z     lag 0 bytes
+14:51:07Z     lag 0 bytes for 120 s  OK
+14:51:17Z     final LSN 9C/71A0E5B8 recorded
+14:52:00Z sgray@pgsal-reh$ pgcompare --left pgsal-reh --right pgnew-reh --db portal --all
+15:05:28Z     shipment_event    141,789,097 rows   checksum match
+15:10:22Z     bol_line           51,684,683 rows   checksum match
+15:11:33Z     bol                12,330,761 rows   checksum match
+15:12:58Z     quote              15,014,195 rows   checksum match
+15:13:38Z     pickup_request      7,000,422 rows   checksum match
+15:14:22Z     shipment_note       7,737,229 rows   checksum match
+15:14:44Z     invoice_image       3,866,386 rows   checksum match
+15:14:46Z     claim                 392,589 rows   checksum match
+15:14:47Z     user_account           64,273 rows   checksum match
+15:14:48Z     rate_table            120,365 rows   checksum match
+15:15:52Z     10 tables, 240,000,000 rows, 0 differences
+15:16:00Z sgray@pgnew-reh$ repctl detach portal_to_northgate
+15:16:12Z     subscription disabled
+15:16:52Z     slot dropped on publisher
+15:17:27Z     subscriber writable
+15:18:00Z pkaplan@ops2$ ngctl --space svf-reh release activate 2026.04.2 --mode live
+15:18:10Z     rolling 6 instances ...
+15:20:55Z     instances 2/6 ready
+15:23:45Z     instances 4/6 ready
+15:26:33Z     instances 6/6 ready
+15:26:45Z     mode=live  db=pgnew-reh (read/write)  OK
+15:27:00Z acooper@ops2$ svfcheck run --target 203.0.113.60 --checks 1-26
+15:28:36Z     check 01  PASS  Home page and sign-in page load on my
+15:30:21Z     check 02  PASS  Sign in as test shipper SVTEST01
+15:31:38Z     check 03  PASS  Track by PRO, delivered shipment
+15:32:43Z     check 04  PASS  Track by PRO, shipment in transit
+15:33:35Z     check 05  PASS  Track by customer reference
+15:34:48Z     check 06  PASS  Open BOL PDF
+15:36:09Z     check 07  PASS  Open invoice image
+15:37:12Z     check 08  PASS  Shipment history, 12 months, export CSV
+15:38:15Z     check 09  PASS  Rate lookup, dry van LTL, 3 lanes
+15:39:25Z     check 10  PASS  Terminal and service-area lookup
+15:40:32Z     check 11  PASS  API GET /v2/shipments/{pro}
+15:41:58Z     check 12  PASS  API GET /v2/rates
+15:43:01Z     check 13  PASS  API GET /v2/pickups/{id}
+15:44:00Z     check 14  PASS  Old bookmark /webship/home.do reaches new home page
+15:45:20Z     check 15  PASS  Sign in, change and restore e-mail preference
+15:46:30Z     check 16  PASS  Password reset message sent
+15:47:00Z     check 17  FAIL  Book pickup in portal
+15:47:00Z                    HTTP 500 from /app/pickups/new   request-id 8f1c-20e7
+15:47:01Z     run stopped at check 17
+15:48:16Z pkaplan@ops2$ ngctl --space svf-reh logs --request 8f1c-20e7
+15:48:17Z     ERROR: duplicate key value violates unique constraint "pickup_request_pkey"
+15:48:17Z     DETAIL: Key (id)=(1) already exists.
+15:48:17Z pkaplan: trying again, might be the test account
+15:48:37Z acooper@ops2$ svfcheck run --target 203.0.113.60 --checks 17
+15:49:12Z     check 17  FAIL  Book pickup in portal
+15:49:42Z pkaplan@ops2$ ngctl --space svf-reh logs --tail 20 | grep ERROR
+15:49:43Z     ERROR: duplicate key value violates unique constraint "pickup_request_pkey"
+15:49:43Z     DETAIL: Key (id)=(2) already exists.
+15:49:43Z sgray: looking
+15:52:53Z sgray@pgnew-reh$ psql -d portal -c "SELECT last_value FROM pickup_request_id_seq"
+15:52:54Z      last_value
+15:52:54Z               2
+15:53:14Z sgray@pgnew-reh$ psql -d portal -c "SELECT max(id) FROM pickup_request"
+15:53:16Z           max
+15:53:16Z      10488201
+15:53:16Z sgray: fixing
+15:59:20Z sgray@pgnew-reh$ psql -d portal -c "SELECT setval('pickup_request_id_seq', 10488201 + 1000)"
+15:59:21Z       setval
+15:59:21Z      10489201
+16:00:00Z acooper@ops2$ svfcheck run --target 203.0.113.60 --checks 17-26
+16:01:32Z     check 17  PASS  Book pickup in portal
+16:01:32Z                pickup id=10489202
+16:02:58Z     check 18  PASS  Create quote in portal, convert to BOL draft
+16:02:58Z                quote id=1
+16:03:48Z     check 19  PASS  Create BOL in portal, PRO assigned
+16:03:48Z                bol id=1  PRO 300000001
+16:04:59Z     check 20  PASS  Print labels from new BOL
+16:06:23Z     check 21  PASS  API POST /v2/bols (single)
+16:06:23Z                bol id=2  PRO 300000002
+16:07:24Z     check 22  PASS  API POST /v2/bols (batch of 50)
+16:07:24Z                50 of 50 accepted  bol id=3..52  PRO 300000003..300000052
+16:08:16Z     check 23  PASS  API POST /v2/pickups
+16:08:16Z                pickup id=10489203
+16:09:20Z     check 24  PASS  File claim with attachment
+16:09:20Z                claim id=1
+16:10:50Z     check 25  PASS  Add shipment note
+16:10:50Z                note id=1
+16:12:19Z     check 26  PASS  Void all test records
+16:12:19Z                2 pickups, 1 quote, 52 BOLs, 1 claim, 1 note voided
+16:12:21Z 26 of 26 passed
+16:12:40Z == go / no-go call ==
+16:16:50Z acooper: checks clean. sgray: database clean. falvarez: ready. pkaplan: go
+16:17:00Z acooper@edge-reh01$ edgectl state passthrough --nodes all
+16:17:04Z     edge-reh01 -> passthrough  nginx reloaded
+16:17:08Z     edge-reh02 -> passthrough  nginx reloaded
+16:17:33Z acooper@ops2$ curl -sI --resolve my-reh.solomonvalleyfreight.com:443:198.51.100.30 https://my-reh.solomonvalleyfreight.com/app/home | egrep -i 'HTTP|x-ng'
+16:17:34Z     HTTP/1.1 200 OK
+16:17:34Z     x-ng-space: svf-reh
+16:17:54Z falvarez@ops2$ dnsctl set my-reh.solomonvalleyfreight.com CNAME svf-reh.lb.northgatehosting.net --ttl 60 --publish
+16:17:56Z     queued
+16:20:51Z     published to 4 external name servers, serial 2026041103
+16:20:59Z falvarez@ops2$ dnsctl set portal-db-reh.svf.internal CNAME pgnew-reh.svf.internal --ttl 60 --publish
+16:22:34Z     published to 3 internal name servers, serial 2026041102
+16:23:00Z == open ==
+16:25:00Z acooper@laptop-lte$ svfcheck run --outside --checks 1-14
+16:25:38Z     check 01  PASS  Home page and sign-in page load on my
+16:26:22Z     check 02  PASS  Sign in as test shipper SVTEST01
+16:27:23Z     check 03  PASS  Track by PRO, delivered shipment
+16:28:04Z     check 04  PASS  Track by PRO, shipment in transit
+16:29:00Z     check 05  PASS  Track by customer reference
+16:29:50Z     check 06  PASS  Open BOL PDF
+16:30:32Z     check 07  PASS  Open invoice image
+16:31:37Z     check 08  PASS  Shipment history, 12 months, export CSV
+16:32:09Z     check 09  PASS  Rate lookup, dry van LTL, 3 lanes
+16:33:08Z     check 10  PASS  Terminal and service-area lookup
+16:33:41Z     check 11  PASS  API GET /v2/shipments/{pro}
+16:34:14Z     check 12  PASS  API GET /v2/rates
+16:35:03Z     check 13  PASS  API GET /v2/pickups/{id}
+16:35:59Z     check 14  PASS  Old bookmark /webship/home.do reaches new home page
+16:36:19Z acooper@laptop-lte$ dig +noall +answer my-reh.solomonvalleyfreight.com
+16:36:20Z     my-reh.solomonvalleyfreight.com.  60 IN CNAME svf-reh.lb.northgatehosting.net.
+16:36:20Z     svf-reh.lb.northgatehosting.net.  60 IN A 203.0.113.60
+16:37:20Z pkaplan@ops2$ ngctl --space svf-reh access-log --tail 14
+16:37:20Z     client=198.51.100.31  host=api-reh "GET /v2/shipments/774118402" 200 61ms
+16:37:20Z     client=198.51.100.32  host=api-reh "GET /v2/rates?o=67401&d=64116" 200 88ms
+16:37:20Z     client=198.51.100.31  host=api-reh "GET /v2/pickups/10489202" 200 57ms
+16:37:20Z     client=192.0.2.77     host=my-reh  "GET /app/home" 200 23ms
+16:37:20Z     client=192.0.2.77     host=my-reh  "GET /app/track?pro=774118402" 200 29ms
+16:37:20Z     client=198.51.100.32  host=api-reh "GET /v2/shipments/774118519" 200 63ms
+16:37:20Z     client=198.51.100.31  host=my-reh  "GET /app/home" 200 60ms
+16:37:20Z     client=192.0.2.77     host=my-reh  "GET /webship/home.do" 301 4ms
+16:37:20Z     client=192.0.2.77     host=my-reh  "GET /app/home" 200 22ms
+16:37:20Z     client=198.51.100.31  host=api-reh "GET /v2/rates?o=67401&d=80216" 200 84ms
+16:37:20Z     client=192.0.2.77     host=my-reh  "GET /app/documents/bol/774118402.pdf" 200 140ms
+16:37:20Z     client=198.51.100.32  host=api-reh "GET /v2/shipments/774118402" 200 59ms
+16:37:20Z     client=192.0.2.77     host=my-reh  "GET /app/rates" 200 31ms
+16:37:20Z     client=198.51.100.32  host=api-reh "GET /v2/pickups/10489203" 200 58ms
+16:40:00Z == break, env reset to snapshot for back-out run ==
+17:30:00Z == back-out run. Starting point: frozen, checks done, no-go called, edge still in freeze ==
+17:30:05Z pkaplan@ops2$ ngctl --space svf-reh release activate 2026.04.2 --mode preview
+17:30:07Z     started, not waiting
+17:30:27Z sgray@pgsal-reh$ psql -d portal -c "ALTER SYSTEM SET default_transaction_read_only = off" -c "SELECT pg_reload_conf()"
+17:30:28Z     ALTER SYSTEM
+17:30:28Z      t
+17:31:00Z acooper@ops2$ portalctl restart portal-reh01 --drain
+17:32:10Z     portal-reh01 drained
+17:36:15Z     portal-reh01 started, pool 20/20 read/write
+17:36:35Z     portal-reh01 healthy
+17:37:00Z acooper@ops2$ portalctl restart portal-reh02 --drain
+17:38:10Z     portal-reh02 drained
+17:42:15Z     portal-reh02 started, pool 20/20 read/write
+17:42:35Z     portal-reh02 healthy
+17:43:00Z acooper@ops2$ portalctl restart portal-reh03 --drain
+17:44:10Z     portal-reh03 drained
+17:48:15Z     portal-reh03 started, pool 20/20 read/write
+17:48:35Z     portal-reh03 healthy
+17:49:00Z acooper@ops2$ portalctl restart portal-reh04 --drain
+17:50:10Z     portal-reh04 drained
+17:54:15Z     portal-reh04 started, pool 20/20 read/write
+17:54:35Z     portal-reh04 healthy
+17:55:00Z acooper@edge-reh01$ edgectl state normal --nodes all
+17:55:04Z     edge-reh01 -> normal  nginx reloaded
+17:55:08Z     edge-reh02 -> normal  nginx reloaded
+17:55:18Z acooper@ops2$ svfcheck run --target 198.51.100.30 --legacy --checks 2,3,17,19
+17:55:48Z     check 02  PASS  Sign in
+17:56:18Z     check 03  PASS  Track by PRO
+17:56:48Z     check 17  PASS  Book pickup in portal
+17:57:18Z     check 19  PASS  Create BOL in portal, PRO assigned
+17:58:00Z == back on Salina. 28 minutes ==
+18:05:00Z == sgray: timing pgcompare by partition for my capacity sheet ==
+18:05:03Z sgray@pgsal-reh$ # closed = April 2026 partition excluded. open = April 2026 partition plus unpartitioned tables
+18:05:03Z sgray@pgsal-reh$ pgcompare --left pgsal-reh --right pgnew-reh --db portal --closed
+18:15:44Z     shipment_event    112,541,627 rows   checksum match
+18:19:37Z     bol_line           40,802,745 rows   checksum match
+18:20:32Z     bol                 9,732,487 rows   checksum match
+18:21:40Z     quote              11,940,708 rows   checksum match
+18:22:12Z     pickup_request      5,531,010 rows   checksum match
+18:22:46Z     shipment_note       6,058,803 rows   checksum match
+18:23:04Z     invoice_image       3,067,585 rows   checksum match
+18:23:06Z     claim                 325,036 rows   checksum match
+18:23:55Z     8 tables, 190,000,001 rows, 0 differences
+18:23:55Z sgray@pgsal-reh$ pgcompare --left pgsal-reh --right pgnew-reh --db portal --open
+18:26:41Z     shipment_event     29,247,470 rows   checksum match
+18:27:43Z     bol_line           10,881,938 rows   checksum match
+18:27:58Z     bol                 2,598,274 rows   checksum match
+18:28:16Z     quote               3,073,487 rows   checksum match
+18:28:24Z     pickup_request      1,469,412 rows   checksum match
+18:28:34Z     shipment_note       1,678,427 rows   checksum match
+18:28:38Z     invoice_image         798,801 rows   checksum match
+18:28:38Z     claim                  67,553 rows   checksum match
+18:28:39Z     user_account           64,273 rows   checksum match
+18:28:40Z     rate_table            120,365 rows   checksum match
+18:28:47Z     10 tables, 50,000,000 rows, 0 differences
+18:40:00Z == edge power-off test ==
+18:40:05Z acooper@edge-reh01$ systemctl stop nginx   # edge-reh01, edge-reh02
+18:40:35Z acooper@laptop-lte$ svfcheck run --outside --dns-override api-reh=203.0.113.60 --checks 1-14
+18:51:15Z     14 of 14 passed
+18:51:15Z acooper: nothing on the check list needs the Salina edge once names point at Northgate
+18:55:00Z == bridge closed ==
+# end of capture

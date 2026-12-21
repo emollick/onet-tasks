@@ -1,0 +1,631 @@
+# state_collect.sh   run by aramirez from ops1   start 2026-03-09 21:32:07 UTC
+# 14 hosts, production web platform. Read-only commands. All host clocks are UTC.
+# node list: lb1 lb2 web1 web2 web3 web4 rt1 rt2 redis1 redis2 job1 db1 db2 db3
+
+##############################################################################
+### lb1   10.20.1.11   load balancer (VIP holder)
+##############################################################################
+[lb1]$ uptime
+ 21:32:29 up 85 days, 14:16,  1 user,  load average: 0.69, 0.95, 0.56
+[lb1]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[lb1]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:47:48 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:55:58 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[lb1]$ rpm -q haproxy keepalived
+haproxy-2.8.14-1.el9_7.x86_64
+keepalived-2.2.8-6.el9.x86_64
+[lb1]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+haproxy.x86_64                2.8.14-1.el9_7.2                 appstream
+[lb1]$ dnf -q versionlock list
+(no output)
+[lb1]$ systemctl show -p Id,ActiveEnterTimestamp haproxy keepalived
+Id=haproxy.service
+ActiveEnterTimestamp=Tue 2026-03-03 08:18:05 UTC
+Id=keepalived.service
+ActiveEnterTimestamp=Sun 2025-12-14 07:17:42 UTC
+[lb1]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1201      root  DEL    REG  253,0            8456643 /usr/lib64/libcrypto.so.3.5.1
+haproxy          1601   haproxy  DEL    REG  253,0            8427718 /usr/lib64/libssl.so.3.5.1
+haproxy          1601   haproxy  DEL    REG  253,0            8456643 /usr/lib64/libcrypto.so.3.5.1
+
+##############################################################################
+### lb2   10.20.1.12   load balancer (standby)
+##############################################################################
+[lb2]$ uptime
+ 21:32:54 up 85 days, 14:31,  1 user,  load average: 1.34, 0.33, 0.91
+[lb2]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[lb2]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-4.el9_7.x86_64                 Wed 26 Nov 2025 06:31:40 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:12:30 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[lb2]$ rpm -q haproxy keepalived
+haproxy-2.8.14-1.el9_7.x86_64
+keepalived-2.2.8-6.el9.x86_64
+[lb2]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+haproxy.x86_64                2.8.14-1.el9_7.2                 appstream
+[lb2]$ dnf -q versionlock list
+openssl-libs-1:3.5.1-4.el9_7.*
+openssl-1:3.5.1-4.el9_7.*
+[lb2]$ systemctl show -p Id,ActiveEnterTimestamp haproxy keepalived
+Id=haproxy.service
+ActiveEnterTimestamp=Tue 2026-03-03 08:11:09 UTC
+Id=keepalived.service
+ActiveEnterTimestamp=Sun 2025-12-14 07:02:42 UTC
+[lb2]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1292      root  mem    REG  253,0  6604328   8425012 /usr/lib64/libcrypto.so.3.5.1
+haproxy          1679   haproxy  mem    REG  253,0  1187280   8486037 /usr/lib64/libssl.so.3.5.1
+haproxy          1679   haproxy  mem    REG  253,0  6604328   8425012 /usr/lib64/libcrypto.so.3.5.1
+
+##############################################################################
+### web1   10.20.2.11   BidFrame web node
+##############################################################################
+[web1]$ uptime
+ 21:33:29 up 85 days, 15:22,  1 user,  load average: 0.38, 0.09, 0.13
+[web1]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[web1]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:36:28 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:38:13 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[web1]$ rpm -q nginx php-fpm pgbouncer
+nginx-1.20.1-24.el9_7.1.x86_64
+php-fpm-8.3.26-1.module+el9.7.0.x86_64
+pgbouncer-1.24.1-42PGDG.rhel9.x86_64
+[web1]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+[web1]$ dnf -q versionlock list
+(no output)
+[web1]$ systemctl show -p Id,ActiveEnterTimestamp nginx php-fpm pgbouncer
+Id=nginx.service
+ActiveEnterTimestamp=Sun 2026-02-22 06:05:31 UTC
+Id=php-fpm.service
+ActiveEnterTimestamp=Thu 2026-03-05 20:27:42 UTC
+Id=pgbouncer.service
+ActiveEnterTimestamp=Sun 2025-12-14 06:12:31 UTC
+[web1]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1185      root  DEL    REG  253,0            8464196 /usr/lib64/libcrypto.so.3.5.1
+nginx            1445      root  DEL    REG  253,0            8497086 /usr/lib64/libssl.so.3.5.1
+nginx            1445      root  DEL    REG  253,0            8464196 /usr/lib64/libcrypto.so.3.5.1
+nginx            1453     nginx  DEL    REG  253,0            8497086 /usr/lib64/libssl.so.3.5.1
+nginx            1458     nginx  DEL    REG  253,0            8497086 /usr/lib64/libssl.so.3.5.1
+php-fpm          1706      root  DEL    REG  253,0            8497086 /usr/lib64/libssl.so.3.5.1
+php-fpm          1706      root  DEL    REG  253,0            8464196 /usr/lib64/libcrypto.so.3.5.1
+pgbouncer        1876 pgbouncer  DEL    REG  253,0            8497086 /usr/lib64/libssl.so.3.5.1
+pgbouncer        1876 pgbouncer  DEL    REG  253,0            8464196 /usr/lib64/libcrypto.so.3.5.1
+[web1]$ rpm -q --last nginx
+nginx-1.20.1-24.el9_7.1.x86_64                    Sun 22 Feb 2026 06:05:04 AM UTC
+[web1]$ rpm -q --changelog nginx | head -8
+* Wed Feb 18 2026 Package Maintainers - 2:1.20.1-24.1
+- Resolves: heap over-read in charset filter with proxied responses
+- backport of upstream fix (stable 1.28.x), no version rebase
+
+* Tue Sep 16 2025 Package Maintainers - 2:1.20.1-24
+- Resolves: worker crash on malformed mp4
+
+[web1]$ ls -l /srv/bidframe; php /srv/bidframe/current/bf --version
+lrwxrwxrwx. 1 bidframe bidframe 23 Jan 11 08:47 current -> /srv/bidframe/rel/7.4.2
+drwxr-xr-x. 5 bidframe bidframe 45 Mar  9 14:40 rel
+BidFrame 7.4.2
+
+##############################################################################
+### web2   10.20.2.12   BidFrame web node
+##############################################################################
+[web2]$ uptime
+ 21:33:51 up 2 days, 13:22,  1 user,  load average: 0.91, 0.90, 0.39
+[web2]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[web2]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:27:50 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:47:28 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[web2]$ rpm -q nginx php-fpm pgbouncer
+nginx-1.20.1-24.el9_7.1.x86_64
+php-fpm-8.3.26-1.module+el9.7.0.x86_64
+pgbouncer-1.24.1-42PGDG.rhel9.x86_64
+[web2]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+[web2]$ dnf -q versionlock list
+(no output)
+[web2]$ systemctl show -p Id,ActiveEnterTimestamp nginx php-fpm pgbouncer
+Id=nginx.service
+ActiveEnterTimestamp=Sat 2026-03-07 08:12:47 UTC
+Id=php-fpm.service
+ActiveEnterTimestamp=Sat 2026-03-07 08:12:48 UTC
+Id=pgbouncer.service
+ActiveEnterTimestamp=Sat 2026-03-07 08:12:51 UTC
+[web2]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1238      root  mem    REG  253,0  6604328   8456872 /usr/lib64/libcrypto.so.3.5.1
+nginx            1409      root  mem    REG  253,0  1187280   8435714 /usr/lib64/libssl.so.3.5.1
+nginx            1409      root  mem    REG  253,0  6604328   8456872 /usr/lib64/libcrypto.so.3.5.1
+nginx            1414     nginx  mem    REG  253,0  1187280   8435714 /usr/lib64/libssl.so.3.5.1
+nginx            1423     nginx  mem    REG  253,0  1187280   8435714 /usr/lib64/libssl.so.3.5.1
+php-fpm          1503      root  mem    REG  253,0  1187280   8435714 /usr/lib64/libssl.so.3.5.1
+php-fpm          1503      root  mem    REG  253,0  6604328   8456872 /usr/lib64/libcrypto.so.3.5.1
+pgbouncer        1637 pgbouncer  mem    REG  253,0  1187280   8435714 /usr/lib64/libssl.so.3.5.1
+pgbouncer        1637 pgbouncer  mem    REG  253,0  6604328   8456872 /usr/lib64/libcrypto.so.3.5.1
+[web2]$ rpm -q --last nginx
+nginx-1.20.1-24.el9_7.1.x86_64                    Sun 22 Feb 2026 06:05:08 AM UTC
+[web2]$ rpm -q --changelog nginx | head -8
+* Wed Feb 18 2026 Package Maintainers - 2:1.20.1-24.1
+- Resolves: heap over-read in charset filter with proxied responses
+- backport of upstream fix (stable 1.28.x), no version rebase
+
+* Tue Sep 16 2025 Package Maintainers - 2:1.20.1-24
+- Resolves: worker crash on malformed mp4
+
+[web2]$ ls -l /srv/bidframe; php /srv/bidframe/current/bf --version
+lrwxrwxrwx. 1 bidframe bidframe 23 Jan 11 08:47 current -> /srv/bidframe/rel/7.4.2
+drwxr-xr-x. 5 bidframe bidframe 45 Mar  9 14:40 rel
+BidFrame 7.4.2
+
+##############################################################################
+### web3   10.20.2.13   BidFrame web node
+##############################################################################
+[web3]$ uptime
+ 21:34:27 up 85 days, 14:59,  1 user,  load average: 1.11, 0.38, 0.98
+[web3]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[web3]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:26:16 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:32:19 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[web3]$ rpm -q nginx php-fpm pgbouncer
+nginx-1.20.1-24.el9_7.1.x86_64
+php-fpm-8.3.26-1.module+el9.7.0.x86_64
+pgbouncer-1.24.1-42PGDG.rhel9.x86_64
+[web3]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+[web3]$ dnf -q versionlock list
+(no output)
+[web3]$ systemctl show -p Id,ActiveEnterTimestamp nginx php-fpm pgbouncer
+Id=nginx.service
+ActiveEnterTimestamp=Sun 2026-02-22 06:05:54 UTC
+Id=php-fpm.service
+ActiveEnterTimestamp=Thu 2026-03-05 20:27:52 UTC
+Id=pgbouncer.service
+ActiveEnterTimestamp=Sun 2025-12-14 06:36:50 UTC
+[web3]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1472      root  DEL    REG  253,0            8460661 /usr/lib64/libcrypto.so.3.5.1
+nginx            1698      root  DEL    REG  253,0            8492205 /usr/lib64/libssl.so.3.5.1
+nginx            1698      root  DEL    REG  253,0            8460661 /usr/lib64/libcrypto.so.3.5.1
+nginx            1702     nginx  DEL    REG  253,0            8492205 /usr/lib64/libssl.so.3.5.1
+nginx            1708     nginx  DEL    REG  253,0            8492205 /usr/lib64/libssl.so.3.5.1
+php-fpm          1768      root  DEL    REG  253,0            8492205 /usr/lib64/libssl.so.3.5.1
+php-fpm          1768      root  DEL    REG  253,0            8460661 /usr/lib64/libcrypto.so.3.5.1
+pgbouncer        2079 pgbouncer  DEL    REG  253,0            8492205 /usr/lib64/libssl.so.3.5.1
+pgbouncer        2079 pgbouncer  DEL    REG  253,0            8460661 /usr/lib64/libcrypto.so.3.5.1
+[web3]$ rpm -q --last nginx
+nginx-1.20.1-24.el9_7.1.x86_64                    Sun 22 Feb 2026 06:05:06 AM UTC
+[web3]$ rpm -q --changelog nginx | head -8
+* Wed Feb 18 2026 Package Maintainers - 2:1.20.1-24.1
+- Resolves: heap over-read in charset filter with proxied responses
+- backport of upstream fix (stable 1.28.x), no version rebase
+
+* Tue Sep 16 2025 Package Maintainers - 2:1.20.1-24
+- Resolves: worker crash on malformed mp4
+
+[web3]$ ls -l /srv/bidframe; php /srv/bidframe/current/bf --version
+lrwxrwxrwx. 1 bidframe bidframe 23 Jan 11 08:47 current -> /srv/bidframe/rel/7.4.2
+drwxr-xr-x. 5 bidframe bidframe 45 Mar  9 14:40 rel
+BidFrame 7.4.2
+
+##############################################################################
+### web4   10.20.2.14   BidFrame web node
+##############################################################################
+[web4]$ uptime
+ 21:34:51 up 85 days, 14:47,  1 user,  load average: 1.36, 0.93, 0.30
+[web4]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[web4]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:22:18 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:40:10 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[web4]$ rpm -q nginx php-fpm pgbouncer
+nginx-1.20.1-24.el9_7.1.x86_64
+php-fpm-8.3.26-1.module+el9.7.0.x86_64
+pgbouncer-1.24.1-42PGDG.rhel9.x86_64
+[web4]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+[web4]$ dnf -q versionlock list
+(no output)
+[web4]$ systemctl show -p Id,ActiveEnterTimestamp nginx php-fpm pgbouncer
+Id=nginx.service
+ActiveEnterTimestamp=Sun 2026-02-22 06:05:50 UTC
+Id=php-fpm.service
+ActiveEnterTimestamp=Thu 2026-03-05 20:22:17 UTC
+Id=pgbouncer.service
+ActiveEnterTimestamp=Sun 2025-12-14 06:48:46 UTC
+[web4]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1381      root  DEL    REG  253,0            8470872 /usr/lib64/libcrypto.so.3.5.1
+nginx            1646      root  DEL    REG  253,0            8487335 /usr/lib64/libssl.so.3.5.1
+nginx            1646      root  DEL    REG  253,0            8470872 /usr/lib64/libcrypto.so.3.5.1
+nginx            1651     nginx  DEL    REG  253,0            8487335 /usr/lib64/libssl.so.3.5.1
+nginx            1657     nginx  DEL    REG  253,0            8487335 /usr/lib64/libssl.so.3.5.1
+php-fpm          1698      root  DEL    REG  253,0            8487335 /usr/lib64/libssl.so.3.5.1
+php-fpm          1698      root  DEL    REG  253,0            8470872 /usr/lib64/libcrypto.so.3.5.1
+pgbouncer        2042 pgbouncer  DEL    REG  253,0            8487335 /usr/lib64/libssl.so.3.5.1
+pgbouncer        2042 pgbouncer  DEL    REG  253,0            8470872 /usr/lib64/libcrypto.so.3.5.1
+[web4]$ rpm -q --last nginx
+nginx-1.20.1-24.el9_7.1.x86_64                    Sun 22 Feb 2026 06:05:06 AM UTC
+[web4]$ rpm -q --changelog nginx | head -8
+* Wed Feb 18 2026 Package Maintainers - 2:1.20.1-24.1
+- Resolves: heap over-read in charset filter with proxied responses
+- backport of upstream fix (stable 1.28.x), no version rebase
+
+* Tue Sep 16 2025 Package Maintainers - 2:1.20.1-24
+- Resolves: worker crash on malformed mp4
+
+[web4]$ ls -l /srv/bidframe; php /srv/bidframe/current/bf --version
+lrwxrwxrwx. 1 bidframe bidframe 23 Jan 11 08:47 current -> /srv/bidframe/rel/7.4.2
+drwxr-xr-x. 5 bidframe bidframe 45 Mar  9 14:40 rel
+BidFrame 7.4.2
+
+##############################################################################
+### rt1   10.20.2.21   live bid gateway
+##############################################################################
+[rt1]$ uptime
+ 21:35:25 up 85 days, 14:07,  1 user,  load average: 1.20, 0.24, 0.11
+[rt1]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[rt1]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:30:58 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:53:10 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[rt1]$ rpm -q pgbouncer
+pgbouncer-1.24.1-42PGDG.rhel9.x86_64
+[rt1]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+[rt1]$ dnf -q versionlock list
+(no output)
+[rt1]$ systemctl show -p Id,ActiveEnterTimestamp bidgate pgbouncer
+Id=bidgate.service
+ActiveEnterTimestamp=Sun 2025-12-14 07:29:08 UTC
+Id=pgbouncer.service
+ActiveEnterTimestamp=Sun 2025-12-14 07:29:40 UTC
+[rt1]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1369      root  DEL    REG  253,0            8448206 /usr/lib64/libcrypto.so.3.5.1
+pgbouncer        1427 pgbouncer  DEL    REG  253,0            8488468 /usr/lib64/libssl.so.3.5.1
+pgbouncer        1427 pgbouncer  DEL    REG  253,0            8448206 /usr/lib64/libcrypto.so.3.5.1
+[rt1]$ systemctl cat bidgate | grep ExecStart
+ExecStart=/opt/node/bin/node /srv/bidgate/current/server.js
+[rt1]$ ls -l /opt/node
+lrwxrwxrwx. 1 root root 24 Dec 14 07:24 /opt/node -> node-v22.21.1-linux-x64
+[rt1]$ /opt/node/bin/node -p "process.versions.node+' '+process.versions.openssl"
+22.21.1 3.0.17
+[rt1]$ ls /srv/stage
+node-v22.22.1-linux-x64.tar.xz  SHASUMS256.txt
+[rt1]$ ss -Htn state established sport = :8443 | wc -l
+723
+
+##############################################################################
+### rt2   10.20.2.22   live bid gateway
+##############################################################################
+[rt2]$ uptime
+ 21:36:01 up 85 days, 13:58,  1 user,  load average: 1.02, 0.84, 0.80
+[rt2]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[rt2]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:13:26 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:36:14 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[rt2]$ rpm -q pgbouncer
+pgbouncer-1.24.1-42PGDG.rhel9.x86_64
+[rt2]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+[rt2]$ dnf -q versionlock list
+(no output)
+[rt2]$ systemctl show -p Id,ActiveEnterTimestamp bidgate pgbouncer
+Id=bidgate.service
+ActiveEnterTimestamp=Tue 2026-02-24 21:10:37 UTC
+Id=pgbouncer.service
+ActiveEnterTimestamp=Sun 2025-12-14 07:39:50 UTC
+[rt2]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1304      root  DEL    REG  253,0            8428778 /usr/lib64/libcrypto.so.3.5.1
+pgbouncer        1422 pgbouncer  DEL    REG  253,0            8409924 /usr/lib64/libssl.so.3.5.1
+pgbouncer        1422 pgbouncer  DEL    REG  253,0            8428778 /usr/lib64/libcrypto.so.3.5.1
+[rt2]$ systemctl cat bidgate | grep ExecStart
+ExecStart=/opt/node/bin/node /srv/bidgate/current/server.js
+[rt2]$ ls -l /opt/node
+lrwxrwxrwx. 1 root root 24 Dec 14 07:21 /opt/node -> node-v22.21.1-linux-x64
+[rt2]$ /opt/node/bin/node -p "process.versions.node+' '+process.versions.openssl"
+22.21.1 3.0.17
+[rt2]$ ls /srv/stage
+node-v22.22.1-linux-x64.tar.xz  SHASUMS256.txt
+[rt2]$ ss -Htn state established sport = :8443 | wc -l
+767
+
+##############################################################################
+### redis1   10.20.3.11   sessions / pub-sub
+##############################################################################
+[redis1]$ uptime
+ 21:36:31 up 85 days, 13:38,  1 user,  load average: 1.03, 1.18, 0.07
+[redis1]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[redis1]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:40:44 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:17:41 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[redis1]$ rpm -q redis
+redis-7.2.11-1.module+el9.7.0.x86_64
+[redis1]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+redis.x86_64                  7.2.13-1.module+el9.7.0          appstream
+[redis1]$ dnf -q versionlock list
+(no output)
+[redis1]$ systemctl show -p Id,ActiveEnterTimestamp redis redis-sentinel
+Id=redis.service
+ActiveEnterTimestamp=Thu 2026-01-22 09:09:49 UTC
+Id=redis-sentinel.service
+ActiveEnterTimestamp=Thu 2026-01-22 09:20:02 UTC
+[redis1]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1541      root  DEL    REG  253,0            8461361 /usr/lib64/libcrypto.so.3.5.1
+redis-server     1721     redis  DEL    REG  253,0            8494064 /usr/lib64/libssl.so.3.5.1
+redis-server     1721     redis  DEL    REG  253,0            8461361 /usr/lib64/libcrypto.so.3.5.1
+redis-sentinel   1844     redis  DEL    REG  253,0            8494064 /usr/lib64/libssl.so.3.5.1
+redis-sentinel   1844     redis  DEL    REG  253,0            8461361 /usr/lib64/libcrypto.so.3.5.1
+[redis1]$ redis-cli info replication | head -4
+role:master
+connected_slaves:1
+slave0:ip=10.20.3.12,port=6379,state=online,offset=88120731143,lag=0
+[redis1]$ redis-cli dbsize
+(integer) 18115
+
+##############################################################################
+### redis2   10.20.3.12   sessions / pub-sub
+##############################################################################
+[redis2]$ uptime
+ 21:37:03 up 85 days, 13:46,  1 user,  load average: 0.88, 0.64, 0.87
+[redis2]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[redis2]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:28:36 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:43:26 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[redis2]$ rpm -q redis
+redis-7.2.11-1.module+el9.7.0.x86_64
+[redis2]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+redis.x86_64                  7.2.13-1.module+el9.7.0          appstream
+[redis2]$ dnf -q versionlock list
+(no output)
+[redis2]$ systemctl show -p Id,ActiveEnterTimestamp redis redis-sentinel
+Id=redis.service
+ActiveEnterTimestamp=Thu 2026-01-22 09:04:14 UTC
+Id=redis-sentinel.service
+ActiveEnterTimestamp=Thu 2026-01-22 09:21:43 UTC
+[redis2]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1299      root  DEL    REG  253,0            8411444 /usr/lib64/libcrypto.so.3.5.1
+redis-server     1502     redis  DEL    REG  253,0            8445925 /usr/lib64/libssl.so.3.5.1
+redis-server     1502     redis  DEL    REG  253,0            8411444 /usr/lib64/libcrypto.so.3.5.1
+redis-sentinel   1632     redis  DEL    REG  253,0            8445925 /usr/lib64/libssl.so.3.5.1
+redis-sentinel   1632     redis  DEL    REG  253,0            8411444 /usr/lib64/libcrypto.so.3.5.1
+[redis2]$ redis-cli info replication | head -4
+role:slave
+master_host:10.20.3.11
+master_link_status:up
+[redis2]$ redis-cli dbsize
+(integer) 18120
+
+##############################################################################
+### job1   10.20.3.21   lot closer, settlement, mail
+##############################################################################
+[job1]$ uptime
+ 21:37:25 up 85 days, 12:49,  1 user,  load average: 0.75, 0.21, 0.17
+[job1]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[job1]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:51:11 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:15:17 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[job1]$ rpm -q php-cli pgbouncer redis
+php-cli-8.3.26-1.module+el9.7.0.x86_64
+pgbouncer-1.24.1-42PGDG.rhel9.x86_64
+redis-7.2.11-1.module+el9.7.0.x86_64
+[job1]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+redis.x86_64                  7.2.13-1.module+el9.7.0          appstream
+[job1]$ dnf -q versionlock list
+(no output)
+[job1]$ systemctl show -p Id,ActiveEnterTimestamp bf-closer pgbouncer redis-sentinel
+Id=bf-closer.service
+ActiveEnterTimestamp=Sun 2026-02-08 08:13:41 UTC
+Id=pgbouncer.service
+ActiveEnterTimestamp=Sun 2025-12-14 08:49:24 UTC
+Id=redis-sentinel.service
+ActiveEnterTimestamp=Thu 2026-01-22 09:22:23 UTC
+[job1]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1113      root  DEL    REG  253,0            8440779 /usr/lib64/libcrypto.so.3.5.1
+php              1409  bidframe  DEL    REG  253,0            8451130 /usr/lib64/libssl.so.3.5.1
+php              1409  bidframe  DEL    REG  253,0            8440779 /usr/lib64/libcrypto.so.3.5.1
+pgbouncer        1465 pgbouncer  DEL    REG  253,0            8451130 /usr/lib64/libssl.so.3.5.1
+pgbouncer        1465 pgbouncer  DEL    REG  253,0            8440779 /usr/lib64/libcrypto.so.3.5.1
+redis-sentinel   1779     redis  DEL    REG  253,0            8451130 /usr/lib64/libssl.so.3.5.1
+redis-sentinel   1779     redis  DEL    REG  253,0            8440779 /usr/lib64/libcrypto.so.3.5.1
+[job1]$ php /srv/bidframe/current/bf --version
+BidFrame 7.4.2
+[job1]$ systemctl list-units "bf-*" --no-legend
+bf-closer.service     loaded active running BidFrame lot closer (single instance)
+bf-mailer.service     loaded active running BidFrame outbound mail
+
+##############################################################################
+### db1   10.20.4.11   PostgreSQL primary
+##############################################################################
+[db1]$ uptime
+ 21:37:54 up 85 days, 12:11,  1 user,  load average: 0.59, 0.74, 0.97
+[db1]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[db1]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:10:49 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:29:31 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[db1]$ rpm -q postgresql15-server postgresql15
+postgresql15-server-15.15-1PGDG.rhel9.x86_64
+postgresql15-15.15-1PGDG.rhel9.x86_64
+[db1]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+postgresql15.x86_64           15.17-1PGDG.rhel9                pgdg15
+postgresql15-libs.x86_64      15.17-1PGDG.rhel9                pgdg15
+postgresql15-server.x86_64    15.17-1PGDG.rhel9                pgdg15
+[db1]$ dnf -q versionlock list
+(no output)
+[db1]$ systemctl show -p Id,ActiveEnterTimestamp postgresql-15
+Id=postgresql-15.service
+ActiveEnterTimestamp=Tue 2025-12-16 07:01:58 UTC
+[db1]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1319      root  DEL    REG  253,0            8453955 /usr/lib64/libcrypto.so.3.5.1
+postgres         1579  postgres  DEL    REG  253,0            8443490 /usr/lib64/libssl.so.3.5.1
+postgres         1579  postgres  DEL    REG  253,0            8453955 /usr/lib64/libcrypto.so.3.5.1
+postgres         1585  postgres  DEL    REG  253,0            8443490 /usr/lib64/libssl.so.3.5.1
+postgres         1590  postgres  DEL    REG  253,0            8443490 /usr/lib64/libssl.so.3.5.1
+[db1]$ psql -d bidframe -c "select application_name, state, sync_state, replay_lag from pg_stat_replication"
+ application_name |   state   | sync_state |   replay_lag
+------------------+-----------+------------+-----------------
+ db2              | streaming | sync       | 00:00:00.001904
+ db3              | streaming | async      | 00:00:00.212377
+(2 rows)
+[db1]$ psql -d bidframe -c "select relname, n_live_tup, pg_size_pretty(pg_relation_size(relid)) heap, pg_size_pretty(pg_indexes_size(relid)) idx from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 8"
+     relname      | n_live_tup |  heap   |   idx
+------------------+------------+---------+---------
+ bids             |   61412806 | 7642 MB | 9120 MB
+ bid_events       |   38870114 | 5210 MB | 2911 MB
+ lot_images       |    4120551 | 1630 MB |  402 MB
+ audit_log        |    6044120 | 1422 MB |  377 MB
+ lots             |     318442 |  288 MB |  141 MB
+ bidders          |     204871 |   96 MB |   61 MB
+ invoices         |     187390 |   74 MB |   38 MB
+ sale_events      |       1904 | 1016 kB |  208 kB
+(8 rows)
+[db1]$ df -h /var/lib/pgsql
+Filesystem              Size  Used Avail Use% Mounted on
+/dev/mapper/vg_pg-data  200G   44G  157G  22% /var/lib/pgsql
+
+##############################################################################
+### db2   10.20.4.12   PostgreSQL standby
+##############################################################################
+[db2]$ uptime
+ 21:38:23 up 85 days, 12:34,  1 user,  load average: 1.23, 0.97, 0.38
+[db2]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[db2]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:41:32 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:14:45 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[db2]$ rpm -q postgresql15-server postgresql15
+postgresql15-server-15.15-1PGDG.rhel9.x86_64
+postgresql15-15.15-1PGDG.rhel9.x86_64
+[db2]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+postgresql15.x86_64           15.17-1PGDG.rhel9                pgdg15
+postgresql15-libs.x86_64      15.17-1PGDG.rhel9                pgdg15
+postgresql15-server.x86_64    15.17-1PGDG.rhel9                pgdg15
+[db2]$ dnf -q versionlock list
+(no output)
+[db2]$ systemctl show -p Id,ActiveEnterTimestamp postgresql-15
+Id=postgresql-15.service
+ActiveEnterTimestamp=Tue 2025-12-16 07:01:25 UTC
+[db2]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1507      root  DEL    REG  253,0            8457120 /usr/lib64/libcrypto.so.3.5.1
+postgres         1675  postgres  DEL    REG  253,0            8402859 /usr/lib64/libssl.so.3.5.1
+postgres         1675  postgres  DEL    REG  253,0            8457120 /usr/lib64/libcrypto.so.3.5.1
+postgres         1680  postgres  DEL    REG  253,0            8402859 /usr/lib64/libssl.so.3.5.1
+postgres         1681  postgres  DEL    REG  253,0            8402859 /usr/lib64/libssl.so.3.5.1
+[db2]$ df -h /var/lib/pgsql
+Filesystem              Size  Used Avail Use% Mounted on
+/dev/mapper/vg_pg-data  200G   42G  156G  22% /var/lib/pgsql
+
+##############################################################################
+### db3   10.20.4.13   PostgreSQL reporting replica
+##############################################################################
+[db3]$ uptime
+ 21:38:58 up 85 days, 11:57,  1 user,  load average: 1.18, 0.40, 0.71
+[db3]$ cat /etc/rocky-release; uname -r
+Rocky Linux release 9.7 (Blue Onyx)
+5.14.0-611.16.1.el9_7.x86_64
+[db3]$ rpm -q --last openssl-libs kernel-core | head -3
+openssl-libs-3.5.1-7.el9_7.x86_64                 Fri 06 Mar 2026 06:36:44 AM UTC
+kernel-core-5.14.0-611.16.1.el9_7.x86_64            Sun 14 Dec 2025 05:31:49 AM UTC
+kernel-core-5.14.0-611.5.1.el9_7.x86_64             Sun 23 Nov 2025 06:12:09 AM UTC
+[db3]$ rpm -q postgresql15-server postgresql15
+postgresql15-server-15.15-1PGDG.rhel9.x86_64
+postgresql15-15.15-1PGDG.rhel9.x86_64
+[db3]$ dnf -q list --upgrades
+Available Upgrades
+kernel.x86_64                 5.14.0-611.34.1.el9_7            baseos
+kernel-core.x86_64            5.14.0-611.34.1.el9_7            baseos
+postgresql15.x86_64           15.17-1PGDG.rhel9                pgdg15
+postgresql15-libs.x86_64      15.17-1PGDG.rhel9                pgdg15
+postgresql15-server.x86_64    15.17-1PGDG.rhel9                pgdg15
+[db3]$ dnf -q versionlock list
+(no output)
+[db3]$ systemctl show -p Id,ActiveEnterTimestamp postgresql-15
+Id=postgresql-15.service
+ActiveEnterTimestamp=Sun 2025-12-14 09:42:06 UTC
+[db3]$ lsof -nP +c 15 | egrep 'libssl|libcrypto' | sort -u -k1,2
+COMMAND           PID      USER   FD   TYPE DEVICE SIZE/OFF      NODE NAME
+sshd             1293      root  DEL    REG  253,0            8420506 /usr/lib64/libcrypto.so.3.5.1
+postgres         1682  postgres  DEL    REG  253,0            8446342 /usr/lib64/libssl.so.3.5.1
+postgres         1682  postgres  DEL    REG  253,0            8420506 /usr/lib64/libcrypto.so.3.5.1
+postgres         1689  postgres  DEL    REG  253,0            8446342 /usr/lib64/libssl.so.3.5.1
+postgres         1697  postgres  DEL    REG  253,0            8446342 /usr/lib64/libssl.so.3.5.1
+[db3]$ df -h /var/lib/pgsql
+Filesystem              Size  Used Avail Use% Mounted on
+/dev/mapper/vg_pg-data  200G   43G  158G  22% /var/lib/pgsql
+
+# end 2026-03-09 21:39:05 UTC   14/14 hosts ok

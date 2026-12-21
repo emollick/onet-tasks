@@ -1,0 +1,129 @@
+# Who hears about trouble, and when. What counts as trouble is in /etc/prometheus/rules.yml.
+#
+# Phones are rung through Pushover. The old text-message addresses (vtext.com and
+# txt.att.net) are gone on purpose: they never reached the two AT&T phones.
+
+global:
+  smtp_smarthost: smtp.prairiemailhost.net:587
+  smtp_from: alerts@soldierriversales.com
+  smtp_auth_username: alerts@soldierriversales.com
+  smtp_auth_password_file: /etc/alertmanager/secrets/smtp
+
+templates:
+  - /etc/alertmanager/templates/srss.tmpl
+
+time_intervals:
+  # Central time, summer and winter, whatever the server clock says.
+  - name: website_hours
+    time_intervals:
+      - times: [{start_time: "07:00", end_time: "21:30"}]
+        location: America/Chicago
+  - name: overnight
+    time_intervals:
+      - times: [{start_time: "21:30", end_time: "24:00"}, {start_time: "00:00", end_time: "07:00"}]
+        location: America/Chicago
+
+# Everything is grouped by kind of trouble, so twelve websites down is one message.
+# When a second barn joins the same trouble, a new message goes out within 30 seconds
+# naming both.
+route:
+  receiver: email
+  group_by: [alertname]
+  group_wait: 1m
+  group_interval: 5m
+  repeat_interval: 24h
+  routes:
+
+    - matchers: [tier="heartbeat"]
+      receiver: healthchecks
+      group_wait: 0s
+      group_interval: 30s      # so one heartbeat every 30 seconds
+      repeat_interval: 20s
+
+    - matchers: [tier="everyone"]
+      receiver: everyone_phones
+      group_wait: 0s
+      group_interval: 30s
+      repeat_interval: 12h
+
+    # A sale is on, or within the hour. Any hour of the day or night.
+    - matchers: [tier="sale"]
+      receiver: duty_phone
+      group_wait: 20s
+      group_interval: 30s
+      repeat_interval: 12h
+
+    # Certificates about to run out, and email not going out: duty phone in the day, once
+    # a day until it is fixed. Comes up overnight, rings at 7:00 am.
+    - matchers: [tier="day", alertname!="WebsiteDown"]
+      receiver: duty_phone
+      active_time_intervals: [website_hours]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 24h
+
+    # Websites. These two go together: phone in the day, email overnight. Still down at
+    # 7:00 am, the phone rings then.
+    - matchers: [tier="day"]
+      receiver: duty_phone
+      active_time_intervals: [website_hours]
+      group_wait: 30s
+      group_interval: 30s
+      repeat_interval: 12h
+      continue: true
+    - matchers: [tier="day"]
+      receiver: email
+      active_time_intervals: [overnight]
+
+inhibit_rules:
+  # One thing down is one message.
+  - source_matchers: [alertname="EverythingDown"]
+    target_matchers: [alertname=~"BiddingDown|WebsiteDown|MonitorBlind|BiddingOutLong"]
+  - source_matchers: [alertname="BiddingOutLong"]
+    target_matchers: [alertname="CheckNotAnswering", job="ringman"]
+  - source_matchers: [alertname="CertNotLoaded"]
+    target_matchers: [alertname=~"CertExpiring"]
+    equal: [name]
+  - source_matchers: [alertname="CertLastDays"]
+    target_matchers: [alertname=~"CertExpiring|CertNotLoaded"]
+    equal: [name]
+
+receivers:
+
+  - name: email
+    email_configs:
+      - to: tech@soldierriversales.com
+        send_resolved: true
+        headers: {Subject: '{{ template "srss.mail.subject" . }}'}
+        html: ''
+        text: '{{ template "srss.mail.text" . }}'
+
+  # priority 2 = rings through silent mode and again every minute until somebody taps
+  # "acknowledge", for up to an hour. When it is over a quiet note follows (-1, no sound).
+  # If one barn is back while another is still down, one ordinary sound (1).
+  - name: duty_phone
+    pushover_configs:
+      - token_file: /etc/alertmanager/secrets/pushover_token.clean
+        user_key_file: /etc/alertmanager/secrets/pushover_duty.clean
+        title: '{{ template "srss.phone.title" . }}'
+        message: '{{ template "srss.phone.message" . }}'
+        priority: '{{ if ne .Status "firing" }}-1{{ else if .Alerts.Resolved }}1{{ else }}2{{ end }}'
+        retry: 1m
+        expire: 1h
+        send_resolved: true
+
+  - name: everyone_phones
+    pushover_configs:
+      - token_file: /etc/alertmanager/secrets/pushover_token.clean
+        user_key_file: /etc/alertmanager/secrets/pushover_everyone.clean
+        title: '{{ template "srss.phone.title" . }}'
+        message: '{{ template "srss.phone.message" . }}'
+        priority: '{{ if ne .Status "firing" }}-1{{ else }}2{{ end }}'
+        retry: 1m
+        expire: 1h
+        send_resolved: true
+
+  - name: healthchecks
+    webhook_configs:
+      - url: https://hc-ping.com/6f0c2d1e-58b7-4a39-9c44-b1d7e2a90f35
+        send_resolved: false

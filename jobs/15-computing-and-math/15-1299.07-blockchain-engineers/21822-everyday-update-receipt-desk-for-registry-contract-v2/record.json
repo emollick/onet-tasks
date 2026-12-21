@@ -1,0 +1,453 @@
+{
+ "onet_task_id": 21822,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.07",
+  "title": "Blockchain Engineers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Update client and server applications responsible for integration and business logic.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Update receipt-desk for registry contract v2",
+  "summary": "Update a warehouse receipt service and its browser client so receipts can be released and held in parts, then migrate the staging database and apply queued events.",
+  "employer": "Gulf Commodity Receipts, Inc., Tampa, FL",
+  "deliverable": "Updated code repository (zip) and migrated staging database (SQLite)",
+  "author_estimate_hours": 11.0,
+  "answers": [
+   "Event replay: the file has 92 lines, 90 applied and 2 duplicates (redeliveries). Three of the 90 are late v1 events: GCR-0041262 issued with whole-pound netLb, a whole-receipt hold on GCR-0041169, and the v1 cancellation of GCR-0041191. Handlers must be chosen by contract address, since v1 and v2 share event names with different fields.",
+   "Receipts after migration and replay: 63 in total, 42 OPEN, 8 PARTIAL, 13 CLOSED. 23 active holds. No rows left pending, because the late v1 hold and cancel settle the two that were in flight.",
+   "Open position by warehouse (receipts / units remaining / held / net lb remaining): W-01 18 / 9,008 / 3,186 / 910,218.00; W-02 18 / 1,026 / 477 / 548,572.10; W-04 7 / 6,989 / 800 / 247,847.26; W-05 7 / 458 / 178 / 194,143.99. Total 50 / 17,481 / 4,641 / 1,900,781.35.",
+   "January 2026 billing totals $87.75: issue 5 = $20.00, transfer 7 = $10.50, hold 9 = $27.00, partial_release 11 = $30.25. It was $27.50 in the database before the events. Imports, hold reductions, first releases and closing releases add nothing.",
+   "Partial release charges by party at $2.75 each: H-131 3 = $8.25; H-207, H-215, H-226 and H-240 2 each = $5.50 each. GCR-0041161's fourth release is billed to H-131, who held it by then, and its second and third to H-207.",
+   "Weight shares: GCR-0041133 (96 drums, 44,763.00 lb) releases 24, 11 and 61 drums at 11,190.75, 5,129.09 and 28,443.16 lb, the last taking the remainder. GCR-0041202 releases 220, 130, 75 and 1,525 cartons at 7,267.33, 4,294.33, 2,477.50 and 50,375.84 lb.",
+   "GCR-0041138 ends PARTIAL with 89 of 105 drums and 37,806.36 lb remaining, 26 held by L-04 and 63 available. GCR-0041135 ends with 31 of 48 remaining, all 31 held by L-01 and 0 available.",
+   "Service behavior: available = remaining - held - pending releases and holds. Each confirming event settles only its own request. /cancel releases everything remaining with order ref CXL-<receipt no> and answers PENDING_CANCEL, refused when anything is held or pending. Both configs point to receipt-registry-v2 and keep the v1 address alongside the v2 one."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 12.5,
+  "turns": 35,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 24,
+  "minutes_left": 0,
+  "time_saved_percent": 100.0,
+  "no_human_effort_needed": true,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 24,
+   "why": "Small codebase, but nearly every layer changes: schema migration, mixed v1/v2 event handling, pending-quantity rules, weight rounding, billing, REST API and desk forms. Then tests, docs, replaying 92 queued events and reconciling the staging database."
+  },
+  {
+   "hours": 26,
+   "why": "Rewriting events, rules, API, store and desk for partial releases and holds; the data migration; v1/v2 event ordering and in-flight matching; weight and billing rules; tests; replaying and reconciling 92 staging events; docs."
+  },
+  {
+   "hours": 24,
+   "why": "Small codebase, but nearly every file changes: schema migration, v1/v2 event handling, pending-request matching, quantity, weight and charge rules, REST API, desk screens. Then tests, docs, replaying staging events and reconciling billing and positions."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Replayed the staging cutover from the original database: 003_registry_v2.sql applied, 90 events applied, 2 duplicates, no warnings. All seven tables match submission/staging_2.7.0.db row for row",
+    "Recomputed every receipt, hold, release, weight and closing date from the raw inputs with my own code: no differences. All 51 imports agree with the old records",
+    "January billing recomputed: issue 5 / $20.00, transfer 7 / $10.50, hold 9 / $27.00, partial_release 11 / $30.25, total $87.75. Matches the message",
+    "Open positions by warehouse recomputed: 50 receipts, 8 PARTIAL, with units, held and net lb all matching the message table",
+    "Database integrity check ok, user_version 3, no broken references, nothing left pending",
+    "44 service tests pass on Python 3.11 and 3.13, and 10 desk tests pass in node",
+    "Both configs checked against the change note: v2 addresses, API name and the 275-cent fee are right. The contract copies are unchanged, and there are no third-party imports",
+    "Ran the service over HTTP: refusals for too many units, reused order ref, wrong lender, pending transfer and bad values give the right codes and messages. /cancel answers PENDING_CANCEL with everything remaining",
+    "Simulated several requests in flight, including identical holds with one failing: each event settles one request, and reductions free units only once confirmed. Three 1-of-3 releases of 1,000.01 lb gave 333.34, 333.34 and 333.33",
+    "Charges in the simulation: first release free, second $2.75, closing release free",
+    "Clicked through the holder, lender and warehouse screens in Chrome: forms, confirm box, pending lines, holds and release history follow the change note"
+   ],
+   "mistakes": []
+  },
+  {
+   "tests": [
+    "Rebuilt the staging result from the 2026-01-12 database and the 92 events with my own code: all 63 receipts (holder, units, weight, status), 26 releases with weights, 25 holds and 21 new charges match staging_2.7.0.db.",
+    "January billing: $87.75 in total (issue 5, transfer 7, hold 9, partial_release 11), as the message says.",
+    "Open positions by warehouse and unit type: 50 receipts, 8 part released; units, held and net lb all match the message's table.",
+    "Imports: all 51 agree with our records, and both v1 requests that were pending are now confirmed.",
+    "Ran the shipped migration and replay on the original database: 90 applied, 2 duplicates, and a dump identical to the submitted database. A second replay skipped all 92.",
+    "Database integrity and foreign key checks are clean; schema version is 3.",
+    "Shipped tests pass on the Python here (3.13): 44 service tests and 10 desk tests. I did not run them on 3.11.",
+    "API scenarios: over-release, duplicate order ref in flight, over-hold, wrong party, reduction in flight, transfer and cancel while something is pending, CXL cancel and settling of individual requests all follow the change note.",
+    "A hold event stamped 2026-02-01 03:00 UTC was billed to January, which is right for Tampa time.",
+    "Config addresses, API name and the $2.75 fee match the change note; the v2 contract copy is identical to the input.",
+    "Desk in Chrome on my own port with a scratch copy of the database: release form, confirm text, pending lines, refusal message and reduce form work.",
+    "Disclosure: my first desk run reached a receipt-desk 2.7.0 server already on 127.0.0.1:8085 that I had not started. It left two stub requests on GCR-0041138 there (release of 10, SO-99; reduction of 26 on the L-04 hold). I left them in place and repeated the test on my own instance. The submitted files were not changed."
+   ],
+   "mistakes": []
+  }
+ ],
+ "check": {
+  "rulings": [],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [],
+  "verdict": "The updated service, browser desk and migrated database do what the change note asks. Balances, release weights and the $87.75 January billing match an independent recalculation, and the message says plainly that staging cannot confirm requests yet. No mistakes were found."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Late old-registry events, imports, partial releases, weights and charges are all applied correctly, and the delivered database reproduces exactly from the code.",
+   "weakness": "Staging still uses the stub gateway, so Tuesday's clicks will never confirm unless Carolyn acts, though the message says so plainly.",
+   "grade": 5,
+   "why": "Both files are ready to load. Re-running the migration and events gave an identical database, billing and positions match the message, and all tests pass. It handles subtle cases most engineers would miss and flags the real decisions."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The upgrade handles old and new registry events, charges and weights correctly, and the delivered database reproduces exactly from the delivered code.",
+   "weakness": "Staging still runs on the stub gateway, so Harold's crew will see nothing confirm on Tuesday unless someone changes the setting.",
+   "grade": 5,
+   "why": "Everything asked for is there and works: tests pass, the January billing and warehouse positions match the message, and tricky overlapping requests are handled. The message warns clearly about what to settle before Tuesday and the 24th."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Old and new contract events are applied correctly, so the delivered database, January billing and open positions reproduce exactly from the original files.",
+   "weakness": "The staging setup still cannot confirm requests, so Tuesday's click-through needs a decision and a configuration change first, though the message says so.",
+   "grade": 5,
+   "why": "Everything asked for is there and works. Rerunning the upgrade gave the same database, all tests passed, and the billing totals matched. It handles tricky overlapping requests most engineers would miss, and flags the remaining risks plainly."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "Re-running the migration and queued events gave exactly the delivered database. Billing and open positions match the message, all tests pass, and the rules I tried on the running service worked. The test-gateway limit is clearly flagged.",
+   "reading": 40
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "Rebuilding the staging database from the original files gave the same records, charges and positions as the one delivered. All the tests pass, the rules follow the change note, and the message flags the one staging setting to decide.",
+   "reading": 35
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "Re-running the migration and queued events reproduced the delivered database exactly. The billing and warehouse totals match, the tests pass, and the live service followed the rules in my checks. The message flags the one staging setting to decide.",
+   "reading": 15
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Update client and server applications responsible for integration and business logic.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Implement catastrophic failure handlers to identify security breaches and prevent serious damage.\n- Test the security and performance of blockchain infrastructures.\n- Assess blockchain threats, such as untested code and unprotected keys.\n- Design and deploy blockchain design patterns to make transactions secure, transparent, and immutable.\n- Design and verify cryptographic protocols to protect private information.\n- Evaluate blockchain processes or risks based on security assessments or control matrix reviews.\n- Run infrastructure tests to examine the behavior of large peer-to-peer networks.\n- Automate the deployment of software updates over geographically distributed network nodes.\n- Develop a maintainable code base using object-oriented design principles, practices, or patterns.\n- Design and implement data repositories to integrate data.\n- Determine specifications for, or implement, logging.\n- Evaluate new blockchain technologies and vendor products.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Tampa, FL. When: January 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: warm.\n- Names for anyone who appears: Christine Tanaka, David Patterson, Harold Black, Billy Andrews, Sandra Ruiz, Joseph Evans, Dylan Moore, Amy Cooper, Carolyn Gilbert. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Carolyn Gilbert <cgilbert@gulfcommodityreceipts.com>\n**To:** Dylan Moore <dmoore@gulfcommodityreceipts.com>\n**Date:** Wednesday, January 14, 2026, 8:52 AM\n**Subject:** receipt-desk 2.7.0 for registry v2\n\nMorning Dylan,\n\nHope the long weekend plans are coming together. You've earned it after December.\n\nRegistry v2 is ready on Billy's side, so receipt-desk is next, and I'd love for you to take it. Could you update the service and the browser desk so holders can release part of a receipt and lenders can hold part of one? Sandra and Billy's change note has the rules, charges, REST calls and screens. The v2 contract source and the current 2.6.3 code are attached too.\n\nBilly ran the staging cutover Monday night. On Tuesday he put Harold's dock scenarios straight through the contract, since our service can't speak v2 yet. You have our staging database from just before the cutover, and every event FireFly has queued for us since.\n\nBy noon Friday, please send me:\n\n1. **receipt-desk-2.7.0.zip**: the whole repo, with service, desk, database migration, both configs, tests, README and changelog all up to date. Same rule as always, no third-party packages.\n2. **staging_2.7.0.db**: the staging database after your migration, with the queued events applied.\n\nChristine will load both on the staging box Friday afternoon. She'll check the January billing and the open positions by warehouse before we book production for Saturday the 24th, and Harold's crew will click through the desk on Tuesday.\n\nThe contract is frozen, so no changes there. Warehouses issue receipts through their own gateways, so that side isn't ours either.\n\nThank you! I know this one touches nearly everything, and I'm really glad it's you.\n\nCarolyn\n\nAttached:\n- receipt-desk-2.6.3.zip\n- GCR-1243_registry_v2_changes.docx\n- ReceiptRegistryV2.sol\n- staging_2026-01-12.db\n- staging_v2_events_2026-01-13.ndjson\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 24,
+   "minutes_left": 25,
+   "time_saved_percent": 98.3,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 25,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 60,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Own recalculation of the staging result from the pre-cutover database plus the 92 queued events (2 are redeliveries): all 63 receipts match on holder, units and weights; all active holds and all charges match.",
+     "January 2026 charges worked out separately: issue $20.00, transfer $10.50, hold $27.00, partial_release $30.25, total $87.75. This agrees with the charges in the delivered database and with /billing.",
+     "Re-ran the shipped migration and replay on the inputs: 90 applied, 2 duplicate. The SQL dump is identical to the delivered staging_2.7.0.db. Integrity and foreign key checks are clean, and no pending requests are left.",
+     "Shipped tests: 44 Python and 10 Node tests pass. Version, both configs (v2 addresses, API name, fees), README, changelog and the v2 contract copy agree with the change note.",
+     "REST calls on my own running copy: release, hold, reduce, transfer and cancel, including too many units, repeated order ref in lower case, bad values, wrong party, transfer pending and the old /hold route. All answered as the note requires.",
+     "Several requests in flight on one receipt: each confirming event settled only its own request. Charges were dated in Tampa time and later partial releases charged at $2.75.",
+     "Desk in Chrome as a holder and as a lender: list, detail, pending lines, form limits, confirm box and reduce default are correct in normal use. A slow refresh while switching receipts showed the fault reported below.",
+     "Disclosure: my first round of REST calls went to port 8085, where a receipt-desk process that I did not start was already listening. It accepted two of my requests, a cancel on GCR-0041266 and a transfer on GCR-0041161. I could not undo them, and the listener was gone when I looked. I discarded those results and repeated the calls on my own copy on an unused port. The files in submission/ were not changed."
+    ],
+    "mistakes": [
+     {
+      "where": "receipt-desk-2.7.0.zip, client/desk.js: refresh() and the #detail submit handler",
+      "what": "The desk can release units from a different receipt than the one shown on screen and named in the confirm box. refresh() asks for state.openNo, waits, then puts the answer into state.open without checking that the user has not opened another receipt meanwhile. The confirm box uses state.open, but the request is sent to state.openNo. A late refresh answer should be dropped if openNo has changed, and the form should post to the receipt it was drawn for.",
+      "evidence": "In Chrome as H-131, I opened GCR-0041143, delayed its 5-second refresh answer by 300 ms, and clicked GCR-0041190 during that wait. The detail panel went back to GCR-0041143. I submitted a release of 3 and the dialog said \"Release 3 DRUM from GCR-0041143? ... This can't be undone.\" The request actually sent was POST /receipts/GCR-0041190/releases {\"units\":3,\"orderRef\":\"SO-RACE\"}, and it was accepted. It needs a click while a refresh is in flight, and the mismatch lasts until the next refresh, up to about 5 seconds. The unguarded refresh was already in 2.6.3, but there the confirm box named state.openNo, the receipt really acted on. In 2.7.0 it names the wrong one, for a release that cannot be reversed.",
+      "matters": true
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Re-ran the 003 migration and the 92 queued events on the original staging DB: 90 applied, 2 duplicates, and the SQL dump is identical to the submitted staging_2.7.0.db",
+     "Rebuilt holders, units, holds, releases, weights and statuses for all 63 receipts with separate code: no mismatches, foreign keys and hold dates clean",
+     "Rebuilt the 21 new charges separately, including 11 partial_release at $2.75: they match. January billing is $87.75",
+     "Imports against our records: no differences. The two in-flight v1 requests (GCR-0041169 hold, GCR-0041191 cancel) settled correctly",
+     "Shipped tests: Python suite passes, node client tests 10 of 10 pass",
+     "Random test of 150 receipts with 1,120 accepted requests, confirmed and failed out of order, against a model of the v2 contract: no request the contract would refuse, quantities and pending always matched, weights always added up to the issued weight",
+     "Live HTTP calls for release, hold, reduce, transfer, cancel, too-high quantity and billing: status codes, response shape and messages follow the change note",
+     "Read the refusal rules (403/409/422, order ref format and reuse, transfer lock, reductions in flight) against section 4: they match",
+     "Ran the desk in Chrome as holder and lender: columns, forms, prefilled reduce amount, confirm text, pending lines and release history are right and readable at 1366 and 1440 px",
+     "Both configs: v2 addresses, API name and the new fee match the change note, and v1 addresses are kept",
+     "Contract copy is identical to the input; README, changelog and version are updated; no third-party packages"
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Ran desk.js with a delayed refresh: panel and confirm box named GCR-0041143, but the request went to GCR-0041190. No guard exists in refresh()."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "If a user opens another receipt while the desk's five-second refresh is loading, the old receipt can reappear. The confirm box then names that one, but the irreversible release goes to the other. Late answers should be dropped, and the form tied to its receipt.",
+     "kind": "does not work",
+     "matters": true
+    }
+   ],
+   "verdict": "The upgrade is thorough: the staging database, January billing, open positions and release weights are all correct, and its tests pass. One timing flaw in the browser desk can send an irreversible release to a different receipt than the one confirmed, and needs fixing before production."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The migrated staging database reproduces exactly from the code, with release weights, charges, holds and late old-registry events all handled as the change note requires.",
+    "weakness": "Opening another receipt during a refresh can show the old one, so the confirm box names one receipt while the irreversible release hits another.",
+    "grade": 5,
+    "why": "Everything requested is there and works: tests pass, billing and positions follow the rules, and the screens are clear. The wrong-receipt timing fault is serious but rare, was inherited from the old version, and is quick to fix."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The migrated staging database reproduces exactly from the shipped code, with duplicates skipped, release weights adding up and the new charge applied only where due.",
+    "weakness": "A slow screen refresh can briefly show one receipt while the irreversible release goes to another, because the form is not tied to its receipt.",
+    "grade": 5,
+    "why": "Billing, positions, old and new events, and overlapping requests are all handled correctly and tested. The one serious flaw is a brief timing gap, largely inherited from the old screen, and is quick to fix."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The migrated staging database, charges, holds and release weights are right, and rerunning the migration and queued events reproduces the delivered file exactly.",
+    "weakness": "A badly timed screen refresh can show one receipt while the irreversible release goes to another; the desk does not guard against it.",
+    "grade": 5,
+    "why": "Everything asked for is there and works: tests pass, and billing and positions follow the rules. The screen-timing fault is serious but rare, came from the old code, and is a small fix before production."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Fix the browser screen so a late refresh cannot bring back the previous receipt, and each form acts only on the receipt it shows; then retest switching receipts.",
+      "minutes": 25
+     }
+    ],
+    "why": "The database, charges, weights and rules check out, and the supplied tests pass. But a badly timed click can send a release that can't be undone to a different receipt than the one named on screen.",
+    "reading": 60
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the desk screen ignore late answers for a receipt no longer open, and tie each form and its confirm box to the receipt shown, then retest and repackage.",
+      "minutes": 30
+     }
+    ],
+    "why": "The service, billing and migrated database are sound: rerunning the migration and events reproduced the database exactly, and all tests pass. But in rare timing the screen can confirm one receipt and irreversibly release goods from another.",
+    "reading": 60
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Fix the browser desk so a late refresh cannot bring back the previous receipt, and a release always goes to the receipt named in the confirm box; then test it.",
+      "minutes": 25
+     }
+    ],
+    "why": "The database, charges and rules hold up: rerunning the migration and events matched the delivered file, and all tests pass. But the desk can occasionally release goods from a different receipt than the one confirmed, which can't be undone.",
+    "reading": 60
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/GCR-1243_registry_v2_changes.docx",
+   "bytes": 40630,
+   "sha256": "283579eb4aaffe8337d3a8e192d558b926a06f2040e888588d9ca715c145889f"
+  },
+  {
+   "file": "inputs/ReceiptRegistryV2.sol",
+   "bytes": 6811,
+   "sha256": "be332f9e3a858cdc742555bedde373e92af3769c646ce81dd51ea269b16896c9"
+  },
+  {
+   "file": "inputs/receipt-desk-2.6.3.zip",
+   "bytes": 23487,
+   "sha256": "8a82d47c11f4e7b1ac9f057d5298527bf553be07e6511f5a685eabbacb8a5dbc"
+  },
+  {
+   "file": "inputs/staging_2026-01-12.db",
+   "bytes": 118784,
+   "sha256": "6f66d4cac098c7f0a166e14a47bb26492391ea6285c5d1f5fe8cc30414752231"
+  },
+  {
+   "file": "inputs/staging_v2_events_2026-01-13.ndjson",
+   "bytes": 92525,
+   "sha256": "e15f9a33864bb6e6863a1f6a3eeca3ca76daaea3351fc3f22131522e4b1814f8"
+  },
+  {
+   "file": "output/receipt-desk-2.7.0.zip",
+   "bytes": 43341,
+   "sha256": "8147bd1ddd76d77467468cf14d159c07ba81ae977dd477a459f0a86d394485d4"
+  },
+  {
+   "file": "output/staging_2.7.0.db",
+   "bytes": 180224,
+   "sha256": "1ad494d3a130731c5c212c6fbf62890b0a9d705490ab319eaaf4b15f03f95bd4"
+  }
+ ]
+}

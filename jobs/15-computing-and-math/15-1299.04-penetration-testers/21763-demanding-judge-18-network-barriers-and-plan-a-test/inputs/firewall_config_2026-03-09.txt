@@ -1,0 +1,406 @@
+# PKC-FW1 running configuration (effective, read-only export)
+# exported Mon 2026-03-09 08:12 CDT by pchavez
+# last commit 2026-03-08T08:20:11Z  user pchavez  ref CHG-26-0311
+# previous commit 2026-02-11T15:02:40Z  user pchavez  ref CHG-26-0187
+# HA: active (peer PKC-FW2 passive, in sync)
+
+system clock timezone UTC
+system log rollup interval 300 timezone UTC
+system log rollup fields dport-min dport-max sessions bytes end-reason
+
+zone corp-wired
+  interface ae1.116 ae1.118
+  scan-guard none
+zone corp-wifi
+  interface ae1.124
+  scan-guard SG-WIRELESS
+zone guest
+  interface ae1.190
+  scan-guard none
+zone servers
+  interface ae2.240 ae2.248 ae2.205 ae2.252
+  scan-guard none
+zone facilities
+  interface ae2.308
+  scan-guard none
+zone vendor
+  interface (terminates on PKC-VPN1, see below)
+  scan-guard none
+zone wms
+  interface ae2.320
+  scan-guard none
+zone cde
+  interface ae3.810 ae3.820 ae3.830
+  scan-guard none
+
+scan-guard-profile SG-WIRELESS
+  tcp-port-scan  threshold 200 ports  interval 2 s  action block-source duration 1800 s
+  udp-port-scan  threshold 200 ports  interval 2 s  action block-source duration 1800 s
+  exempt-list SG-EXEMPT
+  log-code blk-tbl
+
+address-group SG-EXEMPT   # BH laptops, added for March work
+  10.61.17.20/32
+  10.61.19.20/32
+  10.61.25.20/32
+  172.20.1.20/32
+
+address-group NET-CORP-LAN
+  10.61.16.0/23
+address-group NET-CONTRACTOR
+  10.61.18.0/23
+address-group NET-STAFF-WIFI
+  10.61.24.0/22
+address-group NET-GUEST-HQ
+  172.20.0.0/22
+address-group NET-LOYALTY
+  10.62.40.0/24
+address-group NET-FUEL-PRICING
+  10.62.48.0/24
+address-group NET-FACILITIES
+  10.63.8.0/24
+address-group NET-WMS
+  10.66.0.0/22
+address-group NET-VENDOR-VPN
+  10.64.200.0/24
+address-group NET-WATERMAN-OFFICE
+  10.61.16.0/22
+address-group HOSTS-JUMP
+  10.62.5.8/29
+address-group HOSTS-MONITOR
+  10.62.5.40/32
+  10.62.5.41/32
+address-group HOSTS-BACKUP
+  10.62.6.20/32
+address-group HOSTS-AD
+  10.62.4.10/32
+  10.62.4.11/32
+address-group HOSTS-PATCH
+  10.62.6.31/32
+address-group HOSTS-ACQUIRER
+  198.51.100.24/29
+address-group NET-STORE-POS-ALL
+  10.100.0.0/14
+address-group NET-BI
+  10.62.52.0/24
+address-group HOSTS-FINANCE-APP
+  10.62.44.15/32
+address-group HOSTS-PRINT
+  10.62.7.12/32
+address-group HOSTS-OLD-EDI
+  10.62.60.8/32
+address-group CDE-PAY-SWITCH
+  10.80.10.0/27
+address-group CDE-TOKEN
+  10.80.20.0/27
+address-group CDE-SETTLE
+  10.80.30.0/27
+address-group CDE-ALL
+  10.80.10.0/27
+  10.80.20.0/27
+  10.80.30.0/27
+address-group H-STL-FILE1
+  10.80.30.10/32
+address-group H-STL-APP1
+  10.80.30.9/32
+address-group INET-ANY
+  0.0.0.0/0
+address-group NET-SERVERS
+  10.62.0.0/18
+address-group HOSTS-MAIL
+  10.62.4.30/32
+address-group HOSTS-HVAC-HEAD
+  10.62.9.5/32
+address-group HOSTS-WEB-PROXY
+  10.62.8.8/32
+address-group HOSTS-LOYALTY-WEB
+  10.62.40.21/32
+  10.62.40.22/32
+
+# ---- security policy, evaluated top to bottom, first match wins ----
+rule 1010 MGMT-LOCKOUT-GUARD
+  source HOSTS-JUMP
+  destination HOSTS-AD
+  service tcp/389,tcp/636,tcp/88
+  action allow
+  log end
+rule 1020 AD-TO-CDE
+  source HOSTS-AD
+  destination CDE-ALL
+  service tcp/49152-49252
+  action allow
+  log end
+  remark "domain push"
+rule 1025 CDE-TO-AD
+  source CDE-ALL
+  destination HOSTS-AD
+  service tcp/88,tcp/389,tcp/445,tcp/636,udp/53,udp/123
+  action allow
+  log end
+rule 1030 JUMP-TO-PAY
+  source HOSTS-JUMP
+  destination CDE-PAY-SWITCH
+  service tcp/3389,tcp/5985
+  action allow
+  log end
+  remark "admin via jump hosts, INC-19-4471"
+rule 1032 JUMP-TO-TOKEN
+  source 10.62.5.10/31
+  destination CDE-TOKEN
+  service tcp/3389
+  action allow
+  log end
+rule 1034 JUMP-TO-SETTLE
+  source 10.62.5.10/31
+  destination CDE-SETTLE
+  service tcp/3389
+  action allow
+  log end
+rule 1040 MON-TO-CDE
+  source HOSTS-MONITOR
+  destination CDE-ALL
+  service tcp/5693,udp/161
+  action allow
+  log end
+rule 1044 FAC-POLL-SETTLE
+  source NET-FACILITIES
+  destination CDE-SETTLE
+  service udp/161,udp/514
+  action allow
+  log end
+  remark "UPS polling, B. rack row 4, see TKT-20817"
+rule 1050 BACKUP-TO-CDE
+  source HOSTS-BACKUP
+  destination CDE-ALL
+  service tcp/13724,tcp/1556
+  action allow
+  log end
+rule 1055 PATCH-TO-CDE
+  source HOSTS-PATCH
+  destination CDE-ALL
+  service tcp/8530,tcp/8531
+  action allow
+  log end
+rule 1060 STORES-TO-SWITCH
+  source NET-STORE-POS-ALL
+  destination CDE-PAY-SWITCH
+  service tcp/6100,tcp/6101
+  action allow
+  log end
+  remark "auth traffic from store registers"
+rule 1070 SWITCH-TO-ACQ
+  source CDE-PAY-SWITCH
+  destination HOSTS-ACQUIRER
+  service tcp/7443
+  action allow
+  log end
+rule 1072 SETTLE-TO-ACQ
+  source CDE-SETTLE
+  destination HOSTS-ACQUIRER
+  service tcp/22
+  action allow
+  log end
+  remark "nightly settlement file"
+rule 1080 PAY-TO-TOKEN
+  source CDE-PAY-SWITCH
+  destination CDE-TOKEN
+  service tcp/8443
+  action allow
+  log end
+rule 1082 SETTLE-TO-TOKEN
+  source CDE-SETTLE
+  destination CDE-TOKEN
+  service tcp/8443
+  action allow
+  log end
+rule 1090 OLD-EDI-SETTLE   [disabled]
+  source HOSTS-OLD-EDI
+  destination CDE-SETTLE
+  service tcp/21,tcp/22
+  action allow
+  log end
+  remark "retired 2023"
+rule 1110 FIN-APP-SETTLE
+  source HOSTS-FINANCE-APP
+  destination H-STL-APP1
+  service tcp/9443
+  action allow
+  log end
+rule 1115 OFFICE-STL-FILES
+  source NET-WATERMAN-OFFICE
+  destination H-STL-FILE1
+  service tcp/445
+  action allow
+  log end
+  remark "finance month-end share"
+rule 1120 FUEL-PRICE-LEGACY
+  source NET-FUEL-PRICING
+  destination CDE-PAY-SWITCH
+  service tcp/5000-5100
+  action allow
+  log end
+  remark "fleet card price push, moved to API 2024?"
+rule 1124 WMS-TOKEN-PILOT   [disabled]
+  source NET-WMS
+  destination CDE-TOKEN
+  service tcp/8443
+  action allow
+  log end
+  remark "pilot ended"
+rule 1128 WIFI-PAY-DEBUG   [disabled]
+  source NET-STAFF-WIFI
+  destination CDE-PAY-SWITCH
+  service any
+  action allow
+  log end
+  remark "PC 11/2024 do not enable"
+rule 2217 LOYALTY-TOKEN-TMP
+  source NET-LOYALTY
+  destination CDE-TOKEN
+  service tcp/8443
+  action allow
+  log end
+  remark "CHG-26-0311"
+rule 1190 CORP-TOKEN-RST
+  source NET-CORP-LAN
+  destination CDE-TOKEN
+  service any
+  action reset-client
+  log end
+  remark "reset not drop, thick client hangs otherwise"
+rule 1199 CDE-INBOUND-DENY
+  source any
+  destination CDE-ALL
+  service any
+  action drop
+  log end
+  remark "log all"
+rule 1210 CORP-TO-SERVERS
+  source NET-WATERMAN-OFFICE
+  destination NET-SERVERS
+  service tcp/443,tcp/445,tcp/8443
+  action allow
+  log end
+rule 1212 WIFI-TO-SERVERS
+  source NET-STAFF-WIFI
+  destination NET-SERVERS
+  service tcp/443
+  action allow
+  log end
+rule 1215 PRINT
+  source NET-WATERMAN-OFFICE
+  destination HOSTS-PRINT
+  service tcp/9100,tcp/631
+  action allow
+  log end
+rule 1220 MAIL
+  source any
+  destination HOSTS-MAIL
+  service tcp/25,tcp/587
+  action allow
+  log end
+rule 1230 WMS-TO-BI
+  source NET-WMS
+  destination NET-BI
+  service tcp/1433
+  action allow
+  log end
+rule 1235 FUEL-TO-BI
+  source NET-FUEL-PRICING
+  destination NET-BI
+  service tcp/1433
+  action allow
+  log end
+rule 1240 FAC-TO-HEAD
+  source NET-FACILITIES
+  destination HOSTS-HVAC-HEAD
+  service tcp/47808,udp/47808
+  action allow
+  log end
+rule 1250 LOYALTY-WEB-IN
+  source INET-ANY
+  destination HOSTS-LOYALTY-WEB
+  service tcp/443
+  action allow
+  log end
+rule 1260 PROXY-OUT
+  source HOSTS-WEB-PROXY
+  destination INET-ANY
+  service tcp/80,tcp/443
+  action allow
+  log end
+rule 1270 GUEST-OUT
+  source NET-GUEST-HQ
+  destination INET-ANY
+  service tcp/80,tcp/443,udp/53
+  action allow
+  log end
+  remark "CDE and RFC1918 already denied above / below"
+rule 1299 DEFAULT-DENY
+  source any
+  destination any
+  service any
+  action drop
+  log end
+  remark "log all"
+
+# ---- routes ----
+route 10.61.16.0/23 via ae1.116
+route 10.61.18.0/23 via ae1.118
+route 10.61.24.0/22 via ae1.124
+route 172.20.0.0/22 via ae1.190
+route 10.62.40.0/24 via ae2.240
+route 10.62.48.0/24 via ae2.248
+route 10.63.8.0/24 via ae2.308
+route 10.66.0.0/22 via ae2.320
+route 10.118.0.0/16 via sdwan0
+route 10.100.0.0/14 via sdwan0
+route 10.62.5.0/24 via ae2.205
+route 0.0.0.0/0 via edge0
+
+######################################################################
+# PKC-VPN1 remote access gateway (extract)
+# exported Mon 2026-03-09 08:20 CDT by pchavez
+interface inside 10.62.5.9/24
+pool VENDOR 10.64.200.0/24
+tunnel-policy VENDOR
+  client-routes all
+  session-idle-timeout 8h
+  session-max 24h
+nat source pool VENDOR interface inside overload
+
+######################################################################
+# S118-FW store 118 edge (extract)
+# exported Mon 2026-03-09 08:31 CDT by pchavez  last commit 2025-10-02T19:44:05Z
+system clock timezone UTC
+rule 10 POS-OUT
+  source 10.118.10.0/26
+  destination 10.80.10.0/27
+  service tcp/6100,tcp/6101
+  action allow
+rule 20 OFFICE-OUT
+  source 10.118.20.0/26
+  destination 10.62.0.0/18
+  service tcp/443
+  action allow
+rule 30 FORECOURT-OUT
+  source 10.118.30.0/27
+  destination 10.62.48.0/24
+  service tcp/8080
+  action allow
+rule 40 POS-DENY-IN
+  source any
+  destination 10.118.10.0/26
+  service any
+  action drop
+  remark "log all"
+rule 90 GUEST-OUT
+  source 10.118.40.0/24
+  destination 0.0.0.0/0
+  service tcp/80,tcp/443,udp/53
+  action allow
+rule 99 DENY
+  source any
+  destination any
+  service any
+  action drop

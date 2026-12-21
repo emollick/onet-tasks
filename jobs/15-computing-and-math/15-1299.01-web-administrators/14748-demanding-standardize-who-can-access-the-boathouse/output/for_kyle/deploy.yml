@@ -1,0 +1,49 @@
+# .github/workflows/deploy.yml
+# Replaces the old file. refresh-staging.yml is deleted from the repo in the same pull request.
+#
+# What changed and why
+#  - No workflow_dispatch. It let anyone with Write release any branch, reviewed or not.
+#  - environment: production. The deploy key lives there and is handed only to runs from main,
+#    so a workflow edited on another branch cannot read it.
+#  - Race results no longer come through the repo. Files already in uploads/results stay where they are.
+#  - A broken PHP or roles file stops here and never reaches the site the dock banner is on.
+name: Deploy to production
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency: production
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check PHP and the roles file
+        run: |
+          find wp-content/mu-plugins wp-content/themes/mcb -name '*.php' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 php -l
+          jq -e '.version and .roles.administrator and .roles.customer' wp-content/mu-plugins/roles.json
+
+      - name: Build theme assets
+        run: |
+          npm ci --prefix wp-content/themes/mcb
+          npm run build --prefix wp-content/themes/mcb
+
+      - name: Load deploy key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PROD_DEPLOY_KEY }}
+
+      - name: Copy theme and mu-plugins
+        run: |
+          rsync -az --delete wp-content/themes/mcb/ mcbsite@192.0.2.40:/srv/mcb/prod/wp-content/themes/mcb/
+          rsync -az --delete wp-content/mu-plugins/ mcbsite@192.0.2.40:/srv/mcb/prod/wp-content/mu-plugins/
+
+      - name: Clear caches
+        run: ssh mcbsite@192.0.2.40 'cd /srv/mcb/prod && wp cache flush'

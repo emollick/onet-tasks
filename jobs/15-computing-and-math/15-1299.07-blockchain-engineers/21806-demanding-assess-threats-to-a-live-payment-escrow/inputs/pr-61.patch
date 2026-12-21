@@ -1,0 +1,132 @@
+From 15a54847ab6fdaa602db600c772420ab843788a7 Mon Sep 17 00:00:00 2001
+From: Dakota Ortega <dakota@fishriversettlement.com>
+Date: Fri, 10 Apr 2026 15:42:19 -0400
+Subject: [PATCH] A-3: void a ticket that was signed in error (#61)
+
+Closes the last open item in the Kennebec review.
+
+- voidTicket() for PANEL_ADMIN_ROLE, checked in _settle so settle() and
+  settleBatch() both refuse a voided ticket
+- new mapping goes after _panel, nothing existing moves
+- 3 new tests, full suite green
+
+Deploy: implementation built from this commit, upgrade goes through the
+timelock the usual way.
+---
+ src/AttestorPanels.sol  | 12 ++++++++++++
+ src/LoadEscrow.sol      |  3 +++
+ test/LoadEscrow.t.sol   | 30 ++++++++++++++++++++++++++++++
+ 3 files changed, 45 insertions(+)
+
+diff --git a/src/AttestorPanels.sol b/src/AttestorPanels.sol
+index 7c02588..988b79a 100644
+--- a/src/AttestorPanels.sol
++++ b/src/AttestorPanels.sol
+@@ -12,6 +12,8 @@
+ ///         v1.2.0  seat 1 may be left open at onboarding for mills that have not engaged an
+ ///                 independent scaler yet; clearSeat() added so a departing scaler can be taken
+ ///                 off the panel the same day
++///         v1.4.0  voidTicket() so a ticket signed in error can be cancelled before it is paid
++///                 (Kennebec A-3)
+ abstract contract AttestorPanels is AccessControlUpgradeable {
+     bytes32 public constant PANEL_ADMIN_ROLE = keccak256("PANEL_ADMIN_ROLE");
+ 
+@@ -20,9 +22,13 @@
+ 
+     mapping(address mill => address[3] seats) internal _panel;
+ 
++    // v1.4.0: added after the existing variable, so _panel keeps its slot
++    mapping(bytes32 ticketId => bool) public ticketVoided;
++
+     event PanelOpened(address indexed mill, address seat0, address seat1, address seat2);
+     event SeatSet(address indexed mill, uint8 indexed seat, address signer);
+     event SeatCleared(address indexed mill, uint8 indexed seat, address signer);
++    event TicketVoided(bytes32 indexed ticketId);
+ 
+     error PanelExists(address mill);
+     error BadSeat(uint8 seat);
+@@ -66,6 +72,12 @@
+         emit SeatCleared(mill, seat, old);
+     }
+ 
++    /// @notice Cancel a ticket that was signed in error. Cannot be undone.
++    function voidTicket(bytes32 ticketId) external onlyRole(PANEL_ADMIN_ROLE) {
++        ticketVoided[ticketId] = true;
++        emit TicketVoided(ticketId);
++    }
++
+     function panelOf(address mill) external view returns (address[3] memory) {
+         return _panel[mill];
+     }
+diff --git a/src/LoadEscrow.sol b/src/LoadEscrow.sol
+index ee45e52..e8ac826 100644
+--- a/src/LoadEscrow.sol
++++ b/src/LoadEscrow.sol
+@@ -19,6 +19,7 @@
+ ///                             relayer can refill a mill's balance without a call to the mill
+ ///         v1.3.0  2026-02-23  settleBatch() for the end-of-week run; setMillActive()
+ ///                             replaces addMill()
++///         v1.4.0              voided tickets are refused (Kennebec A-3)
+ contract LoadEscrow is
+     Initializable,
+     AttestorPanels,
+@@ -95,6 +96,7 @@
+     error MillInactive(address mill);
+     error TicketAlreadyUsed(bytes32 ticketId);
+     error TicketExpired(bytes32 ticketId);
++    error TicketIsVoid(bytes32 ticketId);
+     error NotEnoughSignatures(uint256 got);
+     error InsufficientBalance(address mill);
+     error DailyCapReached(address mill);
+@@ -188,6 +190,7 @@
+         Mill storage m = mills[t.mill];
+         if (!m.active) revert MillInactive(t.mill);
+         if (ticketUsed[t.ticketId]) revert TicketAlreadyUsed(t.ticketId);
++        if (ticketVoided[t.ticketId]) revert TicketIsVoid(t.ticketId);
+         if (block.timestamp > t.expiresAt) revert TicketExpired(t.ticketId);
+ 
+         uint256 got = _countValid(t.mill, ticketDigest(t), sigs);
+diff --git a/test/LoadEscrow.t.sol b/test/LoadEscrow.t.sol
+index fd79d9e..168bb4a 100644
+--- a/test/LoadEscrow.t.sol
++++ b/test/LoadEscrow.t.sol
+@@ -227,6 +227,36 @@
+         esc.settle(t, sigs);
+     }
+ 
++    // -------------------------------------------------------- void tickets
++
++    function test_VoidedTicketReverts() public {
++        LoadEscrow.Ticket memory t = _ticket("NML-26-00025", 2_000e6);
++        bytes[] memory sigs = _sigs(t, true, true, false);
++        vm.prank(admin);
++        esc.voidTicket(t.ticketId);
++        vm.expectRevert(abi.encodeWithSelector(LoadEscrow.TicketIsVoid.selector, t.ticketId));
++        esc.settle(t, sigs);
++    }
++
++    function test_VoidedTicketRevertsInBatch() public {
++        LoadEscrow.Ticket[] memory ts = new LoadEscrow.Ticket[](1);
++        bytes[][] memory sigs = new bytes[][](1);
++        ts[0] = _ticket("NML-26-00026", 2_000e6);
++        sigs[0] = _sigs(ts[0], true, true, false);
++        vm.prank(admin);
++        esc.voidTicket(ts[0].ticketId);
++        vm.expectRevert(abi.encodeWithSelector(LoadEscrow.TicketIsVoid.selector, ts[0].ticketId));
++        esc.settleBatch(ts, sigs);
++    }
++
++    function test_VoidAdminOnly() public {
++        bytes32 role = esc.PANEL_ADMIN_ROLE();
++        vm.expectRevert(
++            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, address(this), role)
++        );
++        esc.voidTicket(keccak256("NML-26-00027"));
++    }
++
+     // ------------------------------------------------------ holdback, fees
+ 
+     function test_HoldbackRelease() public {
+-- 
+2.43.0
+

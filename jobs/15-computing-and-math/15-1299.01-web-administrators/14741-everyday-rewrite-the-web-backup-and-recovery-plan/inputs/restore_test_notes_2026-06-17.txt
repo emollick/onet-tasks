@@ -1,0 +1,123 @@
+RESTORE TEST - Wed June 17 2026
+Roger (Liam on the VPN side)
+
+Idea: pretend Dallas is gone, build everything in Trinity's Atlanta site (ATL1) from the
+off-site copies only. One person, one thing at a time, so these are honest times.
+Didn't touch live DNS, checked everything through a hosts file on my laptop.
+ERP connector was pointed at the ERP TEST company.
+
+  start  end    what
+  -----  -----  ---------------------------------------------------------------
+  08:40  08:55  new VM for db01
+  08:55  09:10  config playbook, db01 (MariaDB, users + grants, restic)
+  09:10  09:35  shop_prod pulled and loaded
+  09:35  09:50  new VM for web01
+  09:50  10:10  config playbook, web01 (nginx, PHP, restic, connector)
+  10:10  11:05  shop files (41 GB) + certs
+  11:05  11:15  deploy shop code
+  11:15  11:50  ERP connector, full sync (all prices + stock)
+  11:50  12:05  shop checks  --> store would have been ready here, bar DNS
+                lunch
+  13:00  13:15  new VM for app01
+  13:15  13:35  config playbook, app01
+  13:35  13:45  service_prod pulled and loaded
+  13:45  15:10  job photos (62 GB) + certs
+  15:10  15:20  deploy service portal code
+  15:20  15:30  portal checks
+  15:35  15:38  www_prod pulled and loaded
+  15:38  15:48  www files (6 GB)
+  15:48  15:53  deploy www code
+  15:53  16:03  www checks
+  16:05  16:55  docs files (38 GB)
+  16:55  17:00  opened ten PDFs, all fine
+
+DNS not in the times. Figure 5 min to change the record at Marlin and then wait out
+the TTL. Deleted the Atlanta VMs at end of day.
+
+
+THINGS THAT BIT ME
+
+* Service portal .env. It isn't in git (rightly) and it isn't in the backup either. I
+  copied it off the live app01, which is cheating. If app01 was really gone we'd be
+  retyping every setting, and the APP_KEY in there can't be recreated. Without the old
+  key the gate codes and alarm codes customers saved in the portal can't be read, they
+  would have to be collected again. Meant to fix. Haven't.
+* Same data center: the public IPs are reserved, so you just attach the old IP to the new
+  server and DNS stays as it is. They do NOT move between Dallas and Atlanta. Going to
+  Atlanta means new IPs and DNS changes.
+* db01 has no public IP. The sites find it at 10.20.0.12 in Dallas, and that address can
+  be given to the replacement too. Atlanta network is 10.30.0.0/24, inventory/atl in the
+  server-config repo already has it right.
+* Mail relay (Postlane) only takes mail from IPs on its list. New IP = no order emails
+  until you add it in their console. Two minutes. Did it during the shop checks.
+* Connector reaches the ERP through the office VPN. In Atlanta, Liam has to bring up the
+  tunnel to ATL1 from the HQ firewall. He did it while the shop files were copying, so
+  no time added.
+* Order numbers! Restore an older shop database and the store starts handing out numbers
+  it already used, and the ERP rejects them as duplicates. Before reopening, get the last
+  web order number from the ERP and move the counter past it (command below, I add 500).
+* Orders taken after the last good backup: get them from the Corduroy Payments transaction
+  list plus the ERP, give the list to Beatriz's team to key in.
+
+
+COMMANDS  (from a laptop with the server-config repo and the Ansible vault password)
+
+  build / configure a server
+    ansible-playbook -i inventory/prod site.yml --limit web01
+    (Atlanta: -i inventory/atl)
+
+  deploy code / go back one release
+    ansible-playbook -i inventory/prod deploy.yml   -e site=shop -e version=<tag>
+    ansible-playbook -i inventory/prod rollback.yml -e site=shop
+    site = shop | www | service. Last live tag for each is in the repo's Releases page.
+    rollback.yml only swaps code. It doesn't touch the database.
+
+  on the server, as root. Load the settings first:
+    set -a; . /etc/restic/env; set +a
+
+  what have we got
+    restic snapshots --tag shop_prod
+
+  load a database (on db01)
+    restic dump --tag shop_prod latest /shop_prod.sql | mariadb shop_prod
+    use a snapshot ID in place of "latest" to go further back
+
+  put files back (web01 / app01)
+    restic restore latest --tag shop-files --target /
+    restic restore latest --tag certs --target /
+
+  shop: closed sign on / off (web01)
+    cd /var/www/shop/current && sudo -u www-data wp maintenance-mode activate
+    cd /var/www/shop/current && sudo -u www-data wp maintenance-mode deactivate
+
+  connector: stop, full sync, start (web01)
+    systemctl stop erp-connector.timer
+    sudo -u erpsync /opt/erp-connector/bin/sync --full
+    systemctl start erp-connector.timer
+
+  shop order counter (db01)
+    mariadb shop_prod -e "ALTER TABLE wp_posts AUTO_INCREMENT = <last ERP web order no. + 500>;"
+
+
+CHECKS I RAN
+
+  shop     home + 3 category pages, log in with the test customer, test order with the
+           Corduroy test card, order email arrives, order shows up in ERP, 5 prices
+           against ERP
+  service  log in as test customer, open an old ticket with photos, new ticket + photo,
+           saved gate code displays
+  www      home, locations page, quote request form arrives in sales@
+  docs     ten random PDFs, search box
+
+
+HUB
+  Not part of this. Last did it for real in January when the disk died: 2 h 15 min from
+  Liam making the VM to people logging in, newest copy on the NAS was from the night
+  before. Steps were: Liam makes an Ubuntu VM from his template on the HQ host, gives it
+  10.1.4.22, mounts the NAS share, then
+
+    apt install nginx mariadb-server php-fpm php-mysql php-gd php-xml php-mbstring php-curl
+    mariadb -e "CREATE DATABASE hub"          (+ the hub user, details in wp-config.php)
+    zcat /mnt/nas/webbackup/hub/hub_<date>.sql.gz | mariadb hub
+    tar -xzf /mnt/nas/webbackup/hub/hub_<date>_files.tar.gz -C /
+    (nginx site file comes out of the same tar)  nginx -t && systemctl restart nginx

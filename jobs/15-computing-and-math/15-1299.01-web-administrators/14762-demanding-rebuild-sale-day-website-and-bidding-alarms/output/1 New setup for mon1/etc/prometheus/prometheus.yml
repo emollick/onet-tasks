@@ -1,0 +1,168 @@
+# mon1 looks at everything from INSIDE the rack: /etc/hosts here points our public
+# names at 10.20.0.x. So none of these checks can see a lost uplink. The heartbeat
+# to Healthchecks.io covers that (Watchdog in rules.yml).
+
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+
+  - job_name: node
+    static_configs:
+      - targets: ["10.20.0.11:9100"]
+        labels: {host: web1}
+      - targets: ["10.20.0.12:9100"]
+        labels: {host: web2}
+      - targets: ["10.20.0.13:9100"]
+        labels: {host: stream1}
+      - targets: ["10.20.0.14:9100"]
+        labels: {host: db1}
+      - targets: ["10.20.0.15:9100"]     # also carries the sale calendar
+        labels: {host: mon1}
+
+  # Ringman says which sales are open or on Break, and when reports went up.
+  - job_name: ringman
+    static_configs:
+      - targets: ["10.20.0.12:9464"]
+        labels: {host: web2}
+
+  # hls_exporter says when the newest piece of video was written for each barn.
+  - job_name: hls
+    static_configs:
+      - targets: ["10.20.0.13:9610"]
+        labels: {host: stream1}
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+        labels: {host: mon1}
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["127.0.0.1:9093"]
+        labels: {host: mon1}
+
+  # Each website has its own blackbox module, site_<barn code>, which fails if the
+  # page that comes back is not that barn's page.
+  - job_name: website
+    metrics_path: /probe
+    static_configs:
+      - targets: ["https://www.aspinwalllivestock.com/"]
+        labels: {barn: aspinwall}
+      - targets: ["https://www.bigsiouxstockyards.com/"]
+        labels: {barn: bigsioux}
+      - targets: ["https://www.boyerbendsalebarn.com/"]
+        labels: {barn: boyerbend}
+      - targets: ["https://www.buffaloridgeauction.com/"]
+        labels: {barn: buffaloridge}
+      - targets: ["https://www.crosskandsons.com/"]
+        labels: {barn: crossk}
+      - targets: ["https://www.danishhillsdairy.com/"]
+        labels: {barn: danishhills}
+      - targets: ["https://www.elkhornforklivestock.com/"]
+        labels: {barn: elkhornfork}
+      - targets: ["https://www.grandriverlivestock.com/"]
+        labels: {barn: grandriver}
+      - targets: ["https://www.hatcreeklivestock.com/"]
+        labels: {barn: hatcreek}
+      - targets: ["https://www.soldiervalleyhorse.com/"]
+        labels: {barn: soldiervalley}
+      - targets: ["https://www.threeriverssheepandgoat.com/"]
+        labels: {barn: threerivers}
+      - targets: ["https://www.westforkfeederpigs.com/"]
+        labels: {barn: westfork}
+    relabel_configs:
+      - source_labels: [barn]
+        target_label: __param_module
+        replacement: site_$1
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  - job_name: bidding
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["https://bid.soldierriversales.com/aspinwall/health"]
+        labels: {barn: aspinwall}
+      - targets: ["https://bid.soldierriversales.com/bigsioux/health"]
+        labels: {barn: bigsioux}
+      - targets: ["https://bid.soldierriversales.com/boyerbend/health"]
+        labels: {barn: boyerbend}
+      - targets: ["https://bid.soldierriversales.com/buffaloridge/health"]
+        labels: {barn: buffaloridge}
+      - targets: ["https://bid.soldierriversales.com/crossk/health"]
+        labels: {barn: crossk}
+      - targets: ["https://bid.soldierriversales.com/danishhills/health"]
+        labels: {barn: danishhills}
+      - targets: ["https://bid.soldierriversales.com/elkhornfork/health"]
+        labels: {barn: elkhornfork}
+      - targets: ["https://bid.soldierriversales.com/grandriver/health"]
+        labels: {barn: grandriver}
+      - targets: ["https://bid.soldierriversales.com/hatcreek/health"]
+        labels: {barn: hatcreek}
+      - targets: ["https://bid.soldierriversales.com/soldiervalley/health"]
+        labels: {barn: soldiervalley}
+      - targets: ["https://bid.soldierriversales.com/threerivers/health"]
+        labels: {barn: threerivers}
+      - targets: ["https://bid.soldierriversales.com/westfork/health"]
+        labels: {barn: westfork}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # Answers 404 whenever a barn has no picture up, which is most of the week. No
+  # alarm is hung on this by itself: it is a second opinion for when hls_exporter
+  # is not answering. Soldier Valley sells by timed online sale only, so no video.
+  - job_name: video
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["https://stream.soldierriversales.com/hls/aspinwall/index.m3u8"]
+        labels: {barn: aspinwall}
+      - targets: ["https://stream.soldierriversales.com/hls/bigsioux/index.m3u8"]
+        labels: {barn: bigsioux}
+      - targets: ["https://stream.soldierriversales.com/hls/boyerbend/index.m3u8"]
+        labels: {barn: boyerbend}
+      - targets: ["https://stream.soldierriversales.com/hls/buffaloridge/index.m3u8"]
+        labels: {barn: buffaloridge}
+      - targets: ["https://stream.soldierriversales.com/hls/crossk/index.m3u8"]
+        labels: {barn: crossk}
+      - targets: ["https://stream.soldierriversales.com/hls/danishhills/index.m3u8"]
+        labels: {barn: danishhills}
+      - targets: ["https://stream.soldierriversales.com/hls/elkhornfork/index.m3u8"]
+        labels: {barn: elkhornfork}
+      - targets: ["https://stream.soldierriversales.com/hls/grandriver/index.m3u8"]
+        labels: {barn: grandriver}
+      - targets: ["https://stream.soldierriversales.com/hls/hatcreek/index.m3u8"]
+        labels: {barn: hatcreek}
+      - targets: ["https://stream.soldierriversales.com/hls/threerivers/index.m3u8"]
+        labels: {barn: threerivers}
+      - targets: ["https://stream.soldierriversales.com/hls/westfork/index.m3u8"]
+        labels: {barn: westfork}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115

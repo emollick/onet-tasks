@@ -1,0 +1,109 @@
+# gateway-3.6.0 configuration as it will be installed at Ahtanum Ridge
+# collected by jharris 2026-02-05 from tag v3.6.0 and the site repository
+
+==> compose.yaml <==
+name: baletrace-gateway
+services:
+  edge:
+    image: registry.moxeelotandbale.com/gateway-edge:3.6.0
+    ports:
+      - "443:443"
+    networks: [front]
+    read_only: true
+    restart: unless-stopped
+  api:
+    image: registry.moxeelotandbale.com/gateway-app:3.6.0
+    command: ["node", "api.js"]
+    expose: ["3000"]
+    networks: [front, back]
+    user: "10001"
+    env_file: /etc/baletrace/api.env
+    restart: unless-stopped
+  worker:
+    image: registry.moxeelotandbale.com/gateway-app:3.6.0
+    command: ["node", "worker.js"]
+    networks: [back]
+    user: "10001"
+    env_file: /etc/baletrace/worker.env
+    volumes:
+      - coa-store:/data/coa
+    restart: unless-stopped
+  admin:
+    image: registry.moxeelotandbale.com/gateway-app:3.6.0
+    command: ["node", "admin.js"]
+    ports:
+      - "8443:8443"
+    networks: [back]
+    user: "10001"
+    env_file: /etc/baletrace/admin.env
+    restart: unless-stopped
+networks:
+  front: {}
+  back: {}
+volumes:
+  coa-store: {}
+
+==> gateway.yaml (shipped in image) <==
+# Order of precedence: locked keys here, then site.yaml, then the rest of this file.
+# Keys under "locked" are ignored if they appear in site.yaml.
+release: 3.6.0
+api:
+  device_token_days: 90
+  max_upload_mb: 12
+  scan_batch_max: 500
+lab_import:
+  adapters: [csv]
+  xml:
+    reject_doctype: false
+certs:
+  template: standard-a4
+  embed_lab_logo: false
+  short_links: true
+photos:
+  allow_svg: false
+  max_edge_px: 2400
+labelpress:
+  remote_assets: false
+  font_dir: /app/fonts
+queue:
+  name: gateway
+  max_attempts: 5
+log:
+  level: info
+  transport: console
+locked:
+  - labelpress.remote_assets
+  - labelpress.font_dir
+  - api.device_token_days
+  - log.transport
+
+==> site.yaml (site: ahtanum-ridge, rev 7, 2026-01-28) <==
+# Maintained by the merchant's administrators on the host, /etc/baletrace/site.yaml
+site: ahtanum-ridge
+timezone: America/Los_Angeles
+lab_import:
+  adapters: [csv, xlsx, xml]     # xml added rev 7 for the second lab
+certs:
+  template: ahtanum-letter
+  embed_lab_logo: true
+photos:
+  max_edge_px: 3000
+log:
+  level: warn
+
+==> edge.conf (shipped in edge image) <==
+limit_req_zone $binary_remote_addr zone=scan:10m rate=20r/s;
+
+server {
+    listen 443 ssl http2;
+    server_name gateway.ahtanumridgehops.com;
+    ssl_certificate     /run/tls/site.crt;
+    ssl_certificate_key /run/tls/site.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 12m;
+    server_tokens off;
+
+    location /v1/scan { limit_req zone=scan burst=40; proxy_pass http://api:3000; }
+    location /v1/     { proxy_pass http://api:3000; }
+    location /        { return 404; }
+}

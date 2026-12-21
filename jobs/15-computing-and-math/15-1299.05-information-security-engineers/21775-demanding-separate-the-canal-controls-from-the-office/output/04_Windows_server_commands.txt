@@ -1,0 +1,270 @@
+# ======================================================================
+# WINDOWS SERVERS AND PCs                      Barber Bench Irrigation District
+# Separation of the canal control network, Saturday, April 11, 2026
+#
+# Extra to the firewall and switch files. The runbook calls for these parts
+# by number (W1 to W12).
+# HOW    Windows PowerShell, "Run as administrator", on the machine named.
+#        Servers on VMHOST01: use the Hyper-V window, not Remote Desktop,
+#        because the address of the machine changes while you are working.
+# BLANKS Marked <<LIKE_THIS>>.
+# ======================================================================
+
+
+# ======================================================================
+# W1.  ON VMHOST01, Thursday evening (step 3).  New machine for the
+#      view-only screens: 4 processors, 8 GB.
+# ======================================================================
+$office = (Get-VMNetworkAdapter -VMName DC01).SwitchName
+New-VM -Name MIRROR01 -Generation 2 -MemoryStartupBytes 8GB -NewVHDPath "<<VM_FOLDER>>\MIRROR01.vhdx" -NewVHDSizeBytes 120GB -SwitchName $office
+Set-VM -Name MIRROR01 -ProcessorCount 4 -StaticMemory -AutomaticStartAction Start
+Add-VMDvdDrive -VMName MIRROR01 -Path "<<WINDOWS_SERVER_2022_ISO>>"
+Set-VMFirmware -VMName MIRROR01 -FirstBootDevice (Get-VMDvdDrive -VMName MIRROR01)
+Start-VM MIRROR01
+# Install Windows Server 2022 Standard/Datacenter (Desktop Experience).
+# Until Saturday give it 192.168.10.17, mask 255.255.255.0,
+# gateway 192.168.10.1, DNS 192.168.10.10. Name it MIRROR01. Join bbid.local.
+# Then, on MIRROR01, allow the feed from SCADA01 and the office browsers:
+New-NetFirewallRule -DisplayName "Mirror feed from SCADA01" -Direction Inbound -Protocol TCP -LocalPort 8090 -RemoteAddress 192.168.10.20 -Action Allow
+New-NetFirewallRule -DisplayName "Mirror screens" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow
+
+
+# ======================================================================
+# W2.  ON DC01, Friday after 16:45 (step 8).  New office address scope.
+#      It stays switched off until Saturday.
+# ======================================================================
+Add-DhcpServerv4Scope -Name "BBID OFFICE" -StartRange 10.20.10.50 -EndRange 10.20.10.199 -SubnetMask 255.255.255.0 -LeaseDuration 8.00:00:00 -State InActive
+Add-DhcpServerv4ExclusionRange -ScopeId 10.20.10.0 -StartRange 10.20.10.56 -EndRange 10.20.10.60
+Set-DhcpServerv4OptionValue -ScopeId 10.20.10.0 -OptionId 3 -Value 10.20.10.1
+Set-DhcpServerv4OptionValue -ScopeId 10.20.10.0 -OptionId 6 -Value 10.20.10.10 -Force
+Set-DhcpServerv4OptionValue -ScopeId 10.20.10.0 -OptionId 15 -Value "bbid.local"
+Set-DhcpServerv4OptionValue -ScopeId 10.20.10.0 -OptionId 66 -Value "http://10.20.10.60:8089/zccgi"
+Add-DhcpServerv4Reservation -ScopeId 10.20.10.0 -IPAddress 10.20.10.50 -ClientId "30-05-5c-38-99-2e" -Name PRN1
+Add-DhcpServerv4Reservation -ScopeId 10.20.10.0 -IPAddress 10.20.10.51 -ClientId "3c-52-82-9d-1f-9a" -Name PRN2
+Add-DhcpServerv4Reservation -ScopeId 10.20.10.0 -IPAddress 10.20.10.53 -ClientId "30-05-5c-e9-30-38" -Name PRN4
+Add-DhcpServerv4Reservation -ScopeId 10.20.10.0 -IPAddress 10.20.10.55 -ClientId "00-40-8c-9a-d1-7c" -Name TCLK1
+Add-DhcpServerv4Reservation -ScopeId 10.20.10.0 -IPAddress 10.20.10.114 -ClientId "b8-cb-29-ad-72-46" -Name PC-ADIXON
+Add-DhcpServerv4Reservation -ScopeId 10.20.10.0 -IPAddress 10.20.10.116 -ClientId "<<MAC_OF_SPARE-LT1>>" -Name SPARE-LT1
+# PRN3 and OIT-PP2 are NOT here. The firewall gives them their addresses.
+Get-DhcpServerv4Reservation -ScopeId 10.20.10.0
+
+
+# ======================================================================
+# W3.  ON VMHOST01, at its own keyboard (step 17).  HIST01 goes to the
+#      canal network through the second network port. Its address, gateway
+#      and settings inside Windows stay as they are.
+# ======================================================================
+# The second port shows "Up" once the cable to SW-CORE Gi1/0/32 is in
+Get-NetAdapter -Physical | Format-Table Name, InterfaceDescription, Status, MacAddress
+New-VMSwitch -Name "CANAL" -NetAdapterName "<<NAME_OF_SECOND_PORT>>" -AllowManagementOS $false
+Connect-VMNetworkAdapter -VMName HIST01 -SwitchName "CANAL"
+Get-VMNetworkAdapter -VMName * | Format-Table VMName, SwitchName
+# Only HIST01 may show CANAL.
+#
+# IF THERE IS NO WORKING SECOND PORT: leave HIST01 on its present virtual
+# switch and mark its traffic instead. On VMHOST01:
+#     Set-VMNetworkAdapterVlan -VMName HIST01 -Access -VlanId 30
+# and on SW-CORE:
+#     configure terminal
+#     interface GigabitEthernet1/0/2
+#      switchport trunk allowed vlan 1,30
+#      switchport mode trunk
+#      spanning-tree portfast edge trunk
+#     end
+
+
+# ======================================================================
+# W4.  ON DC01, Hyper-V window (step 20).  New address, names, DHCP.
+# ======================================================================
+function Move-Address([string]$Old, [string]$New, [string]$Gateway, [string[]]$Dns) {
+  $i = (Get-NetIPAddress -IPAddress $Old -ErrorAction Stop).InterfaceIndex
+  Remove-NetRoute -InterfaceIndex $i -DestinationPrefix "0.0.0.0/0" -Confirm:$false -ErrorAction SilentlyContinue
+  Remove-NetIPAddress -IPAddress $Old -Confirm:$false
+  New-NetIPAddress -InterfaceIndex $i -IPAddress $New -PrefixLength 24 -DefaultGateway $Gateway
+  Set-DnsClientServerAddress -InterfaceIndex $i -ServerAddresses $Dns
+  ipconfig /flushdns
+  ipconfig /registerdns
+}
+Move-Address "192.168.10.10" "10.20.10.10" "10.20.10.1" @("10.20.10.10","127.0.0.1")
+# DNS: answer on the new address, and add the reverse zone
+dnscmd /ResetListenAddresses
+Add-DnsServerPrimaryZone -NetworkId "10.20.10.0/24" -ReplicationScope "Domain"
+Restart-Service DNS
+Restart-Service Netlogon
+nltest /dsregdns
+# Remove the old office names. The five canal computers keep theirs.
+$keep = "192.168.10.20","192.168.10.21","192.168.10.22","192.168.10.23","192.168.10.24"
+foreach ($zone in "bbid.local","_msdcs.bbid.local") {
+  Get-DnsServerResourceRecord -ZoneName $zone -RRType A -ErrorAction SilentlyContinue |
+    Where-Object { $a = $_.RecordData.IPv4Address.IPAddressToString; $a -like "192.168.10.*" -and $a -notin $keep } |
+    Remove-DnsServerResourceRecord -ZoneName $zone -Force
+}
+# DHCP: the domain records the server by address, so it must be approved again
+Add-DhcpServerInDC -DnsName "DC01.bbid.local" -IPAddress 10.20.10.10
+Remove-DhcpServerInDC -DnsName "DC01.bbid.local" -IPAddress 192.168.10.10
+Set-DhcpServerv4Binding -InterfaceAlias (Get-NetIPAddress -IPAddress 10.20.10.10).InterfaceAlias -BindingState $true
+Set-DhcpServerv4Scope -ScopeId 192.168.10.0 -State InActive
+Set-DhcpServerv4Scope -ScopeId 10.20.10.0 -State Active
+Restart-Service DHCPServer
+# Look: every line "passed"; DC01 resolves to 10.20.10.10; new scope Active
+dcdiag /test:dns /dnsbasic
+nslookup dc01.bbid.local 10.20.10.10
+Get-DhcpServerInDC
+Get-DhcpServerv4Scope
+w32tm /query /status
+
+
+# ======================================================================
+# W5.  OTHER OFFICE SERVERS (step 23).  On each one, paste the
+#      Move-Address function from W4, then its own line below.
+# ======================================================================
+# FS01:
+Move-Address "192.168.10.11" "10.20.10.11" "10.20.10.1" @("10.20.10.10")
+# ACCT01:
+Move-Address "192.168.10.12" "10.20.10.12" "10.20.10.1" @("10.20.10.10")
+# GIS01:
+Move-Address "192.168.10.13" "10.20.10.13" "10.20.10.1" @("10.20.10.10")
+# MIRROR01:
+Move-Address "192.168.10.17" "10.20.10.17" "10.20.10.1" @("10.20.10.10")
+# VMHOST01 (at its own keyboard, last):
+Move-Address "192.168.10.15" "10.20.10.15" "10.20.10.1" @("10.20.10.10")
+# On each one afterward. Both must say success / DomainAuthenticated:
+nltest /sc_verify:bbid.local
+Get-NetConnectionProfile | Format-Table InterfaceAlias, NetworkCategory
+
+
+# ======================================================================
+# W6.  CANAL COMPUTERS (step 26).  On SCADA01, HIST01, HMI-1, HMI-2 and
+#      ENG01 (docked). Their own addresses do NOT change. Do not restart
+#      SCADA01.
+# ======================================================================
+$ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object IPAddress -like "192.168.10.*" | Select-Object -First 1)
+$i  = $ip.InterfaceIndex
+"This computer is $($ip.IPAddress)"
+Set-DnsClientServerAddress -InterfaceIndex $i -ServerAddresses 10.20.10.10
+# HMI-1 and HMI-2 may never have been given a gateway. Add it only if missing.
+if (-not (Get-NetRoute -InterfaceIndex $i -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue)) {
+  New-NetRoute -InterfaceIndex $i -DestinationPrefix "0.0.0.0/0" -NextHop 192.168.10.1
+}
+ipconfig /flushdns
+klist -li 0x3e7 purge
+Restart-Service Netlogon
+Start-Sleep 10
+nltest /sc_verify:bbid.local
+w32tm /resync
+Get-NetConnectionProfile | Format-Table InterfaceAlias, NetworkCategory
+# NetworkCategory must be DomainAuthenticated. If it says Public or Private,
+# Windows may block the operator screens and the historian. Enter:
+#     Restart-Service NlaSvc -Force
+# wait one minute and look again.
+
+
+# ======================================================================
+# W7.  ON SCADA01, at its own keyboard (step 27).  Stop the standing remote
+#      support program. It holds a connection to 192.0.2.143 port 5938.
+# ======================================================================
+Get-NetTCPConnection -RemotePort 5938 -ErrorAction SilentlyContinue | ForEach-Object { Get-Process -Id $_.OwningProcess }
+# The service is expected to be TeamViewer. If another name is shown, use it.
+Get-Service *TeamViewer*
+Stop-Service -Name "TeamViewer" -Force
+Set-Service -Name "TeamViewer" -StartupType Disabled
+Get-NetTCPConnection -RemotePort 5938 -ErrorAction SilentlyContinue
+# The last line must show nothing.
+
+
+# ======================================================================
+# W8.  ON ACCT01, SQL Server Management Studio, Friday (step 10).
+#      A place for HIST01 to put delivery volumes. This part is SQL.
+# ======================================================================
+# CREATE DATABASE CanalData;
+# GO
+# IF SUSER_ID('BBID\svc_hist') IS NULL CREATE LOGIN [BBID\svc_hist] FROM WINDOWS;
+# GO
+# USE CanalData;
+# CREATE USER [BBID\svc_hist] FOR LOGIN [BBID\svc_hist];
+# ALTER ROLE db_datareader ADD MEMBER [BBID\svc_hist];
+# ALTER ROLE db_datawriter ADD MEMBER [BBID\svc_hist];
+# -- Readers: Victoria Gray, and the account that runs the 01:30 job
+# CREATE USER [BBID\<<VICTORIA_LOGIN>>] FOR LOGIN [BBID\<<VICTORIA_LOGIN>>];
+# ALTER ROLE db_datareader ADD MEMBER [BBID\<<VICTORIA_LOGIN>>];
+# GO
+# -- Create the table with the columns named on the Export page of HIST01.
+#
+# On GIS01, PowerShell. HIST01 writes three gauge readings to this file share:
+# New-Item -ItemType Directory C:\CanalExport
+# New-SmbShare -Name CanalExport -Path C:\CanalExport -ChangeAccess "BBID\svc_hist"
+# icacls C:\CanalExport /grant "BBID\svc_hist:(OI)(CI)M"
+
+
+# ======================================================================
+# W9.  ON EACH OFFICE PC (step 35).  The PCs print straight to the printers
+#      by number. This points them to the new numbers.
+# ======================================================================
+ipconfig /renew
+foreach ($n in 50,51,53) {
+  $old = "192.168.10.$n"; $new = "10.20.10.$n"
+  $ports = (Get-PrinterPort | Where-Object PrinterHostAddress -eq $old).Name
+  if ($ports) {
+    if (-not (Get-PrinterPort -Name $new -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $new -PrinterHostAddress $new }
+    Get-Printer | Where-Object PortName -in $ports | Set-Printer -PortName $new
+  }
+}
+Get-Printer | Format-Table Name, PortName
+# If the printers are queues shared from FS01, change the ports on FS01 only.
+
+
+# ======================================================================
+# W10. SEPARATION TEST, from an office PC (step 32).
+#      ONLY on Saturday, canal dry, gates on manual. NEVER once water is in:
+#      on March 19 unexpected connections stopped three controllers. The test
+#      tries the servers first and stops if anything answers.
+# ======================================================================
+function Test-Port([string]$Address, [int]$Port) {
+  $c = New-Object System.Net.Sockets.TcpClient
+  try { $r = $c.ConnectAsync($Address, $Port).Wait(1000) -and $c.Connected } catch { $r = $false }
+  $c.Close(); return $r
+}
+"Control test, must be True: " + (Test-Port "10.20.10.10" 53)
+$open = 0
+foreach ($h in 20,21,22,23,24) { foreach ($p in 135,443,445,1433,3389,8300) {
+  if (Test-Port "192.168.10.$h" $p) { $open++; "OPEN  192.168.10.$h port $p" } } }
+if ($open -eq 0) {
+  foreach ($h in (201..216) + 131 + 254 + 52) { $p = @{52=9100; 254=443; 131=443}[$h]; if (-not $p) { $p = 502 }
+    if (Test-Port "192.168.10.$h" $p) { $open++; "OPEN  192.168.10.$h port $p"; break } }
+}
+"Connections that got through: $open   (must be 0)"
+
+
+# ======================================================================
+# W11. ON SCADA01 AND HIST01, by April 30 (step 52).  Monthly full
+#      backups, now sent to NAS01 by the canal servers. First make the share
+#      \\NAS01\canal-backup and an account "canal-backup" on NAS01 that can
+#      use nothing else.
+# ======================================================================
+Install-WindowsFeature Windows-Server-Backup
+# SCADA01 at 02:00, HIST01 at 03:30, first Sunday of the month:
+$cmd = 'wbadmin start backup -backupTarget:\\NAS01\canal-backup\%COMPUTERNAME% -allCritical -include:<<DRIVES, e.g. C:,D:>> -user:canal-backup -password:<<NAS_PASSWORD>> -quiet'
+New-Item -ItemType Directory C:\CanalBackup -Force
+Set-Content C:\CanalBackup\backup.cmd $cmd
+icacls C:\CanalBackup /inheritance:r /grant "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"
+schtasks /create /tn "Canal monthly backup" /sc MONTHLY /mo FIRST /d SUN /st <<02:00 or 03:30>> /ru SYSTEM /tr C:\CanalBackup\backup.cmd
+
+
+# ======================================================================
+# W12. GOING BACK (runbook, "Going back").  Paste Move-Address from W4 first.
+# ======================================================================
+# VMHOST01: HIST01 to the office virtual switch
+# Connect-VMNetworkAdapter -VMName HIST01 -SwitchName (Get-VMNetworkAdapter -VMName DC01).SwitchName
+# DC01:
+# Move-Address "10.20.10.10" "192.168.10.10" "192.168.10.1" @("192.168.10.10","127.0.0.1")
+# Restart-Service DNS ; Restart-Service Netlogon ; nltest /dsregdns
+# Add-DhcpServerInDC -DnsName "DC01.bbid.local" -IPAddress 192.168.10.10
+# Remove-DhcpServerInDC -DnsName "DC01.bbid.local" -IPAddress 10.20.10.10
+# Set-DhcpServerv4Scope -ScopeId 10.20.10.0 -State InActive
+# Set-DhcpServerv4Scope -ScopeId 192.168.10.0 -State Active
+# Restart-Service DHCPServer
+# FS01, ACCT01, GIS01, MIRROR01, VMHOST01: same as W5 with the addresses
+# exchanged, gateway 192.168.10.1 and DNS 192.168.10.10. For example:
+# Move-Address "10.20.10.11" "192.168.10.11" "192.168.10.1" @("192.168.10.10")
+# SCADA01, HIST01, HMI-1, HMI-2, ENG01: W6 with -ServerAddresses 192.168.10.10
+# Office PCs: W9 with "192.168.10." and "10.20.10." exchanged

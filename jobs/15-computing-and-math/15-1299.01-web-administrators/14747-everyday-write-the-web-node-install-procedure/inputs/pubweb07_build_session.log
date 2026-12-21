@@ -1,0 +1,316 @@
+# ---------------------------------------------------------------------------
+# pubweb07 build - terminal log, J. Lawson
+# Three sessions: Wed 12/2, Thu 12/3, Mon 12/7/2026
+# Saved out of iTerm. Long dnf output cut where you see [...]
+# ---------------------------------------------------------------------------
+
+
+### Wed 12/2 #################################################################
+
+[jlawson@pubweb07 13:06 ~]$ # VM came over from Infra this morning. see what we've got
+[jlawson@pubweb07 13:06 ~]$ cat /etc/redhat-release
+Red Hat Enterprise Linux release 9.6 (Plow)
+[jlawson@pubweb07 13:06 ~]$ hostname -f ; ip -4 -br addr
+pubweb07.dmz.corlearwhitlock.com
+lo               UNKNOWN        127.0.0.1/8
+ens192           UP             10.48.20.37/24
+[jlawson@pubweb07 13:07 ~]$ nproc ; free -h | head -2
+4
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       611Mi        14Gi       8.8Mi       388Mi        14Gi
+[jlawson@pubweb07 13:07 ~]$ df -h / /srv
+Filesystem                   Size  Used Avail Use% Mounted on
+/dev/mapper/vg_sys-lv_root    40G  2.3G   38G   6% /
+/dev/mapper/vg_data-lv_srv    60G  460M   60G   1% /srv
+[jlawson@pubweb07 13:07 ~]$ getenforce ; timedatectl | grep -E 'zone|synchronized'
+Enforcing
+                Time zone: America/New_York (EST, -0500)
+System clock synchronized: yes
+[jlawson@pubweb07 13:08 ~]$ sudo subscription-manager release --show
+Release: 9.6
+[jlawson@pubweb07 13:08 ~]$ # good, pinned. monitoring agent + log shipper are in the base image, shipper already picks up /var/log/nginx and /var/log/php-fpm
+[jlawson@pubweb07 13:09 ~]$ sudo dnf -y update
+[...]
+Complete!
+[jlawson@pubweb07 13:16 ~]$ sudo reboot
+Connection to pubweb07.dmz.corlearwhitlock.com closed.
+
+[jlawson@pubweb07 13:19 ~]$ uname -r
+5.14.0-570.76.1.el9_6.x86_64
+[jlawson@pubweb07 13:20 ~]$ sudo dnf -y install nginx php-fpm php-cli
+[...]
+Installed:
+  nginx-2:1.20.1-22.el9_6.3.x86_64      php-cli-8.0.30-3.el9_6.x86_64
+  php-fpm-8.0.30-3.el9_6.x86_64         [...]
+Complete!
+[jlawson@pubweb07 13:22 ~]$ php -v | head -1
+PHP 8.0.30 (cli) (built: Sep 16 2025 08:14:33) (NTS gcc x86_64)
+[jlawson@pubweb07 13:22 ~]$ # duh. that's the default, have to turn on the module streams first
+[jlawson@pubweb07 13:22 ~]$ sudo dnf -y remove nginx\* php\*
+[...]
+Complete!
+[jlawson@pubweb07 13:23 ~]$ sudo dnf module list nginx php
+Updating Subscription Management repositories.
+Red Hat Enterprise Linux 9 for x86_64 - AppStream (RPMs)
+Name    Stream    Profiles                    Summary
+nginx   1.22      common [d]                  nginx webserver
+nginx   1.24      common [d]                  nginx webserver
+nginx   1.26      common [d]                  nginx webserver
+php     8.1       common [d], devel, minimal  PHP scripting language
+php     8.2       common [d], devel, minimal  PHP scripting language
+php     8.3       common [d], devel, minimal  PHP scripting language
+
+Hint: [d]efault, [e]nabled, [x]disabled, [i]nstalled
+[jlawson@pubweb07 13:24 ~]$ sudo dnf -y module enable nginx:1.26 php:8.3
+[...]
+Enabling module streams:
+ nginx                          1.26
+ php                            8.3
+Complete!
+[jlawson@pubweb07 13:26 ~]$ sudo dnf -y install nginx php-fpm php-cli php-mysqlnd php-gd php-intl php-mbstring php-xml php-opcache php-pecl-zip nfs-utils policycoreutils-python-utils
+[...]
+Complete!
+[jlawson@pubweb07 13:28 ~]$ nginx -v ; php -v
+nginx version: nginx/1.26.3
+PHP 8.3.19 (cli) (built: Mar 12 2025 13:10:27) (NTS gcc x86_64)
+Copyright (c) The PHP Group
+Zend Engine v4.3.19, Copyright (c) Zend Technologies
+    with Zend OPcache v8.3.19, Copyright (c), by Zend Technologies
+
+[jlawson@pubweb07 13:31 ~]$ # cert. get the CSR in now, PKI turns them round next business day
+[jlawson@pubweb07 13:31 ~]$ sudo openssl req -new -newkey rsa:3072 -noenc -keyout /etc/pki/tls/private/pubweb07.key -out pubweb07.csr -subj "/C=US/ST=New York/L=New York/O=Corlear Whitlock Group/CN=pubweb07.dmz.corlearwhitlock.com" -addext "subjectAltName=DNS:pubweb07.dmz.corlearwhitlock.com"
+[...]
+-----
+[jlawson@pubweb07 13:32 ~]$ sudo chmod 600 /etc/pki/tls/private/pubweb07.key
+[jlawson@pubweb07 13:32 ~]$ openssl req -in pubweb07.csr -noout -subject -verify
+Certificate request self-signature verify OK
+subject=C=US, ST=New York, L=New York, O=Corlear Whitlock Group, CN=pubweb07.dmz.corlearwhitlock.com
+[jlawson@pubweb07 13:36 ~]$ # pasted into https://pki.corp.corlearwhitlock.com, template "Internal Web Server (RSA)". ref PKI-26-11874
+[jlawson@pubweb07 13:36 ~]$ # only the LB ever sees this cert. The public wildcard lives on the LB and is Network's
+
+[jlawson@pubweb07 13:40 ~]$ sudo mkdir -p /srv/projects/releases /srv/projects/shared/uploads
+[jlawson@pubweb07 13:41 ~]$ sudo vi /etc/fstab
+[jlawson@pubweb07 13:43 ~]$ tail -1 /etc/fstab
+nas-web-prd.corp.corlearwhitlock.com:/projects_prd/uploads  /srv/projects/shared/uploads  nfs4  rw,hard,vers=4.1,nosuid,nodev,noexec,_netdev  0 0
+[jlawson@pubweb07 13:43 ~]$ sudo mount /srv/projects/shared/uploads
+mount: (hint) your fstab has been modified, but systemd still uses
+       the old version; use 'systemctl daemon-reload' to reload.
+mount.nfs4: access denied by server while mounting nas-web-prd.corp.corlearwhitlock.com:/projects_prd/uploads
+[jlawson@pubweb07 13:44 ~]$ sudo systemctl daemon-reload
+[jlawson@pubweb07 13:44 ~]$ sudo mount /srv/projects/shared/uploads
+mount.nfs4: access denied by server while mounting nas-web-prd.corp.corlearwhitlock.com:/projects_prd/uploads
+[jlawson@pubweb07 13:51 ~]$ # .37 isn't on the export list. Patricia adding it, REQ0418822. it's per IP so every new node needs one
+[jlawson@pubweb07 14:12 ~]$ sudo mount /srv/projects/shared/uploads
+[jlawson@pubweb07 14:12 ~]$ findmnt -t nfs4 -o TARGET,SOURCE
+TARGET                       SOURCE
+/srv/projects/shared/uploads nas-web-prd.corp.corlearwhitlock.com:/projects_prd/uploads
+[jlawson@pubweb07 14:12 ~]$ ls -ldn /srv/projects/shared/uploads ; id apache
+drwxr-xr-x. 9 48 48 4096 Nov 30 17:22 /srv/projects/shared/uploads
+uid=48(apache) gid=48(apache) groups=48(apache)
+[jlawson@pubweb07 14:13 ~]$ # uid 48 both ends, good. don't chown anything in there, it's shared with the live pool
+
+[jlawson@pubweb07 14:15 ~]$ curl -fsSO https://artifacts.corp.corlearwhitlock.com/web/projects/projects-2026.11.2.tar.gz
+[jlawson@pubweb07 14:15 ~]$ curl -fsSO https://artifacts.corp.corlearwhitlock.com/web/projects/projects-2026.11.2.tar.gz.sha256
+[jlawson@pubweb07 14:16 ~]$ sha256sum -c projects-2026.11.2.tar.gz.sha256
+projects-2026.11.2.tar.gz: OK
+[jlawson@pubweb07 14:16 ~]$ sudo tar -xzf projects-2026.11.2.tar.gz -C /srv/projects/releases
+[jlawson@pubweb07 14:17 ~]$ ls /srv/projects/releases/ /srv/projects/releases/2026.11.2/wp-content
+/srv/projects/releases/:
+2026.11.2
+
+/srv/projects/releases/2026.11.2/wp-content:
+index.php  languages  mu-plugins  plugins  themes
+[jlawson@pubweb07 14:18 ~]$ sudo chown -R root:apache /srv/projects/releases/2026.11.2
+[jlawson@pubweb07 14:18 ~]$ sudo chmod -R u=rwX,go=rX /srv/projects/releases/2026.11.2
+[jlawson@pubweb07 14:19 ~]$ sudo vi /srv/projects/shared/wp-config.php
+[jlawson@pubweb07 14:21 ~]$ # whole file pasted from the vault: safe WEB-PUBWEB-PRD, item wp-config-prd. Same file on every prod node - DON'T generate new salts, people get logged out when the LB moves them
+[jlawson@pubweb07 14:21 ~]$ sudo chown root:apache /srv/projects/shared/wp-config.php ; sudo chmod 640 /srv/projects/shared/wp-config.php
+[jlawson@pubweb07 14:22 ~]$ sudo ln -s /srv/projects/shared/wp-config.php /srv/projects/releases/2026.11.2/wp-config.php
+[jlawson@pubweb07 14:22 ~]$ sudo ln -s /srv/projects/shared/uploads /srv/projects/releases/2026.11.2/wp-content/uploads
+[jlawson@pubweb07 14:23 ~]$ sudo ln -s releases/2026.11.2 /srv/projects/current
+[jlawson@pubweb07 14:23 ~]$ ls -l /srv/projects
+total 0
+lrwxrwxrwx. 1 root root 18 Dec  2 14:23 current -> releases/2026.11.2
+drwxr-xr-x. 3 root root 23 Dec  2 14:16 releases
+drwxr-xr-x. 3 root root 42 Dec  2 14:21 shared
+
+[jlawson@pubweb07 14:26 ~]$ curl -fsSO https://artifacts.corp.corlearwhitlock.com/tools/wp-cli/wp-cli-2.12.0.phar
+[jlawson@pubweb07 14:26 ~]$ sudo install -m 755 wp-cli-2.12.0.phar /usr/local/bin/wp
+[jlawson@pubweb07 14:27 ~]$ sudo -u apache wp --path=/srv/projects/current site list --fields=blog_id,url
+sudo: wp: command not found
+[jlawson@pubweb07 14:27 ~]$ sudo -u apache /usr/local/bin/wp --path=/srv/projects/current site list --fields=blog_id,url | head -5
+blog_id	url
+1	https://projects.corlearwhitlock.com/
+2	https://hunts-point.projects.corlearwhitlock.com/
+3	https://gerritsen-seawall.projects.corlearwhitlock.com/
+5	https://westchester-yard.projects.corlearwhitlock.com/
+[jlawson@pubweb07 14:28 ~]$ # talks to the database. DB grant is for the whole 10.48.20.0/24 per Barbara so nothing to ask for
+
+[jlawson@pubweb07 14:31 ~]$ sudo vi /etc/php.d/90-projects.ini
+[jlawson@pubweb07 14:38 ~]$ sudo vi /etc/php-fpm.d/projects.conf
+[jlawson@pubweb07 14:44 ~]$ # stock www pool: don't delete www.conf, next php-fpm update puts it back. leave a stub
+[jlawson@pubweb07 14:45 ~]$ echo '; not used - pool is in projects.conf. Leave this file here or the rpm puts the stock one back' | sudo tee /etc/php-fpm.d/www.conf
+; not used - pool is in projects.conf. Leave this file here or the rpm puts the stock one back
+[jlawson@pubweb07 14:45 ~]$ sudo php-fpm -t
+[02-Dec-2026 14:45:51] NOTICE: configuration file /etc/php-fpm.conf test is successful
+
+[jlawson@pubweb07 14:46 ~]$ sudo cp -p /etc/nginx/nginx.conf /etc/nginx/nginx.conf.rpm-orig
+[jlawson@pubweb07 14:46 ~]$ sudo vi /etc/nginx/nginx.conf
+[jlawson@pubweb07 14:55 ~]$ sudo vi /etc/nginx/conf.d/projects.conf
+[jlawson@pubweb07 15:19 ~]$ # can't start nginx till the cert's here. rest tomorrow
+
+
+### Thu 12/3 #################################################################
+
+[jlawson@pubweb07 09:31 ~]$ # PKI-26-11874 issued. two files from the portal, scp'd up: pubweb07.cer + cwg-issuing-ca2.cer
+[jlawson@pubweb07 09:31 ~]$ cat pubweb07.cer cwg-issuing-ca2.cer > pubweb07.pem
+[jlawson@pubweb07 09:31 ~]$ openssl x509 -in pubweb07.pem -noout -subject -issuer -enddate
+subject=C=US, ST=New York, L=New York, O=Corlear Whitlock Group, CN=pubweb07.dmz.corlearwhitlock.com
+issuer=O=Corlear Whitlock Group, CN=CWG Issuing CA 2
+notAfter=Dec  3 14:02:18 2027 GMT
+[jlawson@pubweb07 09:32 ~]$ openssl x509 -in pubweb07.pem -noout -pubkey | sha256sum ; sudo openssl pkey -in /etc/pki/tls/private/pubweb07.key -pubout | sha256sum
+6e0f3b5c1d7a94e28b60f4a7c93d1582e7b04f6a1c8d35927fe0ab46d2913c58  -
+6e0f3b5c1d7a94e28b60f4a7c93d1582e7b04f6a1c8d35927fe0ab46d2913c58  -
+[jlawson@pubweb07 09:33 ~]$ sudo mv pubweb07.pem /etc/pki/tls/certs/
+[jlawson@pubweb07 09:33 ~]$ sudo nginx -t
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[jlawson@pubweb07 09:34 ~]$ sudo systemctl enable --now php-fpm nginx
+Created symlink /etc/systemd/system/multi-user.target.wants/php-fpm.service → /usr/lib/systemd/system/php-fpm.service.
+Created symlink /etc/systemd/system/multi-user.target.wants/nginx.service → /usr/lib/systemd/system/nginx.service.
+Job for nginx.service failed because the control process exited with error code.
+See "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.
+[jlawson@pubweb07 09:34 ~]$ sudo journalctl -u nginx -n 4 --no-pager -o cat
+nginx: [emerg] cannot load certificate "/etc/pki/tls/certs/pubweb07.pem": BIO_new_file() failed (SSL: error:8000000D:system library::Permission denied:calling fopen(/etc/pki/tls/certs/pubweb07.pem, r) error:10080002:BIO routines::system lib)
+nginx: configuration file /etc/nginx/nginx.conf test failed
+nginx.service: Control process exited, code=exited, status=1/FAILURE
+Failed to start The nginx HTTP and reverse proxy server.
+[jlawson@pubweb07 09:35 ~]$ ls -Z /etc/pki/tls/certs/pubweb07.pem
+unconfined_u:object_r:user_home_t:s0 /etc/pki/tls/certs/pubweb07.pem
+[jlawson@pubweb07 09:35 ~]$ # came across from my home dir with the wrong label
+[jlawson@pubweb07 09:35 ~]$ sudo chown root:root /etc/pki/tls/certs/pubweb07.pem ; sudo restorecon -v /etc/pki/tls/certs/pubweb07.pem
+Relabeled /etc/pki/tls/certs/pubweb07.pem from unconfined_u:object_r:user_home_t:s0 to unconfined_u:object_r:cert_t:s0
+[jlawson@pubweb07 09:36 ~]$ sudo systemctl start nginx ; systemctl is-active nginx php-fpm
+active
+active
+[jlawson@pubweb07 09:37 ~]$ curl -sk https://localhost/healthz ; echo
+pubweb-ok
+[jlawson@pubweb07 09:38 ~]$ curl -sk -o /dev/null -w '%{http_code}\n' --resolve projects.corlearwhitlock.com:443:127.0.0.1 https://projects.corlearwhitlock.com/
+404
+[jlawson@pubweb07 09:39 ~]$ sudo tail -1 /var/log/nginx/projects-error.log
+2026/12/03 09:38:22 [crit] 2291#2291: *3 stat() "/srv/projects/current/index.php" failed (13: Permission denied), client: 127.0.0.1, server: projects.corlearwhitlock.com, request: "GET / HTTP/1.1", host: "projects.corlearwhitlock.com"
+[jlawson@pubweb07 09:40 ~]$ ls -dZ /srv/projects
+unconfined_u:object_r:var_t:s0 /srv/projects
+[jlawson@pubweb07 09:41 ~]$ sudo semanage fcontext -a -t httpd_sys_content_t '/srv/projects(/.*)?'
+[jlawson@pubweb07 09:41 ~]$ sudo restorecon -R /srv/projects
+[jlawson@pubweb07 09:42 ~]$ ls -dZ /srv/projects /srv/projects/current/index.php
+                unconfined_u:object_r:httpd_sys_content_t:s0 /srv/projects
+unconfined_u:object_r:httpd_sys_content_t:s0 /srv/projects/current/index.php
+[jlawson@pubweb07 09:43 ~]$ curl -sk --resolve projects.corlearwhitlock.com:443:127.0.0.1 https://projects.corlearwhitlock.com/ | grep -o '<h1>.*</h1>'
+<h1>Error establishing a database connection</h1>
+[jlawson@pubweb07 09:44 ~]$ # but wp-cli was fine yesterday??
+[jlawson@pubweb07 09:46 ~]$ sudo setenforce 0   # just to see
+[jlawson@pubweb07 09:47 ~]$ curl -sk -o /dev/null -w '%{http_code}\n' --resolve projects.corlearwhitlock.com:443:127.0.0.1 https://projects.corlearwhitlock.com/
+200
+[jlawson@pubweb07 09:48 ~]$ sudo setenforce 1 ; sudo ausearch -m AVC -ts recent | grep name_connect | tail -1
+type=AVC msg=audit(1796309272.418:611): avc:  denied  { name_connect } for  pid=2306 comm="php-fpm" dest=3306 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:mysqld_port_t:s0 tclass=tcp_socket permissive=1
+[jlawson@pubweb07 09:50 ~]$ sudo setsebool -P httpd_can_network_connect_db on
+[jlawson@pubweb07 09:51 ~]$ curl -sk -o /dev/null -w '%{http_code}\n' --resolve projects.corlearwhitlock.com:443:127.0.0.1 https://projects.corlearwhitlock.com/
+200
+[jlawson@pubweb07 10:01 ~]$ # page is up but no pictures
+[jlawson@pubweb07 10:02 ~]$ curl -sk -o /dev/null -w '%{http_code}\n' --resolve projects.corlearwhitlock.com:443:127.0.0.1 https://projects.corlearwhitlock.com/wp-content/uploads/2026/10/cwg-logo.png
+403
+[jlawson@pubweb07 10:03 ~]$ sudo ausearch -m AVC -ts recent | grep nfs_t | tail -1
+type=AVC msg=audit(1796310151.207:640): avc:  denied  { read } for  pid=2291 comm="nginx" name="cwg-logo.png" dev="0:52" ino=1180422 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:nfs_t:s0 tclass=file permissive=0
+[jlawson@pubweb07 10:04 ~]$ sudo setsebool -P httpd_use_nfs on
+[jlawson@pubweb07 10:05 ~]$ curl -sk -o /dev/null -w '%{http_code}\n' --resolve projects.corlearwhitlock.com:443:127.0.0.1 https://projects.corlearwhitlock.com/wp-content/uploads/2026/10/cwg-logo.png
+200
+
+[jlawson@pubweb07 10:12 ~]$ # firewall. only the LB should reach 443
+[jlawson@pubweb07 10:13 ~]$ sudo firewall-cmd --add-rich-rule='rule family="ipv4" source address="10.48.16.0/28" port port="443" protocol="tcp" accept'
+success
+[jlawson@pubweb07 10:20 ~]$ # Thomas sees green on the monitor, member still disabled
+[jlawson@pubweb07 10:24 ~]$ # quick shove at it before it goes live. pool is at 40 workers
+[jlawson@pubweb07 10:25 ~]$ seq 600 | xargs -P100 -I{} curl -sk -o /dev/null -w '%{time_total}\n' --resolve projects.corlearwhitlock.com:443:127.0.0.1 https://projects.corlearwhitlock.com/ | sort -n | tail -1
+6.118402
+[jlawson@pubweb07 10:27 ~]$ free -m | awk 'NR==2{print $7}' ; ps -C php-fpm -o rss= | awk '{s+=$1} END {print s/NR/1024 " MB avg"}'
+10688
+94.7 MB avg
+[jlawson@pubweb07 10:29 ~]$ # loads of memory spare, take it to 60
+[jlawson@pubweb07 10:30 ~]$ sudo vi /etc/php-fpm.d/projects.conf
+[jlawson@pubweb07 10:31 ~]$ grep max_children /etc/php-fpm.d/projects.conf ; sudo php-fpm -t && sudo systemctl reload php-fpm
+pm.max_children = 60
+[03-Dec-2026 10:31:12] NOTICE: configuration file /etc/php-fpm.conf test is successful
+[jlawson@pubweb07 10:32 ~]$ seq 600 | xargs -P100 -I{} curl -sk -o /dev/null -w '%{time_total}\n' --resolve projects.corlearwhitlock.com:443:127.0.0.1 https://projects.corlearwhitlock.com/ | sort -n | tail -1
+2.304917
+
+[jlawson@pubweb07 10:40 ~]$ # reboot test
+[jlawson@pubweb07 10:40 ~]$ sudo reboot
+Connection to pubweb07.dmz.corlearwhitlock.com closed.
+
+[jlawson@pubweb07 10:43 ~]$ systemctl is-active nginx php-fpm ; findmnt -t nfs4 -n -o TARGET ; getenforce
+active
+active
+/srv/projects/shared/uploads
+Enforcing
+[jlawson@pubweb07 10:44 ~]$ curl -sk https://localhost/healthz ; echo
+pubweb-ok
+[jlawson@pubweb07 10:49 ~]$ # Thomas says monitor went red and stayed red
+[jlawson@pubweb07 10:51 ~]$ sudo firewall-cmd --list-rich-rules
+[jlawson@pubweb07 10:51 ~]$ # ...forgot --permanent
+[jlawson@pubweb07 10:52 ~]$ sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="10.48.16.0/28" port port="443" protocol="tcp" accept'
+success
+[jlawson@pubweb07 10:52 ~]$ sudo firewall-cmd --reload
+success
+[jlawson@pubweb07 10:52 ~]$ sudo firewall-cmd --list-rich-rules
+rule family="ipv4" source address="10.48.16.0/28" port port="443" protocol="tcp" accept
+[jlawson@pubweb07 10:54 ~]$ # green again
+
+[jlawson@pubweb07 11:05 ~]$ # cron. WP's own is switched off in wp-config (DISABLE_WP_CRON) so something has to run it. ONE node per environment or the mailings go out twice. That's 07 for prod
+[jlawson@pubweb07 11:06 ~]$ sudo vi /usr/local/sbin/projects-cron
+[jlawson@pubweb07 11:12 ~]$ sudo chmod 755 /usr/local/sbin/projects-cron
+[jlawson@pubweb07 11:13 ~]$ sudo vi /etc/systemd/system/projects-cron.service
+[jlawson@pubweb07 11:16 ~]$ sudo vi /etc/systemd/system/projects-cron.timer
+[jlawson@pubweb07 11:17 ~]$ sudo systemctl daemon-reload
+[jlawson@pubweb07 11:17 ~]$ sudo systemctl start projects-cron.service ; systemctl show -p Result projects-cron.service
+Result=success
+[jlawson@pubweb07 11:18 ~]$ sudo systemctl enable --now projects-cron.timer
+Created symlink /etc/systemd/system/timers.target.wants/projects-cron.timer → /etc/systemd/system/projects-cron.timer.
+[jlawson@pubweb07 11:18 ~]$ systemctl list-timers projects-cron.timer --no-pager
+NEXT                        LEFT     LAST PASSED UNIT                ACTIVATES
+Thu 2026-12-03 11:20:00 EST 1min 22s -    -      projects-cron.timer projects-cron.service
+
+1 timers listed.
+[jlawson@pubweb07 14:02 ~]$ # CHG0093317 approved. Thomas enabling the member
+[jlawson@pubweb07 14:06 ~]$ sudo tail -2 /var/log/nginx/projects-access.log
+203.0.113.118 - - [03/Dec/2026:14:06:11 -0500] "GET / HTTP/1.1" 200 41877 "-" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1" "203.0.113.118"
+198.51.100.203 - - [03/Dec/2026:14:06:13 -0500] "GET /wp-content/uploads/sites/2/2026/11/phase-2-detour-map.png HTTP/1.1" 200 388104 "https://hunts-point.projects.corlearwhitlock.com/traffic/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36" "198.51.100.203"
+[jlawson@pubweb07 14:07 ~]$ # live, and real client addresses in the log. done
+
+
+### Mon 12/7 #################################################################
+
+[jlawson@pubweb07 10:08 ~]$ # two complaints over the weekend: can't upload the Gerritsen EIS (96 MB pdf), and contact forms not arriving
+[jlawson@pubweb07 10:10 ~]$ sudo grep 'too large' /var/log/nginx/projects-error.log | tail -1
+2026/12/05 16:40:37 [error] 1177#1177: *88213 client intended to send too large body: 100911446 bytes, client: 198.51.100.112, server: projects.corlearwhitlock.com, request: "POST /wp-admin/async-upload.php HTTP/1.1", host: "gerritsen-seawall.projects.corlearwhitlock.com", referrer: "https://gerritsen-seawall.projects.corlearwhitlock.com/wp-admin/media-new.php"
+[jlawson@pubweb07 10:12 ~]$ grep -E 'upload_max|post_max' /etc/php.d/90-projects.ini ; grep client_max /etc/nginx/conf.d/projects.conf
+upload_max_filesize = 64M
+post_max_size = 64M
+    client_max_body_size 64m;
+[jlawson@pubweb07 10:14 ~]$ # 128 for the file, a bit over for the post
+[jlawson@pubweb07 10:14 ~]$ sudo vi /etc/php.d/90-projects.ini
+[jlawson@pubweb07 10:15 ~]$ sudo vi /etc/nginx/conf.d/projects.conf
+[jlawson@pubweb07 10:16 ~]$ grep -E 'upload_max|post_max' /etc/php.d/90-projects.ini ; grep client_max /etc/nginx/conf.d/projects.conf
+upload_max_filesize = 128M
+post_max_size = 136M
+    client_max_body_size 136m;
+[jlawson@pubweb07 10:17 ~]$ sudo nginx -t && sudo systemctl reload php-fpm nginx
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+[jlawson@pubweb07 10:24 ~]$ # EIS is up. WordPress network setting was already 131072 KB, that's in the database so nothing to do per node
+[jlawson@pubweb07 10:39 ~]$ # now the mail. sent one from the Hunts Point contact form
+[jlawson@pubweb07 10:42 ~]$ sudo ausearch -m AVC -ts recent | grep name_connect | tail -1
+type=AVC msg=audit(1796658068.655:4127): avc:  denied  { name_connect } for  pid=1204 comm="php-fpm" dest=25 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:smtp_port_t:s0 tclass=tcp_socket permissive=0
+[jlawson@pubweb07 10:43 ~]$ sudo setsebool -P httpd_can_sendmail on
+[jlawson@pubweb07 10:46 ~]$ # form mail arrived. relay (smtp-dmz) already lets both web subnets through
+[jlawson@pubweb07 10:47 ~]$ exit

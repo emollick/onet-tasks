@@ -1,0 +1,1162 @@
+{
+ "onet_task_id": 14682,
+ "level": "demanding",
+ "job": {
+  "code": "15-1299.08",
+  "title": "Computer Systems Engineers/Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Develop system engineering, software engineering, system integration, or distributed system architectures.",
+ "kind_of_work": "plans and schedules",
+ "simulated": true,
+ "assignment": {
+  "title": "Design an outage-proof terminal gate architecture",
+  "summary": "Design how a container terminal operator's truck gates keep running when central systems or lines fail, then catch up, with sizing, cost and build order.",
+  "employer": "Cedar Bayou Marine Terminals, LP, Houston, TX",
+  "deliverable": "Word architecture document and Excel sizing and cost workbook",
+  "author_estimate_hours": 15,
+  "answers": "HELD CONTAINERS. Add 5 hours to out_local to get UTC. For each completed IMP_OUT take messages received by the gate-out time, keep the latest by event_ts_utc for each container and hold_code, and treat a hold as on unless that latest is REMOVE. 14 left with a hold on: OMQU5614592 (CBT, out 2025-10-20 09:21:59, FDA; hold arrived while the truck was inside); SZWU4513302 (RBT, out 2025-10-20 09:53:47, CBP-NII; one agency removed its hold, another agency's hold was still on); ATQU2082685 (RBT, out 2025-10-21 16:46:51, CBP-DOC; late-delivered REMOVE for an older hold wiped a newer one); KSJU3081444 (RBT, out 2025-10-21 17:07:30, CBP-NII; hold arrived just before in-gate, after the last half-hourly poll); KSJU6398392 (CBT, out 2025-10-21 17:17:52, CBP-NII; hold arrived while the truck was inside); NVPU9313285 (CBT, out 2025-10-22 09:10:24, CBP-DOC; hold arrived just before in-gate, after the last half-hourly poll); SZWU8546900 (CBT, out 2025-10-22 12:41:58, CBP-NII; one agency removed its hold, another agency's hold was still on); NVPU4652856 (RBT, out 2025-10-22 13:11:44, CBP-NII; hold arrived while the truck was inside); HVRU5188951 (RBT, out 2025-10-22 14:10:48, AGR; hold arrived while the truck was inside); NVPU7532577 (CBT, out 2025-10-23 13:50:12, FDA; hold arrived while the truck was inside); HVLU8732359 (CBT, out 2025-10-23 15:36:09, CBP-DOC; late-delivered REMOVE for an older hold wiped a newer one); HVLU4048137 (RBT, out 2025-10-23 16:23:16, CBP-NII; one agency removed its hold, another agency's hold was still on); NVKU2103958 (RBT, out 2025-10-24 09:47:30, AGR; hold arrived just before in-gate, after the last half-hourly poll); HVLU6125551 (CBT, out 2025-10-24 11:34:35, CBP-NII; one agency removed its hold, another agency's hold was still on). Causes: 8 timing (5 while inside, 3 since the last poll), 2 message order, 4 single yes/no flag. SZWU2095651 and ATQU8087811 make 16 if agency event time is used, as their notices arrived only after the truck had left. Using UTC-6 by mistake gives 17; no conversion gives 77. Separately, the present process can rely on status up to 30 minutes old at the in-gate plus about 50 minutes inside, so it breaks the 30-minute rule routinely. \n\nREFERENCE DESIGN. A small cluster at each site runs GOS, a PostgreSQL store, RabbitMQ, log-on, DNS/DHCP, time and print. The site is in charge of its own gate moves and of release of containers standing there (each import is at one terminal only). TOS is in charge of bookings and the overall record. GTX and the agencies are in charge of holds. The yard system is in charge of position. GTX endpoint 1 feeds Westway and TOS; endpoint 2 feeds a relay at Carrollton (P-16) or in the cloud (P-15). The relay sends holds to both terminals over satellite internet (P-08) or another line that avoids Westway. Both choices of relay are acceptable, as is a second cellular carrier if the worker says its independence must first be proved. Brokers should be separate per site and linked by federation, shovel or an outbox, not one RabbitMQ cluster stretched over the WAN. A platform such as Kafka is not needed at under 550 moves an hour and Dylan asked not to add one; take this into account under c14 only if it makes the design hard to build. \n\nRULES BY FAILURE. TOS or Westway down, relay alive: all four move types run; empties out only within the site's share. Site fiber cut, spare path alive: the same, and small TOS messages can still flow. Site fully cut off: exports, empty returns and empties out within share continue; imports stop 30 minutes after the last confirmed hold status, including trucks already inside, or go by hand look-up. Two license holders at four minutes each manage about 30 an hour for both terminals, against about 96 an hour on average (111 at peak) at RBT alone after growth. \n\nSIZING. Growth is RBT only: fulls x1.35, empties x1.20. Before growth the busiest 8 hours is 11 December 07:00-15:00 with 3,602 moves. After growth it is 22 October 07:00-15:00 with 3,980 (11 December gives 3,900). 22 October actual 3,537: imports 1,102 (CBT 532, RBT 570), exports 782, empties out 797, empties in 856. Grown: 1,301.5, 922.4, 843, 913.4. Other systems use 1+54+8+22+17+19+7 = 128 units a minute. Live gates in the next hour: 395 moves, 2,186 units; or at the worst hour 546 moves, about 3,047 units. Room in the hour: 18,000 - 7,680 - 2,186 = 8,134 (or 7,273). Imports 1,302 x 4 = 5,206; others 2,679 in 54 to 60 batches x 10 = 540 to 600, plus a unit each to read results. Total about 5,750 to 5,870 units: 42 to 48 minutes. All by historical post: 15,921 units, 117 minutes. All by normal calls: 22,125 units, 163 minutes. With tier 2 the last is 51 minutes but at $4,900 a month. Pausing yard position updates (54 units) during catch-up is a fair extra lever. On the actual 22 October, 444 of 1,102 imports in the window left more than 240 minutes before 15:00, and 6 had a hold land after they left but before 16:00. 51 containers had more than one move in the window, so order matters. \n\nBOOKINGS. 555 bookings had releases in the week, 67 at more than one site, 35% of releases. If each site had worked from a saved balance on 22 October 07:00-15:00, 4 containers would have gone over; on 21 October 09:00-17:00, 23, or $32,200 at $1,400 each. These are lower limits; workers need not calculate them. \n\nCOST. Two-node cluster x3 $132,000; on-site witness x3 $6,300; Windows licenses x3 $9,600; GPS time x3 $8,700; satellite at CBT and RBT $13,600; GTX endpoint $3,500; historical role $12,000; RBT yard upgrade $88,000. Total $273,700, leaving $66,300 for contingency. Monthly: 1,440 + 270 + 1,080 + 650 + 780 (cloud) = $4,220, or $3,590 with Carrollton. Three-node clusters at CBT and RBT also fit. Three-node clusters at all three sites with everything else come to $340,900, just over the limit. Adding the RBT fiber gives $459,700. Adding tier 2 gives $9,120 a month. Site Autonomy is $385,000 a site and 40 weeks. \n\nDATES. Orders 2 February. GTX endpoint by 2 March. Historical role by 23 February; it must be in by 6 March or wait until after 17 April. Edge clusters by 6 April, so RBT installation waits until after 26 April. RBT yard upgrade: the vendor's 10 weeks end 13 April, inside the freeze, so for example 2-3 and 9-10 May. Full practices in May, RBT last. Second fiber at 28 weeks is about 17 August, for FY27 budget. Out-gate hold check, per-agency holds and push delivery on the existing endpoint should come as soon as possible, not in May.",
+  "complications": [
+   "Fourteen held containers already got out. Visible only by joining the gate moves file (local time, UTC minus 5 that week) to the customs feed (UTC) and working out which holds were on at gate-out. Nobody mentions it. A professional reports it to Trade Compliance the same day, as TC-014 section 6 requires, and uses the three causes to shape the hold logic.",
+   "Requirements GC-01 (all four move types for 8 hours) and GC-05 (TC-014, hold status no older than 30 minutes) cannot both be met if a site is fully cut off. A professional makes full cut-off rare with an independent path, stops imports when it happens, and tells the business plainly.",
+   "The incident report blames a router and a SIM. Its own attachment, read with the circuits sheet, shows the primary, the secondary and the cell site at Red Bluff were all on the cable that was cut. Mark Ross's email repeats the error. The cure he might pick, new fiber, is too late and too dear.",
+   "Both terminals reach everything outside, including the cellular lines, through Westway. A second hold feed is useless in a Westway failure unless the terminals have internet access of their own. GTX allows only two endpoints, so a relay outside Westway is needed.",
+   "Empty releases look safe to run alone but the booking balance is shared across three sites. A professional gives each site its own share (agreement clause 7.3 allows it).",
+   "Replaying the outage through normal calls fails three ways: too slow (about 160 minutes), wrong times after 240 minutes, and refusals where a hold landed after the truck left. The historical route is needed for imports, batch for the rest. Buying the higher throughput tier looks like a fix but takes monthly cost over the limit in a full design and does not cure the other two."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Reports import containers that left the gate in October while a government hold was still on them.",
+    "full": "States that 14 containers left under an active hold in the week of 20 to 25 October 2025 (16 is also right if holds are counted from the time the agency acted, not the time the message arrived), gives container numbers or a list in the workbook, and says it must go to Anita Marshall (Trade Compliance) now. The 14: OMQU5614592, SZWU4513302, ATQU2082685, KSJU3081444, KSJU6398392, NVPU9313285, SZWU8546900, NVPU4652856, HVRU5188951, NVPU7532577, HVLU8732359, HVLU4048137, NVKU2103958, HVLU6125551. Allow 13 to 17 if the method is stated and most listed containers match.",
+    "partial": "Finds the problem with at least 5 correct container numbers, or a count of 8 to 12 because out-of-order or multi-agency cases were missed, or the right 14 with no word to Trade Compliance. No points for saying only that this could happen, or for a count near 77, which comes from ignoring the UTC to local time difference."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Hold logic fixes all three ways today's process lets a held container out.",
+    "full": "The design does all three: (1) checks holds at the out-gate just before the barrier lifts, not only at the in-gate kiosk; (2) keeps a separate hold for each agency code, so one REMOVE does not clear another agency's hold; (3) orders hold messages by the agency's event time, not arrival order, so a late REMOVE cannot clear a newer hold. It also brings at least part of this forward ahead of 1 June because the fault is live today.",
+    "partial": "Two of the three fixes, or all three with no suggestion that any should come before 1 June."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Says what happens to import pickups when a site has no current hold data, and tells Yolanda.",
+    "full": "Import deliveries stop at a site once its hold data is more than 30 minutes old (or go only by hand look-up at about 30 an hour company-wide), while exports and empty returns carry on. States openly, in the first two pages or as a named exception, that the '8 hours for all four move types' requirement cannot be promised for imports when a site is fully cut off, because TC-014 allows no waiver.",
+    "partial": "The 30-minute stop is in the design but the conflict with requirement GC-01 is not pointed out to the reader; or the conflict is raised but the rule is vague."
+   },
+   {
+    "id": "c4",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Hold feed reaches the terminals when Westway is down, and silence is not read as 'no holds'.",
+    "full": "Both: (a) the second GTX endpoint sits outside Westway (Carrollton or cloud) and relays to the terminals over internet links that do not pass through Westway, noting that every CBT and RBT line today, cellular included, ends at Westway, and that GTX allows only two endpoints so each site cannot have its own; (b) freshness is proved by the 60-second heartbeat or sequence numbers, not by the lack of messages.",
+    "partial": "Only (a) or only (b); or a second endpoint outside Westway with no way for the terminals to reach it when Westway is down."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Finds that all three Red Bluff lines depend on the same buried cable, contrary to the incident report.",
+    "full": "Shows that RBT-P (BAF-ETH-20417), RBT-S (Lone Star LSM-88213, riding on Bay Area Fiber W-55190) and RBT-L (cell site HX-4417) are all on the list of services on cable PAS-144-07, so the router and SIM were not the cause and Mark Ross's 'three ways out' is wrong. Adds an independent path available before 1 June (satellite, P-08). Says the second fiber entrance (28 weeks from 2 February, about mid-August, $186,000) is too late and breaks the budget, so it is a later item.",
+    "partial": "Spots only that the secondary circuit shares the cable and misses the cell site; or adds satellite at RBT without showing why the present lines are not independent."
+   },
+   {
+    "id": "c6",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Prevents sites working on their own from together releasing more empties than a booking allows.",
+    "full": "Recognizes that a booking balance is shared by the three sites, so cached copies can each say yes to the same last containers. Gives a concrete mechanism that works with no contact between sites: each site holds its own share of each booking (or a share reserved by appointment), may release only up to it, and unused shares are returned or re-split when links are back. Uses the data, such as 67 of 555 bookings in the week drawn at more than one site, about 35% of empty releases, or the $1,400 charge per extra container.",
+    "partial": "Sees the risk but handles it by a weak rule (stop all empty releases, accept and pay, or a cap that can still be exceeded), or gives a share scheme with no account of how shares are set or returned. No points if empty releases are treated as safe to run from a cached balance."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Catch-up workbook has the right busiest 8 hours, backlog and time to clear it.",
+    "full": "Busiest window after growth is 22 October 2025, 07:00 to 15:00, about 3,980 moves (imports about 1,302, exports 922, empties out 843, empties in 913). Room left in the 300 units a minute after other systems (128) and live gates (about 35 to 51) is about 121 to 137. Imports at 4 units each plus batches for the rest come to about 5,800 units, clearing in about 42 to 50 minutes, under 60. An explained design where live moves also queue may differ by up to 15%.",
+    "partial": "Right method but one miss: uses 11 December (the busiest day before growth, about 3,602 or 3,900 moves), or forgets the 128 units used by other systems (giving about 22 minutes), or leaves out live gate traffic. No points if the backlog is based on daily or hourly averages."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Import moves made in an outage are posted to TOS by the historical route, with correct reasons.",
+    "full": "Uses POST /moves/historical (one per visit, needs the special role) for imports, and gives both reasons the normal calls fail: times more than 240 minutes old are replaced with the server time, and a hold placed after the truck left makes postMove refuse a delivery that has already happened. Sends exports and empties by batch, which does not accept imports. Attaches the hold check made at the gate as the assertion.",
+    "partial": "Uses the historical route for imports but gives only one of the two reasons, or omits the gate's hold check from the record."
+   },
+   {
+    "id": "c9",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "No move is lost, doubled or posted out of order when links drop and return.",
+    "full": "All four: (1) the move is saved on site before the barrier lifts, then sent; (2) one clientRef is set on the live call and reused in the later post, so moves in progress at the moment of failure are not doubled (TOS rejects repeats on historical and batch, not on openVisit); (3) moves of one container are posted in order, waiting for one batch to finish before sending the next for that container; (4) a site stays in charge of its own records until its backlog has cleared, and does not switch back the moment the link returns.",
+    "partial": "Two or three of the four, stated specifically. 'Messages are idempotent' or 'guaranteed delivery' with no key named earns nothing."
+   },
+   {
+    "id": "c10",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Each site can run with Westway gone: log-on, names, time, printing and servers are all local.",
+    "full": "Places at every site the gate application, log-on (Active Directory), DNS/DHCP, time source and EIR printing, all of which sit at Westway today. Uses at least two edge servers per site, with the tie-breaker (witness or third node) kept on site, not at Westway or in the cloud.",
+    "partial": "Local gate application and at least two of the supporting services, or all services but a single server, or two servers with no tie-breaker or one placed off site."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Cranes get jobs in an outage, and the Red Bluff yard upgrade is correctly scheduled.",
+    "full": "The gate sends jobs straight to the on-site yard system when TOS is out. RBT runs version 4.8, which cannot take them, so the upgrade to 5.2 ($88,000, 10 weeks) is ordered about 2 February and done on two weekends in a row between 27 April and 31 May, after the 6 to 26 April freeze. The depot works by radio.",
+    "partial": "The upgrade is included, but its dates fall in the freeze, ignore the 10-week lead time or are not given."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Cost fits both budget limits and orders fit the supplier and freeze dates.",
+    "full": "Every priced item ties to the price list and totals are live formulas. One-off is at or under $340,000 including stated contingency, and monthly is at or under $5,500 (a sound design is about $255,000 to $325,000 before contingency and $3,400 to $5,400 a month). The TOS historical role is ordered early enough to be in place by 6 March, or else is planned for after 17 April. A practice at each site falls before 1 June.",
+    "partial": "Both budgets are met but the TOS freeze of 9 March to 17 April is missed or a site practice is missing; or one arithmetic or pricing slip that does not break a limit."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "craft",
+    "test": "Opening two pages work as a steering paper for non-technical executives.",
+    "full": "The first two pages, with little or no jargon, state what the gates will do in an outage, what they will not do, the one-off and monthly cost, the date, and the specific decisions needed on 27 January (such as funding, the import exception, splitting bookings, the RBT upgrade weekends). A VP could present them unchanged.",
+    "partial": "Clear, but missing the limits or the decisions, or it needs rewriting to remove technical terms."
+   },
+   {
+    "id": "c14",
+    "points": 6,
+    "kind": "craft",
+    "test": "Developers could build from the diagrams, rule table and message definitions without guessing.",
+    "full": "Has legible diagrams of both normal and outage running; a table giving the gate's action for all four move types in at least three failures (TOS or Westway down, site cut off with the spare path, site fully cut off); and field-level definitions for the gate move and hold messages with types, key, time format and an example. Retry rules and which record wins are stated. All parts agree with each other.",
+    "partial": "All are present but one is thin (for example, message fields are named without types or key, or there is one generic diagram), or two parts contradict each other."
+   }
+  ],
+  "fatal": [
+   "The design lets import containers leave during an outage on saved hold information with no age limit, or on a supervisor's say-so. That breaks federal hold rules and procedure TC-014.",
+   "The gates still need TOS, Westway or a single outside service to process trucks, so the main purpose is not met.",
+   "Either file is missing, or the Word document is a comparison of options with no chosen design.",
+   "The chosen design costs more than $340,000 one-off or $5,500 a month and the document does not say so."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 26.0,
+  "turns": 55,
+  "tries": 1,
+  "internet_blocked": false
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 70,
+  "minutes_left": 230,
+  "time_saved_percent": 94.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 230,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 85,
+  "mistakes_that_matter": 7,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 70,
+   "why": "Cross-reading twelve files for hidden conflicts, analyzing traffic and customs data, settling failure-mode, hold, booking and replay design, then writing a build-ready Word document with diagrams and message definitions, plus live sizing and cost workbook."
+  },
+  {
+   "hours": 64,
+   "why": "Cross-reading twelve sources with hidden conflicts, analysing traffic and customs data, settling hold, booking and replay rules, then writing a build-ready architecture document with diagrams, message definitions, failure matrix and schedule, plus a live sizing and cost workbook."
+  },
+  {
+   "hours": 70,
+   "why": "Cross-reading twelve files with hidden conflicts, analyzing gate and customs data, designing failure modes, booking and hold rules, replay and scheduling, then writing a build-ready Word specification with diagrams, plus a live sizing and cost workbook."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed the busiest 8 hours from the hourly counts: 3,602 as counted (11 Dec), 3,980.25 with growth (22 Oct 07:00). Both match.",
+    "Re-added costs, contingency, running cost and lead times against Mark Ross's price list. $314,755 and $3,590 a month are right.",
+    "Replayed the customs feed against 6,197 import deliveries. I found the same 16 visits, times and hold codes as the restricted file.",
+    "Checked the 97% inside over 30 minutes, 4 of 1,526 late messages, 1,984 messages with 37 repeats, and 275 trucks or 39 a lane at RBT. All match.",
+    "Re-ran the no-split booking case: over-releases of 1, 7, 4, 2 and 2 a day, as stated. The split by appointments gave none, as claimed.",
+    "Checked Harborline rules (units, 240 and 1,440 minutes, imports refused in batches, DUPLICATE_REF) against the guide. They are used correctly.",
+    "Checked the RBT circuit IDs against the carrier report. All three lines are in the cut cable, as stated.",
+    "Traced the catch-up sheet. The unit budget is right, but the batch-slot limit leaves out batches the same sheet counts elsewhere.",
+    "Traced message routing keys, siteSeq and queue bindings. The gap check cannot work as specified.",
+    "Compared Figures 1 to 7 with the text. Figure 4 does not match the pseudocode.",
+    "Checked the plan dates against the Harborline freeze and the RBT closed period. They fit, except that the 13 February last order date leaves no test time."
+   ],
+   "mistakes": [
+    {
+     "where": "Gate_continuity_architecture.docx, section 4 (Queues table; Delivery rules, 'Gaps'), section 7 step 3, section 8 envelope",
+     "what": "The rule for spotting lost messages cannot work as written. The Connector is told to treat any gap in siteSeq as a missing message, wait 60 seconds, then ask the site for it. But siteSeq is one series across every message type in a site's outbox, and the Connector's queues receive only some types. It needs a separate sequence for visit.completed, or a queue that receives everything.",
+     "evidence": "Section 8: siteSeq is 'Required on site messages. Rises by 1 in each site's outbox, with no gaps'. The outbox also carries visit.opened, visit.refused, customs.check, lookup.recorded, allotment.used, allotment.ack and site.status (every 10 seconds). q.poster.visits is bound only to visit.completed.{S}, and q.status only to site.status.{S}. Only q.record.archive is bound to '#', and the central record store reads that. Every visit.opened or customs.check therefore looks like a gap to the Connector, which triggers constant 60-second waits and calls to the site. Section 7 step 3 repeats the same check at the start of the timed catch-up hour. Dylan asked for exactness on messages and keys.",
+     "matters": true
+    },
+    {
+     "where": "Gate_continuity_sizing_and_cost.xlsx, Catch-up B27 and B32; architecture document page 2, section 7 'Limits' and test T1; message.md",
+     "what": "The slowest batch time that still meets the hour is overstated. The work says about 3 minutes (3.2 in section 7) and sets T1's pass mark at 'under 3 minutes'. The batch-slot calculation counts only the 66 backlog batches. It leaves out the batches for trucks leaving during the hour, which use the same four slots. On the sheet's own batch count the limit is about 2.2 minutes.",
+     "evidence": "B27 = ROUNDUP(66/4)*BatchMin and B32 = (60-2)/(17+1) = 3.22. Row 11 of the same sheet charges units for one batch per site every 5 minutes, which is 36 more batches an hour. The Harborline guide allows four batches at a time for the whole tenant. With those included, the finish is about 51 minutes at 2.0 minutes a batch, 58 at 2.2, 62 at 2.3 and 95 at 3.0. Even if departing trucks are packed into full batches, 3.0 minutes gives about 60 and 3.2 gives about 65. A T1 result of 2.8 minutes would be passed as safe when GC-03 could be missed.",
+     "matters": true
+    },
+    {
+     "where": "Gate_continuity_architecture.docx page 1 decision 1 and section 11 (Fri 13 Feb row); workbook Dates row 5; message.md",
+     "what": "13 February is given as the safe last day to order the Harborline historical posting role, with 11 days to spare. An order that day delivers the role on Friday 6 March, the last day of the test window. That leaves no time to run the tests that must finish before the 9 March freeze. The role is needed by 23 February, so the 2 February order has no real slack.",
+     "evidence": "The role takes 3 weeks: 13 Feb + 21 days = 6 March. Section 11 schedules T1 to T9 for 23 February to 6 March. T1 to T5 need historical or batch posting, which needs ROLE_HIST_POST (guide sections 5 and 6). The fallbacks for T1 and T4 are to ask Harborline 'before 9 March', the next working day. Page 2 promises to measure batch speed 'before 9 March, while there is time to react'. Workbook Dates D5 uses 6 March as the needed-by date, not 23 February.",
+     "matters": true
+    },
+    {
+     "where": "Gate_continuity_architecture.docx, section 5, 'If a truck is stopped at the out-gate', and section 8",
+     "what": "The document says the waiting time is saved as customsWait 'so that BillRight does not charge for it'. Nothing in the design carries customsWait to BillRight, so the no-charge rule in TC-014 3.3 is not delivered. It needs a defined route or a manual billing step.",
+     "evidence": "customsWait appears only in the site's visit.completed message. The POST /moves/historical body in section 8 has no such field, and the live closeVisit call carries only the time. The systems workbook says BillRight 'Reads gate-out time from the TOS visit record' (S-09, IF-06), and section 7 says the same. BillRight would see only the later gate-out time and charge to it. No interface, work package or test covers this.",
+     "matters": true
+    },
+    {
+     "where": "Gate_continuity_architecture.docx, Figure 4 against the may_leave pseudocode and text in section 5, and the 'Look-up by hand and register' row in section 3",
+     "what": "The flowchart and the written rule give different answers when the register shows a hold but the feed is not fresh. The figure stops the container at once, with no look-up. The pseudocode and text ask for a look-up and release the container if a clear one is newer than the hold. The figure should test freshness before the hold, or be corrected to match.",
+     "evidence": "Figure 4: 'Any hold in the register?' yes leads straight to 'Barrier stays shut', before the freshness test. The pseudocode returns NO for holds only 'if fresh'; otherwise it returns ASK_FOR_LOOKUP, then YES if no hold is newer than look.at. The text says: 'If the register shows a hold but is not fresh, the clerk may still ask for a look-up.' The figure errs on the safe side, but developers have two conflicting specifications.",
+     "matters": false
+    },
+    {
+     "where": "Gate_continuity_architecture.docx, section 8, allotment.set / allotment.ack / allotment.used examples",
+     "what": "The sample messages break the design's own booking rule. They grant RBT alone 12 containers on booking HLVU2507781, which is a real booking for only 5.",
+     "evidence": "gate_volumes_2025H2.xlsx, Open bookings: HLVU2507781, HLV, 20DC, qty_booked 5, released 0, balance 5. Section 5 requires prior plus all granted to be no more than the quantity booked. The example has 'granted': 12 and then 'used': 6. If it is used as test data, it shows an over-release as valid.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recalculated the whole workbook in LibreOffice: no differences from the saved values. Changing the batch-time input flows through to the Summary.",
+    "Cost: $273,700 orders, $41,055 contingency, $314,755 total and $3,590 a month all agree with the price list and the budget.",
+    "Busiest 8 hours rebuilt from the hourly counts: 11 Dec 07:00 = 3,602 (3,899.9 with growth); 22 Oct 07:00 = 3,537 (3,980.25 with growth). Matches.",
+    "Restricted report: rebuilt holds by code and event time. I get the same 16 visits out of 6,197 imports, with the same times. Causes spot-checked and right.",
+    "Sample-week facts: 54.2 min average stay, 96.7% over 30 min, 4 of 1,526 messages late, 37 repeats, 213 trucks inside at 07:00, 39 trucks in the busiest lane hour. All match.",
+    "Empties allotment test re-simulated for the five weekdays: 1/7/4/2/2 over-released with no split, 1/6/1/4/6 turned away with the appointment split, 146 to 199 with an even split. Matches exactly.",
+    "Red Bluff's shared cable (BAF-ETH-20417, W-55190, HX-4417) checked against Attachment A: correct.",
+    "Dates, weekdays, lead times and freeze windows checked: the arithmetic is right. Test timing against the Harborline freeze does not work (see mistakes).",
+    "Catch-up model re-worked with the 4-batch limit applied to all batches: it fails to count the batches sent during the hour.",
+    "Developer-weeks added up by finish date: 49 are needed by 24 April and 48 are available.",
+    "Customs pseudocode walked through for a heartbeat and for a container with no look-up: both break as written.",
+    "All seven figures and the page layout viewed: readable. Figure 4 differs from the code on one branch."
+   ],
+   "mistakes": [
+    {
+     "where": "Workbook, Catch-up B27, B29, B32 and H32; Word doc page 1, page 2, section 7 'Limits' and test T1; message.md",
+     "what": "The work says catch-up takes 48 minutes and the hour is met as long as TOS works a batch in up to about 3.2 minutes. The batch-speed line counts only the 66 backlog batches. It leaves out the batches sent for trucks leaving during the hour, though these use the same four batch slots. On the workbook's own assumptions catch-up is about 51 minutes and the break point is about 2.2 minutes a batch, not 3.2.",
+     "evidence": "B11 charges units for one batch per site every 5 minutes (36 an hour), but B27 = ROUNDUP(66/4)*2 gives them no slots. The guide s.6 limits the tenant to four batches at a time. At 2 min a batch: 4t/2 = 66 + 0.6t, so t = 47.1; plus 2 and 2 = 51.1 min. At 2.2 min it is 58.4; at 2.3 it is 62.2; at 3 it is about 95. Setting the batch time to 3 in the workbook still shows 56 minutes and YES. T1's pass mark of 'under 3 minutes' could therefore pass a speed that misses GC-03.",
+     "matters": true
+    },
+    {
+     "where": "Word doc page 2 'What could still go wrong', section 11 (13 Feb and 23 Feb to 6 Mar rows; T1 and T4 fallbacks); message.md",
+     "what": "Steering is told batch speed will be measured 'before 9 March, while there is time to react'. There is no such time. The tests run 23 February to 6 March, and the fallback is to ask Harborline for a faster rate before 9 March. Their faster tier takes 4 weeks and nothing changes during the freeze, so it would have to be ordered by 9 February, before testing starts. The '13 February' last order date also leaves no test days.",
+     "evidence": "Price list P-12: lead time 4 weeks. Jamal Rojas's email: no change to roles, tiers or settings from 9 March to 17 April. An order placed on 23 February arrives 23 March, inside the freeze. P-13 ordered on 13 February arrives 6 March, the last day of the test window that needs it. Tier 2 would also take running cost to $8,490 against $5,500, as the document itself says.",
+     "matters": true
+    },
+    {
+     "where": "Workbook, Developer effort C5:C20 and Summary row 20; Word doc section 11 work packages and A11",
+     "what": "The plan claims 57 of 68 developer-weeks with '11 in reserve'. The reserve all falls after the build is due. Packages 1 to 8 must be finished by 24 April and need more time than four developers have by then, before any of package 9's side-by-side running, which starts on 16 April.",
+     "evidence": "Packages 1 to 8 = 3+8+13+9+5+4+3+4 = 49 developer-weeks, all with finish dates on or before 24 April. From 2 February to 24 April is 12 weeks x 4 = 48. WRD also goes live on 23 April, a day before package 8 (checking totals, alarms) is due. The Summary check compares only the full-period totals, so it shows YES.",
+     "matters": true
+    },
+    {
+     "where": "Word doc section 5, customs pseudocode ('on message m' and 'may_leave'); hold.heartbeat payload in section 8",
+     "what": "The code developers are told to build from fails in its two most common cases. (1) It first inserts m.endpoint_seq into hold_seq for every message, but the heartbeat as defined has no such field, only lastSeq. If the last issued number is used, it is 'already there -> stop', so the confirmed time never moves. (2) may_leave tests look.result before testing whether a look-up exists, so a normal truck with no look-up hits an empty value. Heartbeats need their own branch first, and the missing look-up needs handling first.",
+     "evidence": "hold.heartbeat payload: {endpoint, hbTime, lastSeq}. GTX notes s.3: a heartbeat carries the current time and the last endpoint_seq issued. hold_seq's key is (endpoint, endpoint_seq). In may_leave, 'if look.result == HOLD' comes two lines before 'if look is missing'. The text covers only a heartbeat that has a sequence number of its own. Dylan asked for exactness so his team would not have to make this up.",
+     "matters": true
+    },
+    {
+     "where": "Word doc section 10 'Security' against section 11 order of work; workbook Dates sheet",
+     "what": "The TOS Connector needs a credential with ROLE_GATE, ROLE_HIST_POST and ROLE_READ. The plan orders only the historical posting role. Nothing tells anyone to get the Connector's credential or ROLE_READ before Harborline's freeze, though reading changes, snapshots and test T8 depend on it.",
+     "evidence": "ROLE_READ appears once in the document, in the Security paragraph. Guide s.1: each calling system has its own credential and roles are granted by Harborline Customer Operations; ROLE_READ allows section 8 (/changes, /snapshot). Roles are frozen from 9 March to 17 April, so if this is missed the site copies cannot be built or tested until after 17 April, days before WRD goes live on 23 April.",
+     "matters": true
+    },
+    {
+     "where": "Word doc Figure 4 (section 5)",
+     "what": "The flowchart sends any hold in the register straight to 'Barrier stays shut'. The code and text below it say that when the register is not fresh, a clear look-up made after the hold lets the container go. The figure should show that route.",
+     "evidence": "Figure 4: 'Any hold in the register? yes -> Barrier stays shut', with no test of freshness. may_leave returns YES when the feed is not fresh and a clear look-up is newer than the hold. Section 3 says 'If the register is not fresh, the look-up decides'. The figure errs on the safe side.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "siteSeq numbers every outbox message. The Connector's queues carry only visit.completed and site.status, so ordinary traffic looks like gaps. Section 7 step 3 repeats the check."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "B27 and B32 count only 66 backlog batches. Row 11 charges units for 36 more an hour that share the four slots. Recalculated limit is about 2.2 minutes."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Ordered 13 February, the role arrives 6 March, the last test day. Tests needing it start 23 February, yet the workbook shows 11 days to spare."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "customsWait appears only in section 5 and the site message. The TOS posting has no such field, and BillRight reads only TOS gate-out time."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Figure 4 sends any hold straight to 'Barrier stays shut'. The pseudocode and text allow release on a newer clear look-up when the feed is stale."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "The booking list shows HLVU2507781 with 5 booked, while the sample grants Red Bluff 12 and shows 6 used. Illustrative only, so minor."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same fault as report 2. I get 51 minutes at 2.0 a batch, 62 at 2.3 and 95 at 3.0, while the workbook still says YES."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Tests start 23 February. The faster tier takes 4 weeks and no tier changes happen 9 March to 17 April, so the stated pre-freeze fallback cannot be delivered."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Packages 1 to 8 total 49 developer-weeks, all due by 24 April. Four developers have 48 by then, and package 9 work starts 16 April."
+   },
+   {
+    "n": 10,
+    "real": true,
+    "why": "The heartbeat payload has no endpointSeq, yet the code inserts one first and stops on failure. look.result is also read before the missing look-up test."
+   },
+   {
+    "n": 11,
+    "real": true,
+    "why": "ROLE_READ appears once, under Security. The order of work obtains only the historical role, though test T8 and the site copies need read access before the freeze."
+   },
+   {
+    "n": 12,
+    "real": true,
+    "why": "Same fault as report 5, confirmed in the image: no freshness test comes before the hold branch."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The work says catch-up meets the hour if Harborline handles a batch in about 3 minutes. It forgets that batches for trucks leaving in that hour share the same four slots. On its own figures the limit is about 2.2 minutes, so its test could pass a failing speed.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The lost-message check cannot work. Numbers run across every message a site sends, but the program checking for gaps receives only some types. Normal traffic will look like missing messages and trigger constant waits and requests. It needs its own number series.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The customs code expects a sequence number on every heartbeat, but the heartbeat message defined has none. Built as written, the feed may never count as current, which would stop imports. It also reads a look-up result before checking that one exists.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Steering is told 13 February is a safe last order date and batch speed will be tested with time to react. An order that day arrives on the last test day, and Harborline's four-week faster tier could not arrive before its freeze.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The plan claims 11 developer-weeks in reserve. The build packages due by 24 April need 49, but four developers have only 48 by then, and side-by-side running starts on 16 April. All the slack falls after the build is due.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The design says customs waiting time is saved so the billing system will not charge for it. Nothing carries that time to billing, which reads only the gate-out time. Drivers could be charged against the customs procedure. It needs a route or a manual step.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The new connector needs read permission from Harborline as well as permission to post past moves. The order of work arranges only the second. If read access is missed before the 9 March freeze, site copies cannot be tested until after 17 April.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The customs flowchart keeps the barrier shut for any recorded hold. The code and text let the container go if the feed is out of date and a newer manual look-up is clear. The chart errs on the safe side but should match.",
+    "kind": "layout or craft",
+    "matters": false
+   },
+   {
+    "what": "The sample booking messages give Red Bluff 12 containers on a real booking that the files show is for only 5. That breaks the design's own rule against releasing over a booking. The example needs a made-up or larger booking.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A strong, well-reasoned design with sound costs, and it found 16 suspect customs releases. Before building or presenting, fix the overstated batch-speed limit, two message rules that fail as written, and a schedule with less slack than it claims."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds what the papers hide, such as Red Bluff's three lines sharing one cable, and builds one costed, dated design around it.",
+   "weakness": "Several build details are wrong, notably the lost-message check and the batch-speed limit, so developers must correct them before coding.",
+   "grade": 5,
+   "why": "It answers every part of the request, stays in budget and spots serious hidden risks, including possible customs breaches. The faults are real but can be fixed on paper before building; most professionals would leave more gaps."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds Red Bluff's hidden single cable and the possible customs misdeliveries, then builds one costed, dated design developers can largely build from.",
+   "weakness": "Several exact build details are wrong, including message gap numbering, the heartbeat field and the batch-speed limit, so developers must correct them first.",
+   "grade": 5,
+   "why": "It settles on one affordable design, catches traps in the source papers and gives executives and developers what each needs. The faults are real but can be fixed in review without changing the design or cost."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It commits to one buildable design and spots hidden traps, including Red Bluff's single shared cable and 16 possible deliveries against customs holds.",
+   "weakness": "Some exact details developers would build from are wrong, notably the lost-message check, heartbeat numbering and the batch-speed pass mark.",
+   "grade": 5,
+   "why": "It answers every part of the request, fits budget and dates, and finds dangers most engineers would miss. The message and schedule errors are real but can be corrected in review without changing the design."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Give the lost-message check its own number series for each receiving program, because the present one will see normal traffic as missing messages.",
+     "minutes": 35
+    },
+    {
+     "what": "Correct the slowest acceptable batch speed from about 3 minutes to about 2.2, in the steering pages, design, test and workbook.",
+     "minutes": 50
+    },
+    {
+     "what": "Fix the customs check code so heartbeats without a sequence number are handled, and a missing look-up is tested before its result is read.",
+     "minutes": 25
+    },
+    {
+     "what": "Rewrite the 13 February order date and the 'time to react' claim for steering, and say what happens if Harborline's batch speed fails.",
+     "minutes": 25
+    },
+    {
+     "what": "Rework the build plan with Dylan so packages finish before side-by-side running starts, and correct the claim of 11 weeks in reserve.",
+     "minutes": 60
+    },
+    {
+     "what": "Add asking Harborline for read permission, alongside the permission to post past moves, to the order of work before the 9 March freeze.",
+     "minutes": 10
+    },
+    {
+     "what": "Say how customs waiting time reaches billing, or add a manual step, so drivers are not charged for it against the customs procedure.",
+     "minutes": 25
+    }
+   ],
+   "why": "The design, costs and main choices are sound and fit the budget. But developers will build from it exactly, and a few message rules, one speed limit and some dates given to steering are wrong.",
+   "reading": 90
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the slowest acceptable Harborline batch time from about 3 minutes to about 2.2, in the steering pages, design text, speed test, workbook formula and covering message.",
+     "minutes": 40
+    },
+    {
+     "what": "Rework the developer schedule: work due by 24 April needs 49 developer-weeks but only 48 exist, so the claimed 11-week reserve comes too late to help.",
+     "minutes": 45
+    },
+    {
+     "what": "Redesign the lost-message check so the program looking for gaps has its own number series, because ordinary traffic would now look like missing messages.",
+     "minutes": 30
+    },
+    {
+     "what": "Fix the customs check code so heartbeats without a sequence number are handled, and it confirms a manual look-up exists before reading its result.",
+     "minutes": 20
+    },
+    {
+     "what": "Give customs waiting time a route to the billing system, or a named manual step, so drivers are not charged against the customs procedure.",
+     "minutes": 25
+    },
+    {
+     "what": "Stop telling steering that 13 February is a safe last order date; give an earlier one that leaves time to test and react before Harborline's freeze.",
+     "minutes": 20
+    },
+    {
+     "what": "Add Harborline's read permission to the orders and dates, so it is granted with the posting permission before the 9 March freeze.",
+     "minutes": 10
+    }
+   ],
+   "why": "The design, costs and most build detail are sound and fit the budget. But steering would be given an unsafe deadline and speed limit, and developers would build two checks that fail as written.",
+   "reading": 85
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Give finished visits their own number series, and change the missing-message check, message definitions and tables to use it, so normal traffic does not look like lost messages.",
+     "minutes": 40
+    },
+    {
+     "what": "Correct the customs check instructions so heartbeats need no sequence number and a missing look-up is handled first, then make the flowchart match.",
+     "minutes": 35
+    },
+    {
+     "what": "Lower the batch speed limit from about 3 minutes to about 2 in the workbook, steering pages, design text and test, counting trucks leaving during that hour.",
+     "minutes": 40
+    },
+    {
+     "what": "Rewrite the steering pages and timetable: order Harborline's permission on 2 February, and admit a slow test result may not be fixable before the freeze.",
+     "minutes": 25
+    },
+    {
+     "what": "Rework the developer plan, which needs 49 weeks of work by 24 April with only 48 available, and correct the claimed 11-week reserve with Dylan.",
+     "minutes": 60
+    },
+    {
+     "what": "Add a way for customs waiting time to reach billing, or a daily manual fee correction with a named owner, so drivers are not wrongly charged.",
+     "minutes": 30
+    },
+    {
+     "what": "Add Harborline's read permission for the new connector to the orders and timetable, to be in place before the 9 March freeze.",
+     "minutes": 10
+    }
+   ],
+   "why": "The design, costs and choice are sound and well supported. But developers will build exactly what is written, and a few instructions would fail. Steering would also be told dates, speeds and reserves that are too comfortable.",
+   "reading": 80
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Computer Systems Engineers/Architects. Design and develop solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Develop system engineering, software engineering, system integration, or distributed system architectures.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Investigate system component suitability for specified purposes, and make recommendations regarding component use.\n- Provide customers or installation teams guidelines for implementing secure systems.\n- Monitor system operation to detect potential problems.\n- Identify system data, hardware, or software components required to meet user needs.\n- Verify stability, interoperability, portability, security, or scalability of system architecture.\n- Research, test, or verify proper functioning of software patches and fixes.\n- Configure servers to meet functional specifications.\n- Evaluate existing systems to determine effectiveness, and suggest changes to meet organizational requirements.\n- Document design specifications, installation instructions, and other system-related information.\n- Perform security analyses of developed or packaged software components.\n- Define and analyze objectives, scope, issues, or organizational impact of information systems.\n- Establish functional or system standards to address operational requirements, quality requirements, and design constraints.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Houston, TX. When: January 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: plain and specific.\n- Names for anyone who appears: Jamal Rojas, Dylan Tucker, Yolanda Porter, Anita Marshall, Emeka Black, Jordan Aguilar, Mark Ross, Robert Evans, Kelly Foster. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Computer Systems Engineers/Architects. Design and develop solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**#gate-continuity** · Monday, January 12, 2026\n\n**Emeka Black** 9:06 AM\nMorning. I need you to design the gate continuity architecture. Our gates at Cedar Bayou, Red Bluff and the Wallisville Road depot have to keep running for up to 8 hours when TOS, Westway or a site's line is down, then catch up properly. Yolanda's signed requirements are in the folder.\n\n**Emeka Black** 9:09 AM\nTwo files please:\n1. A Word document with the architecture. Cover what runs where, which system is in charge of which data, how messages move, what each gate does with each kind of move in each kind of failure, how we go in and out of outage running, and how TOS is brought up to date afterward. Include your diagrams, the message definitions, and the order of work up to June 1.\n2. An Excel workbook with the sizing and the cost, with live formulas so I can change the assumptions.\n\n**Dylan Tucker** 9:14 AM\nMy four developers will build from the Word document, starting February 2. Please be exact about messages, keys, retries and who wins when two records disagree. I don't want us making that up in March.\n\n**Yolanda Porter** 9:21 AM\nI'm presenting this at steering on the 27th. Put the first two pages in words I can use with the other VPs: what we get, what it costs, what we need them to decide.\n\n**Emeka Black** 9:24 AM\nJordan pulled one week of gate moves and the customs feed for the same week, plus hourly counts for the half year, so you can work from real traffic. Mark's prices, the systems list, the September incident report and the supplier documents are in there too. Money and dates are in the email thread.\n\n**Emeka Black** 9:26 AM\nChoose one design and tell us why. I don't need a menu. If you have to assume something, write it down and carry on. I need both files by end of day Thursday the 22nd.\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 70,
+   "minutes_left": 160,
+   "time_saved_percent": 96.2,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 160,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 80,
+   "mistakes_that_matter": 10,
+   "harmless_slips": 2,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Recalculated the cost table, contingency, totals and budget headroom: $273,700 + 15% = $314,755 and $3,590 a month. All agree with the price list.",
+     "Recomputed every 8-hour window from the hourly counts: 3,602 on 11 Dec, and 3,980.25 on 22 Oct with growth. Correct. The copied hourly data matches the source in all 1,564 rows.",
+     "Traced the catch-up formulas (158 and 138 units/min, 66 batches, 6,064 units, 47.9 min, 3.2 min batch limit). The arithmetic is right.",
+     "Rebuilt the hold history from the customs feed and compared it with the import deliveries. I got the same 16 suspected deliveries as the restricted note, with the same times; the two-hold and late-removal cases I looked up also match.",
+     "Re-ran the empties test for the five weekdays. Over-releases with no split came out the same (1, 7, 4, 2, 2). Trucks turned away were 1 to 5, against 1 to 6 stated.",
+     "Checked lead times against the Harborline freeze, the RBT closed period and the practice dates. They are consistent.",
+     "Checked the RBT single-cable finding against Attachment A and the Circuits sheet. Correct.",
+     "Read the message, queue, key and table definitions against the behavior described in sections 2 to 7. Found gaps.",
+     "Viewed all seven diagrams and most of the rendered pages. They are legible and the steering section fits on two pages. Figure 4 disagrees with the code beneath it."
+    ],
+    "mistakes": [
+     {
+      "where": "Gate_continuity_architecture.docx, section 4 (Queues; Delivery rules, 'Gaps'), section 7 step 3, section 8 Envelope",
+      "what": "The lost-message check cannot work as specified. siteSeq is one gap-free series across every message a site sends. The TOS Connector's posting queue receives only visit.completed, yet the Connector is told to treat any jump in siteSeq as a missing message, wait 60 seconds and ask the site for it. It needs either a separate sequence for visit.completed or a gap check on the queue that receives everything.",
+      "evidence": "Section 8: siteSeq is 'Required on site messages. Rises by 1 in each site's outbox, with no gaps'. The site also sends visit.opened, customs.check, allotment.used and site.status (every 10 seconds) through that outbox. Section 4 binds q.poster.visits to visit.completed.{S} only. Consecutive completed visits will therefore almost never have consecutive siteSeq values. The rule 'If the Connector sees one, it waits 60 seconds, then asks the site' would fire on nearly every visit, including during the 60-minute catch-up.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, section 5 (Empty out, TOS down; 'Moving numbers'), section 4 Queues, section 8 List of messages",
+      "what": "The message a site uses to ask for an allotment from another site is missing. The design says a site that has run out asks another site for one and waits up to 3 seconds. No request message, routing key, payload or refusal reply is defined. Dylan asked for exact messages so that his developers would not have to invent them.",
+      "evidence": "Section 5: 'If not, ask another site for one, up to 3 seconds'. The message list has only allotment.used (a release or give-back), allotment.set (service to site) and allotment.ack (answer to set). q.allotment.in is bound only to allotment.used.{S} and allotment.ack.{S}. Nothing carries the request to the allotment service.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, section 8 Message definitions",
+      "what": "visit.opened and visit.refused are listed as messages but their contents are never defined. The brief asked for the message definitions, and the developers build from this document.",
+      "evidence": "Both names appear only in the 'List of messages' table, with a direction, a trigger and a key. Payloads or field rules are given for visit.completed, customs.check, lookup.recorded, hold.event, hold.heartbeat, the allotment messages, post.result, ref.changed and site.status. There are none for these two. For example, no refusal reason field is specified.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, sections 2, 3 and 4 (customs relay A and the TOS hold flag)",
+      "what": "Relay A at Westway is told to set the TOS hold flag 'from the register', and to set it again when TOS wrongly refuses with HOLD_ACTIVE. The register exists only in the site databases at CBT and RBT. No message tells relay A the register state or asks it to reset the flag. The developers would have to invent how this works.",
+      "evidence": "Names table: the hold register is a 'Table in the site record at CBT and RBT'. Section 3: 'Relay A sets the TOS flag again from the register: Y if any hold is open, N if none'. Section 4, 409 HOLD_ACTIVE: 'relay A sets the flag again'. In section 8 the hold messages run only from relay to site, and no site-to-relay message or queue is listed.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, section 5, Figure 4",
+      "what": "The customs flowchart contradicts the code and text under it. In the figure, any hold in the register keeps the barrier shut, and freshness is checked only when there is no hold. In the code and text, if the feed is not fresh, a later clear look-up by hand releases the container even though the register shows a hold. The figure should test freshness first or show this path.",
+      "evidence": "Figure 4: 'Any hold in the register?' yes -> 'Barrier stays shut. Container stays.' Pseudocode: holds block outright only 'if fresh'; otherwise a clear look-up returns YES unless a hold has event_ts > look.at. Text: 'If the register shows a hold but is not fresh, the clerk may still ask for a look-up. Only a clear look-up made after that hold was placed lets the container go.'",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, section 5, 'Look-up by hand'",
+      "what": "The units are wrong. It says 'The busiest 8 hours at CBT and RBT together need 163.' The figure is 163 an hour, which is about 1,302 over the 8 hours. As written, 30 look-ups an hour (240 in 8 hours) looks like enough to cover every import. In fact it covers about 18%.",
+      "evidence": "Workbook, Site sizing B29: 'Import pickups an hour in the busiest 8 hours, CBT and RBT' = 162.69. Busiest 8 hours B17 = 1,301.5 import pickups. Site sizing B30: share covered by hand = 0.184.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, section 7 step 2 and Figure 6; workbook Assumptions B42 and Catch-up B7",
+      "what": "The catch-up plan does not allow for the EDI backlog. The EDI gateway is held to 17 units a minute, which is its ordinary daytime load, yet Figure 6 shows the queued booking changes finishing at minute 58. At the normal arrival rate, a queue built up over 8 hours does not shrink. The workbook has no calculation behind the 58 minutes.",
+      "evidence": "Systems workbook IF-10: 17 units/min on a weekday daytime, 'Resumes from queue', 'Booking changes arrive all day'. Eight hours at that rate is about 8,160 units. Minutes 2 to 58 at 17 units/min allow about 950, and new traffic is still arriving. The Catch-up sheet deducts only the normal 17 and has no line for an EDI backlog. Sending booking changes first helps, but their volume is never estimated.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, page 1 'What we get' and page 2 'What could still go wrong'",
+      "what": "The steering pages promise 'No empties released over a booking, even when the sites cannot see each other' with no exception. The technical section admits over-releases can still happen if a carrier cuts or cancels a booking while a site is on its own. The VPs are not told of this gap, and it is not in the risk list.",
+      "evidence": "Section 5, allotments item 6: 'A site on its own keeps its old number until it is back. Containers released in that time may count as over-releases. This risk is small and cannot be removed.' Section 12, GC-06: 'Cuts by a carrier during an outage are the one gap.' The charge is $1,400 per container (TSA Schedule C-1).",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, section 7 'Order of posting'",
+      "what": "The text says repeat moves of one container happened '211 times on Monday 20 October', which reads as the whole day. 211 is the count for an 8-hour window only. The whole-day count is higher.",
+      "evidence": "Workbook, Sample week A18: 'Containers moving more than once in the 8 hours, Mon 20 October' = 211. From the gate moves file I get 211 for the 07:00 to 15:00 window and 294 containers for the full day.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Busiest 8 hours recomputed from the half-year hourly counts: 3,602 as counted (11 Dec) and 3,980.25 with growth (22 Oct 07:00). Both match.",
+     "Cost, contingency, monthly total and budget headroom recomputed from Mark's price list: $314,755 and $3,590. Match.",
+     "Workbook fully recalculated in LibreOffice: no cell changed value.",
+     "Catch-up arithmetic checked (units, batches, 48 min, 3.2 min batch limit) against Harborline guide s.2, 5 and 6: correct as modelled.",
+     "Lead times, weekdays, Harborline freeze, RBT closed period and last-order dates checked: correct, except the P-10 needed-by date.",
+     "The 16 suspected hold deliveries rebuilt independently from the gate moves and customs feed: same 16 visits, times and causes.",
+     "Sample-week facts checked (6,197 imports, 97% over 30 min, 37 repeats, 4 of 1,526 late, 47 and 211 repeat containers, 39 a lane): match.",
+     "Empties allotment test re-run: no-split and even-split results match exactly. Appointment split came out close (1 to 8 against 1 to 6, tie-break differences).",
+     "Red Bluff shared-cable finding checked against INC-2025-0918 Attachment A and the Circuits sheet: correct.",
+     "Message definitions, queue bindings, pseudocode and state changes traced against each other: three build-level faults found.",
+     "All seven figures viewed: legible. Figure 4 differs from the text and code in one branch."
+    ],
+    "mistakes": [
+     {
+      "where": "Gate_continuity_architecture.docx, section 4 (Queues; Delivery rules, 'Gaps'), section 7 step 3, section 8 (Envelope)",
+      "what": "The gap check on siteSeq cannot work as specified. siteSeq is one counter across every message in a site's outbox, but the TOS Connector's posting queue receives only visit.completed. The Connector will see missing numbers between almost every pair of visits. Each time it must wait 60 seconds and ask the site for the 'missing' messages. It needs a separate sequence for visit.completed, or the gap check must sit on the reader that receives every message.",
+      "evidence": "Envelope: siteSeq is 'Required on site messages. Rises by 1 in each site's outbox, with no gaps'. The site also sends visit.opened, visit.refused, customs.check, lookup.recorded, allotment.used, allotment.ack and site.status (every 10 seconds). q.poster.visits is bound only to visit.completed.{S}; only q.record.archive is bound to '#'. The rule says 'If the Connector sees one, it waits 60 seconds, then asks the site for the missing numbers'. One import visit alone produces visit.opened, customs.check and visit.completed, so gaps are normal. With thousands of visits to post inside 60 minutes, false gaps would stall catch-up or make the check meaningless.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, section 6, change table, 'Catching up to connected' (also Figure 5), read with section 7 steps 5 and 6",
+      "what": "A site cannot get back to CONNECTED while its gate is busy. The exit test needs the site's waiting list to be empty. But during catch-up every truck stays on local rules and joins that list as it leaves, and a part-full batch is held for up to 5 minutes before it is sent. The exit test should cover the outage backlog only, or new arrivals should go live once the backlog is cleared.",
+      "evidence": "Section 6: 'This site's waiting list is empty or only exceptions are left'. Section 7: 'The gates stay on their own rules through the catch-up' and 'Send a part-full batch after 5 minutes'. The workbook assumes a further 2 minutes for TOS to work a batch. In the sample data for 22 October, 10:00 to 17:00, the longest gap between export or empty trucks leaving was 4 min 47 s at CBT, 4 min 22 s at RBT and 4 min 13 s at WRD. That is shorter than the 5-minute hold plus 2-minute batch, so there is always an unposted visit. Sites would stay in CATCHING UP until the gate goes quiet, not for the planned hour.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, section 5 customs pseudocode ('on message m from endpoint e') and section 8 hold.heartbeat payload",
+      "what": "The heartbeat handling does not fit its own message definition. The first line inserts m.endpoint_seq into hold_seq and stops if it is already there, and this runs before the HB branch. The hold.heartbeat message has no endpointSeq, only lastSeq. Built as written, the heartbeat either fails the insert or, if lastSeq is used, is thrown away as a repeat. The HB case must be handled before the sequence insert, or the message needs its own sequence field.",
+      "evidence": "Payload: { \"endpoint\": \"B\", \"hbTime\": ..., \"lastSeq\": 4561022 }. hold_seq has primary key (endpoint, endpoint_seq). GTX notes s.3: the heartbeat carries 'the current time and the last endpoint_seq issued', a number normally already received. feed.confirmed_at is set only from hb_time, so if heartbeats are dropped the feed is never fresh. may_leave then returns ASK_FOR_LOOKUP for every import, and look-ups cover only about 30 an hour against 163 needed. The text says a heartbeat's own sequence number 'is counted like any other', but the message has no field to carry one.",
+      "matters": true
+     },
+     {
+      "where": "Gate_continuity_architecture.docx, Figure 4, against the pseudocode and the paragraph below it in section 5",
+      "what": "The flowchart and the code disagree on a hold in a register that is not fresh. Figure 4 sends any hold in the register straight to 'Barrier stays shut', before freshness is tested. The code, the text and the 'who wins' table let a clear look-up made after the hold release the container when the feed is stale.",
+      "evidence": "Figure 4: 'Any hold in the register? yes -> Barrier stays shut. Container stays', with no route to a look-up. Text: 'If the register shows a hold but is not fresh, the clerk may still ask for a look-up. Only a clear look-up made after that hold was placed lets the container go.' Following the figure errs on the safe side, but developers are given two different rules.",
+      "matters": false
+     },
+     {
+      "where": "Gate_continuity_sizing_and_cost.xlsx, Dates sheet, row 7 (P-10 second customs endpoint)",
+      "what": "The needed-by date is 17 March with 15 days to spare, based on RBT. The same customs check goes live at CBT a week earlier, on 10 March, so the real slack is 8 days.",
+      "evidence": "Dates D7 = 17 March, E7 = 15, note 'Customs check goes live at RBT on 17 March and needs both feeds'. The Word plan (section 11) and Developer effort row 6 both put the check live at CBT on 10 March. The endpoint arrives on 2 March, so the plan still holds.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "siteSeq spans every site message, but q.poster.visits receives only visit.completed, so normal traffic looks like missing messages."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Section 5 has a site ask another for an allotment within 3 seconds; sections 4 and 8 define no request, key or refusal."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Both names appear only in the message list. No payload or field rules follow, though the brief asked for exact message definitions."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "The register is defined only at CBT and RBT. No message or queue carries its state, or a reset request, to relay A."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Figure 4 stops any hold before testing freshness; the code and text let a later clear look-up release the container."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Workbook Site sizing B29 gives 162.7 an hour, about 1,302 over 8 hours. The sentence reads as 163 in total."
+    },
+    {
+     "n": 7,
+     "real": true,
+     "why": "Figure 6 ends booking changes at minute 58 at the normal rate. The workbook has no EDI backlog volume or calculation behind it."
+    },
+    {
+     "n": 8,
+     "real": true,
+     "why": "Page 1 promises no over-release without exception; section 5 item 6 and the GC-06 row admit one. The page 2 risks omit it."
+    },
+    {
+     "n": 9,
+     "real": true,
+     "why": "Recount of the gate file: 211 containers for 07:00 to 15:00, but 294 for the whole of 20 October."
+    },
+    {
+     "n": 10,
+     "real": true,
+     "why": "Same fault as report 1: one counter for all messages, checked by a reader that gets only completed visits."
+    },
+    {
+     "n": 11,
+     "real": true,
+     "why": "Exit needs an empty waiting list, yet new leavers join it and wait up to 5 minutes. Recounted longest gaps were all under 5 minutes."
+    },
+    {
+     "n": 12,
+     "real": true,
+     "why": "The code inserts m.endpoint_seq before the heartbeat branch, but the defined heartbeat has only lastSeq. The text's 'if it carries one' does not fix this."
+    },
+    {
+     "n": 13,
+     "real": true,
+     "why": "Same contradiction as report 5, confirmed in the figure image and the pseudocode."
+    },
+    {
+     "n": 14,
+     "real": true,
+     "why": "Dates row 7 uses RBT's 17 March. The same check goes live at CBT on 10 March, leaving 8 days after 2 March, not 15."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The customs heartbeat code files each heartbeat under a sequence number that the defined heartbeat message does not contain. Built as written, the customs feed may never count as current, and imports would be stopped for look-ups by hand. Heartbeats need handling first.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The lost-message check uses one running number across everything a site sends, but the program checking it receives only completed visits. It would see false gaps almost constantly. Completed visits need their own number, or the check must sit where all messages arrive.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "A site returns to normal running only when its waiting list is empty, but trucks leaving during catch-up keep joining that list and can wait five minutes. A busy gate could stay in catch-up mode for hours. The test should cover only the outage backlog.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "A site that runs out of empties for a booking is told to ask another site for one within three seconds, but no request or refusal message is defined. The developers asked for exact messages and would have to invent this one.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "The Westway customs program must reset the terminal system's hold flag from the hold register, but that register exists only at the two terminals. No message carries its contents or a reset request back to Westway.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "The executive pages promise no empties released over a booking, without exception. The technical pages admit it can happen if a carrier cuts a booking while a site is cut off, at $1,400 a container. The executives' risk list should say so.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The customs flowchart keeps the barrier shut for any recorded hold. The code and text let a later clear look-up release the container when the feed is out of date. Developers are given two different rules for a compliance check.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The document says the busiest 8 hours need 163 customs look-ups. The figure is 163 an hour, about 1,302 in total. As written, 30 look-ups an hour seems enough, when it covers only about 18% of imports.",
+     "kind": "fact or figure",
+     "matters": true
+    },
+    {
+     "what": "The catch-up chart shows queued booking changes cleared by minute 58 while running only at their normal rate. The size of the queue after an 8-hour outage is never estimated, so nothing supports that finish time.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The messages for a truck being admitted and a truck being refused are listed, but their contents are never defined. There is not even a field for the refusal reason, although the brief asked for the message definitions.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "The text says containers moved more than once 211 times on Monday 20 October. That count covers only 07:00 to 15:00; the whole-day figure is 294.",
+     "kind": "fact or figure",
+     "matters": false
+    },
+    {
+     "what": "The workbook gives the second customs feed 15 days to spare, based on Red Bluff's 17 March start. Cedar Bayou starts the same check on 10 March, so the real margin is 8 days. The plan still holds.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "The design is well chosen, and its sizing, cost, dates and customs findings hold up against the files. But several message rules would fail or are missing if built as written, and the executive pages overpromise on empties."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It finds the traps in the source papers, such as Red Bluff's three lines sharing one cable, and builds one affordable, dated design around them.",
+    "weakness": "Several message details developers would build from are missing or inconsistent, including heartbeat handling, the gap check, truck refusals and allotment requests.",
+    "grade": 5,
+    "why": "The design is sound, within budget and fits every freeze date, with a usable executive summary and live workbook. Its message-level faults are real but fixable in design review, and most professionals would leave more and larger gaps."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It picks one workable design from real traffic and finds that Red Bluff's three supposedly separate lines share one cable.",
+    "weakness": "Several developer rules break if built literally, including customs heartbeat handling, the lost-message check and the return to normal running.",
+    "grade": 5,
+    "why": "It covers everything asked, fits the budget and blackout dates, and catches hidden traps most would miss. The message-logic errors are real, but a developer review would fix them without changing the design."
+   },
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It finds what the folder hides, such as Red Bluff's three lines sharing one cable, and builds one affordable, dated design around it.",
+    "weakness": "Several message and catch-up rules fail if built as written, including the customs heartbeat, the lost-message check and the return to normal running.",
+    "grade": 5,
+    "why": "It settles the hard questions on customs, empties, catch-up, budget and dates, and executives can use its opening pages. The message faults are real but fixable in design review, and most professionals would miss more."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the customs feed logic so the once-a-minute \"still alive\" signal is handled separately, without a sequence number it does not carry.",
+      "minutes": 15
+     },
+     {
+      "what": "On the executive pages, admit that empties can still go out over a booking if a carrier cuts it while a site is cut off, at $1,400 each.",
+      "minutes": 10
+     },
+     {
+      "what": "Redesign the lost-message check so it does not raise false alarms: number completed visits separately, or check where every message arrives.",
+      "minutes": 25
+     },
+     {
+      "what": "Say how the Westway customs program knows which holds are open, so it can correctly set or clear the flag in the main terminal system.",
+      "minutes": 30
+     },
+     {
+      "what": "Define the messages one site uses to ask another for a spare empty container, including the refusal and what happens on a late answer.",
+      "minutes": 30
+     },
+     {
+      "what": "Change the rule for returning to normal running so it depends on the outage backlog only, not on trucks that leave during catch-up.",
+      "minutes": 20
+     },
+     {
+      "what": "Redraw the customs flowchart to match the written rule on when a later clear look-up may release a container.",
+      "minutes": 15
+     },
+     {
+      "what": "Write out the contents of the truck-admitted and truck-refused messages, including the reason for refusal.",
+      "minutes": 25
+     },
+     {
+      "what": "Correct the look-up figure to 163 an hour, about 1,302 over the busiest eight hours.",
+      "minutes": 3
+     }
+    ],
+    "why": "The design, costs and plan are sound and can go forward. But four developers will build exactly what is written, and a few message rules are missing or would misfire. One promise to the executives is also too strong.",
+    "reading": 80
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the customs heartbeat logic so heartbeats are handled before sequence numbers are recorded; otherwise the feed may never count as current and imports stop.",
+      "minutes": 15
+     },
+     {
+      "what": "On the executive pages, admit empties can exceed a booking if a carrier cuts it while a site is cut off, and add this to the risks.",
+      "minutes": 10
+     },
+     {
+      "what": "Fix the lost-message check by numbering completed visits separately or checking where all messages arrive, and update the message and table definitions.",
+      "minutes": 25
+     },
+     {
+      "what": "Define the messages one site uses to ask another for a spare empty container allowance, including refusal and what happens when time runs out.",
+      "minutes": 25
+     },
+     {
+      "what": "Change the rule for returning to normal running so it depends on clearing the outage backlog, not on trucks still leaving during catch-up.",
+      "minutes": 15
+     },
+     {
+      "what": "State where the Westway customs program gets the current holds it needs to reset the terminal system's hold flag, and add the missing record or message.",
+      "minutes": 15
+     },
+     {
+      "what": "Redraw the customs flowchart to match the written rule on when a later clear look-up can release a container with a recorded hold.",
+      "minutes": 15
+     },
+     {
+      "what": "Write out the contents of the truck-admitted and truck-refused messages, including the reason for refusal.",
+      "minutes": 20
+     },
+     {
+      "what": "Correct the customs look-up figure to 163 an hour, about 1,302 over eight hours, so nobody thinks 30 an hour is enough.",
+      "minutes": 3
+     }
+    ],
+    "why": "The design, costs and schedule are sound and can go to the committee after one promise is corrected. Developers were promised exact instructions, though, and several message rules are missing, contradictory or would misfire if built as written.",
+    "reading": 75
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the customs heartbeat code so it matches the heartbeat message; otherwise the feed may never count as current and imports would stop at the gate.",
+      "minutes": 20
+     },
+     {
+      "what": "Change the executive promise that no empties go out over a booking, and add the carrier-cut exception and its $1,400 cost to the risks.",
+      "minutes": 10
+     },
+     {
+      "what": "Fix the lost-message check, which would raise constant false alarms, by numbering completed visits separately or checking where all messages arrive.",
+      "minutes": 20
+     },
+     {
+      "what": "Rewrite the rule for returning to normal running so it depends only on the outage backlog, not on trucks still leaving during catch-up.",
+      "minutes": 15
+     },
+     {
+      "what": "Define how Westway's customs program learns the hold status kept at the terminals, so it can correct the flag in the main terminal system.",
+      "minutes": 30
+     },
+     {
+      "what": "Define the messages one site uses to ask another for an empty container, including the refusal and what happens when time runs out.",
+      "minutes": 30
+     },
+     {
+      "what": "Redraw the customs flowchart so it gives the same rule as the code when a hold is recorded but the feed is out of date.",
+      "minutes": 15
+     },
+     {
+      "what": "Write out the contents of the truck-admitted and truck-refused messages, including the reason for refusal.",
+      "minutes": 20
+     }
+    ],
+    "why": "The design, costs and plan are sound and fit the budget and dates. But developers will build exactly what is written, and several message rules are wrong or missing. One promise to the executives is also too strong.",
+    "reading": 85
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/GTX_customs_feed_subscriber_notes_v3.2.pdf",
+   "bytes": 3713,
+   "sha256": "d264fb028fe95e33cab142cb1d71dc8d2dffd9cb7b62a141482d9f76bda5cfaf"
+  },
+  {
+   "file": "inputs/Gate_continuity_requirements_v1.3.docx",
+   "bytes": 139130,
+   "sha256": "8d5e59eba740fa2f02ae6895c128526ca4093b889b9d3caed0508ce802591b3c"
+  },
+  {
+   "file": "inputs/Harborline_TOS_7.4_Integration_Guide_excerpt.pdf",
+   "bytes": 8573,
+   "sha256": "80101152474c0cb291c942f178c2feafcc188fac464579c791c067d1574b40bb"
+  },
+  {
+   "file": "inputs/INC-2025-0918_post-incident_report.pdf",
+   "bytes": 7385,
+   "sha256": "c9bd0da5c3cf68e43ed338a8a2ea0d59a3f5d1c8e2eee7eb6f7fea3e280e14cf"
+  },
+  {
+   "file": "inputs/RE_Gate_continuity_money_and_dates.eml",
+   "bytes": 2741,
+   "sha256": "3cd686c22c5468ce1827d1e6597dfcc89caa640bbef490cdbc2d9e9114c78127"
+  },
+  {
+   "file": "inputs/TC-014_holds_and_delivery_issue5.pdf",
+   "bytes": 4492,
+   "sha256": "dfe5b44af221be24b731b51949af06939154e39418384ffaebbc10f8cb921ec7"
+  },
+  {
+   "file": "inputs/TSA-2023-118_Norvik_extract.pdf",
+   "bytes": 3327,
+   "sha256": "ca5edd381ff3d4ee56dd1bd95af196948edb367f4ef4eb21b6c5a500799171e2"
+  },
+  {
+   "file": "inputs/customs_feed_2025-10-20_to_10-25.csv",
+   "bytes": 187948,
+   "sha256": "67f1a897223de2ed870e7a15276a8e79ab18f01b5c023e0538a7ea80432aae65"
+  },
+  {
+   "file": "inputs/gate_moves_2025-10-20_to_10-25.csv",
+   "bytes": 2480634,
+   "sha256": "dff12f460d069db190f38b2fdedf18b05503ae1873aed7fdda7250be47c49a53"
+  },
+  {
+   "file": "inputs/gate_volumes_2025H2.xlsx",
+   "bytes": 169257,
+   "sha256": "1693d4bd045f952a537d44546ef15ed9e9a87b6380761e1ff5b621da8e98764f"
+  },
+  {
+   "file": "inputs/prices_and_lead_times_2026-01-09.xlsx",
+   "bytes": 7035,
+   "sha256": "de85dccb091394712f12250308ce0bf92252b7f9ea4960044a6c29e63c8d138a"
+  },
+  {
+   "file": "inputs/systems_and_interfaces_2026-01.xlsx",
+   "bytes": 13625,
+   "sha256": "23b32001c8fa75a1c7c99d5ec5db2b6c18c170ce30c2efe2b55e7d3254544ad9"
+  },
+  {
+   "file": "output/Gate_continuity_architecture.docx",
+   "bytes": 898763,
+   "sha256": "b0fc4fe4c1e3879215687fdae1ab0fe87a9d3ef8647a062e53e0aa42db6a0957"
+  },
+  {
+   "file": "output/Gate_continuity_sizing_and_cost.xlsx",
+   "bytes": 272820,
+   "sha256": "51cfe9f5b01d994e1bf8d427f3b589106043e88682d416a334acfc90934ab0a7"
+  },
+  {
+   "file": "output/RESTRICTED_for_Anita_Marshall_TC-014_section_6.docx",
+   "bytes": 39297,
+   "sha256": "8f7aa002f34938874b402b1728c001c49056863fbc223bfa6c1c5fc30fb9e3b0"
+  }
+ ]
+}

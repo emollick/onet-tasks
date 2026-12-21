@@ -1,0 +1,194 @@
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+# configuration file /etc/nginx/nginx.conf:
+user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+error_log /var/log/nginx/error.log warn;
+include /etc/nginx/modules-enabled/*.conf;
+
+events {
+    worker_connections 4096;
+}
+
+http {
+    sendfile on;
+    tcp_nopush on;
+    types_hash_max_size 2048;
+    server_names_hash_bucket_size 128;
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    # TLS. DR-400s need the old protocols and the low security level, do not "tidy" (TH 2024-10-29)
+    ssl_certificate     /etc/letsencrypt/live/cedarspringsdepo.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/cedarspringsdepo.com/privkey.pem;
+    ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5:@SECLEVEL=0;
+    ssl_prefer_server_ciphers on;
+    ssl_session_cache shared:SSL:20m;
+    ssl_session_timeout 1h;
+
+    log_format edge '$remote_addr - [$time_local] $host "$request" $status $body_bytes_sent $request_length '
+                    '"$http_referer" "$http_user_agent" $ssl_protocol $ssl_cipher $request_time';
+    access_log /var/log/nginx/access.log edge;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      '';
+    }
+
+    include /etc/nginx/conf.d/*.conf;
+    include /etc/nginx/sites-enabled/*.conf;
+}
+
+# configuration file /etc/nginx/modules-enabled/50-mod-http-modsecurity.conf:
+load_module modules/ngx_http_modsecurity_module.so;
+
+# configuration file /etc/nginx/mime.types:
+#   (stock Ubuntu file, 100 lines, cut from this export - TH)
+
+# configuration file /etc/nginx/conf.d/proxy.conf:
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Request-ID $request_id;
+proxy_set_header Connection "";
+proxy_connect_timeout 5s;
+proxy_read_timeout 60s;
+
+# configuration file /etc/nginx/sites-enabled/10-ingest.conf:
+# Audio ingest. Has to sort first in this directory: the DR-400s do not send a server name.
+server {
+    listen 80;
+    server_name ingest.cedarspringsdepo.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name ingest.cedarspringsdepo.com;
+
+    client_max_body_size 2g;
+    client_body_timeout 300s;
+
+    location /v1/ {
+        proxy_pass http://10.20.0.21:8020;
+        proxy_request_buffering off;
+        proxy_read_timeout 600s;
+    }
+
+    location / {
+        return 404;
+    }
+}
+
+# configuration file /etc/nginx/sites-enabled/20-portal.conf:
+upstream portal_app {
+    server 10.20.0.21:8000;
+    keepalive 16;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name portal.cedarspringsdepo.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name portal.cedarspringsdepo.com;
+
+    # 2025-06 client audit: 1.2 and up only on the portal
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 20m;
+
+    modsecurity on;
+    modsecurity_rules_file /etc/nginx/modsec/main.conf;
+
+    add_header X-Request-ID $request_id always;
+    add_header Content-Security-Policy-Report-Only "default-src 'self'; report-uri /csp-report";
+
+    location / {
+        proxy_pass http://portal_app;
+    }
+
+    location /pay {
+        # card page must never be cached (PayCreek onboarding, 2025-02)
+        add_header Cache-Control "no-store";
+        proxy_pass http://portal_app;
+    }
+
+    location /api/ {
+        add_header Cache-Control "no-store";
+        add_header Vary "Authorization";
+        proxy_pass http://portal_app;
+        proxy_read_timeout 120s;
+    }
+
+    location /files/ {
+        # resumable uploads (tus)
+        client_max_body_size 64m;
+        client_body_timeout 300s;
+        proxy_request_buffering off;
+        add_header Cache-Control "no-store";
+        proxy_pass http://portal_app;
+        proxy_read_timeout 300s;
+    }
+
+    location /live/ {
+        # realtime feed, relay container on this box
+        proxy_pass http://127.0.0.1:9001;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 4h;
+    }
+
+    location /hooks/paycreek {
+        proxy_pass http://portal_app;
+    }
+
+    location = /csp-report {
+        client_max_body_size 64k;
+        proxy_pass http://10.20.0.40:8126;
+    }
+
+    location /static/ {
+        alias /srv/portal-static/;
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+    }
+}
+
+# configuration file /etc/nginx/sites-enabled/30-www.conf:
+server {
+    listen 80;
+    listen [::]:80;
+    server_name cedarspringsdepo.com www.cedarspringsdepo.com;
+    return 301 https://www.cedarspringsdepo.com$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name cedarspringsdepo.com www.cedarspringsdepo.com;
+
+    if ($host = cedarspringsdepo.com) {
+        return 301 https://www.cedarspringsdepo.com$request_uri;
+    }
+
+    location / {
+        proxy_pass http://10.20.0.25:80;
+    }
+}
+

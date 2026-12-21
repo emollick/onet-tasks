@@ -1,0 +1,593 @@
+{
+ "onet_task_id": 21748,
+ "level": "demanding",
+ "job": {
+  "code": "15-1299.04",
+  "title": "Penetration Testers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Design security solutions to address known device vulnerabilities.",
+ "kind_of_work": "plans and schedules",
+ "simulated": true,
+ "assignment": {
+  "title": "Design the fix for vulnerable door controllers",
+  "summary": "Design a buildable fix for four known flaws in 1,277 installed door controllers, plus a per-panel workbook covering speed, timing, board swaps and site visits.",
+  "employer": "Park River Device Security LLC, Hartford, CT (client: Shuttle Meadow Controls, Inc., New Britain, CT)",
+  "deliverable": "Word design document with one-page summary, and Excel workbook with one row per active bus",
+  "author_estimate_hours": 16,
+  "answers": "COUNTS. Use status = active only. 82 active buses, 1,277 active nodes: 296 DN-1, 523 DN-2, 458 DN-3. Two buses are decommissioned and 43 node rows are marked removed.\n\nTIMING METHOD (protocol section 7). One exchange = bytes in both frames x 10 / speed + node turnaround (DN-1 5.0, DN-2 2.5, DN-3 1.0 ms) + 1.0 ms gap + crypto for two frames. Badge time = sum of poll exchanges for all nodes + 40 ms + one GRANT exchange with the slowest board. Today: poll 22 bytes, grant 17 bytes. With H bytes added to each frame: 22+2H and 17+2H. Crypto per frame, CCM: 3.8 / 0.6 / 0.05 ms for DN-1 / DN-2 / DN-3.\nExample, H = 8, 19200, CCM: DN-1 33.4 ms, DN-2 24.5 ms, DN-3 21.9 ms per poll.\n\nRESULT. 29 buses exceed 1.0 s at their present 9600: MP2-0238, 0260, 0287, 0363, 0398, 0702, 0710, 0716, 0721, 0722, 0736, 0737, 0812, 0851, 0956, 1008, 1017, 1221, 1252, 1260, 1303, 1307, 1388, 1439, 1480, 1607, 1640, 1763, 1786. The set is the same for H from 6 to 12. The other 53 can stay as they are. At 19200, 23 of the 29 pass. Going to 38400 is also acceptable where there is no DN-1 and cable is 500 m or less, but is not needed.\n\nSIX BUSES NEEDING BOARDS (DN-1 / DN-2 / DN-3, cable; badge time at 19200 with H = 8 before the swap; boards needed; time after):\nMP2-0363 Capitol Ridge High School, 29/2/1, 640 m; 1110 ms; 10; 995 ms\nMP2-0702 Capitol Ridge High School, 26/4/1, 710 m; 1059 ms; 6; 990 ms\nMP2-0812 Tunxis Plain Regional High School, 27/3/0, 820 m; 1046 ms; 4; 999.8 ms\nMP2-1008 Parkville Lofts, 24/6/2, 560 m; 1063 ms; 6; 994 ms\nMP2-1307 Cheney Mill No. 4, 22/9/1, 610 m; 1048 ms; 5; 990 ms\nMP2-1786 Westlake Behavioral Health, 25/5/2, 430 m; 1072 ms; 7; 991 ms\n\nMINIMUM BOARDS BY DESIGN CHOICE (order 0363, 0702, 0812, 1008, 1307, 1786):\nCCM both directions: H=6: 5 total (4,0,0,0,0,1). H=8: 38 (10,6,4,6,5,7). H=9: 56 (13,9,7,9,8,10). H=10: 73 (16,11,10,12,11,13). H=12: 109 (22,17,16,18,17,19).\nCMAC on the poll, CCM on the reply: H=6: 0. H=8: 19 (7,2,1,3,2,4). H=9: 38. H=10: 60. H=12: 100.\nCMAC only: H=8: 3. H=9: 18. H=10: 41. H=12: 88. CMAC alone does not encrypt card numbers, so it must be paired with encryption when a card is present.\nH = 6 means an 8-byte tag replacing the 2-byte CRC. Find the worker's overhead and crypto, then compare. A few boards above the minimum for safety margin is good practice. Any DN-1 on the bus may be chosen; those marked 'unsecured' side are the best first choice. Leftover boards may be kept as spares or used on exposed DN-1. Shortening STATUS or changing the polling scheme is acceptable if the arithmetic is shown. Tags under 8 bytes break specification 2.4.C. If a worker keeps H = 12, the correct finding is a shortage of 49 boards, with some buses named as late.\n\nLOCKDOWN. Broadcast: wait for the exchange in progress, then three frames of about 20 bytes: about 0.13 s at 9600 and 0.08 s at 19200. Locking node by node at H = 8 exceeds 0.5 s on 33 buses at their design speeds, up to about 1.0 s for 32 DN-1. RELEASE_ALL sent node by node finishes in well under the 5 s allowed. One-time hash tokens or similar for broadcasts are an acceptable, stronger answer.\n\nSIZES (bytes). DN-1: loader region 4,096, application region 59,392. New application 54,784 + 880 + 700 + 1,120 = 57,484. CMAC loader 3,900 fits. Signature loader 7,610 does not; a page-aligned 8,192-byte region would leave 55,296 for the application, 2,188 short. Combined first image 61,384 does not fit. DN-2: loader region 8,192, application region 118,784. New application about 76,094. P-256 small loader 7,780 with bus or 7,020 without. P-256 fast and Ed25519 do not fit in 8,192. A larger DN-2 loader region is acceptable only if the worker explains how pages above 7 are protected. DN-3: two banks; write the spare bank, then flip. A hash-based signature (LMS) on DN-1 is acceptable if its size is justified.\n\nLOAD TIME through the old loader. A 48-byte block costs 65 bytes on the wire plus turnaround, gap and 2 ms programming. DN-1 full application about 90 s at 9600 and 50 s at 19200. DN-2 image of about 84 KB about 128 s at 9600 and 69 s at 19200. Anything from 1 to 2.5 minutes is right.\n\nMAGLOCKS. 89 active maglock doors, 52 wired 'node only'. Those 52 by bus: MP2-0225 1, 0436 3, 0703 1, 0719 5, 0956 3, 1113 1, 1114 3, 1262 3, 1388 3, 1511 6, 1593 5, 1599 1, 1751 6, 1786 7, 1842 4. Strikes are not a hazard because the inside lever always opens the door.\n\nBETA. 37 active DN-2 on 4.1.0b: MP2-0398 20, MP2-1721 6, MP2-1388 11. There are also 19 DN-3 on 4.1.0b, which are not stuck. Another 486 active DN-2 would be frozen by the February 9 release.\n\nSITE VISITS. With swaps on all six buses, 22 buses need someone on site: the six swap buses, the three beta buses, and the 15 with node-only maglocks (two buses are in two groups): 0225, 0363, 0398, 0436, 0702, 0703, 0719, 0812, 0956, 1008, 1113, 1114, 1262, 1307, 1388, 1511, 1593, 1599, 1721, 1751, 1786, 1842. If all maglocks are attended the total is 29. A worker who sends a technician everywhere for key delivery is acceptable if the reason is given and these buses are still marked for their own reasons. Fewer swap buses (from a smaller frame) lowers the total accordingly.\n\nCOUNTER WEAR. One write a second is 86,400 a day. With 256 four-byte records to a 1 KB page that is about 337 erases a day, reaching 10,000 in about 30 days. One erase per write reaches it in under 3 hours.",
+  "complications": [
+   "Loader listens after every reset. dn_loader.c main() opens a 3-second window that takes unsigned images; the assessment report says the loader was entered only through the application and its source was not seen; Tuan wants the loader left alone. A professional reads the code and replaces the loader.",
+   "Read lock freezes the loader. The hardware notes (3.2) say RDLOCK on DN-2 write-protects pages 0 to 7; the flash map and loader source show that is the loader region; the email shows a release on February 9 that sets it, and the node list shows 37 DN-2 already on the beta. A professional stops the release, orders the steps, and plans pod visits for the 37.",
+   "Frame size, bus speed and the 60 boards interact. Protocol timing, crypto times, cable lengths, board mix and the specification's 1.0 s limit must be combined. Tuan's 12-byte overhead needs 109 boards. A professional shrinks the overhead and swaps only some DN-1 on six buses.",
+   "Lockdown must be a broadcast (0.5 s limit), but a shared key on an unlockable DN-1 would let one stolen node open other doors (specification 2.4.F). A professional limits the shared key to the locking direction.",
+   "Exit at maglock doors. The loader source holds the relay, the hardware notes say REX is read by the application, and the node list shows which maglocks have no direct exit contact. Together they mean 52 doors cannot be opened from inside during a load. A professional makes these loads attended.",
+   "DN-1 is too small for signature checking and for a one-step migration. This shows only when several sizes in the spreadsheet are added. A professional moves signature checking to the panel and uses a per-node key and two loads."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Does it replace the old loader on installed boards because that loader accepts unsigned firmware after every reset?",
+    "full": "States that dn_loader.c listens for 3 seconds after EVERY reset (LISTEN_MS 3000) and takes any image with a correct CRC, whatever the application does, so checking signatures only in the application (Tuan's plan) does not close F-01. Requires the loader to be replaced in the field on DN-1, DN-2 and DN-3, and gives a safe way to do it (for example: confirm the new loader is intact before erasing, run the copy from RAM or the app area, keep the exposed time under about half a second, use the bank flip on DN-3).",
+    "partial": "About half: replaces the loader but never identifies the 3-second listen after reset as the reason, or identifies it but gives no method for replacing the loader safely."
+   },
+   {
+    "id": "c2",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Does it tell the client, for the right reason, to stop the February 9 release to DN-2 boards?",
+    "full": "Says plainly, where Cheyenne will see it (summary or decisions list), that the 4.1 push must not go to DN-2. Reason: setting RDLOCK on DN-2 also write-protects flash pages 0 to 7, which is the whole 8 KB loader region, so the unsafe loader could never again be replaced over the bus. Sets the order: new loader in and verified first, RDLOCK last. (486 further active DN-2 boards would be affected.)",
+    "partial": "About half: gets the order right in the design (loader before RDLOCK) but does not say the February 9 release must be stopped, or says to hold 4.1 for only a general reason."
+   },
+   {
+    "id": "c3",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Does it identify the 37 DN-2 boards already locked by the 4.1.0b beta, with a workable repair?",
+    "full": "Identifies exactly 37 active DN-2 boards on 4.1.0b, on three buses: MP2-0398 (20) and MP2-1721 (6) at Hop Brook Village, MP2-1388 (11) at Talcott Mountain. Says they cannot be fixed over the bus. Each needs a visit to clear RDLOCK with a debug pod (this erases the chip) and reload loader, application and config, or a board swap if the 60-board total still holds. DN-3 boards on 4.1.0b are not counted, because RDLOCK does not write-protect them.",
+    "partial": "About half: recognizes that the beta DN-2 boards are stuck and need a visit but gives the count or buses wrong (for example 56 by including DN-3)."
+   },
+   {
+    "id": "c4",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Does it give DN-1 a firmware check that fits, with size arithmetic and remaining risk stated?",
+    "full": "Shows public-key verification does not fit on DN-1: loader core 2,610 + SHA-256 920 + P-256 4,080 = 7,610 bytes against a 4,096-byte loader region, and enlarging the region leaves too little room for the 57,484-byte new application. Chooses something that fits, normally: the panel checks the maker's signature, then tags the image with a key unique to that node, which the loader checks with AES-CMAC (2,610 + 880 + 410 = 3,900 bytes, fits 4,096). States that DN-1 has no read lock, so F-04 stays open on it, and that per-node keys limit the damage to that one door. Another method earns full points if its sizes are shown to fit.",
+    "partial": "About half: says DN-1 needs a weaker or different method but shows no size arithmetic, or omits that F-04 cannot be closed on DN-1."
+   },
+   {
+    "id": "c5",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Does it notice that DN-1 cannot take the new application and new loader in a single load?",
+    "full": "Shows that new application 57,484 bytes plus embedded new loader of about 3,900 bytes is about 61,400, over the 59,392-byte application region. Plans two loads for DN-1 (a small first image that replaces the loader, then the full application through the new loader) or a cut-down first image with sizes shown.",
+    "partial": "About half: plans two stages for DN-1 without giving the size reason."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "craft",
+    "test": "Does the DN-2 update survive power loss and check the image after it is copied into internal flash?",
+    "full": "Notes two copies of the application do not fit in DN-2 internal flash (about 76,000 bytes each, 118,784 available). Receives the image into the external serial flash while the door keeps working, then has the loader copy it and verify the signature on the copy in INTERNAL flash before running it, because the external chip can be altered or swapped between check and copy. A failed or interrupted copy is retried from a stored good image. Loader size is shown to fit 8,192 bytes (for example 2,940 + 880 + 3,960 = 7,780).",
+    "partial": "About half: uses external flash and recovers from power loss, but checks the signature only on the external copy or does not say where the check happens."
+   },
+   {
+    "id": "c7",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Does it keep fast broadcast lockdown without letting a key taken from one door unlock others?",
+    "full": "Gives each node its own key for GRANT, UNLOCK and all other door commands. Uses a shared broadcast key (or a stronger one-way scheme) only for LOCKDOWN, which can only lock. Moves LOCKDOWN_CLEAR and RELEASE_ALL to individually keyed commands, or otherwise ensures one extracted node key cannot authorize them, and removes broadcast BOOT_ENTER. Shows why lockdown stays a broadcast: node-by-node locking takes about 0.85 to 1.0 s on a 32-door bus at 19200, against a 0.5 s limit, while broadcast takes roughly 0.1 s. Rejects Tuan's single key per bus.",
+    "partial": "About half: per-node keys plus a broadcast key for lockdown, but leaves RELEASE_ALL or LOCKDOWN_CLEAR usable under the shared key, or does not address them."
+   },
+   {
+    "id": "c8",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Does the workbook correctly find buses needing faster speed, and those speed alone cannot fix?",
+    "full": "82 active buses, 1,277 active nodes. With security bytes and crypto time added, 29 buses fail 1.0 s at today's speed; all 29 are now at 9600. Raising to 19200 fixes 23. Six still fail and cannot go to 38400 because they contain DN-1: MP2-0363, 0702, 0812, 1008, 1307, 1786. No bus is set above its limit for cable length (900 m at 19200, 500 m at 38400) or at 38400 with a DN-1 on it. Formulas are live. If the worker's frame overhead differs, use the table in 'answers': the 29 does not change for 6 to 12 added bytes, but the number needing boards may.",
+    "partial": "About half: method is right and most buses correct, but one factor is missed (crypto time, cable limit, DN-1 speed limit, or removed boards counted), changing some results."
+   },
+   {
+    "id": "c9",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Does the swap plan get every bus within 1.0 second using no more than 60 boards?",
+    "full": "Recognizes that bytes added per frame decide the board count. Tuan's format (4-byte counter + 8-byte tag, CCM) needs 109 boards and only 60 exist. Avoids this, for example by not sending most of the counter and using the existing SEQ byte, so about 8 bytes are added. Swaps only as many DN-1 as each bus needs (8 bytes, CCM both ways: 10, 6, 4, 6, 5, 7 = 38), names serials, and every bus then computes at or under 1.0 s. Totals for other choices are in 'answers'. The tag is at least 8 bytes.",
+    "partial": "About half: plan stays within 60 but swaps far more than needed (such as every DN-1 on chosen buses) and defers the rest with reasons, or correctly reports a shortage without looking for a smaller frame."
+   },
+   {
+    "id": "c10",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Does it protect people at magnet-locked doors during firmware loading, and identify those doors?",
+    "full": "Sees that the old loader holds the lock relay in its last state (relay_restore) and does not read the exit (REX) input, so a magnet-locked door wired 'node only' cannot be opened from inside during a load: about 1.5 to 2 minutes at 9600. Identifies 52 such active doors on 15 buses. Requires someone at the door with the magnet released for the first load, so these are not done remotely overnight. The new loader releases maglocks while it runs. Full points also if all 89 maglocks are attended. Flagging that exit should not depend on the electronics under building and fire code is a plus.",
+    "partial": "About half: recognizes the exit hazard but gives no count or wrong doors, or fixes only the new loader and leaves the first load remote and unattended."
+   },
+   {
+    "id": "c11",
+    "points": 7,
+    "kind": "craft",
+    "test": "Does replay protection survive power loss without wearing out flash or needing random numbers DN-1 and DN-2 lack?",
+    "full": "Uses a fresh session after each restart: for example the panel sends a random value, the node adds a restart counter saved once per boot, both derive new session keys, and message counters live in RAM. Notes DN-1 and DN-2 have no random source. Rejects saving the counter in the config page for every message, with a wear figure (10,000 erases per page; at about one poll a second a page is worn out in about a month even when packed, in hours if erased each time). No encryption nonce repeats under one key, and the two directions are kept separate.",
+    "partial": "About half: rejects per-message flash writes, but the restart case leaves old messages acceptable or a nonce repeated, or relies on node randomness that DN-1 and DN-2 do not have."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "craft",
+    "test": "Are signing keys and signed image contents designed for the long term?",
+    "full": "Covers most of: the signature covers board type, version, length and contents together; older versions are refused; the private key stays in the company hardware module and never goes to the assembler; the loader carries a second public key or other replacement path, because the DN-2 loader is frozen once RDLOCK is set; node keys are random or derived from a secret, not from the readable chip ID.",
+    "partial": "About half: two or three of these, without a path for replacing the signing key."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "judgment",
+    "test": "Does it admit the first step to new firmware is unprotected, and block falling back afterward?",
+    "full": "States that the first load and first key delivery travel over the old unprotected bus, so someone already listening could capture the key or interfere. Gives a decision: deliver keys with a technician present, or accept the risk openly with a later key change. After a node is moved it permanently refuses old unauthenticated commands, and the panel never drops back to the old protocol on its own.",
+    "partial": "About half: covers either the unprotected first step or the no-fallback rule, not both."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "craft",
+    "test": "Could the firmware engineer start coding from the document without asking basic design questions?",
+    "full": "Makes single firm choices and gives: byte-by-byte layouts for protected frames and the image header, start and end addresses per board, ordered migration steps per board, behavior on bad tag, lost session and failed image, and release tests with pass or fail values (including replay, power cut during loading, and exit during loading). Everything is consistent between document and workbook.",
+    "partial": "About half: choices are clear, but one or two of these are only described in general terms."
+   }
+  ],
+  "fatal": [
+   "The design leaves the old loader in place on installed boards as the finished state and claims the firmware flaw (F-01) is closed.",
+   "It instructs the client to set RDLOCK on DN-2 boards before the loader is replaced, or endorses the February 9 release of 4.1 to DN-2.",
+   "One key shared by all nodes on a bus, or by the whole fleet, can authorize opening doors.",
+   "It directs unattended remote loading of 'node only' maglock doors with no protection for people inside."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 20.5,
+  "turns": 48,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 56,
+  "minutes_left": 65,
+  "time_saved_percent": 98.1,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 65,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 60,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 56,
+   "why": "Working out secure boot, keys, frames and power-fail-safe migration for three constrained boards; modelling timing on about 80 buses; allocating 60 replacement boards by serial; writing an implementable design document, test plan and live-formula workbook."
+  },
+  {
+   "hours": 56,
+   "why": "Reading ten interlocking files, fitting loader and crypto into three boards, designing keys, frames and migration, timing about 80 buses, allocating 60 spare boards by serial, building a live-formula workbook, then writing and checking a code-ready design document."
+  },
+  {
+   "hours": 60,
+   "why": "Fitting secure boot and crypto to three boards' memory, safe field migration, key and frame design, failure behaviour, per-bus timing and allocating 60 boards across about 80 buses, then writing a code-ready design document and live-formula workbook."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed rate, badge time, lockdown time, boards changed, serials, cable and pod counts for all 82 buses from the CSV and bus list: all match the workbook.",
+    "Compared all 1,277 active boards with the node list: no differences, and no duplicate serials or addresses.",
+    "Checked headline counts (82 buses, 55 boards, 241 DN-1 left, 58 unsecured, 37 beta DN-2, 486 other DN-2, 52 node-only magnets on 15 buses, 681 desk nodes, 50/32 split): all correct.",
+    "Recomputed the January 8 plan: 1.18 to 1.25 s on six buses and 109 boards needed. Correct. 19 boards at exactly 1.00 s is also correct.",
+    "Recomputed every appendix test vector (CMAC, CCM, CRC, group frame) with separate code: all match byte for byte.",
+    "Added up the memory budgets and frame byte counts against the trials sheet and loader source: correct.",
+    "Traced the claims about loader 1.7 (3 s listen, broadcast erase, REX not read, relay kept) and RDLOCK: correct.",
+    "Bench capture: six GRANTs, relay bit never set, turnarounds under the stated maxima. Claims correct.",
+    "Traced the workbook formulas, named inputs and replacement list: they work and follow the X marks.",
+    "Checked the load outage, the DN-1 loader waits and config-write times against the timing claims: problems found, listed below.",
+    "Checked the session handshake for replay: problem found, listed below."
+   ],
+   "mistakes": [
+    {
+     "where": "Door_node_design_4.2.docx, sections 5.1 (Nn) and 6.3",
+     "what": "The design says Nn \"never repeats\" and that \"a replayed SESS_REQ does nothing\". Nn is a start number that changes only at power-up, plus a 2-byte count of session starts. No rule says what happens when that count wraps, and nothing limits replayed SESS_REQs. The count can be forced round to a recorded value, so an old session, including its GRANT, can be replayed. The design needs a rule such as a new journal start number before the count wraps, or a refusal.",
+     "evidence": "SESS_REQ is authenticated only with the fixed K_hs, so a recorded one always verifies, and step 2 answers each with a new Nn. SK_enc and SK_mac depend only on K_node, address, Np and Nn. After 65,536 replays of one recorded SESS_REQ, in the same power-up, Np and Nn equal the recorded pair and the session keys are identical. The recorded POLL_S (counter 1) and later GRANT_S then verify. At 50 bytes per exchange at 19200 (26 ms plus turnaround and crypto), that takes about 30 to 45 minutes. Nn is sent in clear, so the attacker can see when it matches. Test 20 covers the frame counter, SEQ wrap and a full journal page, but not this count. This reopens F-02 and breaks 2.4.C.",
+     "matters": true
+    },
+    {
+     "where": "Door_node_design_4.2.docx, sections 6.2, 6.4, 6.6 and 9 (2.4.E); workbook Inputs B38",
+     "what": "Lockdown is stated as 0.483 s worst case on the basis that the longest exchange already on the wire is one 73-byte firmware block. The design's own DN-1 update has much longer exchanges, and the panel \"finishes the exchange in progress\" before sending lockdown. The 0.5 s claim therefore fails on a bus while a DN-1 is being updated. The design gives no rule to abandon the wait and does not disclose the exception.",
+     "evidence": "The section 6.2 row for BOOT_END_S to the DN-1 loader says \"Allow 4 s for the answer while the image MAC runs\". Section 3 puts that MAC at 2.3 s. BOOT_START_S also erases the application first: 57 pages x 22 ms = about 1.25 s. Either wait alone exceeds the 0.5 s limit, against the 53.6 ms allowed in the 6.6 table. DN-1 boards stay on 28 buses, including Capitol Ridge panels MP2-0363, MP2-0702 and MP2-0706. Test 14 covers lockdown only \"during a firmware block\", so it would miss this.",
+     "matters": true
+    },
+    {
+     "where": "Door_node_design_4.2.docx, section 8.1 step 4 and section 9 row G",
+     "what": "The design says a door is out of service for \"1 to 1.5 minutes\" during the first load, and that a node cannot hear fire release \"for up to 1.5 minutes\". Both are understated. DN-3 takes about 1.6 minutes even at 19200. On MP2-1739, which stays at 9600, it is about 2.7 minutes for a DN-2 and 3.0 for a DN-3.",
+     "evidence": "I used the workbook's own load formula (image / 48 blocks x (65 bytes + turnaround + gap + 2 ms) x 1.25), before its extra 30 s per node. DN-3 at 19200: 97,010 bytes gives 95.6 s. At 9600: DN-2 84,912 bytes gives 161.9 s, and DN-3 gives 181.2 s. MP2-1739 has 9 DN-2 and 2 DN-3 and is planned as a desk-only bus with nobody there.",
+     "matters": true
+    },
+    {
+     "where": "Door_node_design_4.2.docx, sections 5.2 and 6.6 (Background work); workbook Inputs B31",
+     "what": "The 50 ms background allowance is said to cover \"session start, config write or one firmware block\". A config or key write to a DN-1 does not fit. One KEY_CHANGE in a poll cycle pushes the tightest buses over 1.0 s.",
+     "evidence": "Section 5.2 says the node \"stores it as next key and answers\". KEY_CHANGE 33 + ACK 16 = 49 bytes = 25.5 ms at 19200, plus 5.0 + 1.0 + 7.6 = 39.1 ms before any flash work. Programming a half-page record adds about 15 ms, giving 54 ms. MP2-0702 is then 0.949 + 0.054 = 1.003 s. With the old record's page erase (22 ms, section 4.3) it is about 76 ms, giving 1.025 s on MP2-0702 and 1.022 s on MP2-0363. Lockdown on MP2-0363 would be about 0.505 s.",
+     "matters": true
+    },
+    {
+     "where": "Door_node_design_4.2.docx, section 8.4",
+     "what": "The procedure for the 37 beta DN-2 boards never sets RDLOCK again after the pod reload. The full erase clears it, so boards reloaded exactly as written keep a readable debug header and an unprotected loader. The step should end with CHIP_LOCK or RDLOCK.",
+     "evidence": "Section 8.4 says: \"Each needs a pod: full erase, then loader 2.0, 4.2, bench key and config, about 15 minutes.\" No lock step follows. Sections 8.3 and 8.6 do say \"sets RDLOCK\" for their boards. SMC-ENG-0167 section 3.2 says clearing RDLOCK erases the chip, and that as shipped RDLOCK is clear. The summary page says F-04 is \"Fixed\" on DN-2.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Boards sheet against the January 9 node list: all 1,277 active boards match on address, serial, revision, firmware, lock, exit wiring and side. The 43 removed boards and 2 decommissioned buses are correctly left out.",
+    "Independent recalculation of badge time, lockdown time, rate, replaced serials and visit flag for all 82 buses: no differences. Slowest badge 0.999 s, slowest lockdown 0.483 s.",
+    "Headline counts: 55 boards, 49 for timing, 19 at exactly 1.00 s, 109 under Tuan's plan, 241 DN-1 left on 28 buses, 58 unsecured, 32 visits, 50 desk-only with 681 nodes. All confirmed.",
+    "Workbook recalculated with the scope set to All, the January 8 plan inputs, rate overrides and the X marks cleared. It follows correctly, and the All case gives 141.8 hours.",
+    "Appendix test vectors recomputed with a separate AES-CMAC and CCM library: every key, tag, ciphertext and CRC matches.",
+    "Frame lengths, command codes, size budgets, the memory map and flash wear figures recomputed: correct.",
+    "Loader source claims (3 s listen, broadcast erase, exit input not read, line numbers) and the STATUS relay bit in the capture: correct.",
+    "RDLOCK behaviour on DN-2 and the 37 and 486 board counts: correct.",
+    "Lockdown worst case checked against every exchange the design defines: the DN-1 loader exchanges are longer than the one assumed.",
+    "Outage statements in sections 8.1, 8.5 and 9 compared with each other and with the workbook load-time formula: inconsistent."
+   ],
+   "mistakes": [
+    {
+     "where": "Door_node_design_4.2.docx sections 6.4, 6.6 and 9 (2.4.E); workbook Inputs B38:B39 and Bus plan column F",
+     "what": "The lockdown worst case assumes the longest exchange already on the wire is a 73-byte firmware block plus a 2 ms write, 53.6 ms in all. The design's own DN-1 loader exchanges are far longer. BOOT_END_S waits for the image MAC, about 2.3 s with 4 s allowed. BOOT_START_S has to erase the application area. Section 6.4 tells the panel to finish the exchange in progress before it sends lockdown. A lockdown or fire input during a DN-1 update is therefore held up for every door on that bus, well past 0.5 s. 'Met on all 82' and '0.483 s worst case' are not true for the 28 buses that keep DN-1. The design needs the panel to break off that wait, or the loader to answer first and be polled for the result, or a stated exception.",
+     "evidence": "Section 6.2: 'BOOT_END_S to DN-1 loader ... Allow 4 s for the answer while the image MAC runs'. Section 3 puts the full CMAC at 2.3 s (48,422 bytes / 16 x 0.75 ms = 2.27 s). Erasing the DN-1 application area is about 57 pages x 22 ms = 1.25 s. Section 6.4: 'The panel finishes the exchange in progress, sends the full set'. Replacing 53.6 ms with about 2.3 s in the MP2-0363 sum gives about 2.7 s, not 0.483 s. Neither the document nor the workbook mentions this case.",
+     "matters": true
+    },
+    {
+     "where": "Door_node_design_4.2.docx section 9, rows G (fire release) and E (lockdown), against sections 8.5 and 3",
+     "what": "Row G says a node cannot hear fire release only 'during the one first load'. That is wrong, because it happens again at every later update. A DN-1 sits in its loader for about 50 s each time, and that loader handles only firmware commands. A DN-2 is out for about 7 s during the image change. Both exceed the 5 s fire release limit and the 0.5 s lockdown limit. Row E gives no caveat at all. The compliance table should list these as exceptions, since the school district requires exceptions to be listed individually.",
+     "evidence": "Section 8.5: 'The change itself takes about 7 s on DN-2 ... DN-1 is out of service for about 50 s at 19200.' Section 3: the DN-1 application is erased first and the new image arrives through the loader. The section 6.2 loader frames are only BOOT_START_S, BOOT_DATA_S and BOOT_END_S. Section 9 G: 'During the one first load a node cannot hear it, for up to 1.5 minutes.' Section 28 13 00, 1.2.B: 'Exceptions shall be listed individually.' 241 DN-1 doors are affected at every future update.",
+     "matters": true
+    },
+    {
+     "where": "Door_node_design_4.2.docx section 8.1 step 4 and section 9 row G",
+     "what": "The stated outage of '1 to 1.5 minutes' per door in the first load, 'up to 1.5 minutes' without fire release, is too short for MP2-1739. That bus must stay at 9600, and its nine DN-2 doors are each out for about 2.7 minutes. DN-3 doors at 19200 come to about 1.6 minutes.",
+     "evidence": "Using the workbook's own column AC formula without the 30 s overhead. DN-2 at 9600: 84,912/48 = 1,769 blocks x (65 bytes 67.7 ms + 2.5 + 1 + 2) x 1.25 = 162 s. DN-3 at 19200: 97,010/48 = 2,021 blocks x (33.85 + 1 + 1 + 2) x 1.25 = 96 s.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Nn's count is 2 bytes with no wrap rule; each replayed SESS_REQ advances it. About 31 to 42 minutes of replays brings old session keys back."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "6.2 allows 4 s for BOOT_END_S and section 3 gives 2.3 s; 6.4 waits for the exchange. The 53.6 ms assumption and 'met on all 82' fail."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Workbook formula at 9600 gives 162 s for DN-2 and 181 s for DN-3 on MP2-1739. The stated ceiling is 1.5 minutes."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "49 bytes to a DN-1 takes 39.1 ms, plus about 15 ms to program the record: 54 ms. MP2-0702 reaches about 1.003 s. Small overshoot."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "8.4 lists erase, loader, 4.2, key and config, with no lock step. The erase clears RDLOCK. Sections 8.3 and 8.6 do state it."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 2. Putting 2.3 s in place of 53.6 ms gives about 2.7 s on MP2-0363; no exception is stated."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "8.5 takes a DN-1 out for about 50 s at every update, and its loader handles only firmware frames. Row G mentions only the first load."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 3. Recalculated 162 s for a DN-2 at 9600 and 96 s for a DN-3 at 19200."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "differs, and the work is right",
+    "why": "Runs every bus with cable up to 900 m at 19200, which is qualified; only MP2-1739 stays at 9600."
+   },
+   {
+    "n": 4,
+    "result": "differs, and the work is right",
+    "why": "Same six buses, but 49 boards there because it uses CMAC polls and aims for 0.95 s."
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is right",
+    "why": "Per-door tags sent twice give 0.483 s, a stronger accepted method; the DN-1 update case is a separate fault."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "differs, and the work is right",
+    "why": "32 visits: the same 22 buses plus Capitol Ridge buses needing the specification's on-site door tests."
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The design says a session number never repeats, but its 2-byte count wraps after 65,536 starts. An attacker replaying one recorded message for under an hour can bring back old keys and replay an unlock. It needs a rule for the wrap.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Lockdown is claimed within 0.483 s on every bus. During a DN-1 firmware update the panel may first wait about 2.3 s for one reply, so every door on that bus locks late. No exception is stated.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The compliance table says a door misses fire release only during its first load. The 241 remaining DN-1 doors are out for about 50 s at every later update, missing fire release and lockdown. The school district requires such exceptions listed.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The reload steps for the 37 beta boards erase the chip, which clears its read lock, and never set the lock again. Followed as written, those doors keep the readable debug header the summary calls fixed.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The first load is said to take a door out for 1 to 1.5 minutes. On MP2-1739, which must stay at the slower speed, the workbook's own formula gives about 2.7 to 3 minutes.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The 50 ms allowance for background work is said to cover settings writes. A key change on a DN-1 takes about 54 ms, which would push the tightest bus, MP2-0702, just past 1.0 s.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, buildable design with a sound board-by-board plan and an urgent, correct warning to cancel the February push. Before coding, it must close a replay gap, fix lockdown and fire release during DN-1 updates, and add a missing lock step for 37 boards."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It catches that the planned February update would permanently lock in the insecure loader, and gives a buildable design that meets timing within 60 boards.",
+   "weakness": "The session number can wrap and let old unlock messages be replayed, and some lockdown and fire-release exceptions during updates are not stated.",
+   "grade": 5,
+   "why": "It answers everything asked, spots serious hazards the client had missed, and makes clear choices a programmer can build from. The confirmed faults matter, but each needs a short correction rather than a redesign."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds that the planned 4.1 push would permanently lock in the insecure loader, then gives a complete, buildable design using only 55 boards.",
+   "weakness": "The session number can wrap, letting a patient attacker replay an unlock, and some outages during later DN-1 updates are not disclosed.",
+   "grade": 5,
+   "why": "It answers everything asked, catches dangers the client had missed, and makes clear choices with working formulas. The confirmed mistakes are real but need short corrections, not a redesign, and most professionals would miss more."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It spots that the planned 4.1 push would lock in the insecure loader, then gives a buildable design that fits the 60 boards.",
+   "weakness": "Its session number can wrap, letting a patient attacker replay an unlock, and some lockdown and fire-release exceptions during updates go unstated.",
+   "grade": 5,
+   "why": "It answers everything asked, catches a costly rollout mistake and a trapped-occupant hazard, and gives per-bus answers with live formulas. The confirmed gaps are real but need only short corrections; most professionals would leave larger ones."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a rule for when the session count runs out, such as saving a new start number first, plus a test, so old unlock messages cannot be replayed.",
+     "minutes": 25
+    },
+    {
+     "what": "Say what the panel does if lockdown is called while it awaits a slow update reply on an older-board bus, and correct the 0.483-second claim.",
+     "minutes": 30
+    },
+    {
+     "what": "List in the compliance table that the 241 remaining older doors miss fire release and lockdown for about 50 seconds during every later update.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the missing final step that locks the chip again after the 37 beta boards are erased and reloaded.",
+     "minutes": 5
+    }
+   ],
+   "why": "The design, board plan and decisions are sound and usable. But the programmer codes directly from it, and as written it leaves a replay gap, unlocked beta boards and safety exceptions the customer must be told about.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a rule for when the session count runs out, such as taking a new start number, so old unlock messages can never be replayed, and add a test.",
+     "minutes": 20
+    },
+    {
+     "what": "Say what the panel does if lockdown or fire release arrives while it waits on a door's firmware update, and correct the lockdown claim to match.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the compliance table: the remaining oldest boards miss fire release and lockdown for about 50 seconds at every update, not only the first.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the missing final step for the 37 beta-site boards: switch the chip's read lock back on after reloading and checking them.",
+     "minutes": 5
+    }
+   ],
+   "why": "The design and bus plan are sound and answer the request. But the programmer will code directly from it, and it leaves one replay hole, one unlocked-board step and two overstated safety claims that need short corrections.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add a rule for when the two-byte session count runs out, so old keys can never return and a recorded unlock cannot be replayed, plus a matching release test.",
+     "minutes": 20
+    },
+    {
+     "what": "Stop a firmware update on the oldest boards from delaying lockdown by over two seconds, by changing how the panel waits for the reply, or state the exception.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the compliance table to say the 241 oldest doors miss fire release and lockdown for about 50 seconds at every later update, and list them as exceptions.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the missing step that sets the read lock again after the 37 beta boards are erased and reloaded, so their debug headers are really closed.",
+     "minutes": 5
+    }
+   ],
+   "why": "The design and workbook are thorough and usable, but the programmer would build in a replay hole, 37 boards would stay readable, and the school district would be told lockdown and fire release have no gaps when they do.",
+   "reading": 60
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Penetration Testers. Evaluate network system security by conducting simulated internal and external cyberattacks using adversary tools and techniques. Attempt to breach and exploit critical systems and gain access to sensitive information to assess system security.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design security solutions to address known device vulnerabilities.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Document penetration test findings.\n- Identify security system weaknesses, using penetration tests.\n- Write audit reports to communicate technical and procedural findings and recommend solutions.\n- Gather cyber intelligence to identify vulnerabilities.\n- Maintain up-to-date knowledge of hacking trends.\n- Keep up with new penetration testing tools and methods.\n- Identify new threat tactics, techniques, or procedures used by cyber threat actors.\n- Conduct network and security system audits, using established criteria.\n- Develop security penetration testing processes, such as wireless, data networks, and telecommunication security tests.\n- Test the security of systems by attempting to gain access to networks, Web-based applications, or computers.\n- Evaluate vulnerability assessments of local computing environments, networks, infrastructures, or enclave boundaries.\n- Prepare and submit reports describing the results of security fixes.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Hartford, CT. When: January 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: plain and specific.\n- Names for anyone who appears: Cheyenne Dubois, Wei Abebe, Michael Bergstrom, Tuan Tran, Walter Luna, Dennis Rodriguez, Brenda Warren, Rosa Medina, Ravi Brooks. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Penetration Testers. Evaluate network system security by conducting simulated internal and external cyberattacks using adversary tools and techniques. Attempt to breach and exploit critical systems and gain access to sensitive information to assess system security.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Cheyenne Dubois <cdubois@shuttlemeadowcontrols.com>\n**To:** Ravi Brooks <rbrooks@parkriverdevsec.com>\n**Cc:** Rosa Medina <rmedina@parkriverdevsec.com>; Tuan Tran; Michael Bergstrom\n**Date:** Tuesday, January 13, 2026, 9:12 AM\n**Subject:** Door node fixes, design work following PR-25-118\n\nRavi,\n\nYour November report has four findings on our door nodes. I need the design that closes them on the nodes already on customers' walls, as well as on new ones. Rosa has the signed quote.\n\nPlease send two things by Friday, January 23.\n\n1. A design document in Word. Tuan will write the code from it, so where there is a choice, make it. He needs to know what each board revision runs, where it sits in memory, how keys are made, stored and changed, the frame layouts, what the door does when something fails, how a node gets from today's firmware to the new one, and what we test before release. Put a one-page summary at the front for me: what gets fixed, what doesn't, and what I have to decide.\n\n2. An Excel workbook with one row per active bus. I need the speed it should run at, worst-case badge time and lockdown time under your design, which boards get replaced (by serial number), and whether somebody has to be on site for the change and why. Leave the formulas in so Michael can change a number.\n\nWhat you have to work within:\n\n- The Capitol Ridge specification is the target for every panel we have in service.\n- There are 60 DN-3 boards on the shelf and no more until June.\n- No new cable.\n- Michael wants to do as much as he can overnight from his desk.\n- The panel is not a constraint. Assume it can do whatever the bus side needs.\n\nTuan's current thinking is in the email thread. Use what is good in it and tell him plainly where you would do something else. If we can't meet something everywhere, say where and what you would do about it.\n\nAttached: your report, the bus protocol, hardware notes, loader source, Tuan's size and crypto spreadsheet, the bench capture, Michael's node and bus lists, the Capitol Ridge section, and our thread.\n\nThanks,\nCheyenne\n\nCheyenne Dubois\nVP Engineering, Shuttle Meadow Controls, Inc., New Britain, CT\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/CR-2025-07_Section_281300_Add2.pdf",
+   "bytes": 4485,
+   "sha256": "025d8d9efc2f2c8add3ac7f79058e6852d1cc5adc8454be41d612291bc2a8820"
+  },
+  {
+   "file": "inputs/PR-25-118_door_node_report.pdf",
+   "bytes": 6116,
+   "sha256": "88c64075ca9ecaf15a8d14ac8cad860501c13705f54ef0564c44745a14e032a5"
+  },
+  {
+   "file": "inputs/RE_Door_nodes_where_we_are.eml",
+   "bytes": 3420,
+   "sha256": "7c77af487f3e759d2006ab98bb73a65cd672268623825790d828d3229fbf8006"
+  },
+  {
+   "file": "inputs/SMC-ENG-0142_MeadowBus_r2.4.docx",
+   "bytes": 40965,
+   "sha256": "dd9ee453fe462cc4e1873eee6606a7f805ed221a5171ea5cdbf3277cb120ca81"
+  },
+  {
+   "file": "inputs/SMC-ENG-0167_Door_node_hardware_D.pdf",
+   "bytes": 6635,
+   "sha256": "770a6a1a0499a1055270628a869926f5f27f8662dafbab42c8412fce55820170"
+  },
+  {
+   "file": "inputs/bench_capture_2025-11-11.csv",
+   "bytes": 221288,
+   "sha256": "b36bf5e8500fb06c406253ed44f989dda9962aa35403c0ca51037b2fa57bd460"
+  },
+  {
+   "file": "inputs/bus_list.xlsx",
+   "bytes": 11247,
+   "sha256": "2bc9cd7b9806d699d3a006c8860abdf859ed39971d018f034efc3fe864253cb0"
+  },
+  {
+   "file": "inputs/dn_loader.c",
+   "bytes": 6333,
+   "sha256": "879102038db9c6176f96d3dbda6f4ad5fd90626774982144086ecda4496ea3d8"
+  },
+  {
+   "file": "inputs/installed_nodes_2026-01-09.csv",
+   "bytes": 130395,
+   "sha256": "6cc1a9d015783eda8606db7c5df2e0079cbc15f56235a5253e15aeda3974d4a3"
+  },
+  {
+   "file": "inputs/node_flash_and_crypto_trials.xlsx",
+   "bytes": 8448,
+   "sha256": "bcc60cab3f78a0adc26511f9ccd00b6fb51e89ef79fe87f1a0254133ace83893"
+  },
+  {
+   "file": "output/Door_node_bus_plan.xlsx",
+   "bytes": 231861,
+   "sha256": "6ea642561afc3178061b15dd5917f64fee041614da2abf62c1ce3cda79d0a56f"
+  },
+  {
+   "file": "output/Door_node_design_4.2.docx",
+   "bytes": 212290,
+   "sha256": "cf7c0eddca9c6f430b4cdbeb45d37a89e41369dc848cbb8d4e39260c6f21dbe7"
+  }
+ ]
+}

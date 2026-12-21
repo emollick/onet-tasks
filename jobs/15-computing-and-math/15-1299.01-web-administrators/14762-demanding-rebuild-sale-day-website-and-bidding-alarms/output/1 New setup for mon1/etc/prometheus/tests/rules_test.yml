@@ -1,0 +1,248 @@
+# Run with:  promtool test rules /etc/prometheus/tests/rules_test.yml
+# Small made-up incidents, each with the answer we want. Times count from zero.
+
+rule_files:
+  - ../rules.yml
+
+evaluation_interval: 5s
+
+tests:
+
+  - name: bidding down during an open sale rings in under three minutes, a short stumble does not
+    interval: 15s
+    input_series:
+      - series: 'ringman_sale_open{barn="boyerbend"}'
+        values: '1x200'
+      - series: 'ringman_sale_open{barn="crossk"}'
+        values: '1x200'
+      - series: 'ringman_sale_open{barn="aspinwall"}'
+        values: '0+0x200'
+      # down for good from 10:00
+      - series: 'probe_success{job="bidding", barn="boyerbend"}'
+        values: '1x39 0+0x100'
+      # eight failed checks, then fine
+      - series: 'probe_success{job="bidding", barn="crossk"}'
+        values: '1x39 0+0x7 1x100'
+      # down, but no sale
+      - series: 'probe_success{job="bidding", barn="aspinwall"}'
+        values: '1x39 0+0x100'
+    promql_expr_test:
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale", barn!=""})
+        eval_time: 12m
+        exp_samples: []
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale", barn!=""})
+        eval_time: 12m10s
+        exp_samples:
+          - labels: '{alertname="BiddingDown", barn="boyerbend"}'
+            value: 1
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="email", alertname="BiddingOutLong"})
+        eval_time: 21m
+        exp_samples:
+          - labels: '{alertname="BiddingOutLong", barn="boyerbend"}'
+            value: 1
+          - labels: '{alertname="BiddingOutLong", barn="aspinwall"}'
+            value: 1
+
+  - name: bidders thrown out and let back in (August 4) rings
+    interval: 15s
+    input_series:
+      - series: 'ringman_sale_open{barn="boyerbend"}'
+        values: '1x200'
+      - series: 'probe_success{job="bidding", barn="boyerbend"}'
+        values: '1x39 0+0x2 1x3 0+0x3 1x2 0+0x2 1x4 0+0x3 1x100'
+    promql_expr_test:
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale", barn!=""})
+        eval_time: 12m45s
+        exp_samples:
+          - labels: '{alertname="BiddingDown", barn="boyerbend"}'
+            value: 1
+
+  - name: Ringman dies in the middle of a sale (July 23) and we still know a sale was on
+    interval: 15s
+    input_series:
+      - series: 'ringman_sale_open{barn="hatcreek"}'
+        values: '1x39 stale'
+      - series: 'ringman_sale_open{barn="aspinwall"}'
+        values: '0+0x39 stale'
+      - series: 'probe_success{job="bidding", barn="hatcreek"}'
+        values: '1x39 0+0x100'
+      - series: 'probe_success{job="bidding", barn="aspinwall"}'
+        values: '1x39 0+0x100'
+    promql_expr_test:
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale", barn!=""})
+        eval_time: 20m
+        exp_samples:
+          - labels: '{alertname="BiddingDown", barn="hatcreek"}'
+            value: 1
+
+  - name: Ringman already dead when the hour before a sale begins (August 31) rings at once, and only for that barn
+    interval: 15s
+    input_series:
+      - series: 'srss_sale_watch_from_seconds{barn="buffaloridge", sale="a", type="ring"}'
+        values: '3600x800'
+      - series: 'srss_sale_watch_until_seconds{barn="buffaloridge", sale="a", type="ring"}'
+        values: '30000x800'
+      - series: 'srss_sale_watch_from_seconds{barn="aspinwall", sale="b", type="ring"}'
+        values: '7200x800'
+      - series: 'srss_sale_watch_until_seconds{barn="aspinwall", sale="b", type="ring"}'
+        values: '30000x800'
+      - series: 'probe_success{job="bidding", barn="buffaloridge"}'
+        values: '0+0x800'
+      - series: 'probe_success{job="bidding", barn="aspinwall"}'
+        values: '0+0x800'
+    promql_expr_test:
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale", barn!=""})
+        eval_time: 59m
+        exp_samples: []
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale", barn!=""})
+        eval_time: 60m10s
+        exp_samples:
+          - labels: '{alertname="BiddingDown", barn="buffaloridge"}'
+            value: 1
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale", barn!=""})
+        eval_time: 120m10s
+        exp_samples:
+          - labels: '{alertname="BiddingDown", barn="buffaloridge"}'
+            value: 1
+          - labels: '{alertname="BiddingDown", barn="aspinwall"}'
+            value: 1
+
+  - name: a sale that has been closed is no longer watched, even inside its calendar hours
+    interval: 15s
+    input_series:
+      - series: 'srss_sale_watch_from_seconds{barn="westfork", sale="a", type="ring"}'
+        values: '60x400'
+      - series: 'srss_sale_watch_until_seconds{barn="westfork", sale="a", type="ring"}'
+        values: '30000x400'
+      - series: 'ringman_sale_open{barn="westfork"}'
+        values: '1x80 0+0x300'
+      - series: 'ringman_last_sale_closed_timestamp_seconds{barn="westfork"}'
+        values: '0+0x80 1205x300'
+    promql_expr_test:
+      - expr: srss:sale_time
+        eval_time: 19m
+        exp_samples:
+          - labels: 'srss:sale_time{barn="westfork"}'
+            value: 1
+      - expr: srss:sale_time
+        eval_time: 21m
+        exp_samples: []
+
+  - name: frozen picture rings, a Break does not, a timed online sale has no picture to lose
+    interval: 15s
+    input_series:
+      - series: 'ringman_sale_open{barn="bigsioux"}'
+        values: '1x200'
+      - series: 'ringman_sale_open{barn="hatcreek"}'
+        values: '1x200'
+      - series: 'ringman_sale_open{barn="elkhornfork"}'
+        values: '1x200'
+      - series: 'ringman_sale_on_break{barn="bigsioux"}'
+        values: '0+0x200'
+      - series: 'ringman_sale_on_break{barn="elkhornfork"}'
+        values: '0+0x46 1x100'
+      - series: 'srss_sale_watch_from_seconds{barn="hatcreek", sale="t", type="timed"}'
+        values: '0+0x200'
+      - series: 'srss_sale_watch_until_seconds{barn="hatcreek", sale="t", type="timed"}'
+        values: '99999x200'
+      # picture stops at 10:00. The player would still say LIVE.
+      - series: 'hls_last_segment_timestamp_seconds{barn="bigsioux"}'
+        values: '0+15x40 600x100'
+      - series: 'hls_last_segment_timestamp_seconds{barn="elkhornfork"}'
+        values: '0+15x40 600x100'
+      - series: 'hls_last_segment_timestamp_seconds{barn="hatcreek"}'
+        values: '0+0x200'
+    promql_expr_test:
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale"})
+        eval_time: 14m
+        exp_samples: []
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="sale", barn!=""})
+        eval_time: 14m15s
+        exp_samples:
+          - labels: '{alertname="PictureStopped", barn="bigsioux"}'
+            value: 1
+
+  - name: website down ten minutes
+    interval: 15s
+    input_series:
+      - series: 'probe_success{job="website", barn="threerivers"}'
+        values: '1x19 0+0x100'
+      - series: 'probe_success{job="website", barn="crossk"}'
+        values: '1x19 0+0x14 1x100'
+    promql_expr_test:
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="day"})
+        eval_time: 14m
+        exp_samples: []
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", tier="day"})
+        eval_time: 15m15s
+        exp_samples:
+          - labels: '{alertname="WebsiteDown", barn="threerivers"}'
+            value: 1
+
+  - name: all websites and all bidding down at once goes to everybody
+    interval: 15s
+    input_series:
+      - series: 'probe_success{job="website", barn="crossk"}'
+        values: '1x19 0+0x100'
+      - series: 'probe_success{job="website", barn="westfork"}'
+        values: '1x19 0+0x100'
+      - series: 'probe_success{job="bidding", barn="crossk"}'
+        values: '1x19 0+0x100'
+      - series: 'probe_success{job="bidding", barn="westfork"}'
+        values: '1x19 0+0x100'
+    promql_expr_test:
+      - expr: count(ALERTS{alertstate="firing", tier="everyone"})
+        eval_time: 9m
+        exp_samples: []
+      - expr: count(ALERTS{alertstate="firing", tier="everyone"})
+        eval_time: 10m15s
+        exp_samples:
+          - labels: '{}'
+            value: 1
+
+  - name: new certificate on disk but the old one still being handed out (October 3)
+    interval: 15s
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry{job="website", barn="threerivers", instance="https://www.threeriverssheepandgoat.com/"}'
+        values: '9000000x400'
+      - series: 'cert_file_not_after_seconds{name="www.threeriverssheepandgoat.com", instance="10.20.0.11:9100"}'
+        values: '19000000x400'
+      - series: 'probe_ssl_earliest_cert_expiry{job="website", barn="westfork", instance="https://www.westforkfeederpigs.com/"}'
+        values: '19000000x400'
+      - series: 'cert_file_not_after_seconds{name="www.westforkfeederpigs.com", instance="10.20.0.11:9100"}'
+        values: '19000000x400'
+    promql_expr_test:
+      - expr: count by (alertname, name) (ALERTS{alertstate="firing", tier="email", name!=""})
+        eval_time: 40m
+        exp_samples:
+          - labels: '{alertname="CertNotLoaded", name="www.threeriverssheepandgoat.com"}'
+            value: 1
+
+  - name: market report not up an hour before it is due
+    interval: 1m
+    input_series:
+      - series: 'srss_sale_watch_from_seconds{barn="westfork", sale="a", type="ring"}'
+        values: '600x300'
+      - series: 'srss_report_due_timestamp_seconds{barn="westfork", sale="a", type="ring"}'
+        values: '10800x300'
+      - series: 'ringman_last_sale_closed_timestamp_seconds{barn="westfork"}'
+        values: '0+0x60 3600x240'
+      - series: 'ringman_report_posted_timestamp_seconds{barn="westfork"}'
+        values: '30x300'
+      - series: 'srss_sale_watch_from_seconds{barn="crossk", sale="a", type="ring"}'
+        values: '600x300'
+      - series: 'srss_report_due_timestamp_seconds{barn="crossk", sale="a", type="ring"}'
+        values: '10800x300'
+      - series: 'ringman_last_sale_closed_timestamp_seconds{barn="crossk"}'
+        values: '0+0x60 3600x240'
+      - series: 'ringman_report_posted_timestamp_seconds{barn="crossk"}'
+        values: '30x100 6000x200'
+    promql_expr_test:
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", alertname="MarketReportLate"})
+        eval_time: 119m
+        exp_samples: []
+      - expr: count by (alertname, barn) (ALERTS{alertstate="firing", alertname="MarketReportLate"})
+        eval_time: 125m
+        exp_samples:
+          - labels: '{alertname="MarketReportLate", barn="westfork"}'
+            value: 1

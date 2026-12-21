@@ -1,0 +1,137 @@
+##############################################################################
+# Backup configuration as running, collected 2026-08-12 16:40 CDT  (rrivera)
+# All servers are set to America/Chicago. Keys and passwords removed.
+# restic 0.18.0 on db01, web01, app01
+##############################################################################
+
+
+=============================== db01 =========================================
+
+--- root crontab -------------------------------------------------------------
+MAILTO=roger.rivera@harrisburgrestsupply.com
+# min hour dom mon dow
+5,35 *  *  *  *   /opt/backup/backup-db.sh shop
+30   1  *  *  *   /opt/backup/backup-db.sh nightly
+0    5  *  *  6   /opt/backup/prune.sh
+0    4  1  *  *   /opt/backup/check.sh
+
+--- /etc/restic/env ----------------------------------------------------------
+RESTIC_REPOSITORY=s3:https://s3.den.coldbrookstorage.com/hrs-web-backup/db01
+RESTIC_PASSWORD_FILE=/etc/restic/pw
+AWS_ACCESS_KEY_ID=[removed]
+AWS_SECRET_ACCESS_KEY=[removed]
+
+--- /opt/backup/backup-db.sh -------------------------------------------------
+#!/bin/bash
+# Database dumps straight to the off-site repo. Nothing is kept on this server.
+# Quiet when it works. Any output gets mailed by cron.
+set -a; . /etc/restic/env; set +a
+. /opt/backup/lib.sh          # run_job: runs, times it, writes the job log
+
+dump() {
+  run_job "db-$1" restic backup --quiet --retry-lock 10m --tag "$1" \
+    --stdin-filename "$1.sql" --stdin-from-command -- \
+    mariadb-dump --single-transaction --routines --triggers "$1"
+}
+
+case "$1" in
+  shop)
+    dump shop_prod
+    restic forget --quiet --retry-lock 10m --tag shop_prod --group-by host,tags \
+      --keep-within 2d --keep-daily 30 --keep-monthly 12
+    ;;
+  nightly)
+    for db in www_prod service_prod; do
+      dump "$db"
+      restic forget --quiet --retry-lock 10m --tag "$db" --group-by host,tags \
+        --keep-daily 30 --keep-monthly 12
+    done
+    ;;
+esac
+
+
+=============================== web01 ========================================
+
+--- root crontab -------------------------------------------------------------
+MAILTO=roger.rivera@harrisburgrestsupply.com
+15   2  *  *  *   /opt/backup/backup-files.sh
+10   5  *  *  6   /opt/backup/prune.sh
+20   4  1  *  *   /opt/backup/check.sh
+
+--- /etc/restic/env ----------------------------------------------------------
+RESTIC_REPOSITORY=s3:https://s3.den.coldbrookstorage.com/hrs-web-backup/web01
+(rest as db01)
+
+--- /opt/backup/backup-files.sh ----------------------------------------------
+#!/bin/bash
+set -a; . /etc/restic/env; set +a
+. /opt/backup/lib.sh
+
+# shared/ = uploads + wp-config.php. Code comes from git, not from here.
+run_job files-shop  restic backup --quiet --retry-lock 10m --tag shop-files /var/www/shop/shared
+run_job files-www   restic backup --quiet --retry-lock 10m --tag www-files  /var/www/www/shared
+run_job certs-web01 restic backup --quiet --retry-lock 10m --tag certs      /etc/letsencrypt
+
+restic forget --quiet --retry-lock 10m --group-by host,tags --keep-daily 30 --keep-monthly 12
+
+
+=============================== app01 ========================================
+
+--- root crontab -------------------------------------------------------------
+MAILTO=roger.rivera@harrisburgrestsupply.com
+45   2  *  *  *   /opt/backup/backup-files.sh
+0    3  *  *  0   /opt/backup/backup-docs.sh
+20   5  *  *  6   /opt/backup/prune.sh
+40   4  1  *  *   /opt/backup/check.sh
+
+--- /etc/restic/env ----------------------------------------------------------
+RESTIC_REPOSITORY=s3:https://s3.den.coldbrookstorage.com/hrs-web-backup/app01
+(rest as db01)
+
+--- /opt/backup/backup-files.sh ----------------------------------------------
+#!/bin/bash
+set -a; . /etc/restic/env; set +a
+. /opt/backup/lib.sh
+
+# job photos and attachments
+run_job files-service restic backup --quiet --retry-lock 10m --tag service-files /srv/service-portal/shared/storage
+run_job certs-app01   restic backup --quiet --retry-lock 10m --tag certs         /etc/letsencrypt
+
+for t in service-files certs; do
+  restic forget --quiet --retry-lock 10m --tag "$t" --group-by host,tags --keep-daily 30 --keep-monthly 12
+done
+
+--- /opt/backup/backup-docs.sh -----------------------------------------------
+#!/bin/bash
+set -a; . /etc/restic/env; set +a
+. /opt/backup/lib.sh
+run_job files-docs restic backup --quiet --retry-lock 10m --tag docs-files /srv/docs
+restic forget --quiet --retry-lock 10m --tag docs-files --group-by host,tags --keep-weekly 8 --keep-monthly 6
+
+
+--- /opt/backup/prune.sh and check.sh (same on db01, web01, app01) ------------
+prune.sh :  run_job prune-$(hostname) restic prune --quiet --retry-lock 10m
+check.sh :  run_job check-$(hostname) restic check --quiet --retry-lock 10m --read-data-subset=5%
+
+
+=============================== hq-web2 ======================================
+
+--- root crontab -------------------------------------------------------------
+MAILTO=roger.rivera@harrisburgrestsupply.com
+30  22  *  *  *   /root/hub-backup.sh
+
+--- mount --------------------------------------------------------------------
+//hq-nas1/webbackup  on  /mnt/nas/webbackup  type cifs
+
+--- /root/hub-backup.sh ------------------------------------------------------
+#!/bin/bash
+# hub to the NAS, 14 days
+. /opt/backup/lib.sh
+OUT=/mnt/nas/webbackup/hub
+DAY=$(date +%F)
+set -o pipefail
+dumphub() { mariadb-dump --single-transaction hub | gzip > $OUT/hub_$DAY.sql.gz; }
+run_job hub-db    dumphub
+run_job hub-files tar -czf $OUT/hub_${DAY}_files.tar.gz -C / var/www/hub etc/nginx/sites-available/hub
+find $OUT -type f -mtime +14 -delete
+# Friday USB copy went with hq-web1 (June 30 2026), removed from cron

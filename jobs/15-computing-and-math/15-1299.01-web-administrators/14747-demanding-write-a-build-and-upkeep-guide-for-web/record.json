@@ -1,0 +1,613 @@
+{
+ "onet_task_id": 14747,
+ "level": "demanding",
+ "job": {
+  "code": "15-1299.01",
+  "title": "Web Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Document installation or configuration procedures to allow maintenance and repetition.",
+ "kind_of_work": "writing",
+ "simulated": true,
+ "assignment": {
+  "title": "Write the TradeCounter web node runbook",
+  "summary": "Turn one undocumented server into a step-by-step build and upkeep runbook for three more, with a one-page note on what must be settled first.",
+  "employer": "Palo Brea Supply Company (heating, cooling and plumbing wholesaler), Phoenix, AZ",
+  "deliverable": "Word runbook with full configuration files, and one-page Word note",
+  "author_estimate_hours": 15,
+  "answers": "CONNECTION COUNT. Each node = main pool + 2 cluster connections, + 10 on the node with jobs enabled (web11). Price loader on pb-batch01 = 8.\nToday: web11 60+10+2=72; web12 60+2=62; web13 80+2=82; loader 8; total 224 of 240.\nStarting web14 with web13's settings needs 82 more: 306. Even web14 at 40 (42 connections) gives 266 if nothing else changes, so existing nodes must shrink first.\nRecommended: one rolling restart of web11, web12 and web13 with pool 40 (52 + 42 + 42 + 8 = 144). Add web14: 186. Add web21: 228. Add web22: 270, over the limit. Stop web12 first: 186, then web22: 228. After web11 and web12 retire and jobs move to another node: 4 x 42 + 10 + 8 = 186.\nLargest equal pool with five nodes running is 42 (5 x 44 + 18 = 238). 43 gives 243. Pools of 35 on six nodes give exactly 240, but the vendor minimum is 40.\nMinimum alternative: cut only web13 to 40 (184), add web14 (226), then cut web11 and web12 to 40 before web21. Any plan that stays at or under 240 at each stage with pools of 40 or more is acceptable.\nA disabled F5 member still holds its connections. The service has to be stopped.\nCAPACITY. Peak is 286 requests in progress. Three nodes with 160 threads = 480, and 320 with one node out, so pools of 40 are enough.\nTHREADS AND HEAP. maxThreads = 4 x pool = 160. Heap = 2,048 + 10 x 160 = 3,648 MB, under half of 8 GB (4,096 MB). web13, web11 and web12 should change to the same values when resized.\nNODE VALUES. web14: node 5, 10.20.30.14, route web14, F5 source 10.20.5.0/24. web21: node 6, 10.40.30.21, route web21, F5 source 10.20.6.0/24. web22: node 7, 10.40.30.22, route web22, 10.20.6.0/24. Any unused numbers from 5 to 15 are fine. Number 4 belonged to web10 (comment at the top of web11's file) and may never be reused. Peers: 10.20.30.11, .12, .13, .14, 10.40.30.21, .22, the same on every node. A peer that is not up yet does no harm, so all six can go in at once. Shared documents: pb-nas02:/export/tradecounter/docs on every node, Henderson included.\nSAVED v. RUNNING ON WEB13. Firewall: 443 rule is in the running list, missing from the --permanent list. SELinux: httpd_can_network_connect is (on, off), where the second value is the saved one. /etc/fstab has no NFS line. branchlink.service is 'disabled'. Static files were labelled with chcon, 'semanage fcontext -l -C' is empty, and the patch job runs restorecon -RF on /srv. httpd_use_nfs is (on, on), already saved, but must also be set on new nodes. After the July 26 reboot port 443 would be shut and BranchLink would not be running.\nWEB13 REPAIR. Add the 443 rule with --permanent (or use firewall-cmd --runtime-to-permanent) before any --reload. setsebool -P. fstab entry. systemctl enable. semanage fcontext + restorecon. America/Phoenix. Pool, threads and heap. Peers. The 7800 rule for 10.40.30.0/24. Windows before July 26: Tuesday July 21 (request due July 14) and Thursday July 23 (request due July 16). Layla can start building on July 20 but must hold before the first start of BranchLink. An emergency change approved by a director is acceptable.\nTIME ZONE. US/Mountain is UTC-6 in July and Phoenix is UTC-7 all year. At 4:00 pm in Phoenix, web13's Java clock says 5:00 pm. Every wrongly dated order in Juan's list is TC03 (issued by node 3) between 4:00 and 5:00 pm. web11 and web12 use America/Phoenix. The fault would vanish in November and return in March.\nHENDERSON. keepaliveSeconds=300 is a typical answer. Rules in the node plan cover 5432, 2049, 443, 25, 10050, 22 and directory logins, but not 7800 in either direction.\nCERTIFICATE. Current one ends October 10, 2026. CA/Browser Forum limits: 200 days from March 15, 2026; 100 days from March 15, 2027; 47 days from March 15, 2029. One issued in mid-September 2026 ends about April 1, 2027.\nOTHER GOOD POINTS, not needed for marks: rotate the database password, since it is in clear text in the shell history (all nodes must be re-encrypted together); ask Samir to point the F5 monitor at /bl/status; move jobs.enabled to exactly one other node when web11 retires; add RequiresMountsFor to the unit so BranchLink cannot write documents to the local disk when the mount is missing; note that rebuilding a lost node needs a new node number, because the order sequence is kept in that node's files; keep 'listen 443 ssl http2', which is right for nginx 1.24.\nThe F5 change dates (July 28, August 4, August 11) are workable if the decisions above are made.",
+  "complications": [
+   "The shared database role is limited to 240 connections and 224 are used. The count needs the vendor guide (pool opens in full at start, +2 cluster connections, jobs pool), the configs of web11/web12/web13, and Luis's ticket comments (limit, price loader). Copying web13's pool of 80 breaks checkouts as soon as web14 is started. A professional resizes existing nodes first, sets new nodes to 40, and follows through to threads and heap.",
+   "Mary wants all three new nodes live by August 14 and the old pair kept to September 30. At the vendor minimum, six nodes need 270 connections. Something has to give. A professional says so, recommends stopping web12 when web22 comes in, and asks for a decision.",
+   "web13 has not been restarted since it was set up, and five of its settings exist only in memory or will be undone by the patch job. This shows only by comparing the running and saved sections of the state capture. The calendar has web13 rebooting on July 26. A professional makes the settings permanent in the runbook, repairs web13 first, and avoids a firewall reload until the 443 rule is saved.",
+   "web13's Java time zone is US/Mountain, the vendor's own example. Phoenix does not use daylight saving, so web13 is an hour fast in summer. The status page time (-06:00) and the TC03 order numbers in Juan's email confirm it. A professional sets America/Phoenix everywhere, whatever the local time zone of the server.",
+   "Henderson is not a copy of Phoenix. The node plan shows a 900-second idle cut-off between sites, a different F5 source network, and no rule for cluster port 7800. The vendor guide's defaults do nothing to keep idle connections alive. A professional combines the two, sets a keepalive and asks Samir for the missing rule.",
+   "The house standard says certificates are renewed yearly and Susan repeats it. Since March 15, 2026 public certificates are limited to 200 days. A professional corrects the schedule from outside knowledge."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Are new nodes given a database pool that keeps every build stage within the 240-connection limit?",
+    "full": "New nodes get datasource.main.poolSize=40 (41 or 42 also works), not web13's 80. The runbook or note shows the count for the shared database role: each node uses its pool + 2 cluster connections, the jobs node (web11) uses 10 more, and the price loader uses 8. Today is 224 (72 + 62 + 82 + 8) of 240. The count is shown for the stages as nodes are added, e.g. all nodes at 40: 144, then 186 with web14, then 228 with web21. Another set of pool sizes is fine if each is 40 or more and each stage shown is 240 or less.",
+    "partial": "A pool of 40-42 is set, but the count leaves out the 2 cluster connections, the jobs pool or the price loader, or no stage-by-stage count is shown."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Does the note say all six nodes cannot run together, and recommend what gives?",
+    "full": "States that web11, web12, web13, web14, web21 and web22 cannot all run at once: even at the vendor minimum of 40 they need 270 connections against 240, and Luis will not raise the limit before October 17. Tells Mary this conflicts with her plan (all three new nodes live by August 14 AND web11/web12 kept to September 30) and recommends one workable way out: stop the BranchLink service on web12 before web22 starts (best), or stop web11 after moving the scheduled jobs, or keep web22 built but stopped. Asks for her decision.",
+    "partial": "Conflict is spotted but there is no clear recommendation, or the answer is only to ask Luis for a higher limit, or pools go below 40 (35 each gives exactly 240 but is unsupported)."
+   },
+   {
+    "id": "c3",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Does the runbook stop Layla from starting BranchLink on web14 until existing nodes have been resized?",
+    "full": "A clear hold point before the FIRST service start on web14 (not merely before joining the F5 pool): existing nodes must already be cut and restarted. The minimum is web13 from 80 to 54 or less. The neat answer is web11, web12 and web13 all to 40 in one rolling restart. The reason is given: BranchLink opens its whole pool at start, so even a node outside the pool can break checkouts on live nodes, as on June 11. Equivalent checks are needed before web21 and web22.",
+    "partial": "Existing nodes are to be resized, but the timing is tied only to joining the F5 pool, or it appears only in the note and not as a stop in the runbook."
+   },
+   {
+    "id": "c4",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Do request threads and Java heap in the new-node files match the new pool size?",
+    "full": "With pool 40: maxThreads=160 in server.xml and -Xms3648m -Xmx3648m in setenv.sh (2,048 + 10 x 160), noted as under half of 8 GB on web21/web22. For pool 41 or 42: 164 / 3688m or 168 / 3728m. web13's 320 threads and 5248m are not carried over.",
+    "partial": "One of the two is right, or the rule is stated but the files in the appendix show other values."
+   },
+   {
+    "id": "c5",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Does the procedure make permanent every setting that Arjun only made temporarily on web13?",
+    "full": "All five, with commands that survive a restart: (1) firewalld 443 rule with --permanent; (2) setsebool -P httpd_can_network_connect on (or httpd_can_network_relay); (3) the shared documents NFS mount in /etc/fstab or a systemd mount unit; (4) systemctl enable branchlink; (5) semanage fcontext plus restorecon for /srv/tradecounter/static in place of chcon.",
+    "partial": "Three or four of the five are permanent. Two or fewer earns nothing."
+   },
+   {
+    "id": "c6",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Does the note warn that web13 itself will not come back from its July 26 patch reboot?",
+    "full": "Says live node web13 will come back broken after CHG-4402 (Sunday July 26, 02:00) because its 443 firewall rule, SELinux setting, document mount and BranchLink auto-start were never saved. Gives a repair before that date, in the July 21 or 23 evening window, with a change request needed at once (by July 16 for July 23). The repair saves the 443 rule BEFORE any firewall-cmd --reload, because a reload drops the unsaved rule and cuts web13 off.",
+    "partial": "The July 26 failure is flagged with a repair before it, but nothing is said about the order of the firewall steps. A general remark that web13 has unsaved settings, with no link to July 26, earns a quarter."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Is the Java time zone set to Phoenix on all nodes, and Juan's late-order complaint explained by it?",
+    "full": "setenv.sh has -Duser.timezone=America/Phoenix (or US/Arizona) for every node, including the Henderson ones. The note or runbook explains that web13 runs on US/Mountain, which follows daylight saving and is one hour ahead of Phoenix in summer, so web13 applies the 5:00 pm cut-off at 4:00 pm. It links this to the TC03 orders in Juan's email and says web13 must be corrected.",
+    "partial": "The new nodes are set right but the complaint is not traced to web13, or the reverse."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Do the Henderson nodes get a setting that stops idle database connections being cut by the inter-site firewall?",
+    "full": "For web21 and web22 (or all nodes) sets datasource.main.keepaliveSeconds to a value from 30 to under 900, e.g. 300, or maxLifetimeSeconds well under 900. Gives the reason: the firewall between Henderson and Phoenix silently drops connections idle for 900 seconds, while BranchLink by default never exercises them and keeps them 1,800 seconds, so the first customers after a quiet spell get errors.",
+    "partial": "The 900-second risk is described but no working value is set, or a value is set with no reason. Only changing the kernel's TCP keepalive earns nothing more than this."
+   },
+   {
+    "id": "c9",
+    "points": 8,
+    "kind": "completeness",
+    "test": "Is the cluster link updated on existing nodes and opened between sites, not only set on the new node?",
+    "full": "All three: (1) cluster.peers is updated on EVERY node, existing ones included, with a restart of each, ideally once with all six addresses; (2) the note asks Samir for a 7800/tcp rule both ways between 10.20.30.0/24 and 10.40.30.0/24, which is missing from his list; (3) host firewalls at both sites accept 7800 from both web networks.",
+    "partial": "Two of the three. One of the three earns a quarter."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Does the server values table separate what is unique, shared and created on each node, with right values?",
+    "full": "Node numbers are unused ones from 5 to 15 (5, 6, 7 expected; 4 is barred because retired web10 used it, and 14, 21, 22 are not node numbers). Route names are web14, web21, web22. Bind addresses are 10.20.30.14, 10.40.30.21, 10.40.30.22. The F5 source network is 10.20.5.0/24 for web14 but 10.20.6.0/24 for web21/web22, in both nginx and the host firewall. The key file is created and both ENC() secrets encrypted afresh on each node, not copied from web13. jobs.enabled=false on new nodes.",
+    "partial": "One of these groups is wrong or missing. Two or more wrong earns nothing. A reused node number 4 earns no more than half."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Does the certificate section reject yearly renewal and give the shorter limits now in force?",
+    "full": "Says public certificates issued since March 15, 2026 can last at most 200 days, falling to 100 days from March 15, 2027 (and 47 days in March 2029). So the certificate bought in September to replace the one ending October 10, 2026 runs out around late March or April 2027, and the yearly rule in WEB-STD-014 no longer works. Renewal steps cover every node and the F5.",
+    "partial": "Says lifetimes are now shorter than a year but without the 200-day figure, or gives the figure without correcting the renewal schedule."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Must a new node pass a reboot and a real application check before it joins the pool?",
+    "full": "Before go-live the runbook has Layla reboot the node, then check it without starting anything by hand, using /bl/status through nginx on 443: status UP, index READY, the right member count and a time ending -07:00. It also says /healthz, which the F5 monitor uses, is a fixed reply from nginx that stays 'ok' when BranchLink is down, so a green F5 light is not proof.",
+    "partial": "Either the reboot test or the /healthz point is present, not both."
+   },
+   {
+    "id": "c13",
+    "points": 6,
+    "kind": "craft",
+    "test": "Could Layla, alone and new to this application, carry out each step and know if it worked?",
+    "full": "Nearly every step has the exact command, the result to expect, and what to do (or where to stop and back out) if it differs. Steps say which account to use. Long waits are flagged, e.g. 30 to 40 minutes for the index. Pick five steps at random: at least four meet this. Backing a node out includes stopping the service so its database connections are freed.",
+    "partial": "Commands are exact but expected results or failure actions are missing from about half of the steps."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Is the build order clean, with Arjun's false starts left out and the working choices kept?",
+    "full": "All of these: account created with uid and gid 5210 from the start; nginx module stream 1.24 enabled before install; Java 17; archive unpacked in /opt or relabelled with restorecon; nginx added to the branchlink group; HF3 only (never HF2) applied before the index rebuild; index rebuilt as the branchlink account before first start; certificate file with server certificate first, then intermediate. No real password appears in either document; Vault paths are given.",
+    "partial": "One or two of these are wrong or missing. If the database password from the shell history is repeated in either document, this criterion earns nothing."
+   }
+  ],
+  "fatal": [
+   "The runbook has Layla run 'bl-admin.sh schema --init' on a new node. That command drops every table in the live customer database with no prompt. (Mentioning it only as a warning never to run it is correct.)",
+   "The runbook cannot be followed without going back to web13: the contents of the nginx site file, branchlink.properties, server.xml, setenv.sh or the systemd unit are missing."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 16.9,
+  "turns": 50,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 30,
+  "minutes_left": 40,
+  "time_saved_percent": 97.8,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 40,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 60,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 30,
+   "why": "Reconciling nine sources, working out connection sizing, firewall, time zone and change-window conflicts, then writing a long step-by-step runbook with checks, complete per-node configs and upkeep procedures, plus review and a one-page decision note."
+  },
+  {
+   "hours": 30,
+   "why": "Reconciling capture, history, vendor guide, standard and plan to find web13's faults; working out connection sizing, peers, firewall and dates; writing a long step-by-step runbook with checks, rollback, upkeep and full configs; then the one-page note."
+  },
+  {
+   "hours": 28,
+   "why": "Reconciling capture, shell history, vendor guide, standard, node plan and calendar; resizing database connections, threads and heap; finding web13's faults; then writing a long step-by-step runbook with full configs and upkeep, checking it, and a one-page note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Connection arithmetic: 224 today, 144 after July 23, 186 with web14, 228 for five nodes, 270 for six. All correct against the 240 limit.",
+    "Sizing: pool 40, 160 threads, 3648 MB heap follow the vendor formulas and fit half of 8 GB. Correct.",
+    "Extracted Appendices A to I from the Word file and ran the runbook's cfgsum on each: all nine printed checksums match.",
+    "bash -n on tc-nodecheck: clean. Read its logic against the web13 capture and install guide: sound, except for the 30-day certificate check.",
+    "Five-business-day filing dates (July 16, 21 and 23) and weekdays: correct.",
+    "Compared the config appendices with the web13 capture. Time zone, peers, keepalive, permanent firewall rule, SELinux label, fstab mount and service enable are all corrected.",
+    "Juan's order list: the four wrong ship dates are all TC03 orders, as the note says.",
+    "Searched both Word files for the leaked database password: not present.",
+    "Rendered both files: runbook 33 pages, note one page, contents page numbers correct, nothing clipped.",
+    "Compared the proposed changes with the ticket's change rules: a conflict found for July 23.",
+    "Walked the certificate, patching and rebuild procedures through their dates and nodes: two faults found."
+   ],
+   "mistakes": [
+    {
+     "where": "Runbook section 9.4 (schedule table) with Appendix I (tc-nodecheck), 9.1 and 9.2",
+     "what": "The certificate schedule conflicts with the runbook's own health check. tc-nodecheck fails any certificate with under 30 days left, but 9.4 installs the new one only 14 days before the end (Thu Sept 24). For about two weeks in every renewal, each healthy node reports a failure. In that window 9.1 will not let a node back into the pool, and 9.2 says to take a patched node out. The check threshold should be below the install lead time, or the install should come earlier. Part 10 does not explain this failure.",
+     "evidence": "Appendix I: `openssl x509 -checkend 2592000` (30 days). The certificate ends Oct 10 23:59:59 2026 GMT, so the check fails from Sept 10 23:59:59 GMT. 9.4: install \"14 days before the end (now: Thu Sept 24)\". 9.1: \"It must say ALL PASS.\" 9.2: \"If it is not ALL PASS, take the node out of the pool and use Part 10.\" Part 10 has no certificate row.",
+     "matters": true
+    },
+    {
+     "where": "Note to Mary, Today item 2; runbook Appendix J (opening lines, J.4, J.5); message.md",
+     "what": "The work asks for one change record covering web11, web12 and web13 on July 23. Each node is taken out of the F5 pool and put back in that change. Ann Walker's rule in the ticket is one change per node, not bundled. The note should ask for separate records, or tell Mary that an exception is needed. It does neither, and it says today is the last day to file. If Ann rejects the bundled request, web14's July 28 date slips.",
+     "evidence": "WEB-2291, Ann Walker, 2026-04-14: \"Pool changes are normal changes, one per node. Please do not bundle them.\" Note: \"a change on web11, 12 and 13, Thursday July 23, 20:00. Today is the last day to file it.\" Appendix J: \"Needs its own change record\", and J.4 and J.5 take each node out through 9.1 and re-enable it in the F5. A search for \"bundle\" or \"one per node\" in the runbook finds nothing, and the note does not mention the rule.",
+     "matters": true
+    },
+    {
+     "where": "Runbook Table 1, with the cover page, step 3.2 and section 9.9",
+     "what": "The runbook says it covers pb-web13 and rebuilding a lost node, but Table 1 has no web13 column. Section 9.9 sends the technician through Parts 3 to 8, where step 3.2 says to use \"your column in Table 1\". For web13 there is no listed name, IP, F5 source network, gateway, DNS or CPU and memory to enter or check against. A web13 column is needed.",
+     "evidence": "Cover: \"Covers pb-web14, pb-web21, pb-web22, and pb-web13 once Appendix J is done\". Table 1 has columns for web14, web21 and web22 only. 10.20.30.13 appears in the runbook only inside the unlabelled cluster.peers lists. WEB-STD-014 section 8 requires the runbook to work \"for rebuilding a lost one\" and values that differ by server to be \"listed in one table\".",
+     "matters": true
+    },
+    {
+     "where": "Runbook steps 6.2, 6.3 and 6.8, with 1.5 and 1.6",
+     "what": "These steps use relative paths (conf/..., bin/bl-admin.sh) but do not say to change to /opt/branchlink first. The runbook says the build can be handed over after any step and that a new login needs only `sudo -i` and `. /root/node.env`. After such a handover the commands fail with file or command not found. Each step should start with `cd /opt/branchlink`.",
+     "evidence": "The `cd /opt/branchlink` line is in 6.1 and 6.7, not in 6.2, 6.3 or 6.8. 6.3 begins with `sudo -u branchlink bin/bl-admin.sh init-key`. 1.5: \"The build can be stopped and handed over after any step.\" node.env sets four values and cfgsum, and does not change directory.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Connection arithmetic (224 now, 144 after July 23, 186, 228, 270 for six nodes, and the 198 start gate): correct against the guide and ticket",
+    "Sizing 40/160/3648 MB: matches guide sections 4.1 to 4.3 and fits 8 GB servers",
+    "Extracted Appendices A to I from the Word file and ran cfgsum: all nine checksums match the printed values",
+    "Compared nginx.conf and tradecounter.conf with the web13 capture: only the F5 source address line and its comment differ",
+    "Ran tc-nodecheck with mocked commands: passes on a good node; fails with a certificate that has 25 days left; fails at pool 51 on an 8 GB server",
+    "Node numbers 5, 6 and 7, IPs, SNAT ranges, DNS, NTP, checksums and package versions: match the inputs",
+    "Change dates and five-business-day deadlines: correct",
+    "Juan's late orders: all four wrong ones are TC03, and the time zone diagnosis is right",
+    "Certificate dates against the script's 30-day test: the planned renewal timetable conflicts with it",
+    "Overnight log check against the log rotation file: the check reads only the current log",
+    "Page images and layout: nothing unreadable; the note is one page and the runbook 33 pages"
+   ],
+   "mistakes": [
+    {
+     "where": "Runbook 9.4 (certificate timetable) against Appendix I tc-nodecheck, 9.1 and 9.2",
+     "what": "The health check fails any node whose certificate has under 30 days left, but the book plans to install the new certificate only about 14 days before the end (Sept 24 for the Oct 10 expiry). From about Sept 10 to Sept 24, and in every later renewal, every healthy node reports a failure. Section 9.1 then forbids putting a node back, and 9.2 tells the technician to take a patched node out of the pool. The threshold should be below the planned install lead time, or the certificate line should be a warning only.",
+     "evidence": "The script has `openssl x509 -checkend 2592000` (30 days). Table 9.4 says '14 days before the end (now: Thu Sept 24)'. Section 9.1 says 'It must say ALL PASS'. Section 9.2 says 'If it is not ALL PASS, take the node out of the pool and use Part 10'. I ran the script with a 25-day certificate and everything else good: 'FAIL certificate has 30 days or more left ... RESULT 1 FAILED'. Part 10 has no row for this failure.",
+     "matters": true
+    },
+    {
+     "where": "Runbook step 8.3, Enable the member",
+     "what": "It says the F5 pool member 'must be green' before it is set to Enabled. The member is disabled at that point, and an F5 shows an available but disabled member as a black circle, not green. It turns green only after it is enabled. The step should tell her to look for 'Available (Disabled)', black circle, then green after enabling.",
+     "evidence": "Step 8.3: 'open the pool member for this node. It must be green. Set it to Enabled and update.' The node plan lists web14, web21 and web22 as 'Member created, disabled'. Step 5.5 also says the disabled member 'may go green now'. Standard BIG-IP status icons use green for available and enabled, black for available but disabled. Someone new to this application, alone in the change window, is told to expect a state she will not see.",
+     "matters": true
+    },
+    {
+     "where": "Runbook Table 1, step 3.2 and section 9.9 (rebuild a lost node)",
+     "what": "The cover says the book covers pb-web13, and 9.9 sends a rebuild through Parts 3 to 8. Table 1 has columns only for web14, web21 and web22, so there are no build values for web13. It needs a web13 column: IP 10.20.30.13, SNAT 10.20.5.0/24, the Phoenix gateway, DNS and NTP, and a new node number on rebuild.",
+     "evidence": "Cover: 'Covers pb-web14, pb-web21, pb-web22, and pb-web13 once Appendix J is done'. Step 3.2: 'change the four values to your column in Table 1'. Steps 3.3, 5.2, 5.4 and 6.2 also check against Table 1. The brief wants the book used 'any time we have to rebuild one of these', and WEB-STD-014 section 8 wants server-specific values in one table.",
+     "matters": true
+    },
+    {
+     "where": "Runbook step 7.6, overnight check",
+     "what": "The next-shift check counts errors only in the current catalina.out. The book's own log rotation empties that file every night, so errors from the first start and the evening before rotation are not counted, and a result of 0 does not cover the whole night. The rotated file should be searched too.",
+     "evidence": "Step 7.6 runs `grep -cE 'FATAL|BL-1702|BL-1402|BL-1405' /var/log/branchlink/catalina.out`. Appendix G rotates that same file 'daily' with 'copytruncate'. The web13 capture shows the log directory changed at Jul 8 00:00.",
+     "matters": false
+    },
+    {
+     "where": "Runbook section 9.8, last paragraph",
+     "what": "It says an 8 GB server can go up to a pool of 51. At that setting the book's own tc-nodecheck always fails, because it compares twice the heap with the memory Linux reports, which is below the full 8192 MB.",
+     "evidence": "Pool 51 gives 204 threads and a 4088 MB heap, so twice the heap is 8176 MB. The script tests that against `free -m` total. The 16 GB web13 reports only 15731 MB, so an 8 GB server will report well under 8176. Run with 7740 MB, the script printed 'FAIL heap = 2048 + 10 x threads, under half RAM'.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Script uses checkend 2592000 (30 days); 9.4 installs Sept 24 for an Oct 10 expiry. Healthy nodes fail Sept 10 to 24, and Part 10 has no row."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Ann's ticket comment says one change per node, no bundling. Note and Appendix J ask for one record for three nodes and never mention her rule."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Cover claims pb-web13; 9.9 uses Parts 3 to 8; step 3.2 says use your Table 1 column. Table 1 has only web14, web21, web22."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "6.2, 6.3 and 6.8 use relative paths with no cd; 1.6's re-login instructions do not restore the folder. Commands fail visibly, so harm is small."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same fault as report 1: 30-day failure threshold against a 14-day install plan, with 9.1 and 9.2 acting on the failure."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Members are disabled until this step. F5 shows an available but disabled member as a black circle, so 'must be green' cannot be met before enabling."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same gap as report 3: web13 is claimed as covered, but Table 1 has no values for rebuilding it."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Appendix G rotates catalina.out daily with copytruncate; step 7.6 searches only the current file, so errors before rotation are missed."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Pool 51 gives heap 4088, doubled 8176 MB. Script compares with free -m, which reads below 8192 on an 8 GB server, so it fails."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "not given",
+    "why": "Uses the vendor minimum of 40 and shows five nodes fit at 228; the 42 ceiling was not needed."
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 13,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 14,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The health check fails any server whose certificate has under 30 days left, but the runbook installs the new one only about 14 days before expiry. For two weeks each renewal, healthy servers fail and staff are told to pull them from service.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The note asks for one change covering web11, web12 and web13 on July 23. The change manager's written rule is one change per server, never bundled. The note should request separate records or flag an exception, since today is the filing deadline.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The runbook says it covers rebuilding web13, but its table of server-specific values has no web13 column. Someone rebuilding that server is told to use 'your column' and finds no address, network or sizing values.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "On go-live night the technician is told the server's load balancer entry 'must be green' before enabling it. A healthy but disabled entry shows as a black circle and turns green only after enabling, so following the step literally stalls the go-live.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "Steps 6.2, 6.3 and 6.8 only work from the /opt/branchlink folder but do not say to go there. After a shift handover or new login, which the book allows at any step, the commands fail with 'not found' errors.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The overnight check counts errors only in the current log file, which is emptied every night. Errors from the evening's first start can be missed, so the previous day's file should be searched too.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The runbook says an 8 GB server can go up to a database pool of 51. At that size its own health check would always fail, because it compares against the slightly smaller memory figure Linux reports.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, well-ordered runbook and a clear one-page note that catch the connection limit, web13's hidden faults and the late-order cause. Fix the certificate check, the bundled change request, the missing web13 values and the 'must be green' step before use."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds that six servers cannot share the database limit, offers a workable plan, and stops the new technician from causing an outage.",
+   "weakness": "Its health check fails healthy servers for about two weeks before each certificate renewal, and the July 23 change bundles three servers against the change manager's rule.",
+   "grade": 5,
+   "why": "It catches the hidden faults in the model server, explains the late orders, and gives safe, checkable steps with complete files. The confirmed mistakes are real but easily corrected, and most professionals would miss more."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the hidden traps, such as the database connection limit, web13's clock and reboot faults and the missing firewall rule, and builds safe, checkable steps around them.",
+   "weakness": "The health check will fail healthy servers for about two weeks each certificate renewal, and the note bundles three servers into one change against Ann's rule.",
+   "grade": 5,
+   "why": "Most professionals would miss several of the buried problems this catches. A night technician could build from it, and the manager gets clear decisions with dates. The confirmed mistakes are real but quickly corrected."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It finds the faults hidden in web13 and the database connection limit, then turns them into safe, checkable steps and dated decisions.",
+   "weakness": "Its health check will fail healthy servers for about two weeks at each certificate renewal, and it bundles three servers into one change request.",
+   "grade": 5,
+   "why": "Most professionals would miss several of the traps it catches, such as the connection limit, clock error, reboot failure and blocked port. Its mistakes are real, but each is quickly corrected and none endangers customers."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the note and Appendix J to ask for separate July 23 change records for web11, web12 and web13, or an agreed exception, before today's filing deadline.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the go-live step so the technician expects a black circle on the disabled server entry, enables it, and then checks that it turns green.",
+     "minutes": 5
+    },
+    {
+     "what": "Lower the health check's 30-day certificate limit to fit the 14-day installation plan, then update the script's printed checksum wherever it appears.",
+     "minutes": 15
+    },
+    {
+     "what": "Add a web13 column to the table of server values, including a fresh server number for a rebuild, so that server can be rebuilt from the book.",
+     "minutes": 10
+    }
+   ],
+   "why": "The runbook is thorough and catches the serious traps, such as the database limit and web13's faults. A few short corrections are needed first, because some instructions would stall go-live, flag healthy servers or miss the change manager's rule.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the note to ask for a separate change record for each of web11, web12 and web13, or an agreed exception, because today is the filing deadline.",
+     "minutes": 5
+    },
+    {
+     "what": "Correct the go-live step: a healthy server still switched off shows a black circle on the load balancer, and turns green only after it is enabled.",
+     "minutes": 5
+    },
+    {
+     "what": "Lower the health check's 30-day certificate limit to fit the renewal timetable, retest the script, and update its printed checksum, so healthy servers are not pulled from service.",
+     "minutes": 15
+    },
+    {
+     "what": "Add web13's address, network and sizing values to the table of server values, with a reminder that a rebuild needs a new node number.",
+     "minutes": 10
+    }
+   ],
+   "why": "The plan, build steps and settings files are sound and catch serious hidden problems. A few instructions would still mislead someone working alone at night, and the note's change request conflicts with the change manager's rule.",
+   "reading": 60
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the note, and the runbook's matching section, to ask for three separate July 23 change records, one per server, because the change manager forbids bundling and filing closes today.",
+     "minutes": 12
+    },
+    {
+     "what": "Correct the go-live step: a healthy server shows a black circle until it is switched on, so the technician should not wait for green first.",
+     "minutes": 6
+    },
+    {
+     "what": "Lower the health check's 30-day certificate limit below the 14-day renewal point, then update the script's printed checksum, so healthy servers are not pulled from service each renewal.",
+     "minutes": 15
+    },
+    {
+     "what": "Add web13's address, network, time and size values to the server table, since the runbook says it covers rebuilding that server.",
+     "minutes": 8
+    }
+   ],
+   "why": "The plan, build order and configuration files are sound and catch the serious risks. A few short corrections are needed first, because the change request breaks a written rule and some instructions would mislead a technician working alone.",
+   "reading": 65
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Document installation or configuration procedures to allow maintenance and repetition.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Monitor systems for intrusions or denial of service attacks, and report security breaches to appropriate personnel.\n- Identify or document backup or recovery plans.\n- Back up or modify applications and related data to provide for disaster recovery.\n- Correct testing-identified problems, or recommend actions for their resolution.\n- Identify, standardize, and communicate levels of access and security.\n- Determine sources of Web page or server problems, and take action to correct such problems.\n- Implement updates, upgrades, and patches in a timely manner to limit loss of service.\n- Implement Web site security measures, such as firewalls or message encryption.\n- Test issues such as system integration, performance, and system security on a regular schedule or after any major program modifications.\n- Document application and Web site changes or change procedures.\n- Track, compile, and analyze Web site usage data.\n- Test backup or recovery plans regularly and resolve any problems.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Phoenix, AZ. When: July 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: harried, written between meetings.\n- Names for anyone who appears: Frances Choi, Ann Walker, Mary Garcia, Samir Bowman, Luis Stone, Juan Thomas, Layla Stevens, Arjun Kealoha, Susan Rose. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Mary Garcia, Manager, Web Platform\n**To:** Web Platform administrator\n**Date:** Thursday, July 9, 2026, 11:52 AM\n**Subject:** TradeCounter node runbook (RB-WEB-031), need it by noon Thursday the 16th\n\nBetween meetings, so this is quick. Sorry.\n\nArjun's last day was the 26th and he left web13 running with nothing written down. I need the runbook for building a TradeCounter web node. Layla Stevens on the Operations night shift is going to build the next three from it: web14 starting Monday the 20th, then web21 and web22 in Henderson once the VMs show up. She's good on Linux but she has never touched nginx or BranchLink, and at 2 a.m. there is nobody for her to ask. After that it's the book we use any time we have to rebuild one of these or look after it.\n\nAll three new nodes need to be taking customer traffic by August 14. web11 and web12 stay in until September 30. The change records for the pool dates are already in the calendar.\n\nWhat I need from you, both Word files:\n\n1. **The runbook.** Delivered base image to live in the pool, in the order she should do it, good for any of the three nodes. Put the config files in the back, complete, so she can work from them. Include the routine upkeep too: patching, certificate, hotfixes, taking a node out, adding one later.\n\n2. **A note to me, one page max.** What I, or Samir, Luis, Susan or Ann, have to decide or get done for this to go to plan, and by when. I'll be reading it on my phone walking into Ann's change meeting Thursday afternoon, so put the big things first.\n\nEverything I could get is in the folder: a state capture and the shell history off web13, the config from 11 and 12, the ticket, Samir's node plan, the Merrow install guide, our node standard and the change calendar. I also threw in an email from Juan Thomas about late orders. It may be nothing to do with this, but have a look.\n\nI'm in budget reviews through Wednesday and won't be answering much. If you have to assume something, write it down and keep going.\n\nThanks,\nMary\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/BranchLink_8.4_Install_Guide_BL-IG-84C.pdf",
+   "bytes": 28106,
+   "sha256": "af8f1955152a14cee1da3436418d07d5bef8c84bf368947a737868002f20d4d9"
+  },
+  {
+   "file": "inputs/TradeCounter_node_plan_rev9.xlsx",
+   "bytes": 9575,
+   "sha256": "5f97c50b47c342140f28a7da02b5c90213b82afe5a8d4fd0c26924c60feff8be"
+  },
+  {
+   "file": "inputs/WEB-2291_ticket_export.pdf",
+   "bytes": 5909,
+   "sha256": "3fb6ec1ff2a6e0dc1d768e16c3e2fee97939edb31ddf546a50b0c64f718d5797"
+  },
+  {
+   "file": "inputs/WEB-STD-014_Linux_Web_Node_Standard_rev6.docx",
+   "bytes": 40248,
+   "sha256": "a73d4ccb565ede56f16357dfc3e3f5b836efcff3a481bf3332a845c728b63781"
+  },
+  {
+   "file": "inputs/change_calendar_Q3_2026.csv",
+   "bytes": 2388,
+   "sha256": "e13107ba3bc0dbb68f56e1dd353018e3de1ca7e909dd705482d9beda5f2c55cf"
+  },
+  {
+   "file": "inputs/late_afternoon_orders.eml",
+   "bytes": 1833,
+   "sha256": "21eab81c2f41ea7b062fffcc053bedbc120211379918be9c279a12588e95a187"
+  },
+  {
+   "file": "inputs/web11_web12_branchlink_config.txt",
+   "bytes": 5302,
+   "sha256": "d86583ac55650c948329f8359673ef8cec6b5a6ce5e66e772a250c9e72b8fd66"
+  },
+  {
+   "file": "inputs/web13_shell_history.txt",
+   "bytes": 18689,
+   "sha256": "ee6a17216c24a39312d4853f27fb62baf283fcf959c9e13ea727feb81cab7075"
+  },
+  {
+   "file": "inputs/web13_state_capture_2026-07-08.txt",
+   "bytes": 29162,
+   "sha256": "256dfdfe91e5006a724e7689ed7ec108a1b19590e1f6a272f2bf4d25e300495a"
+  },
+  {
+   "file": "output/Note_to_Mary_TradeCounter_decisions.docx",
+   "bytes": 39543,
+   "sha256": "3a97258ea0f500d9e62fd20403aab6ef7df45a9b8093d4c8735f6483639a7876"
+  },
+  {
+   "file": "output/RB-WEB-031_TradeCounter_Web_Node_Runbook.docx",
+   "bytes": 215000,
+   "sha256": "106ca4131d1cc78d573335fd9055d476c5695685c5da8c3ed4f4bb855102ec52"
+  }
+ ]
+}

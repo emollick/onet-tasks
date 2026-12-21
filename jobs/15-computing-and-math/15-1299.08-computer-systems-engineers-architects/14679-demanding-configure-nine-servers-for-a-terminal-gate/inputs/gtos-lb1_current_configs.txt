@@ -1,0 +1,81 @@
+# Pulled from gtos-lb1 by thaddad, 2026-07-02 16:12 PDT
+# Old gate pair, VLAN 110. Same files on gtos-lb2 except where marked.
+
+===== /etc/keepalived/keepalived.conf =====
+global_defs {
+    router_id gtos-lb1                 # gtos-lb2 on the other
+    script_user root
+    enable_script_security
+}
+
+vrrp_script chk_haproxy {
+    script "/usr/bin/systemctl is-active --quiet haproxy"
+    interval 5
+    fall 2
+    rise 2
+    weight -60
+}
+
+vrrp_instance GATE {
+    state MASTER                       # BACKUP on gtos-lb2
+    interface ens160
+    virtual_router_id 51
+    priority 150                       # 100 on gtos-lb2
+    advert_int 1
+    authentication {
+        auth_type PASS
+        auth_pass ********
+    }
+    virtual_ipaddress {
+        10.11.10.5/24 dev ens160
+    }
+    track_script {
+        chk_haproxy
+    }
+}
+
+===== /etc/haproxy/haproxy.cfg =====
+global
+    log /dev/log local0
+    chroot /var/lib/haproxy
+    stats socket /var/lib/haproxy/stats mode 660 level admin
+    user haproxy
+    group haproxy
+    daemon
+    maxconn 4000
+    ssl-default-bind-options ssl-min-ver TLSv1.2
+
+defaults
+    log global
+    mode http
+    option httplog
+    option dontlognull
+    option forwardfor
+    option redispatch
+    retries 2
+    timeout connect 5s
+    timeout client 50s
+    timeout server 50s
+
+frontend gate_https
+    bind 10.11.10.5:443 ssl crt /etc/pki/tls/haproxy/gate.pem
+    http-request set-header X-Forwarded-Proto https
+    default_backend gtos_web
+
+backend gtos_web
+    balance roundrobin
+    option httpchk GET /status
+    http-check expect status 200
+    default-server inter 10s fall 3 rise 2
+    server gtos-app1 10.11.10.21:8080 check
+    server gtos-app2 10.11.10.22:8080 check
+
+listen stats
+    bind 10.11.10.11:8404
+    stats enable
+    stats uri /
+    http-request use-service prometheus-exporter if { path /metrics }
+
+===== /etc/sysctl.d/90-gtos.conf =====
+net.ipv4.ip_nonlocal_bind = 1
+net.core.somaxconn = 4096

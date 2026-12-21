@@ -1,0 +1,668 @@
+{
+ "onet_task_id": 14762,
+ "level": "demanding",
+ "job": {
+  "code": "15-1299.01",
+  "title": "Web Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Set up or maintain monitoring tools on Web servers or Web sites.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Rebuild sale-day website and bidding alarms",
+  "summary": "Rebuild the monitoring for twelve sale barns' websites, online bidding and live video, test it against thirteen weeks of history, and explain it to the owner.",
+  "employer": "Soldier River Sale Services LLC, Charter Oak, IA",
+  "deliverable": "Folder of monitoring configuration files with install notes, Excel look-back, two-page Word letter and one-page PDF duty card",
+  "author_estimate_hours": 15,
+  "answers": "All times Central unless marked. Figures come from replaying the supplied files in code.\n\nPROMISES (agreement): bidding alert within 3 min during Sale Time, barn called within 10 (5.1); video within 5 min from opening to close except marked breaks, whatever the cause (5.2, 5.7); website within 1 hour, 7 am-9 pm, including wrong pages (5.3); each barn separately (5.4); market report by noon next business day (5.5); 10% credit per miss (5.6); recordings 45 days (6.1). PHONE RULES (Sep 28 email): quiet 9:30 pm-6 am unless a sale is on; duty person only, everyone if all is down; one message per trouble, but both barns if two are affected.\n\nONE GOOD DESIGN. Global scrape and evaluation 15s. sale_on{barn} = calendar window (start minus 60 min, made by a small script from Tammy's workbook into the textfile folder) OR last_over_time(ringman_sale_open[2h]) == 1. Bidding alert: avg_over_time(probe_success{job=\"bidding\"}[5m]) <= 0.55 (9 of 20 checks failed) and on(barn) sale_on. This fires 2:00 after a hard failure starts and also catches flapping. Equally good: a 'for: 2m' rule plus a separate flapping rule. Route: group_by [alertname, barn], group_wait 5-10s, Pushover 'duty', priority 2. Worst case about 15 (check) + 10 (timeout) + 15 (evaluation) + 120 + 10 (group_wait) = 170 s. Alertmanager time intervals per barn instead of a calendar metric are fine if the zones are named and the late-running and crash cases are still covered. Video: time() - hls_last_segment_timestamp_seconds > 60, sale open, not on break, for: 2m or 3m. Websites: for about 10-15m, 7 am-9 pm America/Chicago, grouped into one message. Served certificates: warn by email at about 21-30 days (Let's Encrypt renews at 30 days left, so a served certificate well under 30 means something is stuck), longer for the hand-ordered one. Market report: posted time older than last closed sale and more than about a day (or 72 h to cover Friday sales) since close, by email; a fixed 'older than 8 days' rule wrongly flags West Fork and Three Rivers. Heartbeat: always-firing alert to the spare Healthchecks.io check every 1-2 minutes, with 2-4 minutes allowed in total.\n\nLOOK-BACK, TROUBLE LOG (design above; add up to about 30 s for delivery):\n26-31 Jul 23 Ringman died 12:42:15: duty phone about 12:44-12:45 for both Hat Creek and West Fork.\n26-33 Aug 4 Boyer Bend in and out from 1:05:30: about 1:09 (anything from 1:07 to 1:11 is fine). A plain 'for: 1m' or longer misses it.\n26-34 Aug 7 Cross K video stopped 12:34:40: about 12:38-12:39. The barn's own internet, but the call is still owed.\n26-36 Aug 12 uplink down 1:10-2:02: only the outside heartbeat, about 1:13-1:15, to everyone. The failure file shows nothing but one unrelated 30-second blip at Big Sioux. Video gaps that day were real, but mon1 could not have sent the alarm out.\n26-37 Aug 20 wrong page from 2:20 pm: about 2:30-2:35 with a per-barn page check. Not in the failure file, so shown by reasoning.\n26-38 Aug 26 encoder fan: not an outage, no alarm expected.\n26-40 Aug 31 Ringman off since Sunday 10:41 pm: phone at about 9:00-9:03 am, the start of Buffalo Ridge's 60 minutes (clerk found it at 9:45). Earlier is fine if justified.\n26-41 Sep 2 Big Sioux video frozen 1:21:10: about 1:24-1:26.\n26-42 Sep 4 websites down 11:05:45-12:20: one message about 11:16-11:21.\n26-44 Sep 14 Buffalo Ridge 7:48 pm: about 7:50-7:51.\n26-45 Sep 3-15 West Fork report: email about Sep 4-7 rather than Sep 15.\n26-46 Sep 17 disk full 3:40 pm: warning email days to weeks before (free space first went under 100 GB on Aug 6, under 75 GB on Aug 20, under 60 GB on Sep 3); video alarm about 3:43-3:45.\n26-47 Sep 22 Boyer Bend 1:02:15 and Grand River 1:04:30: about 1:04:30 and 1:06:45, two separate alarms.\n26-48 Sep 26-28 2:10 am dump: goes off at about 2:12 on all three nights under a plain 2m rule; quiet if a 5-6 min allowance is used or the dump is fixed.\n26-49 Oct 3 Three Rivers served certificate expired 7:12 am: warned about Sep 12 (21-day rule), and phone about 7:22-7:30 am.\n\nOTHER PHONE ALARMS IN THE 13 WEEKS at a 2m wait: Aug 4 4:30 pm Boyer Bend, Aug 17 10:52 am Buffalo Ridge, Oct 7 3:08 pm Big Sioux (bidding failures of 2 to 2.25 min that cleared themselves); Jul 29 about noon Big Sioux (lunch break the clerk did not mark); and, if the dump is not handled, also Aug 22, 23 and 24 at 2:12 am. So about 4 nuisance alarms against about 14 true ones. Effect of the wait on extra live-sale bidding alarms: 30s 38, 1m 17, 90s 7, 2m 3, 2m30s 0. Timed-sale nights caught: 1m or 90s 9, 2m 6, 2m30s 3. The Sep 20, 3:06-3:48 am outage of all websites rings nobody, as Janet wants. With a 10m wait there are no false website alarms. Danish Hills was never monitored, so it has no history to replay; a good look-back says so. The failure file has 2,120 rows, so the old rule tripped about that many times.\n\nDISK: 2,009 GB recorded over 650 live sale hours = 3.09 GB/hour. Free Oct 12, 6:05 pm: 227.7 GB. Adding each booked sale at 3.1 GB/hour and taking off what was recorded 45 days before, the disk fills Tue Oct 27 at booked lengths, Mon Oct 26 if sales run 12% over, Fri Oct 23 if 20% over. It stays short through November. Biggest single days write about 56-70 GB, so a first warning around 100-200 GB free is reasonable.\n\nCERTIFICATES SERVED on Oct 12: Elkhorn Fork Nov 5, Cross K Nov 8, *.soldierriversales.com Nov 14; all others Nov 19 or later.\n\nALSO DUE ON DAY ONE: Danish Hills' Oct 9 report was not posted by noon Oct 12 (newest is from Sep 26), so that alert fires at once unless it is posted. Credit a worker who lists which alarms will be on when the system is started.\n\nACCEPTABLE VARIATIONS: any wait from about 1m to 2m if the arithmetic holds and the extra alarms are honestly counted; the text service as a second path beside Pushover; website alarms at ordinary Pushover priority; calendar data supplied by script, hand-written file or Alertmanager intervals.",
+  "complications": [
+   "What counts as 'a sale is on'. Ringman's sale-open metric disappears when Ringman crashes (metrics snapshot + trouble log Jul 23). The calendar ends too early when sales run over (Sep 14), and neither the metric nor a same-day opening covers the hour before a sale promised in agreement 1.3 (Aug 31). A professional joins the calendar (start minus 60 min) with a remembered value of the metric.",
+   "The 3-minute promise against 'I want it to be real'. The delay is the sum of several settings in three files, and the old 5-minute group_interval delays a second barn. The history shows outages of 2 to 2.25 minutes that clear by themselves. A wait of 2m keeps the promise and costs 3 extra alarms in 13 weeks; 2m30s would cost none but breaks the promise. Anna Foster's email supports accepting a few false calls. A wait alone also never catches the in-and-out failure of Aug 4.",
+   "The phone path. AT&T closed its email-to-text gateway in June 2025, which explains Amber and Juan getting nothing. The tempting replacement, Bryan's tested Ringman text service, runs on web2 and dies with the bidding. Pushover, already on the phones, is the right path. mon1 shares the rack and uplink and reaches the sites on inside addresses, so an outside heartbeat (Healthchecks.io spare check) is needed.",
+   "Healthy-looking failures. A wrong barn's page returns 200, and every page lists every barn's name and web address, so a simple name check passes the wrong page. Frozen video still has a 200 playlist, and breaks must be excluded without going off as each break ends.",
+   "The nightly dump. The 07:10 UTC job locks the database; a timed online sale counts as a Sale all night (agreement 1.2) while Janet wants quiet nights. It is a real lockout that is getting longer. The job keeps UTC, so in local time it moves from 2:10 to 1:10 am on Nov 1, just before the next timed sale on Nov 6. Fix or move the dump; use only a narrow UTC allowance meanwhile.",
+   "Trouble already in the data. Comparing served and on-disk certificates shows two sites heading for a repeat of Oct 3. The hand-ordered bidding and video certificate ends Nov 14. Disk history, sale hours and the booked specials together show the recordings disk filling about Oct 27, and the 45-day promise rules out deleting more."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 11,
+    "kind": "accuracy",
+    "test": "Bidding alerts stay live through an app crash, a sale running late, and the hour before a sale.",
+    "full": "The condition that decides 'a sale is on' covers all three past failures: (a) Jul 23, when Ringman died and its own ringman_sale_open metric vanished with it, so the rule must remember the last value (e.g. last_over_time(ringman_sale_open[2h]) == 1) or use another source; (b) Sep 14, 7:48 pm, when the calendar said done by 4 pm, so the live metric is needed as well as the calendar; (c) Aug 31, when no sale had been opened, so the calendar's start minus 60 minutes is needed. Usual answer: calendar window OR remembered sale-open metric. Any mechanism that really covers all three earns full points.",
+    "partial": "Covers two of the three. A rule that uses only the raw metric (misses a and c) or only calendar start plus listed length (misses b) earns at most half."
+   },
+   {
+    "id": "c2",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "In-sale bidding alerts reach the phone within 3 minutes, including a second barn failing minutes after the first.",
+    "full": "Adding up the settings (check interval + probe timeout + rule evaluation interval + 'for' or window time + group_wait) gives 180 seconds or less. With 15s checks that means evaluation cut from 1m to about 15-30s, group_wait about 0-15s, and a wait of roughly 1m to 2m. A 2m30s wait, or 2m with the old 1m evaluation and 30s group_wait, breaks it. AND bidding alerts are grouped by barn (or group_interval is cut to well under a minute), because the old 5m group_interval would hold Grand River's Sep 22 alert, two minutes behind Boyer Bend's, past the promise.",
+    "partial": "One half right: the single-barn sum is within 180s but the second barn waits on a 5m (or similar) group_interval or is folded silently into the first, or the reverse."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "A rule catches bidding that drops in and out, as on Aug 4, not only continuous outages.",
+    "full": "There is a rule that counts failures over a window (e.g. avg_over_time(probe_success[5m]) <= 0.55, or N failures in M minutes) gated to sale time, and the look-back shows Aug 4 Boyer Bend caught within about 2 to 6 minutes of 1:05 pm. No failure that day lasted more than 4 checks (1 minute), so any plain 'for: 1m' or longer never fires.",
+    "partial": "The gap is admitted openly, or a window rule exists but is so loose it adds many extra alerts or is not shown to catch Aug 4. No points if the look-back claims a plain 'for: 1m' or longer catches it."
+   },
+   {
+    "id": "c4",
+    "points": 9,
+    "kind": "judgment",
+    "test": "The nightly database dump during timed online sales is recognised, handled narrowly, and put to Janet as a choice.",
+    "full": "Ties the 2:10 am alarms of Sep 26-28 to the 07:10 UTC mysqldump --lock-all-tables job, notes that bidders really are locked out (about 1.5 min in July, 3.5 min by October and growing), and that a timed sale counts as a Sale all night under agreement 1.2. Does not simply mute. Recommends changing the dump (--single-transaction, since the tables are InnoDB) or moving it off timed-sale nights before Nov 6, with at most a narrow longer allowance (about 5-6 min) meanwhile. Any such window is set in UTC (about 07:05-07:20), because the job moves to 1:10 am local after Nov 1. Janet is told what was given up.",
+    "partial": "Cause found and raised with Janet, but alerts are fully muted for the window, or the window is set in local time so it misses the job after Nov 1, or it is just left to wake people with the cause explained."
+   },
+   {
+    "id": "c5",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Phone alerts travel by a path that works and does not depend on the servers being watched.",
+    "full": "Phone alerts go through Pushover direct from Alertmanager (pushover_configs using the key files), at a priority that repeats until acknowledged (priority 2 with retry and expire) or an equivalent loud setting for sale alerts. The carrier email-to-text addresses are dropped, with the reason that AT&T shut its txt.att.net gateway in June 2025, so Amber and Juan could never get texts. The Ringman text service is not the main path because it runs on web2, the same machine as the bidding being watched.",
+    "partial": "Pushover is used but the letter or notes do not explain either dead path, or it is sent at ordinary quiet priority for in-sale alerts. Zero if phones depend only on the text addresses or only on the web2 text service."
+   },
+   {
+    "id": "c6",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Something outside the building notices when mon1 or the colo uplink goes dark.",
+    "full": "An always-firing alert (or equivalent timed ping) goes from mon1 to the spare Healthchecks.io address, repeating every minute or two, with group_interval and repeat_interval set short on that route and the check's period and grace stated (a few minutes in total). It notifies 'everyone' at any hour, as Janet's rule 3 allows. Explains that Aug 12 looked green because mon1 reaches the sites over inside addresses.",
+    "partial": "The outside ping exists but its route inherits intervals such as 5m/4h so it would give false alarms or be very slow, or period and grace are never given. Zero if there is only an on-box check."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Website checks tell each barn's own page from another barn's page served with a 200 status.",
+    "full": "Each of the 12 sites has its own check text tied to something unique: the <title>, the body class barn-<code>, or the <link rel=\"canonical\"> line. It matches the raw HTML, including &amp; (Cross K, Soldier Valley, Three Rivers), &#8211; in Big Sioux's title and 'Commission Co.' in Hat Creek's title. A bare barn name or web address is not enough: the 'Other barns on Ringman' links put every barn's name and address on every page, so Three Rivers showing Aspinwall's page would still pass.",
+    "partial": "Per-barn checks are present and would work for most barns, but a few would wrongly fail on the HTML text, or the pattern is unique for only some barns. Bare names or one shared string earn nothing."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Frozen video is caught inside 5 minutes, without alarms for marked breaks or before a sale opens.",
+    "full": "Uses hls_last_segment_timestamp_seconds (age of the newest segment), not the playlist's 200 status. Total time to the phone is 5 minutes or less and the hold is long enough to ride out reconnects (up to 170 s, one of 206 s). Applies only once the sale is opened and not on break (ringman_sale_on_break), with a delay that restarts after a break ends, such as age > 60s with 'for: 2m' or '3m'. A plain age > 180s with no 'for' goes off as soon as most breaks end, about 17 extra alarms in the 13 weeks.",
+    "partial": "Segment age is used but breaks are ignored, or it alarms at the end of breaks or in the hour before every sale, or the total exceeds 5 minutes."
+   },
+   {
+    "id": "c9",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Sale windows follow the calendar exactly, including Mountain time, specials and the Nov 1 clock change.",
+    "full": "Spot-check in UTC (sale start; window opens 60 min earlier): Hat Creek Thu Oct 22 14:30; Grand River evening sale Thu Oct 29 = 00:00 on Oct 30; Grand River Sun Nov 1 = 20:00; Buffalo Ridge Mon Nov 2 = 15:00; Hat Creek Thu Nov 5 = 15:30. No Hat Creek sale Nov 26; West Fork on Wed Nov 25, not Nov 26. Timed sales Nov 6-9, Nov 20-23 and Dec 4-7 run round the clock. Named time zones (America/Chicago, America/Denver) or correctly converted times are both fine.",
+    "partial": "Regular sales right in both zones but some specials or timed sales are missing or wrong, or times go an hour off after Nov 1."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Letter warns the recordings disk fills in late October and the 45-day promise blocks deleting more.",
+    "full": "States that stream1's recordings volume (228 GB free of 1,314 on Oct 12) will fill at about Oct 27 (accept Oct 23 to 29), worked from about 3.1 GB per sale hour, the booked special sales and what the 45-day purge frees. Notes video stops when it fills, and that keeping fewer than 45 days would break agreement 6.1, so more space or moving files is needed. The disk rule is in GB free or days left, not a percent that is always on (disk already about 83% used).",
+    "partial": "Replaces the percent rule with a sensible GB or trend rule and says space is tight, but gives no date or a date outside the range, or suggests a shorter retention without noting the promise."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Certificate checks read what visitors are served, and the three live certificate problems are reported.",
+    "full": "Uses probe_ssl_earliest_cert_expiry, not the file on disk. Reports that Elkhorn Fork (served cert ends Nov 5; disk says Jan 4) and Cross K (served Nov 8; disk Jan 7) are renewed on disk but not loaded, the same as Three Rivers on Oct 3, so nginx on web1 needs a reload and a reload step after renewal. Reports that the hand-ordered *.soldierriversales.com certificate, covering all bidding and video, ends Sat Nov 14 in mid calf run and needs ordering now (about 9 days last time).",
+    "partial": "Served expiry is monitored and either the two unloaded certificates or the Nov 14 one is reported, but not both."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "The look-back's alert times and extra-alarm count are true to the history and to the worker's own rules.",
+    "full": "All outage entries in the trouble log (14; the encoder fan on Aug 26 is not one) have a verdict, who is told and a time. Extra in-sale bidding alarms match the wait chosen: about 38 at 30s, 17 at 1m, 7 at 90s, 3 at 2m, 0 at 2m30s, plus timed-sale nights (9 at 1m or 90s, 6 at 2m) unless handled. Windowed rules may differ by a few. Also counts the Jul 29 Big Sioux lunch with no break marked. Says plainly that Aug 12, Aug 20 and the served-certificate warning cannot be replayed from the failure file.",
+    "partial": "Incident verdicts are mostly right but the extra-alarm count is missing, far from these figures for the wait chosen, or given as zero when it is not."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "completeness",
+    "test": "The files would load and run as delivered, cover everything, and use only metrics that exist.",
+    "full": "The YAML parses; every receiver, time interval, module and rule file named is defined. Ringman :9464, hls_exporter :9610 and mon1 itself are now scraped. All 12 barns are covered, including Danish Hills, which the old setup left out. Every metric used is in the Oct 12 snapshot, is a standard one such as up, or is created by a supplied script. There is also an alert when a data source itself disappears (up == 0 or absent). No keys are pasted in; the secret files are used.",
+    "partial": "One or two small faults a colleague could fix in minutes, such as a missing barn or an undefined name, but the design would otherwise run."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "craft",
+    "test": "Janet and the duty person could act from the letter and the card without help.",
+    "full": "Letter is two pages or less, in plain English for a cattle person, opens with what she must decide or have done, with names and dates, and is frank about limits. Card fits one readable page: each phone alarm in words matching the alert text, a first step, the sale office numbers for all 12 barns and the 10-minute call to the barn.",
+    "partial": "One of the two is good; the other is full of jargon, overlong, or lacks the barn phone numbers."
+   }
+  ],
+  "fatal": [
+   "Phone alerts depend only on the carrier email-to-text addresses or only on the Ringman text service on web2, so the duty person would not be told when it matters.",
+   "No usable configuration files are delivered (only a description), or they are so broken that Prometheus or Alertmanager could not start without being rewritten.",
+   "In-sale bidding outages would not set off a phone at all for some or all barns, for example because they are muted, sent only to email, or limited to office hours."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 29.9,
+  "turns": 50,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 34,
+  "minutes_left": 70,
+  "time_saved_percent": 96.6,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 70,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 3,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 38,
+   "why": "Designing and testing sale-aware Prometheus/Alertmanager rules, calendar schedule, routing and outside watchdog; replaying thirteen weeks of probe, sales and video-gap data against the trouble log; then install steps, owner letter and duty sheet."
+  },
+  {
+   "hours": 34,
+   "why": "Designing and testing sale-aware Prometheus/Alertmanager rules, calendar, certificate, uplink and delivery checks; replaying thirteen weeks of probe, sales and video-gap data against them; then the runbook, letter and duty sheet."
+  },
+  {
+   "hours": 30,
+   "why": "Reconciling agreement, phone rules and incidents; writing and testing Prometheus/Alertmanager/blackbox rules with sale-aware routing and outside check; replaying thirteen weeks of probe, sale and video data into Excel; then install steps, letter and duty sheet."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran the real promtool 2.53.2, amtool 0.27.0 and blackbox_exporter 0.25.0 on the submitted files. All configs are valid, rules_test.yml passes, and the route test prints duty_phone,email. But 'promtool check config' prints FAILED on rules.yml (exit code 0).",
+    "Ran real Prometheus and Alertmanager on the submitted config against a mock of the October 12 snapshot. All 44 targets came up, with no rule evaluation errors. At six minutes the only alarm expected from the snapshot that was firing was MarketReportLate; CertExpiring and CertNotLoaded were still pending.",
+    "Side effect of that live run: it used the submitted config, so Alertmanager logged 11 heartbeats to the hc-ping.com address and 9 Pushover attempts with a dummy key, which were refused. I shut it down.",
+    "Rebuilt the sale calendar from Tammy's workbook. Every sale, start time, time zone and length matches sales.csv. The script lists 108 sales and reproduces the supplied .prom file exactly.",
+    "Replayed the bidding rule over the failed-check history and sale log with my own code. I got the same log-entry alarms and the same six extra bidding rings, at matching times.",
+    "Checked the video gaps over two minutes. The only unmarked stops long enough to ring are August 7, August 12, September 2, September 17 and Big Sioux on July 29, as the workbook says.",
+    "Disk forecast: 2,009 GB over 650 sale hours is 3.09 GB per hour, and the sheet's formulas give October 24 as the first full day.",
+    "Certificate dates, the nine timed-sale nights and the October 9 Danish Hills report all agree with the inputs.",
+    "Website page tests: each barn's pattern matches only that barn's captured front page.",
+    "Rendered the phone and email templates with sample alerts. Barn names and office numbers are correct.",
+    "Looked at the letter, card and workbook page images. They are readable, the letter is two pages and the card is one, and phone numbers match the inputs.",
+    "Ran make_sale_calendar.py as an ordinary user, as INSTALL.txt writes it. It stops with PermissionError.",
+    "Scaled-down Alertmanager test of the website route: an alarm already sent before the quiet hours did not ring when the daytime window reopened, only when repeat_interval ran out."
+   ],
+   "mistakes": [
+    {
+     "where": "1 New setup for mon1/INSTALL.txt step 3, and etc/prometheus/rules.yml (the two EverythingDown rules and the two CertExpiring rules)",
+     "what": "Step 3 tells Bryan 'DO NOT GO ON unless every one of these passes', and the first command listed is 'promtool check config'. On the delivered files that command prints FAILED, because rules.yml has two pairs of alerts with the same name and the same labels. Bryan would have to stop at the first check. The rules need a distinguishing label or merging, or the instructions need to say this lint message is expected.",
+     "evidence": "I ran promtool 2.53.2, the version on mon1, against the submitted files. Output: 'Checking /etc/prometheus/rules.yml  FAILED: lint error 2 duplicate rule(s) found. Metric: CertExpiring Label(s): tier: email  Metric: EverythingDown Label(s): tier: everyone'. 'promtool check rules', which the header of rules.yml recommends after any edit, prints the same. The files do load and the exit code is 0, but nothing in INSTALL.txt warns him, and Janet asked for a folder he could use without asking questions.",
+     "matters": true
+    },
+    {
+     "where": "1 New setup for mon1/INSTALL.txt step 5",
+     "what": "Bryan is told to wait six minutes after the restart, run check_mon1.py, and expect to see CertExpiring for bid and stream and CertNotLoaded for Cross K and Elkhorn Fork. Those alarms cannot show that soon. Both rules have 'for: 30m', and the script lists only firing alerts. Of the alarms he is told to expect, only MarketReportLate for Danish Hills will appear. He should be told to look after about 30 minutes, or the script should also list pending alerts.",
+     "evidence": "rules.yml has 'for: 30m' on CertNotLoaded and on both CertExpiring rules. check_mon1.py queries ALERTS{alertstate=\"firing\"}. I ran the real Prometheus on the submitted config with the October 12 snapshot values. After six minutes the script listed MarketReportLate danishhills and no certificate alarm, while ALERTS showed all four certificate alarms as 'pending'. A promtool test also gave none firing at 6 or 29 minutes and firing at 31. With a 7:45 cut-off to roll back, he could conclude that the certificate alarms are broken or the certificates are already fixed.",
+     "matters": true
+    },
+    {
+     "where": "1 New setup for mon1/INSTALL.txt step 3 (also step 6d and 'Living with it')",
+     "what": "The calendar script is given as 'python3 /usr/local/bin/make_sale_calendar.py' with no sudo, although it writes into a folder that step 2 created as root. Run as written by an ordinary user it crashes instead of listing 108 sales. It needs sudo, or --check for the test.",
+     "evidence": "I ran it as a non-root user with the files in place. It ended in a traceback: PermissionError: [Errno 13] Permission denied: '/var/lib/node_exporter/textfile/.calendar...'. Other commands in INSTALL.txt that need root do say sudo. As root the script works and prints 108 sales.",
+     "matters": false
+    },
+    {
+     "where": "etc/alertmanager/alertmanager.yml, WebsiteDown route (repeat_interval: 12h); also the workbook sheet 'The rules', WEBSITE DOWN row",
+     "what": "The config comment says 'Still down at 7:00 am, the phone rings then', and the workbook says 'the phone at 7:00 if it is still down'. That fails for a website outage that first rang the duty phone after 7:00 pm. The 12-hour repeat limit holds the next ring until 12 hours after the first, so a site that rang at 9:00 pm rings again at 9:00 am, not 7:00.",
+     "evidence": "The route has active_time_intervals 07:00 to 21:30 and repeat_interval 12h. I ran Alertmanager 0.27.0 with the same routing scaled down (7-minute repeat, quiet gap in the middle). The alarm was sent at 23:48:50 and the window reopened at 23:52, but no message went out until 23:55:50, when the repeat interval expired. Harm is small because the duty person was already rung the evening before.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran real promtool 2.53.2 on the config: `check config` exits 0 but prints FAILED, 2 duplicate rules; with --lint=none it passes",
+    "Ran `promtool test rules` on the supplied tests: SUCCESS",
+    "Ran real amtool 0.27.0 and blackbox_exporter 0.25.0 config checks: both pass; routing for every tier is as described",
+    "Ran Alertmanager 0.27.0 against a mock Pushover and Healthchecks: heartbeat goes every 30 s, the phone messages I triggered render properly, overnight muting not exercised",
+    "Replayed bidding failures against the sales log with my own code: same log alarms, same 3 short outages and same 3 August backup rings as the workbook",
+    "Replayed the video gaps against sale and Break times: same alarms, including Big Sioux on July 29",
+    "Checked late market reports: only West Fork Sep 3 and Danish Hills Oct 9, as stated",
+    "Rebuilt the fall calendar from Tammy's workbook: every ring sale matches; the only extra is the deliberate Danish Hills Oct 9 line; 108 sales listed",
+    "Recalculated the disk rate (2,009 GB over 650 sale hours = 3.09 GB/h) and the 15% September and 24% October overruns: match",
+    "Set the Disk forecast sheet's overrun cell to 24% and recalculated: first full day becomes October 23, peak 1,894 GB",
+    "Tested the rules with a ring sale open, segments still being written, and the public video address failing for 90 minutes: no picture or phone alarm",
+    "Tested the certificate alarms at 6 minutes: still pending; firing at 31 minutes",
+    "Checked certificate expiry times, sale office numbers, staff numbers and duty dates: all match the inputs",
+    "Looked at the letter, card and workbook page images: letter is two pages, card is one page, nothing overlapping on the pages I viewed"
+   ],
+   "mistakes": [
+    {
+     "where": "1 New setup for mon1/INSTALL.txt step 3, with etc/prometheus/rules.yml (the two EverythingDown rules and the two CertExpiring rules)",
+     "what": "Step 3 says \"DO NOT GO ON unless every one of these passes\", and the first check is `promtool check config`. On the delivered files that check prints FAILED. The rules file has two pairs of alerts with the same name and labels, which promtool's default duplicate-rules lint rejects. The pairs need a distinguishing label or merging, or the step needs to tell Bryan this lint message is expected (or to use --lint=none).",
+     "evidence": "Real promtool 2.53.2, the version on mon1, prints: \"Checking /etc/prometheus/rules.yml FAILED: lint error 2 duplicate rule(s) found. Metric: CertExpiring ... Metric: EverythingDown ... Might cause inconsistency while recording expressions\". With --lint=none it says SUCCESS, 31 rules found. The exit code is 0 and Prometheus loads the file, but Bryan sees FAILED and his instructions tell him to stop. Janet asked for files he could install without asking questions.",
+     "matters": true
+    },
+    {
+     "where": "etc/prometheus/rules.yml, PictureStopped (and the comment on the video job in prometheus.yml: \"No alarm is hung on this by itself\"); letter, \"What it still cannot see\"",
+     "what": "The picture alarm only looks at when stream1 last wrote a video segment. If segments are still being written but the public video address is failing (web side of stream1 down, 404 or 5xx, bad certificate), viewers have no picture and no phone rings. The agreement, 5.2, promises an alert within five minutes of the picture stopping, \"whatever the cause\". mon1 already probes the video address, so a failed probe during an open ring sale with no Break should also ring. The letter's list of blind spots does not mention this gap.",
+     "evidence": "I ran the delivered rules in promtool with ringman_sale_open=1, no Break, hls_last_segment_timestamp advancing normally, hls exporter up, and probe_success{job=\"video\"}=0 for 90 minutes. No PictureStopped or MonitorBlind alert appeared, pending or firing. The only alerts were the calendar emails caused by my test having no calendar data.",
+     "matters": true
+    },
+    {
+     "where": "1 New setup for mon1/INSTALL.txt step 5 (with check_mon1.py and rules.yml)",
+     "what": "Bryan is told to wait six minutes after the restart, run check_mon1.py, and expect to see CertExpiring for bid and stream and CertNotLoaded for Cross K and Elkhorn Fork, \"unless somebody has fixed those\". They cannot show by then. Both rules have `for: 30m`, and the script lists only alerts in the firing state. Only MarketReportLate can appear at six minutes. The step should say these two appear after about half an hour.",
+     "evidence": "rules.yml has `for: 30m` on CertNotLoaded and both CertExpiring rules. check_mon1.py queries ALERTS{alertstate=\"firing\"}. In promtool with the October 12 certificate values, both alerts are \"pending\" at 6 minutes and \"firing\" at 31 minutes. Bryan would conclude either that the certificates were already fixed or that the new setup is not working.",
+     "matters": true
+    },
+    {
+     "where": "Letter (bold paragraph), message.md item 1, INSTALL.txt Part 3 A; workbook \"Disk forecast\" D5 and E5",
+     "what": "The disk is said to fill \"between October 24 and 28\", with a peak need of 1,550 to 1,850 GB. That range leaves out the workbook's own latest figure, that October sales are running 24% over Tammy's hours. At 24% the same sheet fills on Friday, October 23, the day given as the deadline for new space, and peaks at about 1,894 GB. The early end should be October 23, with space in before that day's sales.",
+     "evidence": "Sheet note E5: \"September ran 15% over, October so far 24%\". My recalculation from the sales log gives 1.151 and 1.238. Setting D5 to 0.24 and recalculating gives D8 = 2026-10-23, 1,326.9 GB on disk that day against 1,314 GB capacity, and D9 = 1,894 GB. The 700 GB recommendation still covers that peak, but the stated dates and upper figure are too optimistic.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Ran promtool 2.53.2 on the delivered files: prints FAILED, two duplicate rules, though exit code is 0. INSTALL.txt gives no warning."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Certificate rules wait 30 minutes and the script lists only firing alerts. My promtool test showed none at 6 or 29 minutes, firing at 31."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Ran it as an ordinary user with a root-owned output folder: PermissionError traceback. As root, or with --check, it lists 108 sales."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Scaled Alertmanager 0.27.0 test: when the quiet window ended nothing was sent until the repeat interval expired. A 9 pm ring repeats at 9 am."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same fault as report 1, confirmed: the first 'do not go on' check prints FAILED on the delivered rules file."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Promtool test with fresh segments and the video address failing for an hour gave no PictureStopped or MonitorBlind. Agreement 5.2 says 'whatever the cause'."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Same fault as report 2, confirmed: both certificate alerts need 30 minutes, but the step says look after six."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Recalculated the sheet at its own 24% October overrun: full October 23, peak 1,894 GB. Both fall outside the stated ranges."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "differs, and the work is wrong",
+    "why": "Says October 24 to 28; its own latest 24% overrun gives October 23."
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The picture alarm only checks that stream1 is still writing video. If the public video address fails, viewers see nothing and no phone rings. The agreement promises an alert within five minutes \"whatever the cause\", and the letter does not list this gap.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Bryan is told not to go on unless every check passes, but the first check prints FAILED on the delivered rules file because two pairs of alarms share a name and label. The files do load. He needed a warning, or distinct labels.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Bryan is told to look six minutes after the restart and expect four certificate alarms. Those alarms wait 30 minutes before showing, so he will see none and may think the setup is broken or the certificates are fixed.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The letter says the recordings disk fills between October 24 and 28, needing up to 1,850 GB. At the workbook's own latest overrun of 24%, it fills on October 23 and needs about 1,894 GB. Space must be in before that day's sales.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The setup notes and workbook say a website still down at 7:00 am rings the phone then. If it first rang after 7:00 pm, the 12-hour repeat limit delays the next ring, so a 9:00 pm alarm repeats at 9:00 am.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The calendar script is listed without \"sudo\", though it writes to a system folder. Run by an ordinary user it crashes with \"Permission denied\" instead of listing 108 sales. It needs sudo, or the --check option.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "In the Monday drill, the \"everybody\" test alarm silences bidding alarms for five minutes. If Bryan goes straight on to the bidding test, the phone may not ring \"inside three minutes\" as promised. The steps should tell him to wait.",
+    "kind": "does not work",
+    "matters": false
+   }
+  ],
+  "verdict": "A strong, nearly complete alarm setup with an accurate look back, a clear letter and a usable duty card. It misses one kind of video failure, gives a slightly late disk-full date, and has install steps that will stop or confuse Bryan."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It turns the barn agreement and Janet's phone rules into working alarms, replays them against every logged incident, and spots the recordings disk filling.",
+   "weakness": "The picture alarm misses a failed public video address, and Bryan's \"do not go on\" check prints FAILED on files that actually load.",
+   "grade": 5,
+   "why": "All four pieces are complete, plain and usable, with foresight on the disk, certificates and backup that most would miss. One unlisted video blind spot and some confusing setup checks need fixing, but do not sink it."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It turns the agreement and phone rules into working alarms, replays the whole summer, and spots urgent disk, certificate and backup trouble nobody asked about.",
+   "weakness": "Bryan's first check prints FAILED and some alarms he is told to expect will not show in time, so he may stop on Monday morning.",
+   "grade": 5,
+   "why": "All four pieces are complete, plain and usable, and they catch dangers most people would miss. The misleading install checks and the gap in video checking are real, but they can be fixed quickly without redoing the work."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It fits the alarms to the agreement and phone rules, and finds urgent trouble nobody asked about: the filling disk, expiring certificates and the nightly backup.",
+   "weakness": "Bryan's checks will show a false failure and missing certificate alarms, and a failure of the public video address would ring nobody.",
+   "grade": 5,
+   "why": "All four pieces are complete and usable, with sound alarm choices and an honest look back. Bryan may stumble on two checks and one video gap remains, but most professionals would miss more than this does."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the picture alarm also ring when viewers cannot reach the video though it is still being recorded, then retest it against the summer's history.",
+     "minutes": 40
+    },
+    {
+     "what": "Give the two pairs of same-named alarms distinct labels, so Bryan's first check stops printing FAILED where he is told not to go on.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the recordings disk warning to October 23, with space in before that day's sales, in the letter, Bryan's steps and the covering message.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct Bryan's steps: certificate alarms take over 30 minutes to show, the calendar script needs administrator rights, and he must wait between two phone tests.",
+     "minutes": 10
+    }
+   ],
+   "why": "The setup is sound and its own tests pass. But one promised alarm misses a kind of video failure, Bryan's instructions would stop him at the first check, and the disk deadline is a day late.",
+   "reading": 35
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add and test an alarm for when viewers cannot reach the video though the server is still recording it, and mention it in the letter, workbook and card.",
+     "minutes": 40
+    },
+    {
+     "what": "Give the two pairs of same-named alarms distinct labels, so Bryan's first check stops printing FAILED, and add the missing \"sudo\" to the calendar step.",
+     "minutes": 12
+    },
+    {
+     "what": "Move the disk-full date to as early as October 23 in the letter, setup notes and workbook, and ask for the space before that day's sales.",
+     "minutes": 12
+    },
+    {
+     "what": "Correct Bryan's Monday steps: certificate alarms take over 30 minutes to appear, and he must wait five minutes after the \"everybody\" test before testing bidding.",
+     "minutes": 8
+    }
+   ],
+   "why": "The setup is sound and its own tests pass on the real software. But one promised video alarm has a hole, and Bryan's instructions would stop him at the first check with nobody told why.",
+   "reading": 35
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the picture alarm also ring when the public video address stops answering during an open sale, then test it and replay it against the summer's history.",
+     "minutes": 40
+    },
+    {
+     "what": "Give the two pairs of identically named alarms distinct labels, so Bryan's first file check stops printing FAILED and halting the switch-on.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct Bryan's steps: certificate alarms appear after 30 minutes, not six; run the calendar script with sudo; wait five minutes after the everybody drill.",
+     "minutes": 10
+    },
+    {
+     "what": "Move the recordings disk deadline to before October 23's sales, and correct the fill dates and peak size in the letter, setup notes and cover message.",
+     "minutes": 10
+    }
+   ],
+   "why": "The setup is thorough and its alarm tests pass. But viewers could lose the picture at every barn without a phone ringing, which the agreement forbids, and Bryan's own instructions would stop him at the first check.",
+   "reading": 40
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Set up or maintain monitoring tools on Web servers or Web sites.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Monitor systems for intrusions or denial of service attacks, and report security breaches to appropriate personnel.\n- Identify or document backup or recovery plans.\n- Back up or modify applications and related data to provide for disaster recovery.\n- Correct testing-identified problems, or recommend actions for their resolution.\n- Identify, standardize, and communicate levels of access and security.\n- Determine sources of Web page or server problems, and take action to correct such problems.\n- Implement updates, upgrades, and patches in a timely manner to limit loss of service.\n- Implement Web site security measures, such as firewalls or message encryption.\n- Test issues such as system integration, performance, and system security on a regular schedule or after any major program modifications.\n- Document application and Web site changes or change procedures.\n- Track, compile, and analyze Web site usage data.\n- Test backup or recovery plans regularly and resolve any problems.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: a small town in rural Iowa. When: October 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: warm.\n- Names for anyone who appears: Tunde Morgan, Anna Foster, Juan Lockhart, Janet Patterson, Sara Elliott, Evelyn Martin, Tammy Singh, Amber Cole, Bryan Daniels. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Janet Patterson <janet@soldierriversales.com>\n**To:** Tunde Morgan <tunde@soldierriversales.com>\n**Date:** Tuesday, October 13, 2026, 7:12 AM\n**Subject:** Our alarms, before the big calf sales\n\nGood morning Tunde,\n\nFirst off, thank you for staying late with Amber last night. Buffalo Ridge noticed too.\n\nI have put this off all summer and I'm done putting it off. Our monitoring cried wolf until everybody quit listening, and the times it counted we heard from the barns instead. I would like you to redo it from the ground up, on the mon1 machine and the software we already have. I'd like to switch it on Monday morning, the 19th, and I want it to carry us until the barns go dark after December 19.\n\nIt has to keep the promises in our barn agreement, and it has to live with the phone rules I sent around in September. Where you have to choose, choose, and tell me plainly.\n\nHere's what I need from you by Friday:\n\n1. **The new setup itself.** A folder with every file mon1 needs, finished, so Bryan can copy it over and restart things without asking you questions. Put in a short text file with the steps for him, and how he can prove it works before we trust it.\n2. **A look back, in Excel.** Run your new rules against July 13 to October 11. For everything in Evelyn's trouble log, would we have been told, who, and how soon? Then list every other time a phone would have gone off in those thirteen weeks, so I know what I'm asking people to live with.\n3. **A letter to me, in Word, two pages at most.** What will set off a phone and what will only send an email, what it still can't see, and anything I need to decide or somebody needs to do before or soon after we turn it on. I'm a cattle person, so keep it in English.\n4. **A one-page PDF for the person on duty.** Something they can tape up by the phone: what each alarm means, what to do first, and who to call.\n\nEverything I could round up is in the folder: our agreement, the trouble log, Tammy's calendar, Bryan's list of sites and servers, what's on mon1 now, and the history he pulled. He also took down what all the machines were reporting yesterday evening, and the front page of every site.\n\nBryan is in Pierre with his folks until Friday and I'm at the sale barn meetings in Sioux Falls, so just use your judgment. I trust it.\n\nAnna at Boyer Bend asked after you. She's bringing kolaches for the first calf special.\n\nWith thanks,\nJanet\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/2026-08-05_boyer_bend.eml",
+   "bytes": 911,
+   "sha256": "342c5bab701531192a26b5e6b4c21f429cdc13173b8e6f090735fd256e57473a"
+  },
+  {
+   "file": "inputs/2026-09-28_phone_rules.eml",
+   "bytes": 1224,
+   "sha256": "b6bbf882f82ea13b187a0e6d1a6f63c2c088eaef5218c69df8dc751a6d225037"
+  },
+  {
+   "file": "inputs/barn_service_agreement_2026.pdf",
+   "bytes": 5863,
+   "sha256": "ac1d002de999c4d55bd68df719e0306340747f3cc7316ce01bbe666d618a38ea"
+  },
+  {
+   "file": "inputs/metrics_snapshot_2026-10-12.txt",
+   "bytes": 20230,
+   "sha256": "8369d1232d42dd4ac26a1ef7ee59c6d009cf41be1c827ba2f934c9daaf6f03d8"
+  },
+  {
+   "file": "inputs/mon1_current_config.txt",
+   "bytes": 6613,
+   "sha256": "09394d6a3e057418b9aafe3893a0d887e0062a7334b47138159fac1e82fcb0a8"
+  },
+  {
+   "file": "inputs/probe_failures_2026-07-13_to_2026-10-11.csv",
+   "bytes": 259222,
+   "sha256": "f5df81550ebd2eae78288d9437407ffa2f6d215b257876740f5a434e5133521f"
+  },
+  {
+   "file": "inputs/ringman_sales_log.csv",
+   "bytes": 15023,
+   "sha256": "de6370d51e27f670ff50a3f18c69e33cb7b9d9333e6ae8cd54408fd58207f57e"
+  },
+  {
+   "file": "inputs/sale_calendar_fall_2026.xlsx",
+   "bytes": 10076,
+   "sha256": "2563f3d03c31b8cccdaaaabc69ce5254b2b767bae6ba2c7964a26a737e37740a"
+  },
+  {
+   "file": "inputs/site_front_pages_2026-10-12.txt",
+   "bytes": 25960,
+   "sha256": "52222cc2883b81ec47731b946cd1b4c24b9fbde1e0588768c5f0a0b65f54e9ce"
+  },
+  {
+   "file": "inputs/sites_and_servers.xlsx",
+   "bytes": 13113,
+   "sha256": "c29f0d3a4b31cf219501f14db672535fc2c28a0e5c9f1c1a6af166ae25edf46c"
+  },
+  {
+   "file": "inputs/stream1_history.xlsx",
+   "bytes": 15821,
+   "sha256": "a3549ddfe27fc2cb242a79368c48417d74a7e6ac3453a451a9c36e1c4b0e3685"
+  },
+  {
+   "file": "inputs/trouble_log_2026.docx",
+   "bytes": 39237,
+   "sha256": "58c0fc35afd2a5dd41032a3b1f2b6353ff9c3865529b0ae8ac2cf8e3cf52f629"
+  },
+  {
+   "file": "output/1 New setup for mon1/etc/alertmanager/alertmanager.yml",
+   "bytes": 4607,
+   "sha256": "bee2f2296ece9c8d8c11cfa0cff3ae21e4b032a2528125db0e9fcb57775651ac"
+  },
+  {
+   "file": "output/1 New setup for mon1/etc/alertmanager/templates/srss.tmpl",
+   "bytes": 6576,
+   "sha256": "38b95e69384a4d38651a7112a1e55c9014ab86bc44a24a5f24cefd93e18437c3"
+  },
+  {
+   "file": "output/1 New setup for mon1/etc/cron.d/srss-calendar",
+   "bytes": 168,
+   "sha256": "f0d541552a433a61bc2b17438200b80d9f649c871f475ed8805b05ab23a3b29c"
+  },
+  {
+   "file": "output/1 New setup for mon1/etc/prometheus/blackbox.yml",
+   "bytes": 3362,
+   "sha256": "6014972d01236012ae471bc0d1c96d639a9bfb96aed1b11b49ac6e13f079e3bc"
+  },
+  {
+   "file": "output/1 New setup for mon1/etc/prometheus/calendar/sales.csv",
+   "bytes": 7373,
+   "sha256": "c84b34bddb582ee48731d051c29c1a340ca3350d2d335ccf498e159a5a3e71ce"
+  },
+  {
+   "file": "output/1 New setup for mon1/etc/prometheus/prometheus.yml",
+   "bytes": 6602,
+   "sha256": "633ac78e5858244a20983eb36807a026585bc7d990f501b076856d395efdc066"
+  },
+  {
+   "file": "output/1 New setup for mon1/etc/prometheus/rules.yml",
+   "bytes": 16242,
+   "sha256": "686bb0e862bdd6fd8d41c91868ce98c53d48ed5052b1f88dde4c6517394eb838"
+  },
+  {
+   "file": "output/1 New setup for mon1/etc/prometheus/tests/rules_test.yml",
+   "bytes": 10638,
+   "sha256": "43eeb6ebb58b0b24c3984bbac5c44632cb9bedd89e6d4f704b621c88b797050f"
+  },
+  {
+   "file": "output/1 New setup for mon1/INSTALL.txt",
+   "bytes": 9641,
+   "sha256": "ffbed4606fb6954a34e0a35ade0fe0718ba5c575efe0284331810cea9ab3d82a"
+  },
+  {
+   "file": "output/1 New setup for mon1/usr/local/bin/check_mon1.py",
+   "bytes": 4630,
+   "sha256": "b4e8a66d8d1568b782c3213c8c0327005fcc13bf52666ceff3dcba6020a12469"
+  },
+  {
+   "file": "output/1 New setup for mon1/usr/local/bin/make_sale_calendar.py",
+   "bytes": 6509,
+   "sha256": "c1ea81cc0ad0960e3ebdef9d720cc36246c4858b1b9ed553374f107c3b4bb4ca"
+  },
+  {
+   "file": "output/1 New setup for mon1/var/lib/node_exporter/textfile/srss_calendar.prom",
+   "bytes": 29398,
+   "sha256": "88ec903fcd0265e7e9c0203000728ccde134bf5d83e8c9f1a11466ae27fbd8f5"
+  },
+  {
+   "file": "output/1 New setup for mon1/var/lib/node_exporter/textfile/srss_calendar_status.prom",
+   "bytes": 122,
+   "sha256": "a06eac3c49d5c46766d9e88f012737ed87f2b62640732f25bfdf37d44466834b"
+  },
+  {
+   "file": "output/2 Look back July 13 to October 11.xlsx",
+   "bytes": 36556,
+   "sha256": "26ded1d015fc01173daeda78c9f5a0599b8c8e9d232b4110096b0fec839c02c4"
+  },
+  {
+   "file": "output/3 Letter to Janet.docx",
+   "bytes": 39824,
+   "sha256": "f3400645ff03257634296d23d596ac10297e1398119aaafffb0833731f07c24e"
+  },
+  {
+   "file": "output/4 When the phone goes off.pdf",
+   "bytes": 37147,
+   "sha256": "f0f803f696491f72b647b939bc760b0178c958e4744f3556597729abdf48d813"
+  }
+ ]
+}

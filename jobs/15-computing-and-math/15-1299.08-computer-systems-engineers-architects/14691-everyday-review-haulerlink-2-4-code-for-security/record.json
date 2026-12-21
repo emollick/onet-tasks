@@ -1,0 +1,552 @@
+{
+ "onet_task_id": 14691,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.08",
+  "title": "Computer Systems Engineers/Architects",
+  "family": "Computing and math"
+ },
+ "onet_task": "Perform security analyses of developed or packaged software components.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Review HaulerLink 2.4 code for security flaws",
+  "summary": "Review the source code and scanner results for a scale-ticket web portal, then write the security report that decides whether the release can go out.",
+  "employer": "Stonycreek Scale & Systems, Inc., Johnstown, PA",
+  "deliverable": "Security review report (Word document)",
+  "author_estimate_hours": 8.0,
+  "answers": [
+   "Decision: Do not release 2.4.0-rc2. Two Critical and five High findings are open, and SEC-04 section 4 requires every Critical and High to be fixed and reviewed first. 10/22 can be met only if all seven are fixed 10/16 to 10/20 and the fixes pass review on 10/21.",
+   "Critical, forgeable password reset token (auth.py 107-108, CWE-330/340): token is MD5 of the email plus the request time in whole seconds. Anyone can request a reset for a known address and compute the token in a few guesses, so the nginx limit does not help; support logins are included. Fix: secrets.token_urlsafe(32), preferably stored hashed.",
+   "Critical, unsigned ticket uploads accepted (sync.py 41-52, CWE-306/345/347): signature is checked only if X-Signature is present. Site codes are printed on tickets and existing tickets are overwritten on the same number, so anyone can forge or alter weights. All 31 agents now sign, so the signature can be required; also use hmac.compare_digest at line 48.",
+   "High, five findings open to a customer login: SQL injection through sort (tickets.py 89-92, CWE-89, fix with a column allowlist); ticket PDF has no account check (tickets.py 117-128, CWE-639, use account scope); photo name path traversal reaches the database and any file the service user can read (tickets.py 110-114, CWE-22); manager can PATCH role to support (auth.py 187-196, CWE-269/915, check ASSIGNABLE_ROLES); webhook URL allows SSRF (sync.py 109 and 129-134, also 160, CWE-918), reaching the loopback support console and its site keys by redirect, with the reply returned.",
+   "Medium, may ship with owner Miguel and a date no later than 11/21/2026 (2.4.1 on 11/12 fits): TLS checking is off for webhooks (sync.py 129-130 and 160-161, CWE-295), with a CA or pinned certificate option for the four self-signed customers; CSV formula injection (tickets.py 186-188, CWE-1236), where driver, hauler and truck text comes from unattended kiosks.",
+   "Low, next release: exception text returned to the caller (app.py 67, CWE-209), which also helps the SQL injection. Total is 10 findings: 2 Critical, 5 High, 2 Medium, 1 Low. Splitting or merging closely related items, or extra Low hardening notes, is acceptable.",
+   "Scanner: 16 results. Four are real: auth.py 108 (B324), sync.py 129 and 160 (B501), tickets.py 92 (B608). Twelve are not: app.py 74 B104 (bench only, gunicorn binds loopback); auth.py 15 B105 (email subject); auth.py 194 B608 (fixed column names, though the same function has the role flaw); sync.py 163 B110 (failure is retried, logging advisable); sync.py 169 B311 (retry spread); tickets.py 6, 130, 130 B404/B603/B607 (fixed argument list, no shell, escaped HTML on stdin); tickets.py 51, 163, 177 B608 (fixed fragments and placeholders); tickets.py 192 B324 (ETag).",
+   "Seven of the ten findings were not flagged by the scanner and come only from reading the code: unsigned uploads, PDF account check, photo path, role change, webhook SSRF, CSV formulas and error text."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 11.1,
+  "turns": 23,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 15,
+  "minutes_left": 30,
+  "time_saved_percent": 96.7,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 2,
+  "minutes_to_read": 35,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 14,
+   "why": "Tracing about 740 lines of code against the deployment, checking 16 scanner results, rating roughly ten findings, writing and bench-checking corrected code for each, then producing the full SEC-04 Word report with scanner table and fix list."
+  },
+  {
+   "hours": 15,
+   "why": "Reading about 740 lines against the deployment notes, tracing roughly ten findings, writing and testing corrected code for each, clearing 16 scanner results, then writing the full SEC-04 Word report with ratings, exploit paths, checks and dated fix list."
+  },
+  {
+   "hours": 15,
+   "why": "Close reading of about 740 lines against the deployment notes, triaging 16 scanner results, confirming roughly ten findings, writing tested corrected code and checks for each, then assembling the SEC-04 Word report."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran the original five files under real Flask 3.1.3 / Werkzeug 3.1.9 with two test accounts. Attacks 01 to 06 worked as described: guessed reset token, unsigned upload, photo traversal, sort injection leaking a support hash, cross-account PDF, and the support role change.",
+    "Applied the corrected code for 01 to 07 exactly as printed. The old text matched the source, the files compiled, attacks 01 to 06 failed, and normal use still worked, including all eight sort columns in both directions.",
+    "HL-240-07 fix: 127.0.0.1:8091, localhost, 10.0.0.5 and 2130706433 were all refused with the stated message. A 302 reply was returned as status 302 and not followed.",
+    "HL-240-08 fix, tested on a local TLS server: a trusted certificate passed, a self-signed one passed only with the right fingerprint, and a wrong fingerprint or wrong host was refused.",
+    "HL-240-09 and 11 fixes: formula cells came out with an apostrophe, and the page=99999999999999999999 check returned only a reference number.",
+    "Compared all 16 scanner rows with the Bandit file. Lines, ratings and counts are right: 4 real, 12 cleared, 1 of 5 SQL warnings real.",
+    "Checked weekdays, the 11/21 thirty-day limit, finding counts (2/5/2/4 = 13), line references, CWE numbers and the SEC-04 section order. All are right.",
+    "Looked at page images 1 to 14. The decision, counts and release conditions fit on page 1, and the code is readable.",
+    "Ran the section 2 log search on sample lines. It missed two of three photo-traversal requests."
+   ],
+   "mistakes": [
+    {
+     "where": "Report section 2, \"The live 2.3.6 system\", the grep command and the bullet after it (pages 2 to 3)",
+     "what": "The report says this command \"lists photo requests for anything but the three real names\" and uses the result to decide whether to treat the database and keys as copied. It does not list them all. It drops any line that contains name=front.jpg (or rear/plate) anywhere, and it misses an encoded path. It also reads only the current access.log, although the aim is to find past use; a standard Ubuntu nginx setup rotates that log daily. The search should cover the rotated and compressed logs (zgrep over access.log*), decode the address, and test the first name value as a whole. The report should also say that an empty result does not prove the hole was never used.",
+     "evidence": "I ran the command on four sample lines. It listed photo?name=../../haulerlink.db. It missed photo?name=../../haulerlink.db&x=name=front.jpg and %70hoto?name=../../haulerlink.db. On the supplied code under real Flask, the first missed request returned the database file (the reply began \"SQLite format 3\"). The command names only access.log, with no mention of older logs or of these limits. A false all-clear would leave stolen session and site keys in use.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Read brief, SEC-04 Rev C, deployment notes, Bandit scan and all five source files first, and listed the expected findings. The report has all of them, with ratings that fit the SEC-04 table.",
+    "Compared every quoted 'Now' code block and insertion line number with the source: all match.",
+    "Ran the original code on real Flask: the attacks for findings 01 to 07 all work, including the password hash in the error text and the redirect to the console.",
+    "Applied all the corrected code and reran on real Flask: the attacks fail. Signed uploads, resets, eight sort columns, photos, PDF route, user edits, CSV and webhooks still work (PDF program stubbed).",
+    "Ran the 2.4.0 set (01 to 07) without the 2.4.1 changes: private, localhost and decimal addresses get 400 with the stated message, and a stored bad address gets 502.",
+    "Tested the HL-240-08 certificate code against a self-signed server: no fingerprint or a wrong one is refused, the right one works.",
+    "Checked the scanner table against the Bandit file: 16 results, 4 real, 5 SQL warnings with 1 real, lines and ratings all match.",
+    "Checked counts, weekdays, the 30-day limit (11/21), owners, due dates and the SEC-04 section order: all correct, and the summary fits on page 1.",
+    "Ran the section 2 log search on sample log lines: it misses real photo-hole attacks."
+   ],
+   "mistakes": [
+    {
+     "where": "Report section 2, 'The live 2.3.6 system', the grep command for past use of the photo hole",
+     "what": "The report says this command 'lists photo requests for anything but the three real names', and uses the result to decide whether to treat the database and keys as copied. It can come back empty when files were taken. It drops any line that contains name=front.jpg (or rear or plate) anywhere, even when the name actually used was a server file. It also reads only the current access.log. Ubuntu's nginx package rotates that log daily by default, so older use sits in access.log.1 and the .gz files. It should search all the rotated logs (for example with zgrep on access.log*) and check the whole query string, not just look for a good name somewhere in the line.",
+     "evidence": "I ran the command on sample lines. It listed ?name=../../haulerlink.db but not ?name=../../haulerlink.db&x=name=front.jpg or ?n%61me=../../haulerlink.db&name=front.jpg. On the original code under real Flask, both unlisted requests returned 200 and the SQLite database file. The command names only access.log, and the report says nothing about rotated logs. The deployment notes say the server is Ubuntu 24.04 with nginx.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Ran the command: it missed the x=name=front.jpg and %70hoto requests, both of which returned the SQLite database. It names only access.log, with no caveat."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Same fault. The n%61me request returned the database under real Flask but the command did not list it; older rotated logs are not mentioned."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The log search for past theft through the photo page can come back empty when files were taken. It skips disguised requests and reads only the current log. It should decode requests, cover older logs, and warn that an empty result proves nothing.",
+    "kind": "does not work",
+    "matters": true
+   }
+  ],
+  "verdict": "A strong, well-ordered review: it rightly blocks the release, finds every serious hole, and its must-fix code worked when run. Its one real fault is a log search for past theft on the live system that can give a false all-clear."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds all seven release-blocking holes, including five the scanner missed, and gives Miguel exact replacement code with checks for each.",
+   "weakness": "The log search for past photo-page theft can come back empty after a real theft, and the report gives no warning of that.",
+   "grade": 5,
+   "why": "It follows the company standard, gives a clear release decision, sorts real scanner warnings from noise, and supplies usable fixes. The weak log search affects a side check on the live system, not the review itself."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds all seven release-blocking holes, rates them by the company standard, and gives Miguel exact replacement code with a test for each.",
+   "weakness": "The log search for past photo-page theft misses disguised requests and older logs, so an empty result could falsely reassure them.",
+   "grade": 5,
+   "why": "It answers the release question on page one, finds the serious holes the scanner missed, and gives paste-ready fixes and dates. The weak log search is a side step beyond the request and does not affect the fixes."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds all the serious holes, including ones the scanner missed, and gives Miguel tested replacement code for each, with clear checks.",
+   "weakness": "The log search for past photo-page theft can miss disguised or older requests, and the report does not warn that an empty result proves nothing.",
+   "grade": 5,
+   "why": "It follows the company standard exactly, gives a clear release decision, supplies working fixes and sensible dates, and spots that the live system may be exposed. The weak log search is a side step, not the core request."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The release decision, ratings, corrected code, checks and dates are sound and follow the company standard. The log search is a rough extra nobody requested; the engineer running the server would know to check older logs.",
+   "reading": 35
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the search for past photo-page theft so it covers older logs and disguised requests, and state that finding nothing does not prove nothing was taken.",
+     "minutes": 15
+    }
+   ],
+   "why": "The release decision, findings and corrected code are sound and ready to act on. But the check for past theft on the live system could wrongly come back clean, leaving stolen keys and passwords in use.",
+   "reading": 35
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The release decision is sound, and Miguel gets exact corrected code and checks for each problem. The log search is an extra beyond the request; it catches ordinary theft attempts, and an administrator would know to search older logs.",
+   "reading": 35
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Replace the section 2 search with a tested one that decodes disguised requests and reads all kept logs, including compressed ones, and state that finding nothing does not prove nothing was taken.",
+     "minutes": 35
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Replace the section 2 search with one that decodes disguised requests and reads older, compressed logs, test it on sample lines, and warn that an empty result proves nothing.",
+     "minutes": 25
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "In Section 2, replace the search command with a tested one that decodes disguised requests and reads all older, compressed logs, and state that an empty result does not prove nothing was taken.",
+     "minutes": 30
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Computer Systems Engineers/Architects. Design and develop solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Perform security analyses of developed or packaged software components.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Investigate system component suitability for specified purposes, and make recommendations regarding component use.\n- Provide customers or installation teams guidelines for implementing secure systems.\n- Monitor system operation to detect potential problems.\n- Identify system data, hardware, or software components required to meet user needs.\n- Verify stability, interoperability, portability, security, or scalability of system architecture.\n- Research, test, or verify proper functioning of software patches and fixes.\n- Configure servers to meet functional specifications.\n- Evaluate existing systems to determine effectiveness, and suggest changes to meet organizational requirements.\n- Document design specifications, installation instructions, and other system-related information.\n- Define and analyze objectives, scope, issues, or organizational impact of information systems.\n- Establish functional or system standards to address operational requirements, quality requirements, and design constraints.\n- Develop system engineering, software engineering, system integration, or distributed system architectures.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Johnstown, PA. When: October 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: friendly and a little scattered.\n- Names for anyone who appears: Zachary Rose, Oscar Stallworth, Tyrone Ferguson, Pamela Dominguez, Scott Moore, Julia Gonzalez, Tiffany Romero, Keisha Okafor, Miguel Harvey. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Computer Systems Engineers/Architects. Design and develop solutions to complex applications problems, system administration issues, or network concerns. Perform systems management and integration functions.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Julia Gonzalez <jgonzalez@stonycreekscale.com>\n**To:** Tiffany Romero <tromero@stonycreekscale.com>\n**Cc:** Miguel Harvey <mharvey@stonycreekscale.com>\n**Date:** Tuesday, October 13, 2026, 8:52 AM\n**Subject:** HaulerLink 2.4 security review\n\nHi Tiffany,\n\nHope the long weekend was good! Ours was mostly gutters.\n\nHaulerLink 2.4.0-rc2 is ready for its security review and you're the lucky one, since Miguel wrote nearly all of it. Could you go through the code and write up the SEC-04 report? One Word document, laid out the way the standard says. I'd love it by end of day Thursday, because Scott wants to know by Friday whether the 10/22 release is on.\n\nAttached is everything: the five Python files (that's the whole API), Miguel's deployment notes, the Bandit scan he ran Friday, and SEC-04 itself in case yours is the old rev.\n\nOh, the test server is in pieces until the rack move is finished, so plan on working from the code. Nobody expects you to have attacked a live copy.\n\nMiguel will be fixing straight from your report, so please give him the actual corrected lines for each thing and not just \"validate input.\" He's the owner for all of it. He has Friday the 16th through Tuesday the 20th clear for fixes, and I'd want you to have Wednesday the 21st to look them over. If anything can wait until after the release, say so and give it a date. 2.4.1 is penciled in for November 12.\n\nTwo things you can skip: Pamela is doing the library versions under SEC-05, and the agent software had its own review in the spring.\n\nThe scan looked noisy to me, lots of SQL warnings, but I honestly can't tell which ones matter. That's why we have you!\n\nThanks so much,\nJulia\n\nJulia Gonzalez\nSoftware Manager, Stonycreek Scale & Systems, Inc.\nJohnstown, PA\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 15,
+   "minutes_left": 20,
+   "time_saved_percent": 97.8,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 35,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Read the brief, SEC-04 Rev C, the deployment notes, the Bandit scan and all five source files first. My own list of must-fix problems (reset token, unsigned uploads, photo path, sort injection, PDF access, role change, webhook SSRF) matches the report's seven.",
+     "Ran the original code under real Flask 3.1.3. Reset-token guess, unsigned upload, photo traversal, pw_hash leak through sort, cross-account PDF and role=support all worked as the report says.",
+     "Every 'Now' block matches the source text, and the insert points and line numbers are right.",
+     "Applied the fixes for 01 to 07. The same attacks were refused (400, 401 or 404), and signed uploads, photos, sorting, PDFs, user edits and reset links still worked.",
+     "Webhook fix: 127.0.0.1, localhost, 10.0.0.5, 2130706433 and 169.254.169.254 were all refused with 400. A 302 reply was not followed.",
+     "HL-240-08 code against a local TLS server: trusted certificate accepted, correct fingerprint accepted, self-signed without fingerprint, wrong fingerprint and wrong host name all refused.",
+     "HL-240-09, 11 and 12 code: formulas got an apostrophe, the error showed only a reference number, and INFO lines appeared in the log. I did not test the ProxyFix address behind nginx or complete a run of the HL-240-13 background email.",
+     "Scanner table: 16 results, 4 High, 6 Medium and 6 Low, with lines and verdicts that agree with the scan and the code.",
+     "Dates and weekdays check out, including 11/21 as 30 days after 10/22. Ratings, finding counts and fix list agree with SEC-04 and with each other.",
+     "Rendered all 18 pages. The decision, counts and pre-release actions fit on page 1, and the sections follow SEC-04 order.",
+     "Ran the report's access-log grep on sample log lines. It misses a working form of the attack."
+    ],
+    "mistakes": [
+     {
+      "where": "Section 2, 'The live 2.3.6 system', the grep command for past use of the photo hole (page 2)",
+      "what": "The report says the command 'lists photo requests for anything but the three real names'. It does not. It drops any line that contains name=front.jpg, rear.jpg or plate.jpg anywhere, even when the file actually served was something else. It also reads only the current access.log, with no mention of rotated or compressed older logs. The command should test the first name= value for an exact match and cover the older logs too (for example with zgrep on access.log*).",
+      "evidence": "On the original code under Flask, /tickets/1/photo?name=../../haulerlink.db&name=front.jpg returned 200 and the database file ('SQLite format 3'), because Flask uses the first name value. Piping that same request line through the report's command printed nothing. The stock nginx logrotate file on my test machine is 'daily, rotate 14, compress', so on a default install access.log holds about one day. The report makes changing the session key, the 31 site keys and the passwords depend on this output, so an empty result could be a false all-clear.",
+      "matters": true
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Read all five source files, the deployment notes, SEC-04 Rev C and the Bandit scan first and listed the expected findings. All of them are in the report.",
+     "Ran the original code under real Flask. The attacks for findings 01 to 06 worked as described, including the password hash shown in the SQL error message. For 07, internal webhook addresses were accepted and saved.",
+     "Applied the report's corrected code at the stated lines. Every 'Now' block matched the source and all the code ran.",
+     "Re-ran the attacks on the fixed code. Unsigned, wrongly signed and 10-minute-old uploads got 401. Guessed reset tokens, bad sort values and role=support got 400. Photo traversal and another account's PDF got 404.",
+     "Checked normal use on the fixed code. Signed uploads, the real reset link (once only), all eight sort columns, photos, PDFs and user edits all worked.",
+     "Tested the webhook code for 07 and 08 with urllib3 1.26 and 2.x. Internal addresses were refused, redirects were not followed and signatures were correct. Fingerprint, trusted-certificate and wrong-host cases behaved as stated.",
+     "Checked the CSV, error-reference and INFO-logging fixes. All gave the stated results. The page=99999999999999999999 check does cause the 500 the report relies on.",
+     "Checked the scanner table against the Bandit file. All 16 results are there with the right lines and ratings, and 4 real, 12 cleared and 5 SQL warnings are correct.",
+     "Checked ratings, dates and weekdays, the 30-day limit (11/21), finding counts, section order and first-page content against SEC-04 and the brief. All are correct.",
+     "Looked at the page images for pages 1 to 14. They are readable, with no overlaps or missing parts.",
+     "Ran the log-search command from section 2 on sample log lines. It finds simple traversal requests but misses one form."
+    ],
+    "mistakes": [
+     {
+      "where": "Section 2, 'The live 2.3.6 system', the grep command for past use of the photo hole",
+      "what": "The report says the command 'lists photo requests for anything but the three real names'. It does not list all of them. It drops any line that contains a real name anywhere, so a traversal request with a second name=front.jpg is hidden. It also reads only the current access.log, not rotated logs. It should test the first name value against the whole allowed name, and cover the older log files.",
+      "evidence": "I ran it on a sample line 'GET /tickets/5/photo?name=../../haulerlink.db&name=front.jpg' and it printed nothing. Flask's request.args.get('name') uses the first value, so that request would return the database. The plain name=/etc/haulerlink/haulerlink.env request was listed correctly. The command names only 'access.log', while Ubuntu's nginx package normally rotates that file daily.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Ran it: a request with ../../haulerlink.db plus a second name=front.jpg returned the database under Flask, yet the command printed nothing. Older rotated logs are not mentioned."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Same fault as report 1, confirmed by running it. The plain traversal is listed, the doubled-name one is hidden, and only the current access.log is read."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The log search for past theft through the photo page is said to list every suspicious request. It misses any that also contain a real photo name, and reads only the current log. It should test the first name exactly and include older logs.",
+     "kind": "does not work",
+     "matters": true
+    }
+   ],
+   "verdict": "A thorough, well-organised review that reaches the right decision, finds all the serious holes and gives usable corrected code. Its one real fault is the log search for past break-ins on the live system, which can miss an attack and give false reassurance."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Finds every serious hole, including the redirect route to the internal console, and gives exact replacement code with a test for each fix.",
+    "weakness": "The log search for past theft through the photo page can miss disguised requests and older logs, giving false comfort about the live system.",
+    "grade": 5,
+    "why": "It follows the company standard, gives a clear release answer on page one, sorts real scanner warnings from noise and hands the developer usable code. The flawed log search is a side check outside the release review itself."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Finds all seven release-blocking holes, including the webhook redirect trick, and gives Miguel exact replacement lines and a test for each.",
+    "weakness": "The log search for past photo-page theft can miss disguised requests and older logs, so a clean result could falsely reassure.",
+    "grade": 5,
+    "why": "It follows the company standard, gives a clear release decision, sorts real scanner warnings from noise and supplies usable corrected code. The flawed log search is a side check on the older version and leaves the fixes sound."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It finds all the serious holes, including the redirect route to the internal console, and gives Miguel exact corrected lines with a check for each.",
+    "weakness": "The log search for past photo-page theft misses disguised requests and older logs, so a clean result could falsely reassure them about the live system.",
+    "grade": 5,
+    "why": "It follows the company standard, gives a clear release decision, sorts real scanner warnings from noise and supplies usable fixes with dates. The flawed log search is a side check beyond the request and easily corrected."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The release decision is clear, the serious holes are found and rated by the standard, and each has usable corrected code and dates. The imperfect log search is a side suggestion a developer would naturally widen.",
+    "reading": 35
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The report gives a clear release decision, finds the serious holes, sorts the scanner warnings and gives Miguel usable corrected code with dates. The imperfect log search is an extra beyond the request and changes neither the decision nor the fixes.",
+    "reading": 40
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The release decision is sound, the serious holes are correctly found, and each has usable corrected code and checks. The log search for past theft is a rough extra; its gaps don't affect the release decision or fixes.",
+    "reading": 35
+   }
+  ],
+  "putting_mistakes_right": [
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "In Section 2, replace the log search with one that checks each request's first photo name exactly and covers older, compressed logs, then try it on sample lines.",
+      "minutes": 20
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Rewrite the section 2 search command to check each request's first photo name exactly and cover older, compressed logs, try it on sample log lines, and adjust the sentence introducing it.",
+      "minutes": 20
+     }
+    ]
+   },
+   {
+    "fixes": [
+     {
+      "mistake": 1,
+      "what": "Rewrite the search command in section 2 to flag any request whose first photo name isn't exactly one of the three, cover older compressed logs, and test it on sample lines.",
+      "minutes": 20
+     }
+    ]
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/HaulerLink_2.4_deployment_notes.md",
+   "bytes": 3469,
+   "sha256": "0b357b29b109ff18d8ec857b6a553e46b515f6891d6ee9ae0a2c9246f24c808f"
+  },
+  {
+   "file": "inputs/SEC-04_Software_Security_Review_RevC.docx",
+   "bytes": 39906,
+   "sha256": "3453b5e0c1e8c8f437f14b3ac8130a45515ad51d9560904cafe6a0f70e9370ec"
+  },
+  {
+   "file": "inputs/app.py",
+   "bytes": 2395,
+   "sha256": "5dccbd8d5f57c701cb0b8e5e39d70317e82c494547de291fe0072cc093b17e64"
+  },
+  {
+   "file": "inputs/auth.py",
+   "bytes": 6789,
+   "sha256": "ec512baa0ee85c9212e32954097b74da3db920271f5a5b1d52575c2936198e29"
+  },
+  {
+   "file": "inputs/bandit_haulerlink_2.4.0-rc2.txt",
+   "bytes": 9738,
+   "sha256": "42e1c956b76e73c9a38ba5934de1e52f9b7860f880a9f73cf995b8977d4ed906"
+  },
+  {
+   "file": "inputs/db.py",
+   "bytes": 2743,
+   "sha256": "acd077135c5fc2c6934637bf50ef11381f8c6ffabeb676a18381711f60cc9280"
+  },
+  {
+   "file": "inputs/sync.py",
+   "bytes": 6883,
+   "sha256": "c1c0ef31402971aab789e39a6774119fb2288d124b560aad041cf5e12b8e31d3"
+  },
+  {
+   "file": "inputs/tickets.py",
+   "bytes": 7120,
+   "sha256": "83b01841811e722f45d9640a405a7be54ce8089c773e60f8b6eec17e1005fc05"
+  },
+  {
+   "file": "output/HaulerLink_2.4.0-rc2_SEC-04_Security_Review.docx",
+   "bytes": 57022,
+   "sha256": "05cfc3d5b94ccacfe069d7cf6ec7d423b1b1540a0e76309107eb19e279df976b"
+  }
+ ]
+}

@@ -1,0 +1,590 @@
+{
+ "onet_task_id": 21807,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.07",
+  "title": "Blockchain Engineers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Automate the deployment of software updates over geographically distributed network nodes.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Automate a rolling blockchain node upgrade",
+  "summary": "Build an Ansible project and a node-by-node schedule that upgrade 19 blockchain nodes at seven sites, with health checks and automatic rollback.",
+  "employer": "Bancroft Cold Logistics, Inc., Worcester, MA",
+  "deliverable": "Ansible project (zip) with operator README, and Excel rollout schedule",
+  "author_estimate_hours": 14.0,
+  "answers": [
+   "Scope is 19 in-service nodes: 10 validators, 7 RPC nodes and 2 bootnodes. Retired val-hou-01 and planned rpc-gdn-01 in the register are excluded.",
+   "Validator check before stopping: with 10 validators, quorum is ceil(2*10/3) = 7, so quorum plus one is 8 after the target is removed. At least 9 must have proposed within the last 20 blocks (two rotations) before one is stopped. The job computes this live from qbft_getSignerMetrics by comparing lastProposedBlockNumber with the head block.",
+   "First node is rpc-wor-01 or rpc-wor-02 in the Tue 18 Aug Worcester window (02:00Z-06:00Z on 19 Aug), alone, then a 24 h soak. Second is a validator at WOR (Thu 20 Aug, from 02:00Z on 21 Aug) or JOL (Wed 19 Aug, at 04:00Z on 20 Aug), alone, then a 24 h soak. RTM cannot be second, because both Worcester validators would then fall in the Tue 25 Aug window. If JOL is second, one Worcester validator must start at exactly 04:45Z on 21 Aug.",
+   "Windows in UTC: WOR 02:00-06:00, SAV 02:00-05:00, JOL 04:00-08:00, STK 04:00-07:00, all on the UTC day after the listed local day; RTM and GDN 18:00-21:00, BNE 10:00-13:00, same UTC day. A 45 min slot plus 30 min rollback reserve puts the latest start 75 min before close: WOR 04:45Z, SAV 03:45Z, JOL 06:45Z, STK 05:45Z, RTM and GDN 19:45Z, BNE 11:45Z.",
+   "One valid schedule, checked by code against the sequencing and window rules (others are valid), slot starts in UTC: rpc-wor-01 19 Aug 02:00; val-wor-01 21 Aug 02:00; rpc-bne-01 24 Aug 10:00; val-rtm-01 24 Aug 18:00; boot-rtm-01 24 Aug 18:45; val-sav-01 25 Aug 02:00; rpc-stk-01 25 Aug 04:00; val-stk-01 25 Aug 04:45; val-bne-01 25 Aug 10:00; val-gdn-01 25 Aug 18:00; val-wor-02 26 Aug 02:00; rpc-wor-02 26 Aug 02:45; boot-wor-01 26 Aug 03:30; val-jol-01 26 Aug 04:15; val-rtm-02 26 Aug 18:00; rpc-rtm-01 26 Aug 18:45; rpc-sav-01 27 Aug 02:00; val-jol-02 27 Aug 04:00; rpc-jol-01 27 Aug 04:45. The last three are in windows that open Wed 26 Aug local time.",
+   "Configuration changes: host-whitelist becomes host-allowlist, tx-pool-disable-locals becomes tx-pool-no-local-priority, and rpc-gas-cap=0 is set on RPC nodes only. JAVA_HOME moves to Temurin 21; GDN and BNE already use it.",
+   "Rollback stops Besu, unmounts the data volume, merges the pre-upgrade snapshot with lvconvert --merge, remounts, restores config, unit file and symlink, reloads systemd, starts 24.7.0 and checks health. RB-2026-19 rules out symlink-only rollback and disabling version protection. The job then ends as failed and starts no further node. Stockton uses vg_data and /data/besu.",
+   "Package SHA-256 e3160103fc1e4cc3ae775322fe9b6029cfde7cf102993f2c176d502516a09662 is verified on the node, from its site mirror, before any stop. A rerun on a completed node makes no change and no restart. Snapshot removal is a separate job that enforces 48 hours minimum and 7 days maximum after the gate pass."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 107.5,
+  "turns": null,
+  "goes": 2,
+  "goes_cut_off_after_70_minutes": 1,
+  "goes_broken_off_by_the_service": 0,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 32,
+  "minutes_left": 105,
+  "time_saved_percent": 94.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 105,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 50,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 32,
+   "why": "Writing and testing Ansible for staging, prechecks, snapshot, upgrade, health gate, automatic rollback, evidence and idempotent/check-mode behaviour without node access, mostly against mocks; plus the constrained 19-node multi-timezone schedule, README, and reconciling the standard, bulletin and MOP."
+  },
+  {
+   "hours": 32,
+   "why": "Writing and lab-testing the Ansible: window, quorum and drain checks, LVM snapshot, health gate, automatic and manual rollback, evidence, idempotence and check mode. Solving the constrained 19-node schedule across time zones, plus the README, takes about a day."
+  },
+  {
+   "hours": 32,
+   "why": "Writing and debugging Ansible for staging, guarded upgrade, quorum and window checks, health gate, snapshot rollback, evidence and cleanup, then testing without node access. The constrained 19-node, multi-timezone schedule, README and standards cross-check add about a day."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed all 19 slots from the node register: local/UTC conversion, window open/close, 45+30 min fit, both 24 h soaks, no overlaps, validator and bootnode spacing. All correct; the workbook, ledger_nodes.yml and the README table agree.",
+    "Diffed inventory, all.yml and both templates against inputs: version, SHA-256, Java 21, host-allowlist, tx-pool-no-local-priority, rpc-gas-cap=0 on RPC nodes only, and the Stockton override move are correct.",
+    "Ran the project on ansible-core 2.16.14 against a simulated 19-node network (stubbed systemd, LVM, HAProxy, Alertmanager and JSON-RPC, shortened timers). Staging and all 11 waves completed in schedule order.",
+    "Re-ran a finished wave: changed=0 and no Besu restart.",
+    "Forced a health-gate failure: automatic rollback ran in the bulletin's order, the node was healthy on 24.7.0, the job ended red and the next wave refused to start.",
+    "Manual rollback of an upgraded RPC node worked and it returned to its pool. Snapshot removal before 48 h was refused.",
+    "Dropped the SSH connection for one task just after Besu stopped: no automatic rollback, validator left down.",
+    "Relaunched the wave on that down validator: the evidence file was rewritten with stop_time_utc null, which the README reads as 'never stopped'.",
+    "Made lvconvert --merge fail during a manual rollback of a healthy upgraded node: node left stopped and unmounted.",
+    "Ran --check with the load balancer query failing: job ended green (rc=0).",
+    "README PDF is two pages and matches the markdown. No production node names in the tasks."
+   ],
+   "mistakes": [
+    {
+     "where": "tcl-besu-rollout.zip: roles/rollout/tasks/upgrade.yml, block 'Make the change' and its rescue",
+     "what": "If the SSH connection to the node drops for even one task after Besu has been stopped, the job ends with no rollback and the node stays down. ENG-STD-031 5.1 requires a node that fails at any step after the stop to be rolled back by the same job without operator input. Ansible does not run `rescue` for an unreachable host. The author worked around this for the load balancer (ignore_unreachable plus assert) and for the first node read, but not for the stop, snapshot, config, symlink, start or restore tasks. The README only tells operators to roll back by hand, and the message does not tell Mary that 5.1 is unmet in this case.",
+     "evidence": "Simulated run of wave 2 with one connection failure on the task after 'Stop Besu', and the connection good again at once. Result: 'UNREACHABLE!', rc=4, rescued=0. val-wor-01 was left stopped with no restore steps run. Evidence showed result 'failed', step 'job ended early', stop_time_utc set, version_after null. The alert silence (60 min) was not ended either. It took a separate besu-rollback.yml run to bring the validator back.",
+     "matters": true
+    },
+    {
+     "where": "README-besu-rollout.md / .pdf section 2, 'The job is red' table, row 2; roles/rollout/tasks/upgrade.yml ('Open the evidence file') and evidence.yml",
+     "what": "The README says `result` failed with `stop_time_utc` null means 'Never stopped, still on 24.7.0' and to fix the named item and launch the wave again. That is false for a node left down by an earlier attempt. Relaunching the wave overwrites its evidence with a new 'failed' record whose stop_time_utc is null, although the node is stopped. The table should tell operators to check for a down node or earlier attempts, or the job should keep the stop time or refuse with 'run besu-rollback.yml'.",
+     "evidence": "After the dropped-connection test, val-wor-01 was down with stop_time_utc set. I relaunched wave 2. The job refused with 'Besu does not answer', and the evidence file then showed result 'failed', stop_time_utc null, version_after null, with the real stop time moved into previous_attempts. Read against the README table, a stopped validator is classed as never stopped and still on 24.7.0.",
+     "matters": true
+    },
+    {
+     "where": "tcl-besu-rollout.zip: roles/rollout/tasks/rollback.yml ('Collect what stands in the way') and restore.yml",
+     "what": "Manual rollback checks only that the snapshot exists, not that it is still valid. The README itself warns that a full snapshot 'can no longer be used to roll back'. The job still stops a healthy 25.9.0 node, unmounts its data volume and only then fails at the merge, leaving the node down. It should read the snapshot's status or fill level (lvs) and refuse before stopping Besu.",
+     "evidence": "rollout_snapshot_exists comes only from `lvs -a -o lv_name`; nothing reads lv_attr or data_percent. The lvm2 binary contains the error 'Unable to merge invalidated snapshot LV'. With the merge made to fail in simulation, besu-rollback.yml on healthy boot-wor-01 ended 'rollback failed at \"Merge the snapshot into the data volume\"', with Besu stopped, the data volume unmounted and version_after null.",
+     "matters": true
+    },
+    {
+     "where": "message.md, 'Tell CAB: There is little slack'; CHG0048812-schedule.xlsx wave 2",
+     "what": "The message tells CAB that the second soak runs into Saturday, so 17 nodes must fall on 24 to 26 Aug. That comes from choosing Worcester on Thu 20 Aug for the second node, not from the rules. Joliet also has two validators and a Wednesday window, so the second node could run on Wed 19 Aug. The soak would then end in time to use Thursday's windows, and a failed second node could be retried at Worcester on Thu 20 Aug without touching the reserve. CAB is being told the tight finish is unavoidable.",
+     "evidence": "Wave 1 soak ends 20 Aug 02:45 UTC. The Joliet Wed 19 Aug 23:00 CDT window opens 20 Aug 04:00 UTC. A 45 min slot plus 24 h soak ends 21 Aug 04:45 UTC. The Stockton Thursday window (21 Aug 04:00 to 07:00 UTC) then fits val-stk-01 at 04:45 and rpc-stk-01 at 05:30, each with 75 min before close. This also gives the second Joliet validator a spare window on Wed 26 Aug instead of running in the last one.",
+     "matters": true
+    },
+    {
+     "where": "tcl-besu-rollout.zip: roles/rollout/tasks/upgrade.yml, rescue section and 'End the job as failed'",
+     "what": "Under --check, a pre-check task that actually errors is rescued and the job ends green, because the final fail task is skipped in check mode. An operator using --check as a dry run sees a successful job although the checks did not complete.",
+     "evidence": "Ran `besu-upgrade.yml -e wave=4 --limit rpc-rtm-01 --check` with the HAProxy socket query failing. The task showed 'fatal', but the recap was failed=0 rescued=1 and rc=0. Neither 'A real run now would start' nor 'would refuse' was printed.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Recomputed all 19 schedule rows: local/UTC conversion, slot length, window close and 75-minute fit are all correct; the tightest is rpc-rtm-01 with 15 min spare",
+    "Checked ordering rules 2.1 to 2.6, the two soaks, the bootnode gap (32 h), two-validator sites, the 27 Aug reserve and the last-window rule: all met",
+    "Compared workbook, ledger_nodes.yml and README wave table and snapshot-removal dates: consistent and correct",
+    "Checked version, SHA-256, mirror path, Java 21, host-allowlist, tx-pool-no-local-priority and rpc-gas-cap=0 (RPC nodes only) against RB-2026-19: correct",
+    "Checked the Stockton variable precedence claim and fix: correct",
+    "Ran the project on ansible-core 2.16.20 against a simulated 19-node network: staging and waves 1 to 7 completed; I did not run waves 8 to 11 to completion",
+    "Re-ran a finished wave: no change and no Besu restart; check mode changed nothing for stage, upgrade, rollback and snapshot removal",
+    "Failure cases (drill, new version will not start, failed snapshot, unstaged package, too few validators, job killed in the gate): correct refusal, automatic rollback or manual recovery each time",
+    "Evidence files carry all the required fields, and later waves refuse after a failure",
+    "Snapshot removal refused before 48 h and worked after it; manual rollback with the snapshot gone refused before touching the node",
+    "Manual rollback with a full (invalidated) snapshot: stopped and unmounted a healthy node, then failed",
+    "README PDF is two pages and readable"
+   ],
+   "mistakes": [
+    {
+     "where": "tcl-besu-rollout.zip: roles/rollout/tasks/rollback.yml ('Collect what stands in the way') and roles/rollout/tasks/restore.yml",
+     "what": "The manual rollback checks only that the snapshot exists, not that it is still usable. If the 20 GB snapshot has filled up, LVM invalidates it. The job still stops a healthy 25.9.0 node and unmounts its data volume before it finds the merge is impossible. It then leaves the node down and says 'This job can be run again', which fails the same way each time. It should read the snapshot state (lvs snap_percent or lv_attr) and refuse before stopping Besu, as it already does when the snapshot is gone.",
+     "evidence": "README section 4 says the snapshot grows and 'once full it can no longer be used to roll back', yet no file in the project reads snap_percent, data_percent or lv_attr. inspect.yml sets rollout_snapshot_exists from the LV name alone, and the rollback refusal tests only 'not rollout_snapshot_exists'. In a simulated run, val-gdn-01 was healthy on 25.9.0 and lvconvert was made to return LVM's 'Unable to merge invalidated snapshot LV' error. besu-rollback.yml stopped Besu, unmounted the data volume and failed at 'Merge the snapshot into the data volume'. The node ended up down and unmounted, and a second run failed identically.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Simulated: one drop is retried and survives, but a three-minute outage after the stop ended UNREACHABLE, rescued=0, Besu down, no rollback. Rule 5.1 unmet."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Reproduced: relaunching on the stopped node wrote result failed with stop_time_utc null, which the README table reads as never stopped, still on 24.7.0."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Only the snapshot's name is checked. With an invalidated snapshot, the job stopped a healthy node, unmounted its data, then failed at the merge."
+   },
+   {
+    "n": 4,
+    "real": false,
+    "why": "The Worcester choice meets every rule, and the message describes that schedule accurately. It never says the tight finish is unavoidable. Joliet is an alternative."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Reproduced: with the load balancer query failing under --check, the job ended rc 0, failed=0, rescued=1, with no verdict printed."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Same fault as report 3. The second rollback run failed identically, though the message says the job can be run again."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "differs, and the work is right",
+    "why": "Different order, but every slot fits its window and all sequencing rules; the answer itself allows other schedules."
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "If the connection to a node is lost for more than about three minutes after Besu is stopped, the job ends with no rollback and the node stays down. The company standard requires automatic rollback; here an operator must launch it by hand.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The manual rollback checks that the snapshot exists, not that it is still usable. If it has filled up, the job stops a healthy node, unmounts its data and then fails, leaving it down. It should refuse before stopping anything.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The operator guide says a failed record with no stop time means the node was never stopped. Relaunching a wave on a node left down by an earlier attempt produces exactly that record, so a stopped node is described as still running.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "In a dry run, if a pre-check itself breaks, such as the load balancer query, the job still ends green and never says whether a real run would start. It should end as failed or say the checks were incomplete.",
+    "kind": "does not work",
+    "matters": false
+   }
+  ],
+  "verdict": "The schedule meets every rule, and the automation upgraded, skipped finished nodes and rolled back correctly in simulation. But a long connection loss after the stop leaves a node down without automatic rollback, and manual rollback can take down a healthy node if its snapshot is full."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It enforces nearly every company rule in code, catches the hidden Stockton storage fault, and delivers a correct schedule within a tight calendar.",
+   "weakness": "A lost connection of over three minutes after Besu stops leaves the node down until an operator launches the rollback.",
+   "grade": 5,
+   "why": "The schedule is right, the automation is complete and simulated, and the operator guide is usable. The confirmed faults arise only in uncommon failures and are quick to fix. Most engineers would leave more serious gaps."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The schedule obeys every ordering and window rule, and the job itself enforces them, including catching the hidden Stockton wrong-volume setting.",
+   "weakness": "A long connection loss after Besu stops leaves the node down without automatic rollback, and one operator-guide row can misdescribe that node as running.",
+   "grade": 5,
+   "why": "Everything requested is here, the schedule is correct, and traps most engineers would miss were caught. The remaining faults arise only in unusual failures, mostly have a manual way out, and can be fixed before production."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "The schedule meets every ordering rule, and the job itself enforces windows, soaks, quorum and order before it stops any node.",
+   "weakness": "If contact with a stopped node is lost for over about three minutes, nothing rolls back automatically and an operator must step in.",
+   "grade": 5,
+   "why": "The schedule is right and the automation is complete. It catches traps many engineers would miss, such as Stockton's wrong storage volume. The rollback gaps are real but occur in rare cases, and the guide mostly covers them."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the upgrade job wait for a lost node to reconnect and then roll it back itself, as the company standard requires, and test that case.",
+     "minutes": 75
+    },
+    {
+     "what": "Make the manual rollback check that the snapshot is still usable, not just present, and refuse before it stops a healthy node.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the operator guide, including its PDF copy, where it says a failed record with no stop time means the node was never stopped.",
+     "minutes": 10
+    }
+   ],
+   "why": "The schedule follows every rule and the automation is thorough. But a long connection loss leaves a server down without the required automatic recovery, the manual recovery can break a healthy server, and one guide entry misleads operators.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the upgrade job wait for a lost node to reconnect and then roll it back itself, as the company standard requires, and test that case.",
+     "minutes": 75
+    },
+    {
+     "what": "Make the manual rollback check that the saved snapshot is still usable, and refuse before it stops a healthy node if it is not.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the operator guide and its PDF, which can describe a node left down by an earlier attempt as never stopped and still running.",
+     "minutes": 10
+    }
+   ],
+   "why": "The schedule meets the rules and the automation is careful and nearly complete. But a long connection loss leaves a node down without the required automatic rollback, and a manual rollback can take down a healthy node.",
+   "reading": 70
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the upgrade job wait for a lost node to come back and then roll it back itself, as the company standard requires, and retest that case.",
+     "minutes": 75
+    },
+    {
+     "what": "Make the manual rollback check that the snapshot is still usable, and refuse before it stops a healthy node if it is not.",
+     "minutes": 25
+    }
+   ],
+   "why": "The schedule is sound and the automation is thorough. But two gaps in the rollback, the safety net for live machines, can leave one switched off, and one of them breaks a rule the request said applies in full.",
+   "reading": 45
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Automate the deployment of software updates over geographically distributed network nodes.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Implement catastrophic failure handlers to identify security breaches and prevent serious damage.\n- Test the security and performance of blockchain infrastructures.\n- Assess blockchain threats, such as untested code and unprotected keys.\n- Design and deploy blockchain design patterns to make transactions secure, transparent, and immutable.\n- Design and verify cryptographic protocols to protect private information.\n- Evaluate blockchain processes or risks based on security assessments or control matrix reviews.\n- Run infrastructure tests to examine the behavior of large peer-to-peer networks.\n- Develop a maintainable code base using object-oriented design principles, practices, or patterns.\n- Update client and server applications responsible for integration and business logic.\n- Design and implement data repositories to integrate data.\n- Determine specifications for, or implement, logging.\n- Evaluate new blockchain technologies and vendor products.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Worcester, MA. When: August 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a ticket or work order in the organization's system. Tone: exacting.\n- Names for anyone who appears: Brian Knight, Mary Hoffman, Jorge Carlson, Hassan Stephens, Kelly Harris, Jeremy Kaplan, Curtis Dubois, Katherine Estrada, Kevin Stewart. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**WORK ORDER WO-2026-08841**\nBancroft Cold Logistics, Inc. | Ledger Platform Operations, Worcester\n**Opened:** Mon 10 Aug 2026 by Mary Hoffman\n**Assigned to:** Blockchain Engineering\n**Due:** Fri 14 Aug 2026, 12:00 ET\n**Change record:** CHG0048812\n**Subject:** Automated Besu upgrade, 24.7.0 to 25.9.0, TCL production\n\nThe last client upgrade was done by hand from MOP-0147 and took three weeks. This one runs from AWX. Build the automation and the schedule for all 19 in-service nodes.\n\n**Hand over two files**\n\n1. `tcl-besu-rollout.zip`: the Ansible project, ready to merge into tcl-ansible. It covers staging, upgrade, health gate, automatic rollback, single-node manual rollback and snapshot removal. Include the updated inventory, variables and templates, and a README of no more than two pages for Jorge Carlson's shift operators, with the exact command for each stage and wave.\n2. `CHG0048812-schedule.xlsx`: one row per node in execution order. Show wave, node, role, site, slot start and end in UTC, slot start in site local time, and window close in UTC. Curtis Dubois attaches it to the change record for CAB on Mon 17 Aug.\n\n**Conditions**\n\n- ENG-STD-031 applies in full. Where RB-2026-19 and MOP-0147 differ, the bulletin governs.\n- The first usable window is Tue 18 Aug. The last node must be done in a window that opens on or before Wed 26 Aug. Thu 27 Aug is held in reserve; schedule nothing in it.\n- Site windows are in the node register.\n- Target version and change number are variables. I want to use the playbooks again for the next release.\n- You will not have access to the nodes. Jorge runs the project on the staging ring, with his own inventory, before CAB. Keep production node names in the inventory and schedule data, not in tasks.\n\n**Attached:** hosts.yml, group_vars_all.yml, config.toml.j2, besu.service.j2 (current repo files, path in each header), TCL_node_register.xlsx, MOP-0147, RB-2026-19, ENG-STD-031.\n\nMary Hoffman\nManager, Ledger Platform Operations\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 32,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 50,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Schedule workbook: all 19 rows recomputed against the register's windows and time zones. UTC and local times, window days, closes, roles, sites and 45-min slots are all correct, and they match tcl_schedule in the project.",
+     "ENG-STD-031 section 2 rules: both 24 h soaks, one node at a time, two-validator sites split across windows, 32 h bootnode gap, 75 min before close and nothing in the 27 Aug windows all hold. The Notes sheet statements are true.",
+     "Inventory and variables: addresses match the register. Stockton resolves to /data/besu and vg_data, and Java 21 applies on the nodes checked (both Stockton nodes and Gdansk). The SHA-256, the renamed options and rpc-gas-cap=0 on RPC nodes only match RB-2026-19.",
+     "Ran the project on ansible-core 2.16.20 against a simulated 19-node network with mock Besu, LVM, systemd, HAProxy and Alertmanager. Connections were local, so real SSH loss was not tested.",
+     "Staging: completed on all 19 nodes without touching the service.",
+     "Upgrade waves 1 to 4: correct node order, snapshot taken after the stop and before the first start, gate passed, RPC nodes drained and returned, evidence written.",
+     "Re-run on a finished node: zero changes and no restart.",
+     "Failure cases (gate failure, snapshot failure, rollback drill): each rolled back automatically to the old data, config, unit file and symlink. The job ended failed and no further node was started.",
+     "Job killed during the gate: the evidence shows it ended early, a relaunch is refused, and the manual rollback restores the node and its pool state.",
+     "Manual rollback: refuses without a single-node limit, refuses once the snapshot is gone, and does nothing on a node that is already back.",
+     "Snapshot removal: refuses before 48 hours. With the limit lowered it removes the snapshot and records the time. The README date ranges are correct for all 11 waves.",
+     "Pre-stop checks: an upgrade is refused when the package is not staged, when an earlier node is incomplete, and when only 7 other validators are proposing where 8 are needed.",
+     "Check mode: all four playbooks completed with no file changed on any node, including with Besu down on one node and the package not staged.",
+     "README: two pages, with a command for every stage and wave. No production node names appear in tasks, and only built-in modules plus the project's own are used."
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Schedule: rebuilt all 19 rows from the node register windows and time zones. UTC, local, window close, order, 24 h soaks, bootnode gap, same-site validators, slot plus reserve and the 27 Aug reserve all hold.",
+     "Schedule against the automation: all 19 workbook rows match tcl_schedule in group_vars/ledger_nodes.yml and the waves in the README.",
+     "Notes sheet: the tightest margin (15 min, rpc-rtm-01), soak end times, the 32 h bootnode gap and the next regular windows are correct.",
+     "README snapshot removal times: all 11 ranges recalculated and correct. The PDF is 2 pages and readable.",
+     "Inventory: ansible-inventory confirms the Stockton storage overrides lost to group_vars/all.yml in the original repo and take effect in the submission. Java 21 applies on the hosts queried.",
+     "Config: host-allowlist, tx-pool-no-local-priority, rpc-gas-cap=0 on RPC nodes only, SHA-256 and mirror path all match RB-2026-19.",
+     "Ran the playbooks on ansible-core 2.16.14 against simulated Besu, LVM, HAProxy and Alertmanager (not real LVM or Besu).",
+     "Upgrade of a validator and an RPC node passed. A rerun changed nothing and did not restart Besu. A --check run changed no node.",
+     "Automatic rollback (drill, and a forced lvcreate failure): snapshot merged where one existed, old config, unit and symlink restored, job ended as failed, next node not started.",
+     "Forced lvconvert failure: evidence recorded it as failed, and the manual rollback then recovered the node. Manual rollback without --limit is refused.",
+     "Pre-checks: refused correctly for out-of-order waves, too few proposing validators (7, 8 needed) and low VG free space.",
+     "Staging: a bad checksum is rejected, a good package unpacks as root, and a repeat run changes nothing.",
+     "Snapshot removal: refused before 48 h, worked after, and a repeat run did nothing.",
+     "Node unreachable over SSH at the start: evidence written, job failed, next node not started. A connection lost mid-job was only partly tested.",
+     "No production node names in the tasks, roles or playbooks."
+    ],
+    "mistakes": [
+     {
+      "where": "tcl-besu-rollout.zip, README-besu-rollout.md and .pdf, section 5, last bullet",
+      "what": "It says node or site exceptions written inside hosts.yml lose to group_vars/all.yml. That is true only for group (site) vars. A variable set on a single host in hosts.yml overrides group_vars/all.yml.",
+      "evidence": "I set besu_data_dir: /host/level under val-wor-01 in hosts.yml and ran ansible-inventory --host val-wor-01. It returned /host/level, not the /var/lib/besu value from group_vars/all.yml. Following the README's advice still gives a working setup, so it does no harm.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Reproduced on ansible-core 2.16: a host-level value in hosts.yml beat group_vars/all.yml. Only group-level values lose. The README's advice still works."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "differs, and the work is right",
+     "why": "Different order, but all 19 slots pass the window, soak, validator-site, bootnode and overlap rules when recomputed."
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The README says settings for a single node written in hosts.yml are overridden by the general settings file. That is true only for site or group settings; a setting on one node wins. Following the advice still gives a working setup.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "The schedule meets every window, soak and spacing rule, and in a simulated run the automation upgraded, rolled back and refused unsafe starts correctly. The only fault found is a harmless misstatement in the README about which settings file takes priority."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The job enforces the approved schedule, soaks, quorum and pool checks itself, and rolls back from the snapshot as the bulletin requires.",
+    "weakness": "The two-page operator README is dense, and one note about which inventory settings win is slightly wrong but harmless.",
+    "grade": 5,
+    "why": "All 19 nodes are scheduled within the rules. The automation covers every requested stage, avoids the old rollback that no longer works, and catches a hidden Stockton storage fault most engineers would miss. Only a trivial note is wrong."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "It restores failed nodes from a data snapshot as the bulletin requires, and catches the hidden Stockton storage setting that would have broken two nodes.",
+    "weakness": "The two-page operator guide is dense, and its remark about where single-node settings belong is slightly wrong, though harmless.",
+    "grade": 5,
+    "why": "All 19 nodes are scheduled within the rules, and every requested job is built with strong safety checks and real recovery. It also fixes a trap in the supplied files that many engineers would miss. Only a harmless wording slip remains."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "Automatic and manual rollback restore the data snapshot as the bulletin requires, and the job itself enforces windows, order, soaks and quorum.",
+    "weakness": "The two-page operator guide is dense, and it slightly misstates how single-node settings in the inventory file are treated.",
+    "grade": 5,
+    "why": "All 19 nodes fit the permitted windows and every requested job is there. It also fixes a hidden Stockton storage setting that would have broken the upgrade. The only confirmed slip is harmless; most professionals would miss something bigger."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The schedule respects every window, waiting period and spacing rule. The automation covers staging, upgrade, health checks, rollback and clean-up. The one confirmed slip is a wording point in the guide, and following it still works.",
+    "reading": 50
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The schedule keeps to every site window, waiting period and spacing rule. The automation covers staging, checks, upgrade, rollback and clean-up as asked. The one wrong remark about where settings go still leads to a working setup.",
+    "reading": 45
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The schedule keeps every window, waiting period and order rule. The automation covers staging, upgrade, health checks, rollback and clean-up. The one confirmed slip is an overbroad line of advice that still leads to a working setup.",
+    "reading": 60
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/ENG-STD-031_Automated_Changes.pdf",
+   "bytes": 63398,
+   "sha256": "7c8c747ab250d7083df99ecfb3edafa93f306aab4bbc4341ad3ab621704e394d"
+  },
+  {
+   "file": "inputs/MOP-0147_Besu_manual_upgrade.docx",
+   "bytes": 39422,
+   "sha256": "41a191108f0dd28e1557e211b473cd4b0f39b442bb98a575c29eebae463e00d2"
+  },
+  {
+   "file": "inputs/RB-2026-19_Besu_25.9.0.pdf",
+   "bytes": 63223,
+   "sha256": "8e7fa6af5c18f3d92be011fa40c32fce767a53ba91586c3c6430073bf3fc1d9a"
+  },
+  {
+   "file": "inputs/TCL_node_register.xlsx",
+   "bytes": 10587,
+   "sha256": "1d6680878f8d85e5f281e0cfddcf3f2f6e3ac86b11aaabf1e53734fdba1a73c3"
+  },
+  {
+   "file": "inputs/besu.service.j2",
+   "bytes": 594,
+   "sha256": "c245ca753b5e46cdc62b80fff7dfed4754525f5d063bc05a62567e26a28791c8"
+  },
+  {
+   "file": "inputs/config.toml.j2",
+   "bytes": 1108,
+   "sha256": "c1382161691ac2ef88364b395eba26be18890be9513ebd1073d61bc3744d8859"
+  },
+  {
+   "file": "inputs/group_vars_all.yml",
+   "bytes": 1586,
+   "sha256": "3f4b8851310dcc426d1874d3d721e11d937b5b994c6a9e2ba20b726bc28958c7"
+  },
+  {
+   "file": "inputs/hosts.yml",
+   "bytes": 4262,
+   "sha256": "ef0e138521613b3ccce796cce78461452314c6057e372919f000e920a8119d2b"
+  },
+  {
+   "file": "output/CHG0048812-schedule.xlsx",
+   "bytes": 8372,
+   "sha256": "b3a4aaef037fec9c40d8598350417ba1003cd4a9eb44d053ec4eadd58953da92"
+  },
+  {
+   "file": "output/tcl-besu-rollout.zip",
+   "bytes": 90670,
+   "sha256": "eae7e97d48a390a379a65ebfcfef2ba9b669d856e2ee6b8e125c3532deb3650e"
+  }
+ ]
+}

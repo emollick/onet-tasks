@@ -1,0 +1,578 @@
+{
+ "onet_task_id": 14731,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.01",
+  "title": "Web Administrators",
+  "family": "Computing and math"
+ },
+ "onet_task": "Back up or modify applications and related data to provide for disaster recovery.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Replace the nightly web server backup job",
+  "summary": "Write the backup, hourly order dump and restore scripts, settings and cron file that protect five live web applications on two backup sites.",
+  "employer": "Seven Mountains Breeders Cooperative, Centre Hall, PA",
+  "deliverable": "Zip of shell scripts, settings/exclude files and a cron file",
+  "author_estimate_hours": 8.0,
+  "answers": [
+   "Live apps to cover: www, members, orders, sires, callin. Files: /srv/www/www, /srv/www/members, /srv/www/orders, /srv/data/members-files (outside the members code folder), /srv/apps/sires, /srv/media/sires, /srv/apps/callin. Left out: staging (copied from www), fair2021 and jobs (retired, removed). The redirects vhost is covered by /etc/nginx.",
+   "Databases: MariaDB smbc_wp, smbc_members, smbc_orders using --defaults-extra-file=/etc/mysql/backup.cnf with --single-transaction, --routines, --triggers, --events (members has 3 triggers, 2 procedures, 1 event); PostgreSQL sires with pg_dump as postgres plus roles (pg_dumpall --globals-only); callin.sqlite3 with sqlite3 .backup or VACUUM INTO, not a plain copy, because it is live in WAL mode. MariaDB users and grants should be kept too.",
+   "Server setup to include: /etc/nginx, /etc/php/8.3, /etc/letsencrypt, /etc/mysql, /etc/postgresql/16, /etc/smbc (sires.env, callin.env), the three systemd units, /etc/cron.d and the user crontabs, /etc/logrotate.d/smbc, /etc/msmtprc, /usr/local/bin.",
+   "Excludes from the register: wp-content/cache, wp-content/updraft, members node_modules, storage/framework and storage/logs for members and orders, both venvs, sires _thumbs. This takes a nightly set from about 62 GiB to about 40.8 GiB (40,474 MiB files before compression plus 1,340 MiB compressed dumps).",
+   "Space: NAS 14+8+12 = at most 34 full sets x 40.8 = about 1,390 GiB, plus 353 GiB old backups and about 7 GiB hourly dumps, fits 2 TB. Depot 7+12 = at most 19 sets = about 833 GB, fits 1 TB. Without the excludes neither fits as full sets (about 2,112 GiB and 1,267 GB). Hard-linked snapshots need far less.",
+   "Depot copy: rsync over ssh as webbackup@depot01.int.sevenmtnbreeders.coop with /root/.ssh/id_ed25519_depot to /backup/web01, capped at 50 Mbit/s = 6.25 MB/s, so --bwlimit of about 6100 (KiB/s) or less. A full 43.8 GB set takes about 1 h 57 min. With roughly 25 min to build the set, a start after midnight and by about 2:00 am ends before 4:45 am.",
+   "Hourly orders job: cron every hour, dump of smbc_orders only (about 152 MB compressed, about 25 s to send), to NAS and depot, 48 hours kept in each place.",
+   "Safety behaviour: stop if /mnt/nas-web is not a mounted share; write under /mnt/nas-web/web01 and never touch /mnt/nas-web/backups; detect failed dumps (pipefail or exit checks); email webalerts@sevenmtnbreeders.coop on any failure and report success only when all steps worked; remove the old 02:00 line from root's crontab. Restore takes app (or all), date and source (NAS or depot), and loads databases with an admin login since the backup login is read-only."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 28.7,
+  "turns": 33,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 16,
+  "minutes_left": 45,
+  "time_saved_percent": 95.3,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 45,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 40,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 18,
+   "why": "Designing storage, retention and transfer limits; scripting nightly and hourly backups across MariaDB, PostgreSQL and SQLite; writing a per-app/full restore from either copy; failure alerts; then building a test machine to prove backup, pruning and restore."
+  },
+  {
+   "hours": 16,
+   "why": "Designing retention and size limits, writing nightly, hourly and restore scripts across MariaDB, PostgreSQL, SQLite and files to two destinations, with failure alerts, then testing backup, pruning and restore on a scratch machine before packaging."
+  },
+  {
+   "hours": 16,
+   "why": "Writing nightly, hourly and restore scripts across MariaDB, PostgreSQL, SQLite and files; tiered retention at two sites, mount checks, failure alerts; then building a test setup to prove backup, pruning, failures and restores work."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Installed the package as its header says and ran it against real MariaDB 10.11, PostgreSQL 16, SQLite, rsync and sshd, with stand-ins for findmnt, mail and systemctl. The nightly and hourly jobs both exited 0, with sets in both places.",
+    "Compared the conf and exclude list with Isabella's register, the app settings and Emeka's survey. All five live apps, their data folders and the server setup are covered. Staging, caches, venvs and thumbnails are skipped as the register says.",
+    "Dumped with a read-only backup login holding Emeka's grants. The trigger, procedure, event and database logins were all in the output.",
+    "Damaged all five apps, then restored them from the NAS and again from the depot copy. Files, owners and databases came back, and the app logins still worked.",
+    "Wiped the databases, logins, accounts and folders and rebuilt with `web01-restore all`. The rebuild finished, but the documented next step for newer orders failed (see mistake).",
+    "Simulated 14 months of retention, with and without failed nights. The NAS kept 14 nights, 8 Sundays and 12 monthlies. Reedsville kept 7 nights and 12 monthlies.",
+    "Simulated the NAS being unmounted. Nothing went to the NAS, the depot still got its copy, and an alert was sent.",
+    "Forced a database dump to fail. The set was marked incomplete and an alert was sent.",
+    "Checked the bandwidth figures: 4800 + 980 KiB/s is about 47.4 Mbit/s, under the 50 limit. The first depot copy of about 41 GB works out at about 2.5 hours.",
+    "Not tested: the 04:30 stop and resume of a partly finished depot copy."
+   ],
+   "mistakes": [
+    {
+     "where": "usr/local/sbin/web01-restore, header \"ON A BRAND NEW MACHINE\" steps 3 and 4, together with SERVER_PATHS in web01-backup.conf (/etc/cron.d) and web01-backup-orders",
+     "what": "On a rebuilt machine, `web01-restore all` puts the live backup schedule back (/etc/cron.d/web01-backup) and loads orders from last night's set. The next :15 hourly job then dumps that old orders database to the NAS and the depot as the newest hourly copy. Step 4 tells the operator to run `web01-restore orders --from nas --hour latest` to recover the day's orders, but \"latest\" is now the old data. If `all` finishes between :15 and about :25, the hourly job is already waiting on the lock (flock -w 600) and runs at once. The schedule should stay off until the hourly orders copy is loaded, or the steps should have the operator note the hourly copy's time before rebuilding and restore that one by name. Nothing in the header or the message warns of this.",
+     "evidence": "I ran it. The nightly set held orders 10,20. I added orders 30,40,50 and took an hourly copy (0614). I then wiped the machine and ran `web01-restore all --from nas --night latest`. It reported Done, /etc/cron.d/web01-backup was back, and orders held 10,20. I ran web01-backup-orders as the :15 cron job would; it exited 0 and wrote copy 0615. Then `web01-restore orders --from nas --hour latest` reported \"Done: orders, from the hourly copy of 2026-12-13_0615\", and the table still held only 10,20. The good 0614 copy was still there but was not the one chosen. The script reports success while up to a day of orders is missing, which is the loss Sandra said Peggy's desk could never retype.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Method: installed the package on Ubuntu 24.04 with real rsync 3.2, MariaDB 10.11, PostgreSQL 16, sqlite3 and sshd. The NAS mount check, mail and systemctl were stand-ins.",
+    "Nightly run to NAS and depot over ssh: exit 0. All five databases, seven app folders, server setup and checksums were present in both sets.",
+    "Scope against the register, survey and app configs: all live apps, databases and server paths are covered. Staging, retired sites and junk folders are left out.",
+    "Restored all five apps from the NAS and again from the depot after damaging files and databases. Data, triggers, routines, owners and modes came back correctly.",
+    "Rebuild test: dropped all databases, logins, service accounts and /srv, then ran 'all' from the depot. Everything came back.",
+    "Hourly orders copy, restore with --hour, restore with --to, and list: all work.",
+    "NAS not mounted: nothing written there, the depot still got its copy, and an alert was sent with exit 1.",
+    "Depot copy stopped at the cut-off time: the next run linked the finished files and sent only the rest.",
+    "Retention simulated over 481 nights with failures: NAS keeps 14 nights, 8 Sundays and 12 monthlies; depot keeps 7 nights and 12 monthlies. Stand-ins for failed nights work.",
+    "Size, time and bandwidth figures recalculated: about 41 GB first copy, about 2.5 hours, and 47.5 Mbit/s for nightly plus hourly. All correct.",
+    "Restored sires to a set with a different requirements.txt: the venv was not rebuilt, yet the script reported success.",
+    "Ran the hourly orders job during a depot restore with --to: both ran together, so the combined limit is above 50 Mbit/s.",
+    "Restored orders with --files-only after a database password change: the script said 'back' but the database login was refused."
+   ],
+   "mistakes": [
+    {
+     "where": "usr/local/sbin/web01-restore, restore_app venv step (lines 469-479); VENVS comment in web01-backup.conf (\"Rebuilt only if missing\")",
+     "what": "Restoring sires or callin brings back that night's code and requirements.txt but keeps whatever venv is on the machine now. The only test is whether venv/bin/gunicorn exists. If packages changed since that night, or the disk damaged the venv, the old code runs on the wrong or broken packages. The script prints no warning and no hint to delete the venv. It should rebuild the venv when the restored requirements.txt differs, or at least offer to or warn.",
+     "evidence": "I backed up sires with six==1.16.0 in requirements.txt, then upgraded the live app to six==1.17.0 and ran 'web01-restore sires --from nas --night latest --yes'. It printed 'sires: back' and 'Done'. requirements.txt said 1.16.0 again, but pip list in the venv still showed 1.17.0. Undoing a bad upgrade is a common reason to restore, and Sandra asked to bring back an app from whatever night they pick.",
+     "matters": true
+    },
+    {
+     "where": "etc/web01-backup/web01-backup.conf, DEPOT_KBPS_RESTORE=5800 (\"neither backup job runs during a restore\"); web01-restore header line 43 (\"No backup runs during a restore\") and lines 148-155",
+     "what": "Both statements are false for restores with --to. Those skip the locks, so the hourly and nightly jobs can run at the same time. A --to restore from the depot then takes the Reedsville line over Emeka's 50 Mbit/s limit.",
+     "evidence": "The locks are taken only in the else branch of 'if [ -n \"$TO\" ]'. I ran 'web01-restore sires --from depot --night latest --to /srv/rt' and web01-backup-orders completed its depot copy while the restore was still running at --bwlimit=5800. Combined limits: 5800+980 = 6780 KiB/s = 55.5 Mbit/s with the hourly job, and 5800+4800 = 10600 KiB/s = 86.8 Mbit/s with the nightly job.",
+     "matters": false
+    },
+    {
+     "where": "usr/local/sbin/web01-restore, --files-only for www, members and orders (restore_app and load_mariadb)",
+     "what": "--files-only puts back the old .env or wp-config.php, including its database password, but leaves the MariaDB login on its current password. If the password changed since that night, the app cannot reach its database, yet the script says it is back. It should warn, or check that the restored login works.",
+     "evidence": "I changed the orders login password after the backup, then ran 'web01-restore orders --from nas --night latest --files-only --yes'. It printed 'orders: back' and 'Done'. Logging in with the backed-up password gave 'ERROR 1045 Access denied for user orders@localhost'. The password is only reset in load_mariadb, which --files-only never calls.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "The server archive includes /etc/cron.d, 'latest' just takes the newest hourly file, and step 4 gives no warning. A post-rebuild hourly job therefore becomes 'latest'."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "restore_app skips the venv whenever venv/bin/gunicorn exists. It never compares the restored requirements.txt and prints no warning; only comments mention 'if missing'."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Locks are taken only when --to is absent, so the settings comment is false. 5800+980 KiB/s is 55.5 Mbit/s; with the nightly job, 86.8."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "The login's password is reset only in load_mariadb, which --files-only skips, while the old .env or wp-config.php is put back. Only bites if the password changed."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Rebuilding web01 switches the hourly orders backup back on before the day's orders are recovered. The next run saves last night's orders as the newest copy, so the written step to restore \"latest\" can silently miss up to a day of orders.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Restoring the sire directory or call-in board to an earlier night brings back old code but keeps the software packages now installed. If those changed or were damaged, the app runs on the wrong ones, with no warning. They should be rebuilt or flagged.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Restoring only an app's files for www, members or orders brings back its old database password without resetting the database to match. If the password has changed since, the site cannot connect, yet the script reports it as back.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "The settings file says no backup runs during a restore, but practice restores into a separate folder do not block backups. One from Reedsville overlapping a backup can use about 55 to 87 Mbit/s, over the 50 limit.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough, well-explained backup package that covers every live app, keeps to the storage and line limits, and reports failures honestly. The restore side needs fixing first: the full-rebuild steps can lose a day of orders, and rolling back two apps can leave mismatched software."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It covers every live app, both storage sites, honest failure alerts and a careful restore that checks dumps and saves current data first.",
+   "weakness": "After a full rebuild, the hourly orders job can restart early, so restoring \"latest\" may quietly bring back last night's orders.",
+   "grade": 5,
+   "why": "Everything asked for is there, with safeguards and install steps most professionals would skip. The rebuild trap with orders is real, but older hourly copies survive for two days and the fix is small."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It backs up every live app to both places, checks each copy, reports failures honestly, and restores any app from either copy with safeguards.",
+   "weakness": "After a full rebuild, the hourly job can save stale orders as \"latest\", so following the written step could silently lose a day's orders.",
+   "grade": 5,
+   "why": "Everything Sandra asked for is there and ready to install, with careful checks and clear steps. The rebuild flaw is real but rare, and older hourly copies survive. Most professionals would leave more gaps, especially in the restore script."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Covers every live app and both sites, with verified copies, honest failure alerts, and a careful restore script that saves current data first.",
+   "weakness": "After a full rebuild, the hourly job can save stale orders as \"latest\", so the written recovery step may silently lose up to a day.",
+   "grade": 5,
+   "why": "It does everything asked, respects the limits, and is open about what was not tested. The rebuild flaw with orders is real, but it is rare and recoverable from older hourly copies. Most professionals' restore scripts would be weaker."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Keep the hourly orders backup off during a rebuild until the newest orders are recovered, and correct the written rebuild steps, so a day's orders cannot be silently missed.",
+     "minutes": 25
+    },
+    {
+     "what": "Make restoring the sire directory or call-in board rebuild its software packages to match the restored night, or clearly warn when they may not match.",
+     "minutes": 20
+    }
+   ],
+   "why": "The backups cover everything asked for, respect the limits in normal running and report failures honestly. But after a full rebuild, recent orders could be missed without warning, the one loss the request said must never happen.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Keep the hourly orders backup off during a rebuild until the day's orders are recovered, and correct the written step that says to restore \"latest\".",
+     "minutes": 25
+    },
+    {
+     "what": "Make restoring the sire directory or call-in board rebuild its software packages to match the chosen night, or clearly warn when they may not match.",
+     "minutes": 20
+    }
+   ],
+   "why": "The backups cover everything asked for, to both places, with working alerts. But following the rebuild steps after a crash could silently lose up to a day of orders, which the request said must never happen.",
+   "reading": 45
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the full-rebuild steps so the newest hourly orders copy is noted and restored before hourly backups restart, instead of trusting \"latest\" afterwards.",
+     "minutes": 20
+    }
+   ],
+   "why": "It covers everything asked and is careful and well explained. But following the written rebuild steps could silently lose up to a day of orders, the one loss Sandra ruled out. The other faults are rare or easily noticed.",
+   "reading": 35
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Back up or modify applications and related data to provide for disaster recovery.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Monitor systems for intrusions or denial of service attacks, and report security breaches to appropriate personnel.\n- Identify or document backup or recovery plans.\n- Correct testing-identified problems, or recommend actions for their resolution.\n- Identify, standardize, and communicate levels of access and security.\n- Determine sources of Web page or server problems, and take action to correct such problems.\n- Implement updates, upgrades, and patches in a timely manner to limit loss of service.\n- Implement Web site security measures, such as firewalls or message encryption.\n- Test issues such as system integration, performance, and system security on a regular schedule or after any major program modifications.\n- Document application and Web site changes or change procedures.\n- Track, compile, and analyze Web site usage data.\n- Test backup or recovery plans regularly and resolve any problems.\n- Recommend Web site improvements, and develop budgets to support recommendations.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: a small town in central Pennsylvania. When: June 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a memo. Tone: friendly and a little scattered.\n- Names for anyone who appears: Peggy Scott, William Watkins, Isabella Crawford, Emeka Valdez, Dana Owens, Tariq Bergstrom, Tamika Marshall, Vincent Carpenter, Sandra Williams. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Web Administrators. Manage web environment design, deployment, development and maintenance activities. Perform testing and quality assurance of web sites and web applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**MEMO**\n\n**To:** Web Administrator\n**From:** Sandra Williams, IT Manager, Seven Mountains Breeders Cooperative, Centre Hall\n**Date:** Tuesday, June 9, 2026\n**Re:** New backup job for web01\n\nHi there,\n\nYou'll remember the disk scare in May. We got lucky. Afterward Tariq and I looked at his old backup script and it only covers www and members. Nothing we've added since is in it: not orders, not sires, not the call-in board. So I'd like it replaced.\n\nWhat I'm after:\n\n- Every night, everything that's live on web01: files, databases, and whatever server setup we'd need to put it all on a fresh machine. Isabella's register says what's live and what isn't worth keeping.\n- One copy on the NAS and one at the Reedsville depot. Emeka's email has the details and the limits.\n- On the NAS, keep 14 nights, 8 Sundays and 12 firsts of the month. At Reedsville, the last 7 nights and the 12 monthlies.\n- Orders every hour as well. Peggy says her desk could retype an hour of orders but never a day. Just the database is fine. Keep two days of those in both places.\n- An email to webalerts when something fails. The old one says \"backup complete\" no matter what happened!\n- A restore script, so we can bring back one app, or all of it, from whatever night we pick, using either copy. Tariq did it from memory in May and I don't want to see that again.\n\nOh, and the passwords shouldn't sit in the script anymore. Emeka set up a login for it.\n\nPlease send me one zip with the scripts, any settings or exclude files they use, and the cron file, laid out so Emeka can drop it onto web01 on Thursday the 18th. Comments at the top of each script on how to install and run it are plenty. Isabella is writing the recovery plan itself, so no need for a document.\n\nDana brought whoopie pies, they're in the break room. Go soon.\n\nThanks so much,\nSandra\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 16,
+   "minutes_left": 10,
+   "time_saved_percent": 99.0,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 10,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 45,
+   "mistakes_that_matter": 1,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Setup: installed the package by its own steps on Ubuntu 24.04 with MariaDB 10.11, PostgreSQL 16, SQLite (WAL) and a real ssh depot login; mount check, mail, systemctl and nginx were stubbed",
+     "Nightly run to NAS and depot: exit 0. All five databases dumped with the survey's exact backup grants, including procedures, event and triggers",
+     "Excludes: matched the register line by line; none of the skipped folders or the live SQLite file appeared in a set, and invoices, voicemail and originals did",
+     "Damaged all five apps and restored from NAS or depot: www, orders, sires and callin came back. A member database with a deliberately broken view was held offline with the documented --no-safety-copy message",
+     "Wiped /srv, databases, logins, accounts and settings, then ran 'restore all' from the NAS: data, owners, grants, logins and www-data's callin group came back, and venvs were rebuilt",
+     "Hourly orders: copies reached both places, pruning code keeps 48, and restoring with --hour latest from the depot worked",
+     "Retention simulated over 500 nights: NAS kept 14 nights, 8 Sundays and 12 firsts; depot kept 7 nights and 12 firsts",
+     "Failures: unmounted NAS, missing depot key and missing database each gave exit 1; alert emails were correct where read, and the other copy still ran",
+     "A damaged dump was refused before anything live was touched; a wrong night or app name was refused",
+     "Hard links: an unchanged file in a second set had link count 2",
+     "Timing and line limit: about 41 GB at 4800 KiB/s is about 2.5 hours, done before 04:30; nightly plus hourly comes to 47.3 Mbit/s",
+     "Held both backup locks and ran a depot restore with --to: it ran at 5800 KiB/s without waiting, while a live restore was refused"
+    ],
+    "mistakes": [
+     {
+      "where": "etc/web01-backup/web01-backup.conf line 138 of the file (DEPOT_KBPS_RESTORE=5800, comment \"neither backup job runs during a restore\"); usr/local/sbin/web01-restore line 43 (\"No backup runs during a restore\") and lines 148-155",
+      "what": "The comments say no backup job runs during a restore, and the 5800 KiB/s restore speed relies on that. It is not true for practice restores with --to, which skip both locks. A --to restore from the depot can overlap the hourly or nightly copy and take the combined rate over Emeka's 50 Mbit/s limit. It should take the locks or use a lower speed.",
+      "evidence": "web01-restore takes the two locks only in the else branch of `if [ -n \"$TO\" ]`. With both locks held by another process, `web01-restore callin --from depot --night latest --to /srv/rt` still ran, with rsync at --bwlimit=5800, while the same restore without --to was refused. 5800 + 980 KiB/s is about 55.5 Mbit/s with the hourly job, and 5800 + 4800 is about 87 Mbit/s with the nightly. Emeka's email says to keep the backup at or under 50 Mbit/s. The overlap with the hourly job lasts only a few minutes and no data is at risk.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Ran the scripts in a private sandbox with MariaDB 10.11, PostgreSQL 16, a WAL-mode SQLite file and a real sshd acting as the depot. findmnt, systemctl and mail were stand-ins.",
+     "Coverage: all five live apps, their databases, the server setup and the logins are in each set. The register's 'no need to keep' folders are skipped, and staging and retired apps are left out. Correct.",
+     "Nightly and hourly runs to both places: exit code 0. Unchanged files are hard-linked to the previous set at both ends.",
+     "Retention simulated over 450 nights: NAS keeps 14 nights, 8 Sundays and 12 firsts; depot keeps 7 nights and 12 firsts. A failed 1st or Sunday is covered by the next good night. Correct.",
+     "Hourly orders copies: 48 kept after 60 older ones were added (tested on the NAS). Correct.",
+     "NAS not mounted: nothing written there, the depot still got its copy, and an alert was sent.",
+     "Depot login failing and database dumps failing: alerts sent, and the good set from the same day was kept.",
+     "Interrupted depot copy: stopped at the cut-off time and sent an alert. The next run reused the 19 photos already sent.",
+     "Bandwidth: 4800 + 980 KiB/s is about 47.3 Mbit/s, under the 50 limit. About 41 GB at 39.3 Mbit/s takes about 2.5 hours, so it finishes before 4:45.",
+     "Restored all five apps from the depot over changed data: files, databases, triggers, events, procedures, logins and owners came back correctly.",
+     "Restored 'all' after wiping the data, accounts and logins: worked, including rebuilding the venvs.",
+     "Also tested --to, --files-only, --hour, --no-safety-copy, a damaged dump, silent file corruption and bad arguments: all behaved as documented.",
+     "Wrote to the orders and members databases during a nightly run: no lock delays (small test data).",
+     "Followed the new-machine steps with an hourly job coming due during the restore: step 4 brought back the wrong orders data (see mistakes)."
+    ],
+    "mistakes": [
+     {
+      "where": "usr/local/sbin/web01-restore, header 'ON A BRAND NEW MACHINE' step 4 (lines 56-57), together with restore_server and usr/local/sbin/web01-backup-orders (flock -w 600, line 29)",
+      "what": "The rebuild steps say to run 'web01-restore all' and then 'web01-restore orders --from nas --hour latest' to recover the orders taken since the night before. But 'all' puts /etc/cron.d/web01-backup back, so the hourly orders job is live again. A job that comes due near the end of the restore waits up to 10 minutes for the lock. It then runs as soon as the restore ends and dumps the orders database just restored from last night. The same happens if :15 passes before step 4 is typed. That dump becomes 'latest', so step 4 reloads last night's orders and reports 'Done'. The steps should have the user note the last hourly copy made before the failure and name it with --hour, or the schedule should stay off until orders are recovered.",
+      "evidence": "I ran a nightly backup, added an order ('todays order') and took an hourly copy (_0855). I then wiped the apps and databases and ran 'web01-restore all --from nas --night latest --yes'. The cron file was back during the restore. I started web01-backup-orders at that point, as cron would at :15. It waited, then finished with exit code 0 and wrote _0856. 'web01-restore orders --from nas --hour latest' picked _0856, said 'Done', and the orders table held only '1 first'. Today's order was missing. The good _0855 copy was still on the NAS, but nothing warns the user to choose it. The brief says Peggy's desk could retype an hour of orders 'but never a day'.",
+      "matters": true
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Locks are taken only when --to is absent. With both held, a --to run went past them and a live restore was refused. 5800+980 KiB/s exceeds 50 Mbit/s."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Server restore unpacks /etc/cron.d, and the hourly job waits up to 600 seconds for the lock. It can dump last night's orders as 'latest'; step 4 gives no warning."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The new-machine steps end by loading the \"latest\" hourly orders copy. The full restore has already restarted the hourly job, which may have just copied last night's orders. A day's orders could stay missing while it says \"Done\". The steps should name the last pre-failure copy.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The notes say no backup runs during a restore, but practice restores into a separate folder skip that safeguard. One from Reedsville can overlap a backup and briefly exceed the 50 Mbit/s line limit. It should wait its turn or run slower.",
+     "kind": "does not work",
+     "matters": false
+    }
+   ],
+   "verdict": "A thorough backup package that covers every live app, keeps the right copies in both places and reports failures honestly. Its main flaw is in the new-machine rebuild steps, which can silently bring back last night's orders instead of the most recent hourly copy."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Covers every live app, database and server setting, checks each copy before trusting it, and restores one app or everything from either location.",
+    "weakness": "The new-machine steps say to load the \"latest\" hourly orders copy, which could by then be a fresh copy of last night's data.",
+    "grade": 5,
+    "why": "It meets every request, respects the space, timing and line limits, and gives a careful, tested-style restore. The orders trap is real but confined to a full rebuild, shows the copy's time, and is recoverable."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Backs up every live app correctly to both places, verifies each copy, reports real failures, and includes a careful restore script covering one app or everything.",
+    "weakness": "The new-machine steps load the \"latest\" hourly orders copy, which may by then be last night's data, quietly leaving a day of orders missing.",
+    "grade": 5,
+    "why": "It meets every request and limit, with safeguards most administrators would skip. One rebuild instruction could reload stale orders, but the right copy stays available for two days and the wording is easily fixed."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "Backs up every live app correctly, verifies each copy at both sites, and gives a careful restore script that saves current data first.",
+    "weakness": "The new-machine steps say to load the \"latest\" hourly orders, which could be a copy of last night's data and hide a lost day.",
+    "grade": 5,
+    "why": "It covers everything asked: all five apps, both sites, retention, honest alerts and tested-style install steps. One rebuild instruction is risky, but the right orders copy still exists for two days. Most professionals would leave bigger gaps."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Rewrite the new-machine recovery steps so they say to list the hourly orders copies and load the last one made before the failure, not \"latest\".",
+      "minutes": 10
+     }
+    ],
+    "why": "The backup, alerts and restore cover everything asked for and are ready to load. But one recovery instruction could silently leave a day's orders missing, the very loss Sandra said must never happen.",
+    "reading": 45
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Change the new-machine instructions so the last orders step names the final hourly copy made before the failure, not \"latest\", which may hold only last night's orders.",
+      "minutes": 10
+     }
+    ],
+    "why": "The backup covers everything live, keeps the right copies and reports failures. But someone following the rebuild steps after a disaster could lose a day's orders without noticing, the one loss the memo rules out.",
+    "reading": 40
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the new-machine instructions so they name the last hourly orders copy made before the failure, not \"latest\", which may by then hold only last night's orders.",
+      "minutes": 10
+     }
+    ],
+    "why": "It covers every live site, both locations, the retention rules, alerts and restores. One rebuild instruction could quietly lose a day's orders, the loss Sandra most wanted to avoid. Correcting that line makes it ready to install.",
+    "reading": 45
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/RE_room_for_web_backups.eml",
+   "bytes": 2586,
+   "sha256": "9553361ac28e365ed4f63af252e4bbffa65e10f7be21a9efcc4df083d519e10d"
+  },
+  {
+   "file": "inputs/app-config-excerpts.txt",
+   "bytes": 2191,
+   "sha256": "9d3e45dc2afbb2125abcc47c97cc9292c077bca19021513fdf1364375e33c10a"
+  },
+  {
+   "file": "inputs/nginx-sites-enabled.conf",
+   "bytes": 4817,
+   "sha256": "a8c580f4149297a87a8e76dd15a38924aa342a3594d86789084fb035e9d5ca61"
+  },
+  {
+   "file": "inputs/nightly-backup.log",
+   "bytes": 11590,
+   "sha256": "7da9199d7f940be9b5b22bf425ca6bd2df639b712b7f8c3914414a8b35956349"
+  },
+  {
+   "file": "inputs/nightly-backup.sh",
+   "bytes": 646,
+   "sha256": "67a807e45d99da29aa5e687f11b050945a3e5163405764dd3f587ce4a3538c9f"
+  },
+  {
+   "file": "inputs/web-app-register.xlsx",
+   "bytes": 7010,
+   "sha256": "5e176f34bbf46bd92754874989552a1a384afad90722cf4a00ea1e5af282d7a1"
+  },
+  {
+   "file": "inputs/web01-cron.txt",
+   "bytes": 860,
+   "sha256": "212770247ab83a07c0485c9889234942b4d7f1740d4c0c9f3bc544f78eab10c4"
+  },
+  {
+   "file": "inputs/web01-survey-2026-06-08.txt",
+   "bytes": 4764,
+   "sha256": "cd39a62359124a244d168e829cd8b4dfa236a2f78ab4e8b426054b9f6260a35b"
+  },
+  {
+   "file": "output/web01-backup.zip",
+   "bytes": 24284,
+   "sha256": "d0d8ac2a86e1e0b667651138031664d9bd8f415aa1439272183065fb52383872"
+  }
+ ]
+}

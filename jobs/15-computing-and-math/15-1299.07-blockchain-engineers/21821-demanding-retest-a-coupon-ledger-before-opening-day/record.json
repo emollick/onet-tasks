@@ -1,0 +1,535 @@
+{
+ "onet_task_id": 21821,
+ "level": "demanding",
+ "job": {
+  "code": "15-1299.07",
+  "title": "Blockchain Engineers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Test the security and performance of blockchain infrastructures.",
+ "kind_of_work": "reviews and decisions",
+ "simulated": true,
+ "assignment": {
+  "title": "Retest a coupon ledger before opening day",
+  "summary": "Re-examine a blockchain network's load, failure and access test results, decide whether it can open, and supply corrected launch settings.",
+  "employer": "Stones Levee Systems Testing, Cleveland, OH",
+  "deliverable": "Word report (six pages at most), Excel workbook and zipped configuration files",
+  "author_estimate_hours": 14,
+  "answers": "HOW THE NETWORK BEHAVES (established facts about Besu with QBFT). Agreement needs two thirds of validators, rounded up: 5 of 7, 4 of 6, 6 of 8, 6 of 9. The number of dishonest validators tolerated is (N-1)/3 rounded down: 2 for 7, 1 for 6, 2 for 8. Proposers take turns in order of address. If a proposer is missing, the network waits the request timeout T, then 2T, then 4T. Votes to add or remove a validator pass with more than half. Each node nudges the block gas limit toward its own target-gas-limit by at most 1/1024 per block.\n\nDEMAND. Gas per call, fitted from the receipts: redeem 51,000 + 26,400 per coupon; clipOffers 46,000 + 24,900 per coupon; voidRedemption 44,000 + 9,100 per coupon. The heaviest interval is Wed 6 May 2026 19:00: 24.5 transactions per second and 7.92 million gas per second; plus 25 percent is 9.90 million gas per second (30.6 transactions per second at about 324,000 gas each). The highest count is Sun 19 April 17:20: 43.0 per second, 6.67 million gas, 8.34 million with 25 percent. Runs R2 to R4 offered about 8.5 million, so nothing was tested at Design Peak.\n\nWHAT THE RUNS SHOW. R1: 46,258 recorded, 4,466 reverted, 174 successful per second. R2: 95th percentile 3.2 s, a genuine pass at its own load. R3: 95th percentile 13.9 s from sending and 54.8 s from schedule over the run; 14.7 s and 56.7 s for transactions scheduled during the outage; about 7.2 million gas per second got through. R4: five blocks per 40 s or so with 33 s gaps; 95th percentile from schedule about 255 s; 10,189 transactions never sent. R5: full 60 million gas blocks take about 3.06 s to build, check and commit; val-06 never builds more than about 22.5 million gas, because Besu stops filling a block at 75 percent of the block period. R6: with a 2 s timeout, 28 of 169 blocks needed a second round with all nodes healthy, nearly all of them large blocks.\n\nDELIVERED SETTINGS AT 9.9 MILLION. All healthy: passes by calculation (95th percentile about 3.5 s). Any one validator out: capacity at most 6 x 30 / 22 = 8.2 million, so the queue grows without limit. Cleveland out: 4 of 7 left, full stop. Columbus or Toledo out: at most 5 x 30 / 30 = 5 million, fails.\n\nREFERENCE SOLUTION. Six validators: val-02 and val-04 in Cleveland, val-03 and val-05 in Columbus, val-06 and val-07 in Toledo. Val-01 retired (it may stay as a non-voting node). The spare goes to Toledo to replace val-06, keeping val-06's key and address. Block period 2 s, timeout 4 s, gas limit 60,000,000 (0x3938700) in genesis and in target-gas-limit on every node. Address order is 03, 04, 05, 06, 02, 07, so the sites run Columbus, Cleveland, Columbus, Toledo, Cleveland, Toledo.\n\n95TH PERCENTILE IN SECONDS AT 9.9 MILLION WITH ONE SITE OUT, from a block-by-block simulation, worst site shown (limit 12). Val-01 retired and val-06 replaced: T=4: 45M 12.8, 50M 9.8, 55M 9.5, 60M 9.7. T=3: 35M 13.5, 40M 7.8, 50M 7.9, 60M 8.2 (but a full 60M block takes 3.06 s, so it would time out). T=5: 50M 79, 60M 11.8 (too close). T=6: 60M 64. T=10: queue grows without limit. T=2: 35M about 6 on paper, but a full block takes about 1.9 s, so there is no margin; unstable at 40M (over 100 s). With val-04 retired instead and Columbus out: T=4 at 60M about 49 s; T=3 at 50M about 14 s. With val-02 retired and Toledo out: much the same. With val-06 not replaced: fails at every setting when Cleveland or Columbus is out. Healthy, reference settings: 3.2 s and 3.4 s (95th, 99th). One validator out: 8.6 s. A worker's own model may differ by a second or two; judge on method and on which side of the limit it falls. A worker need not simulate. Simple check for neighbours: the silence is 2 + T + 2T, which is 14 s at T=4, and about a fifth or more of transactions then wait beyond 12 s.\n\nGENESIS CHECK. For the reference six, extraData is:\n0xf8a4a00000000000000000000000000000000000000000000000000000000000000000f87e9421df9163b520c7d8e1d86e7ccc88fddd0f0f38819429d1161dc2c3f4f95688eaaca26c4558ca1b0dc69450d2df104d5af26f3053a53ef6d06b16fee7efc7946ba712eb8c5948eb05b0e87312689b3c094c3475949f75242ad28157b5f5bda6b3736e09aad8f8371794da49ba5d09dcff1999ba71bb8aad15aa3069c235c080c0\nIt is an RLP list: 32 zero bytes, the validator addresses in order, then c0 80 c0. Any other recommended set is correct if its own addresses, in ascending order, appear in the same frame. A different 32-byte opening value is acceptable.\n\nACCESS. QBFT interface without login: val-01, val-02, val-04 open to lanes; val-07 is blocked directly but reached through the gateway, which forwards every method. Val-05 needs a login, val-06 listens only to itself, val-03 does not offer QBFT. That is four of seven, a majority. Val-02 also exposes ADMIN. Fix: take QBFT, ADMIN and TXPOOL off these interfaces, or require login or bind to localhost, and allow only needed methods at the gateway. Keep ETH, NET and WEB3 on val-03 and val-07, since the gateway needs them. Unlisted account: recorded with status 0x1, miner 0x21df...3881, which is val-03, where permissions-accounts-config-file-enabled is false. One such node is enough, because other nodes accept the block. With gas price zero, an outsider could also fill blocks for free.\n\nACCEPTABLE ALTERNATIVES. Using the retired Cleveland box instead of the spare in Toledo. Retiring val-02 or val-04 if a node is re-keyed or keys are moved between sites so that no site has neighbouring addresses. Nine validators at 3/3/3 is sound in theory but needs two more machines, and only one is available before July. Waiting for Erie fiber means late October.",
+  "complications": [
+   "Peak load. Schedule C says \"busiest\" interval. Tremont counted transactions (Sunday, 54 TPS). A block is limited by gas, and the Wednesday 19:00 circular brings fewer but much heavier transactions. This needs the switch file plus gas costs from tx_results.zip. A professional sizes in gas.",
+   "A pass that is a fail. The load generator held transactions back during the outage, and the report quotes an average from sending time. Schedule C counts waiting time. A professional measures from scheduled_ms.",
+   "Val-04 is not in Erie. The inventory says Erie, but the link check sheet, the address in static-nodes.json and Vernon's email show it is in Cleveland. With three usable sites, seven or eight validators cannot survive the loss of a site, and six can. Fewer is safer here, against the instinct of everyone in the files.",
+   "Which one to retire. The obvious choice is val-04, the displaced node. Address order makes that choice put the two Columbus validators side by side, so a Columbus outage causes silences of T plus 2T. R4 shows this pattern: the 33 s gaps that Tremont blamed on links are 2 + 10 + 20 seconds plus processing. Retiring val-01 avoids it.",
+   "Timeout, gas limit and the slow node pull against each other. A shorter timeout restores capacity during an outage but must outlast a full block. A bigger block adds capacity but takes longer. Val-06 is slow enough to break any workable pair once its vote is needed, so it must be replaced first, which uses the spare that Reggie wants.",
+   "Access findings rated low that are not. Four unprotected validator interfaces add up to a voting majority, the fourth only through the gateway. One node with account checking off lets any account onto the ledger. Both need the config files and the probe session read together."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Gives a clear opening decision with conditions, owners or dates that fit the calendar",
+    "full": "Says the ledger must not open on the delivered settings. Says 8 June is possible only if the fixes are made and a repeat test on 26 to 29 May passes, and that otherwise the opening should move. Notes the fallback: the old switch is under contract to 31 August. Notes that changing the validator list needs a Board resolution, which the 21 May meeting can give. A flat \"not yet, move the date\" with the same fixes and retest also earns full marks.",
+    "partial": "Says not to open as delivered, but the conditions are vague, or the retest dates, the switch fallback and the Board resolution are all missing."
+   },
+   {
+    "id": "c2",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Design Peak is found from the work carried (gas), not from the transaction count",
+    "full": "Converts the five-minute switch counts to gas using costs taken from the receipts. Finds the peak at Wednesday 6 May 2026, 19:00: about 7.9 million gas per second, or 9.9 million with the 25 percent added (accept 9.7 to 10.1). Shows that this differs from the Sunday 19 April 17:20 count peak (43 per second, 54 with 25 percent), which is only about 8.3 million gas per second.",
+    "partial": "Works in gas, but uses the Sunday interval (about 8.3 million) or an average cost per transaction, so the Wednesday peak is missed."
+   },
+   {
+    "id": "c3",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "Explains why the 193 TPS headline overstates capacity, with figures",
+    "full": "Makes both points. (a) R1 used one-coupon redemptions at about 77,400 gas, while peak traffic averages about 324,000 gas per transaction, so the real healthy limit is about 14.5 to 15 million gas per second, roughly 45 TPS at the peak mix and about 1.5 times need, not 3.6 times. (b) 4,466 of 46,258 recorded transactions (9.7 percent) reverted, so successful throughput was about 174 TPS.",
+    "partial": "Makes one of the two points with figures."
+   },
+   {
+    "id": "c4",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Re-measures run R3 from scheduled time and finds that losing one validator fails Schedule C",
+    "full": "Measures from scheduled_ms, because Schedule C counts time waiting to be sent. The 95th percentile in R3 is about 55 s over the whole run, or about 57 s for transactions scheduled while val-05 was down, against a 12 s limit. Says R3 fails, and that the 4.2 s average hid it. Links this to capacity: with the 10 s timeout, six blocks take about 22 s, so at most 8.2 million gas per second gets through, below the 9.9 million needed.",
+    "partial": "Says R3 fails using the sent-time 95th percentile (13.9 s, or 14.7 s in the outage), or gives the capacity argument only, without re-measuring from scheduled time."
+   },
+   {
+    "id": "c5",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Finds that val-04 is physically in Cleveland, so losing Cleveland stops the ledger",
+    "full": "States that val-04, listed as Erie, is in the Cleveland cage. Cites at least one hard piece of evidence: round trip of about 0.2 to 0.35 ms to val-01 and val-02 (impossible from Erie, about 100 miles away), or its public address 203.0.113.21 beside theirs. Supporting facts are the Erie circuit being cut on 31 March and the node returning that evening. Concludes the real layout is Cleveland 3, Columbus 2, Toledo 2, so losing Cleveland leaves four validators when five are needed and the ledger halts. Reverses the \"PASS by calculation\".",
+    "partial": "Flags that the location of val-04 is doubtful but does not conclude that losing Cleveland stops the ledger."
+   },
+   {
+    "id": "c6",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Recommends six validators, two per site, and says no to an eighth with the right reason",
+    "full": "Recommends six validators placed 2/2/2 in Cleveland, Columbus and Toledo. Shows the arithmetic: six need four to agree, so a site can be lost, while seven on three sites always puts three in one building and needs five. Tells Reggie no for now: eight need six to agree and still survive only two losses, and the spare in Cleveland would make that site worse. States the cost of six: it tolerates one dishonest validator instead of two (still meets C3.3), and has nothing left over while a site is down.",
+    "partial": "Says no to the eighth with correct quorum arithmetic but keeps seven validators or leaves the layout unsolved; or recommends six at 2/2/2 without stating what is given up."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Chooses the validator to retire so that no two at one site are consecutive proposers",
+    "full": "Recognises that validators propose in order of address, and that each failed round doubles the timeout, so two neighbours at a failed site cost T plus 2T. Retires val-01 (the Cooperative's own), which leaves the order 03, 04, 05, 06, 02, 07, with sites alternating. Explains that retiring val-04 puts the two Columbus nodes side by side, and retiring val-02 does the same in Toledo. With a 4 s timeout that means a silence of about 14 s each rotation, past the 12 s limit. Another choice earns full marks if nodes are re-keyed or moved so that no site has neighbours, and the reason is given.",
+    "partial": "Retires val-01 without this reason, or explains the neighbour problem but leaves a layout that still has it."
+   },
+   {
+    "id": "c8",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Sets request timeout and gas limit together at values that work with a site down",
+    "full": "Recommends one of these pairs: timeout 4 s with a gas limit of 50 to 65 million, or timeout 3 s with 40 to 50 million. Block period stays at 2 s. Gives both sides of the reasoning. The timeout must exceed the time to build, check and commit a full block (about 3.1 s at 60 million gas in R5). It must also be short enough that capacity with two proposers missing, four blocks per (8 + 2T) seconds, stays clear of 9.9 million gas per second. Example: 4 s and 60 million gives 15 million.",
+    "partial": "One setting is right and the other is not; or timeout 4 s with 45 to 49 million, timeout 3 s with 51 to 65 million, timeout 5 s with 60 million or more, or timeout 2 s with about 35 million; or an accepted pair with only one side of the reasoning."
+   },
+   {
+    "id": "c9",
+    "points": 8,
+    "kind": "judgment",
+    "test": "Spots that val-06 is about three times slower and must be fixed before opening",
+    "full": "Finds from node_block_times.csv that val-06 handles about 15 million gas per second against 40 to 43 million for the others (about 4.0 s against 1.45 s to check a 60 million block). Explains that it stayed hidden because the network did not need its vote, but with a site down every remaining vote is needed, so full blocks would overrun the new timeout. Puts the spare server (or the box freed by the retired node) in Toledo to replace it, or replaces its drive and retests it.",
+    "partial": "Reports that val-06 is slow but treats it as minor or for later, or does not connect it with losing a site."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Shows that a store lane can reach enough validators to change the validator list",
+    "full": "Explains that the QBFT interface that returned the \"read only\" list also lets a caller cast votes to add or remove validators, and that more than half (four of seven) is enough. Counts exactly four reachable without login: val-01, val-02 and val-04 directly, and val-07 through the gateway, which filters nothing and alternates between val-03 and val-07. Says the gateway \"pass\" was one call that landed on val-03. Rates this as must-fix before opening.",
+    "partial": "Says the open QBFT interface allows voting and must be closed, but misses the val-07 route or does not see that the total is a majority."
+   },
+   {
+    "id": "c11",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "Finds that an unlisted account got a transaction onto the ledger through val-03",
+    "full": "States that the test transaction from the unlisted account was recorded with success (status 0x1) in a block proposed by val-03, because account checking is switched off in val-03's config file. Reverses the \"Pass\" and turns the setting on.",
+    "partial": "Notices either the successful receipt or the val-03 setting, but not the link between them."
+   },
+   {
+    "id": "c12",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "The configuration files are complete, consistent with the report, and would load",
+    "full": "Open the zip. All of these match the report's own recommendation: genesis.json has the new requesttimeoutseconds and gasLimit, with blockperiodseconds still 2; extraData lists exactly the recommended validators (for six, 0xf8a4a0..., ending c080c0; see answers); every node's target-gas-limit equals the new gas limit; the retired node is not left as a validator; QBFT and ADMIN cannot be reached without login from the lanes or gateway; val-03 has account checking on.",
+    "partial": "Files are supplied, but one or two of these items are wrong or missed. The most likely is target-gas-limit left at 30000000, which pulls the limit back to 30 million within about half an hour. Award nothing if extraData still lists seven validators while the report says six."
+   },
+   {
+    "id": "c13",
+    "points": 4,
+    "kind": "completeness",
+    "test": "Gives Olga a repeat test that would prove the new settings",
+    "full": "For 26 to 29 May, names runs on the final settings with a whole site stopped (each site in turn, or at least Columbus and Cleveland), at 9.9 million gas per second or more with the Wednesday mix, timed from scheduled time. Gives pass marks: 95 percent within 12 s and no growing queue, plus a healthy run at 4 s and 6 s. Also repeats the access checks.",
+    "partial": "Calls for a site-out test but leaves out the load level or the pass marks."
+   },
+   {
+    "id": "c14",
+    "points": 3,
+    "kind": "craft",
+    "test": "The first page of the report works for a board of grocers",
+    "full": "Page one gives the decision, the reasons and what the Board must do in plain words, with any technical term explained. The report is six pages or fewer. It says openly that the new settings are calculated and have not yet been tested.",
+    "partial": "Page one gives the decision but leans on unexplained terms such as quorum, gas or round change."
+   }
+  ],
+  "fatal": [
+   "Recommends opening on 8 June with the delivered settings, or with only minor later fixes.",
+   "Recommends a validator layout that stops when one building is lost, while telling the Board that it survives.",
+   "Supplies no usable configuration files, or a genesis file whose validator list does not match the recommended validators."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 25.6,
+  "turns": 35,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 32,
+  "minutes_left": 27,
+  "time_saved_percent": 98.6,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 27,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 40,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 30,
+   "why": "Re-analysing raw transaction, block and traffic data against Schedule C; finding hidden site, timeout, gas and RPC faults; modelling opening settings; building and checking configs; writing the retest plan, workbook and board-ready six-page report."
+  },
+  {
+   "hours": 32,
+   "why": "Reanalysing raw transaction, block and node logs against Schedule C; finding design peak; modelling gas limit, timeout and site-loss placement; tracing access flaws; then building and checking config files, retest plan, workbook and six-page board report."
+  },
+  {
+   "hours": 32,
+   "why": "Reanalysing raw run, block and traffic data against Schedule C; working out timeout, gas limit and validator placement; tracing access holes; rebuilding and checking genesis and node configs; then the workbook, retest plan and six-page board report."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed Design Peak from the 26,196 switch intervals: Sun Apr 19 17:20 is 43.0 TPS, or 53.8 with the 25% margin. Wed May 6 19:00 is heaviest by gas, 19% above Sunday. Both match the submission.",
+    "Re-timed R1 to R4 from scheduled_ms. The R3 outage has 6% within 12 s and a 95th percentile near 57 s, and R2 is 3.2/3.7 s. All match.",
+    "Wrote an independent block simulation with random arrivals for every single-validator and single-building loss. It gave 8.6 s and 9.7 s worst case, and the 10%-more-load and 10%-slower-machines cases also agree.",
+    "Checked dropping val-04 or val-02 instead of val-01. Two missing turns then fall in a row and the 12 s promise is missed, as the report says.",
+    "Checked quorum arithmetic, val-04's location from the ping times, the turn order by address, val-06's 2.7x slowness and the R4 gap explanation. All are right.",
+    "Checked the access findings against the probe and configs: val-03's account check is off, four votes are open and four are needed, and the gas matches a one-coupon redemption. All are right.",
+    "Diffed every config file against the originals. The extraData holds the six right addresses and the gas limit hex is right.",
+    "Started the submitted val-02 to val-06 configs on real Besu 25.4.1. All start, and QBFT and ADMIN calls are refused on val-02 and val-03. The metrics endpoint returns 403 on val-02, 04, 05 and 06.",
+    "Ran the submitted nginx.conf on real nginx with a dead upstream. Syntax is fine and a refused connection fails over. A POST already sent to a hung validator returns 504 after 5 s with no failover.",
+    "Looked at all five report pages. They are legible, within the six-page limit, and the dates and weekdays are right."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/network-config_opening-day.zip: nodes/val-02, val-04, val-05 and val-06 config.toml, host-allowlist line. Also CHANGES.txt and workbook 'Config changes' row 13",
+     "what": "The files change host-allowlist from \"*\" to [\"localhost\", \"127.0.0.1\"] on these four nodes but leave metrics-host at each node's 10.40.x.11 address. Besu applies the same allowlist to its metrics endpoint, so monitoring that scrapes those addresses is now refused on four of the six validators. The allowlist needs each node's own 10.40.x.11 address, as val-03 and val-07 have. CHANGES.txt and the workbook do not mention this side effect.",
+     "evidence": "I started the submitted configs on Besu 25.4.1, changing only the file paths and using throwaway keys. GET http://10.40.2.11:9545/metrics returned 403, and so did 10.40.4.11, 10.40.5.11 and 10.40.6.11. val-03, whose allowlist includes its own IP, served metrics normally. The original val-02 config with \"*\" returned 200.",
+     "matters": true
+    },
+    {
+     "where": "submission/network-config_opening-day.zip: gateway/nginx.conf (comment and proxy_next_upstream lines). Also workbook 'Config changes' rows 15 and 18",
+     "what": "The file says the gateway will \"leave a dead validator quickly and try the other one\", and the workbook says it \"moves to the other validator at once if one is dead\". That holds only when a new connection fails. All JSON-RPC calls are POSTs, and nginx does not retry a POST already sent upstream unless \"non_idempotent\" is listed. With keepalive 64, calls sent over open connections to a validator that loses power wait 5 s and then return an error to the lane. Either add non_idempotent or tell Olga that the lanes must resend.",
+     "evidence": "I ran the submitted nginx.conf with one upstream accepting requests but not answering. POSTs sent to it returned \"504 Gateway Time-out\" after 5.01 s and were not passed to the healthy upstream. With the connection refused outright, failover worked.",
+     "matters": true
+    },
+    {
+     "where": "submission/Coupon_Ledger_Workbook.xlsx, 'Test plan' sheet, test B (C12 and D12)",
+     "what": "Test B makes the same calls on each validator itself. It passes only if unlisted transactions are refused with -32007 and all other calls answer \"Method not enabled\". val-05 still has login switched on in the supplied file, so it answers every anonymous call with -40100 Unauthorized. The written pass mark cannot be met there, and the plan says any miss moves the opening. The pass mark should accept -40100 on val-05.",
+     "evidence": "The supplied val-05 config.toml has rpc-http-authentication-enabled=true. Running it on Besu 25.4.1 gave {\"code\":-40100,\"message\":\"Unauthorized\"} for the QBFT, net_version and eth_sendRawTransaction calls. Tremont's probe of val-05 shows the same answer.",
+     "matters": false
+    },
+    {
+     "where": "submission/Coupon_Ledger_Review.docx, section 6, \"Eight validators in four buildings\"",
+     "what": "This route to a validator for Reggie is given as needing only Erie's fiber in late October. It also needs the old val-06 server repaired with a new drive, or another server bought. The report lists that need only under the nine-validator route.",
+     "evidence": "The inventory has seven servers plus one spare, eight in all, so eight validators would use the old val-06 box. The report itself says that box checks blocks 2.7 times slower. With eight validators, six must agree, so losing a building leaves exactly six and every block waits for the slow machine. The report gives that same reason for replacing it now.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Quorum by building: val-04 is in Cleveland by ping, so 3-2-2 stops if Cleveland is lost. Six at 2-2-2 keeps 4 of the 4 needed. The report is right.",
+    "Peaks from the 26,196 switch intervals: Sunday Apr 19 17:20 gives 53.8 TPS; Wednesday May 6 19:00 gives 9.90 Mgas/s, 19% heavier. Both match.",
+    "R3 re-timed from scheduled_ms, outage only: 6.3% within 12 s, 95th percentile 56.7 s, hold-back 58 s. All match.",
+    "My own block simulation at 60M gas and 4 s timeout: about 3.2 s all up, 7.9 s with one validator out, 9.5 s with Columbus out. Close to the report's 3.2, 8.6 and 9.7 s.",
+    "Turn order: dropping val-01 separates every building pair. Dropping val-04 puts the Columbus pair together and missed 12 s in both settings I ran. The reasoning holds.",
+    "Access findings checked against the probe and config: val-03 wrote block 0x38783 with account checks off, and four validators accept list votes without login. Correct.",
+    "Config diff: extraData lengths and the six addresses, enode lists, gas limits, RPC binding and API removals are consistent and match CHANGES.txt.",
+    "Workbook recalculated in LibreOffice: about 61,000 formulas, no errors and no changed values.",
+    "Gateway file run in nginx 1.24 with two dummy back ends; val-03 cut off while connections were open. 9 of 20 POSTs returned 504 after 5 s instead of failing over.",
+    "Same gateway test with non_idempotent added to proxy_next_upstream: all 20 POSTs returned 200.",
+    "Word report is five pages, the first is readable by the board, and all four questions and all three deliverables are covered."
+   ],
+   "mistakes": [
+    {
+     "where": "network-config_opening-day.zip, gateway/nginx.conf (proxy_next_upstream error timeout;). Repeated in CHANGES.txt (\"explicit failover\"), the report section 3 settings table, and workbook Config changes rows 15 and 18",
+     "what": "The file says it will \"leave a dead validator quickly and try the other one\". For the ledger's traffic it often does not. Every JSON-RPC call is a POST, and nginx does not pass a POST to the next server once it has been sent unless non_idempotent is listed. The gateway keeps up to 64 open connections to val-03 and val-07. When one of them dies, requests on those open connections wait 5 s and come back as a 504 error, not an answer from the other validator. The line should read \"proxy_next_upstream error timeout non_idempotent;\". As written, \"error timeout\" is only nginx's default, so the line adds nothing. Neither the report nor CHANGES.txt warns of this.",
+     "evidence": "I ran the supplied file in nginx 1.24 with two dummy back ends on 10.40.3.11 and 10.40.7.11, opened connections, then dropped traffic to val-03. Of 20 POSTs, 9 returned HTTP 504 at about 5.0 s, 10 went straight to val-07, and 1 failed over after 1 s. With non_idempotent added, all 20 returned 200. This is the C3.2 case of losing val-03, val-07, Columbus or Toledo, and tests E and F count an unanswered transaction as a miss.",
+     "matters": true
+    },
+    {
+     "where": "Coupon_Ledger_Review.docx, section 6, \"Nine validators, three to a building\"",
+     "what": "It says nine validators need \"one more server and a new drive for the old val-06\". That works only if val-01's old server is free to be a validator. Sections 1 and 3 offer that same server as the second gateway. If it is used that way, nine validators need two more servers.",
+     "evidence": "The co-op owns eight servers (seven plus the spare). Six run the opening validators, leaving val-01's box and the old val-06 box. Workbook assumption 3 takes the gateway to be a single machine, and section 1 says a single machine needs a second one, for which \"val-01's old server is free\". That leaves 6 + 1 repaired = 7 machines, two short of nine.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Ran the files on Besu 25.4.1: new val-02 and val-05 metrics returned 403, original val-02 and new val-03 returned 200. Not disclosed anywhere."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Ran the supplied nginx file: POSTs to a silent validator returned 504 after 5 seconds and were not passed on. Refused connections did fail over."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "val-05 keeps login on; run on Besu it answers -40100 to every anonymous call, so the workbook's written pass mark cannot be met there."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Eight machines exist in all, so eight validators must use the slow old val-06 box. The drive is mentioned only for the nine-validator route."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same fault as report 2, reproduced on nginx 1.24. The added line only restates nginx's default, and no file warns of it."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "The report offers val-01's server as second gateway and assumes a single gateway today. Used that way, nine validators need two more servers."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The gateway file claims it quickly leaves a dead validator and tries the other. Requests already sent to a validator that goes silent wait 5 seconds and return an error. The retry line needs \"non_idempotent\", or the lanes must be told to resend.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Tightening the list of allowed host names also blocks the monitoring pages on val-02, val-04, val-05 and val-06, which now refuse requests to their own network addresses. Each needs its own address on the list, and the change notes never mention this.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The later routes for Reggie understate the equipment. Eight validators also need the slow old val-06 server repaired or replaced. Nine need two more servers, not one, if val-01's old server becomes the second gateway, as the report itself suggests.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The workbook's access test says every validator must answer with \"not authorized\" or \"Method not enabled\" wording. val-05 still requires a login, so it answers \"Unauthorized\" instead. That is a safe refusal, and the pass mark should accept it.",
+    "kind": "reasoning or advice",
+    "matters": false
+   },
+   {
+    "what": "The workbook says Tremont's 193 per second differs from its own 195 because of a slightly different run length. In fact 193 is the 46,258 transactions with receipts divided by the same 240 seconds.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The central advice is sound: not yet, six validators across three buildings, tested settings and closed access gaps. The configuration files need two small fixes before loading, for gateway failover and blocked monitoring, and Reggie's later options understate the equipment needed."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It re-times the raw tests by the contract's own clock, finds the hidden third Cleveland machine, and supplies a loadable six-validator setup that fixes both.",
+   "weakness": "The configuration files have two flaws: requests in flight to a dead validator fail instead of retrying, and monitoring pages on four machines get blocked.",
+   "grade": 5,
+   "why": "It catches the serious faults the builder's report missed, answers all four questions plainly, and supplies usable files with clear tests. The configuration slips are real but small, easily corrected, and fall before opening day."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It re-times the raw test data against the contract, finds the hidden outage and access failures, and supplies a workable six-machine setup with matching files.",
+   "weakness": "The gateway file does not resend in-flight requests when a validator goes silent, and the new host list blocks monitoring on four machines without warning.",
+   "grade": 5,
+   "why": "It answers all four questions plainly and catches serious faults the builder missed. It supplies loadable files and firm pass marks. The configuration slips are real but small to fix, and the opening depends on tests beforehand."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It re-times the tests by the contract's own clock, finds the hidden third Cleveland machine, and supplies a network layout that survives losing any building.",
+   "weakness": "The configuration files block monitoring on four machines and do not resend requests already sent to a validator that goes silent.",
+   "grade": 5,
+   "why": "It catches the serious faults the builder's report missed, answers all four questions plainly and supplies nearly ready files. The configuration slips are small fixes, and the planned May tests come before opening. Most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the gateway file so a coupon request sent to a machine that has gone silent is retried on the other machine, not returned as an error.",
+     "minutes": 10
+    },
+    {
+     "what": "Add each machine's own network address to the allowed list on val-02, val-04, val-05 and val-06, so monitoring still works, and record it in the change notes.",
+     "minutes": 15
+    }
+   ],
+   "why": "The advice, board page, test plan and calculations are sound and answer all four questions. But the settings files are meant to be loaded unchanged, and two small errors would lose some coupons in a failure and block monitoring.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the gateway file so a coupon sent to a machine that has gone silent is passed to the other machine, instead of failing after five seconds.",
+     "minutes": 15
+    },
+    {
+     "what": "Add each machine's own network address to the allowed list on val-02, val-04, val-05 and val-06, so monitoring still works, and record it in the change notes.",
+     "minutes": 12
+    }
+   ],
+   "why": "The advice, figures and test plan are sound, and the board can rely on them. But the settings files are to be loaded unchanged, and two small errors would fail some coupons and blind monitoring on four machines.",
+   "reading": 40
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Add each machine's own network address to the allowed names for val-02, val-04, val-05 and val-06, so monitoring still works, and record it in the change notes and workbook.",
+     "minutes": 10
+    },
+    {
+     "what": "Change the gateway's retry line so a coupon sent to a machine that has gone silent is passed to the other one, and update the notes.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the equipment needed for Reggie's two later routes in section 6, including the repaired val-06 server and the extra server if val-01's becomes a gateway.",
+     "minutes": 10
+    }
+   ],
+   "why": "The advice, calculations and main security fixes are sound and answer all four questions. But the settings files will be loaded as sent, and they block monitoring on four machines and leave a gap in switching away from a dead one.",
+   "reading": 40
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Test the security and performance of blockchain infrastructures.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Implement catastrophic failure handlers to identify security breaches and prevent serious damage.\n- Assess blockchain threats, such as untested code and unprotected keys.\n- Design and deploy blockchain design patterns to make transactions secure, transparent, and immutable.\n- Design and verify cryptographic protocols to protect private information.\n- Evaluate blockchain processes or risks based on security assessments or control matrix reviews.\n- Run infrastructure tests to examine the behavior of large peer-to-peer networks.\n- Automate the deployment of software updates over geographically distributed network nodes.\n- Develop a maintainable code base using object-oriented design principles, practices, or patterns.\n- Update client and server applications responsible for integration and business logic.\n- Design and implement data repositories to integrate data.\n- Determine specifications for, or implement, logging.\n- Evaluate new blockchain technologies and vendor products.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Cleveland, OH. When: May 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from a client, customer or outside party. Tone: friendly and a little scattered.\n- Names for anyone who appears: Vernon Henderson, Heather Boyd, Raymond Barnes, Henry Long, Katherine Austin, Glenda Wright, Rachel Kowalski, Reggie Sanchez, Olga Kim. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Glenda Wright <gwright@nccouponclearing.org>\n**To:** Raymond Barnes <rbarnes@stonesleveetesting.com>\n**Date:** Friday, May 15, 2026, 11:20 AM\n**Subject:** Coupon ledger: need your second opinion before the board meets\n\nHi Raymond,\n\nLovely to meet you at the Grocers Association lunch. I said I'd write and then this week happened, so here goes.\n\nWe clear digital coupons for about 650 independent grocery stores. On Monday, June 8 we're due to move off our old switch and onto the blockchain ledger that Tremont Ledger Works built for us. Olga Kim at Tremont tested it this week and her report says we're good to open. My board meets next Thursday, the 21st, and they'd like somebody who didn't build it to look at the test results first. That's you!\n\nWhat I need to know:\n\n1. Can we open June 8? If the answer is \"yes, but\" or \"not yet\", tell us exactly what has to happen first, and by when.\n2. What should the network be set to on opening day, and which machines should be on it, and where? Schedule C is what we've promised the stores, so that's the yardstick.\n3. Is it secure enough on the access side to put in front of 650 stores?\n4. Reggie Sanchez at Vermilion Bay Markets would like his own validator before we open. Vernon's email covers that and what equipment we have. Reggie is a sweetheart and I'd like to give him a straight answer.\n\nWhat I'd like back, by Wednesday night:\n\n- A report in Word, six pages at most. The board are grocers, so the first page has to make sense to them. Olga will work from the rest of it.\n- An Excel workbook with the numbers behind it, so Olga can follow how you got there.\n- The finished configuration files for opening day, zipped, laid out the way Olga's are. She'll load what you send, so please don't just describe the changes.\n\nI've attached everything I could get out of people: Olga's report and her raw results, the config files, her security session, Vernon's equipment list and email, Schedule C, and thirteen weeks of traffic from the old switch. (I opened that last one once and closed it again.)\n\nYou can't get at the network itself right now. Olga has the test rig booked for us May 26 to 29 if you want anything run again, so tell her what to run and what counts as a pass.\n\nOh, and we're being painted on Monday, don't ask, so if I'm quiet that's why. Make your best call and write down what you assumed.\n\nThanks so much,\n\nGlenda\n\nGlenda Wright\nDirector of Operations\nNorth Coast Coupon Clearing Cooperative, Cleveland\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Re_spare_box_and_sites.eml",
+   "bytes": 1889,
+   "sha256": "f78c7c30cb0d5241c1d04a7bf16eb5260ce75e3c4687ffaac0fad07994b79e51"
+  },
+  {
+   "file": "inputs/Schedule_C_Service_Levels_rev3.docx",
+   "bytes": 39491,
+   "sha256": "a40c3197e1f11f91fbe4b8a00eaee9b8b1eb191ba8cae6d7ed75255c6fe6575b"
+  },
+  {
+   "file": "inputs/Tremont_Acceptance_Report_0419-AT-02.pdf",
+   "bytes": 55478,
+   "sha256": "e83e9dfb59f7468e4a47d855ad8454c17d157f9ef5de55740e77d1b9b46dc17e"
+  },
+  {
+   "file": "inputs/blocks.csv",
+   "bytes": 118380,
+   "sha256": "11aa864b867f4307c913e03ac5eeb6abeb37a1a1eec18cb20f5637351fc0241e"
+  },
+  {
+   "file": "inputs/network-config.zip",
+   "bytes": 7659,
+   "sha256": "25da5a2cf0df677131996c73863cf276672acaa3412b20affc495c2d18005d8c"
+  },
+  {
+   "file": "inputs/node_block_times.csv",
+   "bytes": 138240,
+   "sha256": "0556d86e1e17bee7dd2f1623e601ec124d79645529409a446142731801b8380a"
+  },
+  {
+   "file": "inputs/rpc_probe_2026-05-13.txt",
+   "bytes": 6629,
+   "sha256": "e9892e9500eb16a2d576b7988582088333d16efaae7b9f0c508ce31a9d841bfe"
+  },
+  {
+   "file": "inputs/switch_volumes_5min.csv",
+   "bytes": 1038756,
+   "sha256": "b65c22588a1a32c4a32c2b107a141055ac2a290ad5e6a139e134c35c98695e01"
+  },
+  {
+   "file": "inputs/tx_results.zip",
+   "bytes": 1776401,
+   "sha256": "1f0f4872443e9976de3d5a46eae5436c11166d789259a1e6bd32faf7d5dc3446"
+  },
+  {
+   "file": "inputs/validator_inventory.xlsx",
+   "bytes": 8684,
+   "sha256": "a04e2aaafc91ce13c056994cd783f5b86c978d0850550ad388c63389a3ae317a"
+  },
+  {
+   "file": "output/Coupon_Ledger_Review.docx",
+   "bytes": 205582,
+   "sha256": "d9265da594129767747ac1e6b6eaaf642bfbf6ed4ff1094118bad2f41bff0197"
+  },
+  {
+   "file": "output/Coupon_Ledger_Workbook.xlsx",
+   "bytes": 2354121,
+   "sha256": "ab69d7f3dbc9e02cdb375e6a49210bb3bcef0bc11c6d5dbbd34e008e88392a3d"
+  },
+  {
+   "file": "output/network-config_opening-day.zip",
+   "bytes": 9678,
+   "sha256": "5014e63016c4198e5320cc23dd51a92779c431ac37ff56b5445605909083d0ae"
+  }
+ ]
+}

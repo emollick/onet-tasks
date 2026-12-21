@@ -1,0 +1,362 @@
+# What counts as trouble, and how long it has to last.
+# WHO hears about it, and at what hours, is in /etc/alertmanager/alertmanager.yml.
+# The label "tier" on each alert is what connects the two:
+#   everyone = all phones, any hour          sale  = duty phone, any hour
+#   day      = duty phone 7:00 am-9:30 pm Central, email overnight
+#   email    = tech@ only                    heartbeat = Healthchecks.io
+#
+# After any edit:  promtool check rules /etc/prometheus/rules.yml
+#                  promtool test rules /etc/prometheus/tests/rules_test.yml
+
+groups:
+
+  # ---------------------------------------------------------------------------
+  # Everything that can ring a phone during a sale. Worked out every 5 seconds,
+  # because the agreement gives us 3 minutes on bidding and 5 on video.
+  # ---------------------------------------------------------------------------
+  - name: sale
+    interval: 5s
+    rules:
+
+      # --- Is a sale on? -------------------------------------------------------
+
+      # Open in Ringman. If Ringman dies, keep the last thing it told us (6 h), and
+      # if it comes back saying "closed" without a clerk having closed the sale,
+      # give the clerk 30 minutes to open it again.
+      - record: srss:sale_open
+        expr: |
+          max by (barn) (last_over_time(ringman_sale_open[6h]) == 1)
+          or
+          (
+            max by (barn) (max_over_time(ringman_sale_open[30m]) == 1)
+            unless on (barn)
+            (time() - last_over_time(ringman_last_sale_closed_timestamp_seconds[6h]) < 1800)
+          )
+
+      # On the calendar: from 60 minutes before a ring sale (agreement 1.3) until it
+      # has been closed, or until its expected end if it never opened at all.
+      - record: srss:sale_scheduled
+        expr: |
+          max by (barn) (
+            (
+              (srss_sale_watch_from_seconds <= time())
+              and
+              (srss_sale_watch_until_seconds > time())
+            )
+            unless
+            (
+              srss_sale_watch_from_seconds
+              <= on (barn) group_left ()
+              max by (barn) (last_over_time(ringman_last_sale_closed_timestamp_seconds[6h]))
+            )
+          ) > bool 0
+
+      # "Sale Time" in the agreement.
+      - record: srss:sale_time
+        expr: max by (barn) (srss:sale_open or srss:sale_scheduled)
+
+      # Open ring sales only. Timed online sales have no video.
+      - record: srss:ring_open
+        expr: |
+          srss:sale_open
+          unless on (barn)
+          (
+            (srss_sale_watch_from_seconds{type="timed"} - 3600 <= time())
+            and
+            (srss_sale_watch_until_seconds{type="timed"} + 43200 > time())
+          )
+
+      # --- Bidding -------------------------------------------------------------
+
+      # Bad = nine checks in a row failed (a little over two minutes), or bidders are
+      # being thrown out and let back in: down at least twice in 5 minutes, with six
+      # or more failed checks.
+      - record: srss:bidding_bad
+        expr: |
+          (
+            max_over_time(probe_success{job="bidding"}[140s]) == 0
+            and
+            count_over_time(probe_success{job="bidding"}[140s]) >= 8
+          )
+          or
+          (
+            changes(probe_success{job="bidding"}[5m]) >= 3
+            and
+            (count_over_time(probe_success{job="bidding"}[5m]) - sum_over_time(probe_success{job="bidding"}[5m])) >= 6
+          )
+
+      - alert: BiddingDown
+        expr: srss:bidding_bad and on (barn) srss:sale_time
+        keep_firing_for: 3m
+        labels: {tier: sale}
+        annotations:
+          summary: "Online bidding is not working for this barn, and it has a sale on or starting within the hour."
+
+      # --- Video ---------------------------------------------------------------
+
+      # Looks at the time of the newest piece of video, not at whether the page
+      # answers: a frozen picture still answers. Quiet during a Break. If the video
+      # reporter (hls_exporter) is dead but the playlist is there, MonitorBlind says
+      # so instead.
+      - alert: PictureStopped
+        expr: |
+          (time() - max by (barn) (last_over_time(hls_last_segment_timestamp_seconds[6h])) > 60)
+          and on (barn) srss:ring_open
+          unless on (barn) (last_over_time(ringman_sale_on_break[6h]) == 1)
+          unless on (barn) ((probe_success{job="video"} == 1) and on () (count(up{job="hls"} == 0) > 0))
+        for: 3m
+        keep_firing_for: 2m
+        labels: {tier: sale}
+        annotations:
+          summary: "No new video for this barn. Its ring sale is open and the clerk has not marked a Break."
+
+      # --- Recordings disk (when it fills, the picture stops too) --------------
+
+      - alert: RecordingsFillingUp
+        expr: |
+          (
+            predict_linear(node_filesystem_avail_bytes{mountpoint="/srv/recordings"}[1h], 4 * 3600) < 0
+            or
+            node_filesystem_avail_bytes{mountpoint="/srv/recordings"} < 5e9
+          )
+          and on () (count(srss:ring_open) > 0)
+        for: 10m
+        keep_firing_for: 1h
+        labels: {tier: sale}
+        annotations:
+          summary: "At the rate we are recording, the recordings disk on stream1 is full in under four hours, and the picture stops when it fills."
+
+      # --- We cannot see, during a sale ---------------------------------------
+
+      - alert: MonitorBlind
+        expr: (count(up{job="bidding"} == 0) > 0) and on () (count(srss:sale_time) > 0)
+        for: 3m
+        labels: {tier: sale, what: bidding}
+        annotations:
+          summary: "mon1 cannot check bidding (blackbox_exporter on mon1 is not answering) and a sale is on."
+
+      - alert: MonitorBlind
+        expr: |
+          (count(up{job="ringman"} == 0) > 0)
+          and on () (count(probe_success{job="bidding"} == 1) > 0)
+          and on () (count(srss:sale_time) > 0)
+        for: 3m
+        labels: {tier: sale, what: ringman}
+        annotations:
+          summary: "Bidding works, but Ringman has stopped telling mon1 which sales are open or on Break."
+
+      - alert: MonitorBlind
+        expr: |
+          (count(srss:ring_open and on (barn) (probe_success{job="video"} == 1)) > 0)
+          and on () (count(up{job="hls"} == 0) > 0)
+          or
+          (count(srss:ring_open unless on (barn) last_over_time(hls_last_segment_timestamp_seconds[6h])) > 0)
+        for: 3m
+        labels: {tier: sale, what: video}
+        annotations:
+          summary: "A ring sale is open and mon1 cannot tell whether its picture is moving."
+
+      # --- Everything we have is off the air ----------------------------------
+
+      # Seen from inside the rack: every website AND every barn's bidding down at once.
+      # (A lost uplink is caught from outside by the heartbeat, see Watchdog.)
+      - alert: EverythingDown
+        expr: |
+          (count(probe_success{job="website"} == 0) == count(probe_success{job="website"}))
+          and on () (count(probe_success{job="bidding"} == 0) == count(probe_success{job="bidding"}))
+          and on () (count(srss:sale_time) > 0)
+        for: 90s
+        keep_firing_for: 2m
+        labels: {tier: everyone}
+        annotations:
+          summary: "Every website and all bidding are down at once, with a sale on."
+
+      - alert: EverythingDown
+        expr: |
+          (count(probe_success{job="website"} == 0) == count(probe_success{job="website"}))
+          and on () (count(probe_success{job="bidding"} == 0) == count(probe_success{job="bidding"}))
+          unless on () (count(srss:sale_time) > 0)
+        for: 5m
+        keep_firing_for: 2m
+        labels: {tier: everyone}
+        annotations:
+          summary: "Every website and all bidding have been down at once for five minutes."
+
+  # ---------------------------------------------------------------------------
+  # Duty phone 7:00 am to 9:30 pm Central, email overnight.
+  # ---------------------------------------------------------------------------
+  - name: daytime
+    rules:
+
+      # "Down" includes showing some other barn's page: each site is checked for its
+      # own barn code in the page (see blackbox.yml).
+      - alert: WebsiteDown
+        expr: probe_success{job="website"} == 0
+        for: 10m
+        keep_firing_for: 5m
+        labels: {tier: day}
+        annotations:
+          summary: "The barn's website has been down, or showing something other than its own page, for ten minutes."
+
+      # Ours (*.soldierriversales.com) is ordered by hand and took nine days last time,
+      # so it gets ten days. The barns' own renew themselves, so three.
+      - alert: CertLastDays
+        expr: |
+          min by (name) (label_replace(probe_ssl_earliest_cert_expiry{instance!~".*soldierriversales.*"}, "name", "$1", "instance", "https://([^/]+)/.*")) - time() < 3 * 86400
+          or
+          min by (name) (label_replace(probe_ssl_earliest_cert_expiry{instance=~".*soldierriversales.*"}, "name", "$1", "instance", "https://([^/]+)/.*")) - time() < 10 * 86400
+        for: 15m
+        labels: {tier: day}
+        annotations:
+          summary: "Runs out in {{ $value | humanizeDuration }}."
+
+      # Email is how everything non-urgent reaches us, so if it breaks, use the phone.
+      - alert: MailNotGoingOut
+        expr: sum by (integration) (increase(alertmanager_notifications_failed_total{integration="email"}[15m])) > 0
+        for: 30m
+        labels: {tier: day}
+        annotations:
+          summary: "mon1 has not been able to send email for half an hour."
+
+  # ---------------------------------------------------------------------------
+  # Email to tech@ only. Read by whoever is on duty, with coffee.
+  # ---------------------------------------------------------------------------
+  - name: email
+    rules:
+
+      - alert: BiddingOutLong
+        expr: probe_success{job="bidding"} == 0
+        for: 10m
+        keep_firing_for: 5m
+        labels: {tier: email}
+        annotations:
+          summary: "Bidding has been down more than ten minutes. The phone rings once a barn is within an hour of its sale. Better fixed before then."
+
+      - alert: MarketReportLate
+        expr: |
+          max by (barn, sale) (
+            (srss_report_due_timestamp_seconds - 3600 <= time())
+            and (srss_report_due_timestamp_seconds + 14 * 86400 > time())
+            and (srss_sale_watch_from_seconds{type="ring"} > on (barn) group_left () max by (barn) (ringman_report_posted_timestamp_seconds))
+            and (srss_sale_watch_from_seconds{type="ring"} < on (barn) group_left () max by (barn) (ringman_last_sale_closed_timestamp_seconds))
+          )
+        for: 2m
+        keep_firing_for: 15m
+        labels: {tier: email}
+        annotations:
+          summary: "The market report for the {{ $labels.sale }} sale is not up. It is due by noon of the next business day. Post it, or tell the barn why not."
+
+      - alert: RecordingsLow
+        expr: node_filesystem_avail_bytes{mountpoint="/srv/recordings"} < 100e9
+        for: 30m
+        labels: {tier: email}
+        annotations:
+          summary: "{{ $value | humanize }}B left on the recordings disk. A big day in calf run uses 50 to 80 GB. When it is full the picture stops for every barn. Nothing newer than 45 days may be deleted (agreement 6.1)."
+
+      # Renewed on web1's disk, but nginx is still handing out the old one.
+      - alert: CertNotLoaded
+        expr: |
+          label_replace(probe_ssl_earliest_cert_expiry{job="website"}, "name", "$1", "instance", "https://([^/]+)/.*")
+          < on (name)
+          (cert_file_not_after_seconds - 3600)
+        for: 30m
+        labels: {tier: email}
+        annotations:
+          summary: "A new certificate is on web1's disk but visitors still get the old one, good until {{ $value | humanizeTimestamp }}. Fix: systemctl reload nginx on web1."
+
+      - alert: CertExpiring
+        expr: |
+          min by (name) (label_replace(probe_ssl_earliest_cert_expiry{instance!~".*soldierriversales.*"}, "name", "$1", "instance", "https://([^/]+)/.*")) - time() < 21 * 86400
+        for: 30m
+        labels: {tier: email}
+        annotations:
+          summary: "{{ $value | humanizeDuration }} left, and certbot should have renewed it at 30 days. On web1 run: certbot renew, then systemctl reload nginx."
+
+      - alert: CertExpiring
+        expr: |
+          min by (name) (label_replace(probe_ssl_earliest_cert_expiry{instance=~".*soldierriversales.*"}, "name", "$1", "instance", "https://([^/]+)/.*")) - time() < 35 * 86400
+        for: 30m
+        labels: {tier: email}
+        annotations:
+          summary: "{{ $value | humanizeDuration }} left. This one is ordered by hand from Sectigo, took nine days last time, and they phone the office to verify. It has to be put on web2 and stream1 when it comes."
+
+      - alert: SaleNotOnCalendar
+        expr: |
+          srss:sale_open
+          unless on (barn)
+          (
+            (srss_sale_watch_from_seconds - 7200 <= time())
+            and
+            (srss_sale_watch_from_seconds + 18 * 3600 > time() or srss_sale_watch_until_seconds + 12 * 3600 > time())
+          )
+        for: 10m
+        labels: {tier: email}
+        annotations:
+          summary: "This barn has a sale open that is not in /etc/prometheus/calendar/sales.csv. It is being watched, but it was not watched for the hour before it opened."
+
+      - alert: CalendarNeedsDates
+        expr: |
+          (max(srss_sale_watch_from_seconds) < time() + 5 * 86400)
+          or
+          absent(srss_sale_watch_from_seconds)
+        for: 30m
+        labels: {tier: email}
+        annotations:
+          summary: "The sale calendar on mon1 is empty or runs out within five days. Add the next sales to /etc/prometheus/calendar/sales.csv."
+
+      - alert: CalendarFileBad
+        expr: (srss_calendar_problem == 1) or (node_textfile_scrape_error{host="mon1"} == 1)
+        for: 15m
+        labels: {tier: email}
+        annotations:
+          summary: "The last change to sales.csv has a mistake in it, so mon1 is still using the calendar from before. Run make_sale_calendar.py on mon1 and it will say which line."
+
+      - alert: CheckNotAnswering
+        expr: count by (job, host) (up == 0) > 0
+        for: 15m
+        labels: {tier: email}
+        annotations:
+          summary: "No answer from the {{ $labels.job }} check for 15 minutes. Whatever it watches is not being watched."
+
+      - alert: DiskLow
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 30m
+        labels: {tier: email}
+        annotations:
+          summary: "Main disk has {{ $value | humanizePercentage }} left."
+
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 15m
+        labels: {tier: email}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of memory left. On web2 this is how Ringman died on July 23."
+
+      - alert: ClockOff
+        expr: node_timex_sync_status == 0
+        for: 1h
+        labels: {tier: email}
+        annotations:
+          summary: "This server's clock is not being kept in step. A clock a minute out will set off false picture alarms."
+
+      - alert: PhoneServiceFailing
+        expr: sum by (integration) (increase(alertmanager_notifications_failed_total{integration="pushover"}[15m])) > 0
+        for: 2m
+        keep_firing_for: 1h
+        labels: {tier: email}
+        annotations:
+          summary: "mon1 tried to ring a phone through Pushover and could not. Find out which alarm it was and whether anybody heard."
+
+  # ---------------------------------------------------------------------------
+  # The heartbeat. Always firing. Alertmanager passes it to Healthchecks.io every
+  # 30 seconds. When it stops arriving (uplink lost, rack dark, mon1 or either
+  # program dead) Healthchecks.io rings everybody from outside the building.
+  # Do not silence this one.
+  # ---------------------------------------------------------------------------
+  - name: heartbeat
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels: {tier: heartbeat}
+        annotations:
+          summary: "Always on. Proof that mon1 is working and can reach the outside."

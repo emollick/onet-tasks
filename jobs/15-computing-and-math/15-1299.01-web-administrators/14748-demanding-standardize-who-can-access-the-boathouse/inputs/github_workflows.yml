@@ -1,0 +1,72 @@
+# missioncreek-boathouse/mcb-site
+# Both workflow files, pasted one after the other. 2026-02-09
+
+# ---------------------------------------------------------------
+# .github/workflows/deploy.yml
+# ---------------------------------------------------------------
+name: Deploy to production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: production
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build theme assets
+        run: |
+          npm ci --prefix wp-content/themes/mcb
+          npm run build --prefix wp-content/themes/mcb
+
+      - name: Load deploy key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PROD_SSH_KEY }}
+
+      - name: Copy theme, mu-plugins and race results
+        run: |
+          rsync -az --delete wp-content/themes/mcb/ mcbsite@192.0.2.40:/srv/mcb/prod/wp-content/themes/mcb/
+          rsync -az --delete wp-content/mu-plugins/ mcbsite@192.0.2.40:/srv/mcb/prod/wp-content/mu-plugins/
+          rsync -az data/results/ mcbsite@192.0.2.40:/srv/mcb/prod/wp-content/uploads/results/
+
+      - name: Clear caches
+        run: ssh mcbsite@192.0.2.40 'cd /srv/mcb/prod && wp cache flush'
+
+---
+# ---------------------------------------------------------------
+# .github/workflows/refresh-staging.yml
+# ---------------------------------------------------------------
+name: Refresh staging
+
+on:
+  schedule:
+    - cron: "15 11 * * *"   # 03:15 Pacific, standard time
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Load deploy key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PROD_SSH_KEY }}
+
+      - name: Copy production to staging
+        run: |
+          ssh mcbsite@192.0.2.40 '
+            set -e
+            cd /srv/mcb/prod && wp db export /tmp/mcb-prod.sql --quiet
+            cd /srv/mcb/staging && wp db import /tmp/mcb-prod.sql --quiet
+            wp search-replace "www.missioncreekboathouse.org" "staging.missioncreekboathouse.org" --all-tables --quiet
+            wp option update blog_public 0
+            wp plugin deactivate woocommerce-gateway-stripe
+            rsync -a --delete /srv/mcb/prod/wp-content/uploads/ /srv/mcb/staging/wp-content/uploads/
+            rm -f /tmp/mcb-prod.sql
+          '

@@ -1,0 +1,506 @@
+{
+ "onet_task_id": 21793,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.06",
+  "title": "Digital Forensics Analysts",
+  "family": "Computing and math"
+ },
+ "onet_task": "Identify or develop reverse-engineering tools to improve system capabilities or detect vulnerabilities.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build a decoder for dashcam telemetry files",
+  "summary": "Work out an undocumented fleet-camera file format from test recordings, build a decoding tool, document the format, and decode two clips from a truck crash.",
+  "employer": "Lakemont Collision Engineering, LLC, Cleveland, OH",
+  "deliverable": "Python decoder, Word format sheet, and folder of decoded CSVs and logs",
+  "author_estimate_hours": 10.0,
+  "answers": [
+   "Structure (little-endian): 64-byte header, then records of A5 + type(1) + payload length(1) + payload + CRC(2). Header: 'RVT2' @0, u16 header length 64 @4, u16 firmware 0x020E = 2.14 @6, 16-byte serial @8, u32 local display-clock start in seconds since 2000-01-01 @24, u16 accel rate 50 Hz @28, u8 range in g @30, u8 probably GPS rate @31, u16 clip number @32, u8 trigger in 0.1 g @34, zeros, u16 CRC @62. CRC is CRC-16/CCITT-FALSE (poly 1021, init FFFF) over header bytes 0-61, and over type+length+payload in each record.",
+   "Type 01 GPS (24 bytes): u32 ms, u32 UTC seconds since 2000-01-01, i32 lat and i32 lon as signed ddmm.mmmmm x 1e5, u16 speed in 0.01 knot, u16 heading 0.01 deg, i16 altitude 0.1 m, u8 fix (0 none, 3 fix), u8 sats. Road run: 180 rows, 156 with fix, 24 without (19 cold start, 5 under the bridge, where stale positions are held). Decode agrees with the viewer export within its rounding (0.00001 deg, 0.05 mph).",
+   "Type 02 accelerometer (64 bytes): u32 ms of first sample, then 10 samples 20 ms apart of 3 x i16; scale is header range/32768 g per count (4096 counts/g at 8 g, 8192 at 4 g). Raw order is up, forward, left, so X = raw2, Y = -raw3, Z = -raw1. The bench positions then read about +/-1 g on the right axis, and braking reads negative X.",
+   "Other types: 03 event = u32 ms, u8 code (1 save button, 2 G-sensor, 3 power lost), u8 zero, u16 value (resultant of the triggering sample in mg, zero otherwise). 04 status = u32 ms, u16 supply mV, i16 temperature 0.1 C, u8 card percent free, u8 zero. 7F clean close = u32 clip length ms, u32 count of preceding records. 06 = u32 ms + 8 bytes that cannot be identified; goes to the unknown file.",
+   "Clip 20260917_064431_F: no damage, closes normally, 1,101 records plus the end record: 180 GPS rows (all with fix), 9,000 accel samples, 18 status, 3 unknown, 0 events, 0 clipped. First fix 2026-09-17T10:38:19Z at t 0.657. Display clock minus UTC is -14,027.3 s, which is EDT plus about 6 min 13 s fast.",
+   "Clip 20260917_064731_F: 146 GPS rows (all with fix), 7,270 accel samples, 15 status, 2 unknown, 1 event, no end record. Damaged stretch at offset 15,864, 581 bytes, next good record at 16,445: no accel samples between t 41.980 and 43.600 and the GPS row near 42.66 is lost. The last 46 bytes (from 55,314) are a cut-off record.",
+   "Crash clip event: G-sensor at t 128.460 = 2026-09-17T10:43:26.800Z, value 3775. Five samples from t 128.480 to 128.560 are clipped at X = -4.0 g (the unit was set to HIGH, +/-4 g). GPS speed reads 56.38 mph at t 125.665, 33.99 mph at t 128.663 and about zero from t 131.655. First fix 10:41:19Z at t 0.660."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 10.2,
+  "turns": 43,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 21,
+  "minutes_left": 0,
+  "time_saved_percent": 100.0,
+  "no_human_effort_needed": true,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 30,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 1,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 21,
+   "why": "Reverse-engineering an undocumented binary format (framing, checksum, scales, axes, GPS time, events) from bench tests; writing a damage-tolerant decoder; validating against the viewer export; working through the damaged crash clip; writing the evidence-backed format sheet."
+  },
+  {
+   "hours": 20,
+   "why": "Reverse-engineering an undocumented binary format (checksum, axes, scaling, GPS, events, clock) from bench tests, writing a robust standard-library decoder with damage recovery, validating against the viewer export, and writing a field-by-field Word format sheet."
+  },
+  {
+   "hours": 22,
+   "why": "Reverse-engineering an undocumented binary format (checksum, axes, scaling, GPS, events, time) against bench notes and the export; writing a robust stdlib decoder with damage recovery; testing; decoding truck clips; writing a field-by-field Word format sheet."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Wrote my own parser (header, A5 framing, CRC-16/CCITT-FALSE): record counts, types, damaged stretches and the SHA-256 values all match the logs and Carol's notes.",
+    "Re-ran fx20_decode.py under Python 3.11 and 3.13: output for both truck clips is byte-for-byte the same as 26-118_decoded.",
+    "Compared the road run with the viewer CSV: all 180 rows match on time, satellites and the 24 blank rows; largest differences are 0.0000048 deg, 0.0000050 deg, 0.05 mph, 0.5 deg and 0.5 ft, as the format sheet says.",
+    "Averaged the still periods in both bench runs: axes, signs, scale and bias match the section 6 table, and they follow the tool sheet's axis rules.",
+    "Checked the events: times match the notes, and values 1641, 2576 and 3775 equal the vector size at the trigger sample; later samples go higher where the sheet says they do.",
+    "Crash clip: the 581-byte gap equals 8 accelerometer blocks plus 1 GPS row (80 samples, 42.000 to 43.580 s); the 46-byte tail is a cut-off block; X is at -32768 for five samples, 128.480 to 128.560 s.",
+    "GPS lag: my own fit of speed against integrated X acceleration on the road run is best at about 0.2 s, as stated.",
+    "Format sheet: checked the header bytes, worked examples, 4,181-record total, 13 type 06 records, status values and closing counts; all are right. It runs three pages and all page images are legible.",
+    "Stress cases: zeroed header, flipped bits, removed bytes, zero-filled tail, other firmware, range and rate, unknown type and event code, fix code 2, empty and junk files, missing file, folder, wildcards, and output into the source folder. All were decoded, flagged or skipped sensibly and the batch kept running.",
+    "Column names, decimals, time order, blank no-fix rows, UTC anchor and file names match the bench tool sheet; all three deliverables are present."
+   ],
+   "mistakes": []
+  },
+  {
+   "tests": [
+    "Wrote an independent parser for all five .RVT files. Record counts, checksums, event records and the crash clip's gap at 15864 to 16444 all match the submission.",
+    "Re-ran fx20_decode.py on the inputs. All 12 truck clip files came out byte-identical to 26-118_decoded, and the SHA-256 values match the bench notes.",
+    "Compared Road GPS with the player export: 180 rows, same 24 no-fix rows. Largest differences are 0.0000048/0.0000050 deg, 0.05 mph, 0.5 deg and 0.5 ft, as stated.",
+    "Recalculated gravity means for every bench position. The axes, signs and scale are right at both +/-8 g and +/-4 g, and the section 6 table is correct.",
+    "Checked event values against the vector size at the event sample: 1641, 2576 and 3775 all match. X sits at -4 g for five samples, 128.480 to 128.560 s, as stated.",
+    "Checked the missing data in stretch 1: 8 accelerometer blocks of 69 bytes plus one 29-byte GPS record is 581 bytes, so 80 samples and 1 GPS row is right.",
+    "Checked the GPS lag on the road run: best fit is 0.20 s, as claimed. Display minus UTC is +3.4 s for the exemplar and +372.7 s for the truck, which agrees with the phone checks.",
+    "Checked the format sheet's worked byte examples, offsets, record totals (4,181) and page images. No errors, and nothing unreadable.",
+    "Ran the tool on files with a destroyed header, bit errors, truncation, several damaged areas, new record types and events, other firmware and range, and non-FX-20 or empty files. It handled and logged them sensibly and the batch kept running.",
+    "Ran the tool on source files from two folders with OUTDIR set to one of those folders. It wrote output beside a source file."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/fx20_decode.py, opening docstring and the same_folder check in main()",
+     "what": "The docstring says the tool \"will not write into the folder a source file is in\", and the bench tool sheet says \"Never write beside them\". The check only compares OUTDIR with the folder of the file being decoded at that moment. If a batch takes files from two folders and OUTDIR is one of them, output is written beside the other source file. The check should cover the folders of all input files before anything is written.",
+     "evidence": "I put 20260917_064431_F.RVT in a/ and 20260917_064731_F.RVT in b/, then ran `fx20_decode.py a/*.RVT b/*.RVT -o b`. The tool printed OK for the first file and SKIPPED for the second. Folder b/ then held six 20260917_064431_F_* output files beside the source 20260917_064731_F.RVT. The source file was not altered, and the normal case of one source folder is blocked correctly.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Reproduced: with sources in a/ and b/ and OUTDIR b/, six output files landed beside b's source before that file was skipped. Source unaltered."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The decoder promises never to write into a folder holding a source file, but it checks only the file being decoded. If a batch draws on two folders and one is the output folder, results land beside original evidence. It should check every source folder first.",
+    "kind": "does not work",
+    "matters": false
+   }
+  ],
+  "verdict": "The decoder reads both truck clips correctly, matches the player's GPS export and the bench tests, and reports the crash clip's damage accurately. Its one flaw is a gap in the safeguard against writing beside source files, which appears only in an unusual multi-folder run."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It decodes every field correctly, checks the results against the player export and bench positions, and accounts for every lost byte in the crash clip.",
+   "weakness": "The folder safeguard checks only the file being decoded, so a batch drawn from two folders could write results beside original evidence.",
+   "grade": 5,
+   "why": "The tool runs, reproduces the delivered files exactly, and copes with damaged and junk files. The format sheet is complete and honest about unknowns, and the message warns Sharon about sensor limits and timing. The one slip is minor."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It decodes the whole format correctly, recovers the damaged crash clip, and states exactly which samples are missing and which hit the sensor's limit.",
+   "weakness": "The guard against writing beside source files checks one file at a time, so a batch from two folders could put output beside evidence.",
+   "grade": 5,
+   "why": "I ran the tool and it reproduced every delivered file exactly. It follows the house rules, accounts for all damage, and warns the speed analyst about sensor limits and timing. The only flaw found is a rare, harmless case."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It recovers everything readable from the damaged crash clip, with correct axes, scale and time, and logs exactly which bytes and samples are missing.",
+   "weakness": "The check against writing beside source files looks at one file at a time, so a batch from two folders could put output beside evidence.",
+   "grade": 5,
+   "why": "The tool ran cleanly on all five files and reproduced the delivered output exactly. It also coped with a header I destroyed on purpose. The format sheet is complete and honest, and the cover note warns Sharon about the sensor limit."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The decoder runs, reproduces the delivered files and matches the player's GPS export. Crash-clip gaps are logged clearly. The folder-check gap needs an unusual command, and even then only adds new files without touching the evidence.",
+   "reading": 25
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The tool reproduces the delivered truck files exactly, follows the house rules, and logs the crash clip's damage clearly. The folder-check gap only matters in an unusual mixed-folder run and cannot alter the original recordings.",
+   "reading": 30
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The decoder reproduces the delivered truck files exactly, reports the crash clip's damage clearly, and follows the office rules. Its one flaw needs an unusual choice of output folder, and even then no evidence file is altered.",
+   "reading": 30
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Digital Forensics Analysts. Conduct investigations on computer-based crimes establishing documentary or physical evidence, such as digital media and logs associated with cyber intrusion incidents. Analyze digital evidence and investigate computer security incidents to derive information in support of system and network vulnerability mitigation. Preserve and present computer-related evidence in support of criminal, fraud, counterintelligence, or law enforcement investigations.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Identify or develop reverse-engineering tools to improve system capabilities or detect vulnerabilities.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Perform forensic investigations of operating or file systems.\n- Maintain knowledge of laws, regulations, policies or other issuances pertaining to digital forensics or information privacy.\n- Write technical summaries to report findings.\n- Perform file signature analysis to verify files on storage media or discover potential hidden files.\n- Recover data or decrypt seized data.\n- Develop plans for investigating alleged computer crimes, violations, or suspicious activity.\n- Analyze log files or other digital information to identify the perpetrators of network intrusions.\n- Perform web service network traffic analysis or waveform analysis to detect anomalies, such as unusual events or trends.\n- Develop policies or requirements for data collection, processing, or reporting.\n- Write cyber defense recommendations, reports, or white papers using research or experience.\n- Conduct predictive or reactive analyses on security measures to support cyber security initiatives.\n- Write and execute scripts to automate tasks, such as parsing large data files.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Cleveland, OH. When: October 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: brisk.\n- Names for anyone who appears: Alice Hughes, Ama Woods, Sharon Ellis, Astrid Drummond, Shirley Greene, Carol White, Arjun Gordon, Elizabeth Nunez, Layla Lynch. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Digital Forensics Analysts. Conduct investigations on computer-based crimes establishing documentary or physical evidence, such as digital media and logs associated with cyber intrusion incidents. Analyze digital evidence and investigate computer security incidents to derive information in support of system and network vulnerability mitigation. Preserve and present computer-related evidence in support of criminal, fraud, counterintelligence, or law enforcement investigations.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Ama Woods <awoods@lakemontcollision.com>\n**To:** Arjun Gordon <agordon@lakemontcollision.com>\n**Cc:** Sharon Ellis; Carol White\n**Date:** Friday, October 16, 2026, 8:12 AM\n**Subject:** FX-20 decoder, job 26-118\n\nArjun,\n\nWe need our own decoder for the Rovecam FX-20. The vendor is gone, and their player gives us GPS and nothing else. It won't open the crash clip at all. The .RVT telemetry file the camera writes beside each video has accelerometer data in it, and Sharon needs that for the box truck job.\n\nCarol bought a used FX-20 on the same firmware and ran it on the bench and down E 55th. Her notes, the three test files and the player's export of the road run are attached. So are the two clips from the truck, the one before the crash and the crash itself. Work the format out from the test files, then build the tool.\n\nSend me:\n\n1. The decoder, fx20_decode.py. It has to run on any FX-20 file, not just these. We have two more of these cameras coming in from other carriers.\n2. The format sheet, in Word.\n3. The decoded output for both truck clips, in a folder called 26-118_decoded.\n\nFollow the bench tool sheet for how it runs, axes, time, column names and what goes in the format sheet. Sharon's workbook reads those columns by name, so don't change them.\n\nThe crash clip is damaged. Get what's there, and have the log show what isn't. No opinions on the crash, that's Sharon's end.\n\nI need it Tuesday by noon. Sharon starts her speed work that afternoon.\n\nAma\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 21,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 25,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 0,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Built my own parser from the raw bytes before opening the work: header, A5 framing, CRC-16/CCITT-FALSE, year-2000 epoch, axes, ddmm.mmmmm positions and knots all match the submission",
+     "SHA-256 and file sizes in both truck logs match the Files tab of the bench notes",
+     "Re-ran fx20_decode.py on all five .RVT files; the 12 delivered truck files reproduce byte for byte",
+     "Road decode against the RoveVue export: largest differences 0.0000048 deg lat, 0.0000050 deg lon, 0.05 mph, 0.5 deg, 0.5 ft, 0 satellites, the same 24 no-fix rows and every Time row equal, as the sheet states",
+     "Bench positions recalculated: axis signs, scale and the bias table agree with Bench tool sheet section 2",
+     "Event values: 1641, 2576 and 3775 equal the vector size at the trigger sample, not the peak, as the format sheet says",
+     "Crash clip damage: stretches at 15864 (581 bytes) and 55314 (46 bytes), 80 samples and 1 GPS row missing in the first, and no closing record; all logged correctly",
+     "Clipping: five samples at -32768 on X, 128.480 to 128.560 s, flagged correctly",
+     "UTC anchor and display-clock offset: 372.7 s plus the 4 h zone matches the 6 min 13 s phone check in the notes",
+     "The sheet's claim that GPS lags by about 0.2 s: my own fit gives 0.2 to 0.3 s",
+     "Ran the tool under Python 3.11 with wildcards, missing, empty and junk files, destroyed headers, bit flips, cut-out bytes, new firmware and unknown types: the batch carried on and damage and unknowns were logged",
+     "Column names, decimals, blank no-fix rows and the unknown file checked against the bench tool sheet: all comply",
+     "Format sheet pages viewed: three pages, readable, with every field marked Confirmed, Probable or Unknown; record counts (4,181 good records, 13 of type 06) are correct"
+    ],
+    "mistakes": []
+   },
+   {
+    "tests": [
+     "Worked the format out independently from the test files (A5 framing, CRC-16/CCITT-FALSE over type to end of payload, 2000-01-01 epoch): matches the decoder and the format sheet",
+     "Re-ran fx20_decode.py on both truck clips: all 12 delivered output files reproduced byte for byte",
+     "Compared GPS with the RoveVue export, 180 rows: same 24 no-fix rows, satellites identical, largest differences 0.0000048/0.0000050 deg, 0.05 mph, 0.5 deg, 0.5 ft, as the sheet states",
+     "Checked that lat/lon is stored as degrees and minutes, speed as 0.01 knot and altitude as 0.1 m: confirmed against the export",
+     "Checked accelerometer axes, signs and scale on the bench positions and the road run: X, Y, Z correct; section 6 gravity table correct",
+     "Compared every accel row of all five clips with my own decode: within rounding; 5 clipped samples in the crash clip at 128.480 to 128.560 s",
+     "Checked event values against the sample vector at the event time: 1641, 2576 and 3775 all match; peaks do go higher as stated",
+     "Checked crash clip damage: 581 bytes at 15864 with a 512-byte zero block at 0x3E00, 80 samples and 1 GPS row lost, 46-byte cut-off tail; log is right",
+     "Checked the UTC anchor and the display offset: 372.7 s fast plus the 4 h zone, agrees with the bench note of 6 min 13 s",
+     "Checked source hashes, sizes, record counts (4,181) and closing-record counts: all agree",
+     "Tested the 0.2 s GPS lag claim by integrating acceleration: best fit at about 0.2 s",
+     "Ran wildcards, missing, empty, foreign and RVT1 files, a folder, zeroed or bit-flipped header, deleted bytes, random bit flips, new record types, trailing zeros, and OUTDIR same as source folder: all handled sensibly and the batch continued",
+     "Viewed all three format sheet pages: readable, within the 2 to 4 page limit, required contents present"
+    ],
+    "mistakes": []
+   }
+  ],
+  "check": {
+   "rulings": [],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [],
+   "verdict": "The decoder reads all five camera files correctly, matches the vendor player's GPS export and the bench tests, and copes with damaged or foreign files. It recovers the crash clip and logs exactly what is missing. The format sheet is accurate; no mistakes found."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "It recovers all readable accelerometer data from the damaged crash clip, with correct axes and scale, and logs exactly what is missing.",
+    "weakness": "The format sheet is dense, and no cover note points Sharon to the clipped crash samples or the possible GPS lag.",
+    "grade": 5,
+    "why": "The tool ran cleanly on every file and reproduced the submitted output exactly. It handled extra damage I added, follows the house rules closely, and its format sheet backs each field with test evidence. Few professionals would be this thorough."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The decoder gets scale, axes, checksum and damage handling right, and its output for both truck clips reproduces exactly when the tool is rerun.",
+    "weakness": "The format sheet is dense, and no short note tells Sharon up front about the 1.6-second gap or the five clipped crash samples.",
+    "grade": 5,
+    "why": "The tool ran cleanly on all five files, skipped a wrong file politely and followed the house rules. It logs exactly what the damaged crash clip lost, and the format sheet backs each finding with test evidence."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "The decoder recovers correctly scaled, correctly signed acceleration from the damaged crash clip and logs exactly what is missing on each side of the damage.",
+    "weakness": "The format sheet is dense and terse, and nothing sent with the files tells Ama the main results or cautions up front.",
+    "grade": 5,
+    "why": "I ran the tool on all five files; it reproduced the delivered output exactly. Scale, axes, time and checksums match the bench tests and house rules, damage is fully logged, and the format sheet states its limits honestly."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The tool runs on all five files and reproduces the delivered output exactly. Directions, units and times agree with the bench notes, the damage is clearly logged, and the format sheet covers what the house rules ask for.",
+    "reading": 25
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The tool runs on all five recordings and reproduces the delivered files exactly. Columns, axes and times follow the house rules, the crash clip's damage is fully logged, and the format sheet is complete and candid about its limits.",
+    "reading": 25
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The tool runs, reproduces the delivered files exactly, matches the vendor's GPS export where checked and the bench positions, and recovers the crash clip with its gaps logged. Columns and format sheet follow the house rules.",
+    "reading": 25
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/20260917_064431_F.RVT",
+   "bytes": 67718,
+   "sha256": "f8e63f3d90ae94d2f2f2fc5f162810c5fb0b49916ce11fb998d1a050e7d6b155"
+  },
+  {
+   "file": "inputs/20260917_064731_F.RVT",
+   "bytes": 55360,
+   "sha256": "9fae8184d390c2c863eaa01f0186a226e351700bf2eb7933d11322a1f95838c5"
+  },
+  {
+   "file": "inputs/20261013_101240_F.RVT",
+   "bytes": 67718,
+   "sha256": "6ae9b82c573721ff107fc92fd63206c4aaf1466d4b591beefadf61b4eb802bd3"
+  },
+  {
+   "file": "inputs/20261013_103105_F.RVT",
+   "bytes": 53509,
+   "sha256": "2bdb9c76ecb8209d11dfa178e8f681e4776f4fd0721be48643ecdc49f39341b4"
+  },
+  {
+   "file": "inputs/20261014_094718_F.RVT",
+   "bytes": 67718,
+   "sha256": "db6e09091b1b5287374057d7c16b8b2f34d6c125716b295cb66c977a888ed9a9"
+  },
+  {
+   "file": "inputs/20261014_094718_F_viewer.csv",
+   "bytes": 10082,
+   "sha256": "c07cae82677c592603a833cfd8b9e80671d8b41d2b6564ab3b00e49c48a573db"
+  },
+  {
+   "file": "inputs/Bench_tool_sheet_rev4.docx",
+   "bytes": 38649,
+   "sha256": "7925d2bfe00b4df961457e202d5b0e551459ce7c3727e47c6322d5474f5579d5"
+  },
+  {
+   "file": "inputs/FX20_bench_notes.xlsx",
+   "bytes": 9040,
+   "sha256": "92cc7652ed8aab556bde5c851ac4f32c9c146226055fbb22fa8ffe8679168364"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064431_F_accel.csv",
+   "bytes": 523464,
+   "sha256": "46fadc17f3476f93727aefb0d1342d8d96873a6392f674dc1e389faee814f9d4"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064431_F_events.csv",
+   "bytes": 21,
+   "sha256": "c827641b4c10a54e12d5d0aaccd3937d47ac929c1719ef8bf0e97219925657c6"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064431_F_gps.csv",
+   "bytes": 14492,
+   "sha256": "24a0922cd94cbe4b78f787f56c7e61e4c39b3bd432a1dcbdbd878e12bdbdb10f"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064431_F_log.txt",
+   "bytes": 1800,
+   "sha256": "c33364ab269e553e1e125fd50c65c657de6d4632b55e6a5c22519f450632c08f"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064431_F_status.csv",
+   "bytes": 910,
+   "sha256": "73f602fe448c983dce6cbdd5a55ad03db549940cf2696879c1576bbaed1e2f2b"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064431_F_unknown.csv",
+   "bytes": 138,
+   "sha256": "081f7a47d1c25583ef4deef1e4b1661cbfdc575cecc1b64e1a4852c8cc87e9d6"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064731_F_accel.csv",
+   "bytes": 421036,
+   "sha256": "e7014d904d426d2c73fffcae92544b68af4ff4a29665aebb2278732e78ff0e1a"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064731_F_events.csv",
+   "bytes": 67,
+   "sha256": "6f9d5eaf52937944d2d559b8ee75e7d27d671aa5063e67e8a3e7647d15322cde"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064731_F_gps.csv",
+   "bytes": 11727,
+   "sha256": "db4f5ddd3e8ecb86381897c2cad3ced33b2d9db21f4c2e5e67ae0d0b903e1e01"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064731_F_log.txt",
+   "bytes": 2868,
+   "sha256": "ddba945de7527d92c2031cfa05c724e063aebecc296457e47a5ddd68261f0d4d"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064731_F_status.csv",
+   "bytes": 763,
+   "sha256": "c1fe5c381961d19ecadfda8b800845a602c198095c41a20694e1db753cc1b1b5"
+  },
+  {
+   "file": "output/26-118_decoded/20260917_064731_F_unknown.csv",
+   "bytes": 101,
+   "sha256": "579823725932609433fd380fd72df7d850f1e5cac5ba6a1f9a4a7141b3822216"
+  },
+  {
+   "file": "output/fx20_decode.py",
+   "bytes": 29223,
+   "sha256": "daaa99c95239a9e18d543255207a59cf70be52798410ee9017b3d43f069e0e7f"
+  },
+  {
+   "file": "output/FX20_format_sheet.docx",
+   "bytes": 44032,
+   "sha256": "c9e5968ceca22d4056f67851621eb0c042d740a9686d4e565ecef65f1fbccbc7"
+  }
+ ]
+}

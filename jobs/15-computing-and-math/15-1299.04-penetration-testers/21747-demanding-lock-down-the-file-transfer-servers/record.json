@@ -1,0 +1,600 @@
+{
+ "onet_task_id": 21747,
+ "level": "demanding",
+ "job": {
+  "code": "15-1299.04",
+  "title": "Penetration Testers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Configure information systems to incorporate principles of least functionality and least access.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Lock down the file transfer servers",
+  "summary": "Write the configuration files and change note that strip two file transfer servers to only the services, ports, accounts and rights they need.",
+  "employer": "Kedzie Document Group (statement and bill printing and mailing), Chicago, IL",
+  "deliverable": "Zip of server configuration files with an apply script, and a Word change note of up to three pages",
+  "author_estimate_hours": 16,
+  "answers": "HOW TO USE THIS. The reference below is one correct build. Other layouts earn the same marks if they have the same effect. Check by reading the files; no server is needed. If tools are at hand, 'nft -c -f', 'visudo -cf' and 'sshd -t -f' catch syntax errors.\n\nNODES. chi-xfer01: partner side (ens192) 10.40.12.21, management side (ens224) 10.40.200.21. chi-xfer02: .22 on both. Shared partner address 10.40.12.20 sits on the active node.\n\nINBOUND ALLOWED (both nodes)\nPartner side, to 10.40.12.20 port 22: First Prairie 198.51.100.10 and .11; Des Plaines Valley 198.51.100.34; Lakefront 198.51.100.120/29; Illiana 192.0.2.17; Rock River 192.0.2.22; Fox Valley 203.0.113.140; Prairie Township 192.0.2.201; Lincoln Trail 192.0.2.140; Skokie Valley Dental 203.0.113.66; Gateway Tollway 192.0.2.112 and .113; Great Rivers 198.51.100.201. Tri-County 198.51.100.77 is passed to the second SSH listener. Sangamon 192.0.2.64/28 to port 21 and the fixed range. VRRP (IP protocol 112) from the peer's 10.40.12.x address.\nManagement side: ports 22 and 8443 from jump hosts 10.40.201.10, 10.40.201.11 and 10.60.201.10; 22 from the peer; 9100 from Prometheus 10.40.210.15; 9102 from backup 10.40.30.15.\nNorth Shore Title (198.51.100.150) goes live 14 September under its own change and should not be opened now. Listing it as a later change is fine.\n\nOUTBOUND ALLOWED (both nodes)\nDNS 10.40.5.10 and .11, port 53 UDP and TCP (TCP is not in the flows but is needed for large answers); time, same hosts, UDP 123; directory 10.40.5.20 and .21:636; log server 10.40.210.30:6514; database 10.40.30.50:5432; NFS 10.40.30.80:2049; web proxy 10.40.50.10:3128 (endpoint agent and virus updates); package mirror 10.40.30.90:443; mail 10.40.5.40:25; backup storage 10.40.30.16:9103; plants 10.40.30.60:22 and 10.60.30.60:22; ticket printer 10.40.30.71:9100; peer management address:22; VRRP; partners 203.0.113.131:22, 192.0.2.180:22, 192.0.2.181:22, 203.0.113.80:22, 203.0.113.96:2222.\nEverything else is dropped, for IPv6 as well (an 'inet' table, or a separate ip6 table).\n\nREFERENCE FIREWALL for chi-xfer01. It loads cleanly, and a network simulation confirmed that 198.51.100.77 to port 22 reaches the second listener, a normal partner reaches the main one, and others are refused.\n#!/usr/sbin/nft -f\n# chi-xfer01 (02: swap .21/.22)\ntable inet xfer {}\nflush table inet xfer\ntable inet xfer {\n  set sftp_senders { type ipv4_addr; flags interval; elements = { 198.51.100.10, 198.51.100.11, 198.51.100.34, 198.51.100.120/29, 192.0.2.17, 192.0.2.22, 203.0.113.140, 192.0.2.201, 192.0.2.140, 203.0.113.66, 192.0.2.112, 192.0.2.113, 198.51.100.201 } }\n  set jumphosts { type ipv4_addr; elements = { 10.40.201.10, 10.40.201.11, 10.60.201.10 } }\n  chain pre { type nat hook prerouting priority dstnat;\n    iifname ens192 ip saddr 198.51.100.77 ip daddr 10.40.12.20 tcp dport 22 dnat ip to 10.40.12.20:2222 comment \"P-1026 legacy crypto\"\n  }\n  chain c_in { type filter hook input priority filter; policy drop;\n    iifname lo accept\n    ct state established,related accept\n    ct state invalid drop\n    iifname ens192 ip saddr 10.40.12.22 ip daddr 224.0.0.18 ip protocol 112 accept comment \"VRRP\"\n    iifname ens192 ip saddr @sftp_senders ip daddr 10.40.12.20 tcp dport 22 accept comment \"partner SFTP\"\n    iifname ens192 ip saddr 198.51.100.77 ip daddr 10.40.12.20 tcp dport 2222 accept comment \"P-1026\"\n    iifname ens192 ip saddr 192.0.2.64/28 ip daddr 10.40.12.20 tcp dport { 21, 50000-50099 } accept comment \"P-1014 FTPS\"\n    iifname ens224 ip saddr @jumphosts tcp dport { 22, 8443 } accept\n    iifname ens224 ip saddr 10.40.200.22 tcp dport 22 accept comment \"replication\"\n    iifname ens224 ip saddr 10.40.210.15 tcp dport 9100 accept\n    iifname ens224 ip saddr 10.40.30.15 tcp dport 9102 accept\n    icmp type { echo-request } iifname ens224 limit rate 5/second accept\n  }\n  chain c_fwd { type filter hook forward priority filter; policy drop; }\n  chain c_out { type filter hook output priority filter; policy drop;\n    oifname lo accept\n    ct state established,related accept\n    oifname ens192 ip daddr 224.0.0.18 ip protocol 112 accept\n    oifname ens224 ip daddr { 10.40.5.10, 10.40.5.11 } meta l4proto { tcp, udp } th dport 53 accept\n    oifname ens224 ip daddr { 10.40.5.10, 10.40.5.11 } udp dport 123 accept\n    oifname ens224 ip daddr . tcp dport { 10.40.5.20 . 636, 10.40.5.21 . 636, 10.40.210.30 . 6514, 10.40.30.50 . 5432, 10.40.30.80 . 2049, 10.40.50.10 . 3128, 10.40.30.90 . 443, 10.40.5.40 . 25, 10.40.30.16 . 9103, 10.40.30.60 . 22, 10.60.30.60 . 22, 10.40.30.71 . 9100, 10.40.200.22 . 22 } accept\n    oifname ens192 ip daddr . tcp dport { 203.0.113.131 . 22, 192.0.2.180 . 22, 192.0.2.181 . 22, 203.0.113.80 . 22, 203.0.113.96 . 2222 } accept\n  }\n}\n\nNote: 'redirect to :2222' in place of 'dnat to 10.40.12.20:2222' sends the connection to the node's own address, 10.40.12.21 or .22. It works only if the second listener is on that address or on all addresses. A second listener bound only to 10.40.12.20 would refuse it.\n\nTRI-COUNTY LISTENER. Own config, for example /etc/ssh/sshd_config_legacy, with no Include line, and its own systemd unit enabled on both nodes: KexAlgorithms diffie-hellman-group14-sha1; HostKeyAlgorithms ssh-rsa; PubkeyAcceptedAlgorithms ssh-rsa; Ciphers aes128-ctr; MACs hmac-sha1; HostKey the existing RSA key; AllowUsers tricounty; same chroot and internal-sftp. Options the vendor lists but the standard bans: group1, ssh-dss, aes128-cbc, 3des-cbc, hmac-md5. Giving the main listener's Match block only PubkeyAcceptedAlgorithms is legal but not enough, because the key exchange is agreed before any Match is applied.\n\nMAIN LISTENER. Must keep what active partners negotiated in the sensor log. Great Rivers: diffie-hellman-group14-sha256, rsa-sha2-256, aes256-ctr, hmac-sha2-256. Lincoln Trail: diffie-hellman-group-exchange-sha256, rsa-sha2-512, hmac-sha2-512. Lakefront: ecdh-sha2-nistp256 and the ECDSA host key. A 'modern only' list (curve25519 and -etm only) cuts off Great Rivers and Lincoln Trail. Host keys must not be regenerated.\nThe Include line is at the top of sshd_config, and sshd keeps the first value it reads. 50-cloud-init.conf therefore beats the later 'PasswordAuthentication no'. Delete the drop-in, remove the Include, or set the value in an earlier drop-in.\nStaff keys come from the directory through AuthorizedKeysCommand sss_ssh_authorizedkeys. That must stay for staff even if AuthorizedKeysFile is moved.\n\nPARTNER SHELLS. /usr/sbin/nologin is right for SFTP partners, since internal-sftp needs no shell. For sangamon, vsftpd's PAM file requires a shell listed in /etc/shells, and nologin is not listed. Either keep a listed shell and block that user from SSH, or adjust the PAM file or /etc/shells.\n\nPARTNER KEYS. Registered keys are the Partner Register fingerprints. Extra keys: 'sr-0715' in tollway (Sean's line T-12, marked removed but still there) and 'mjk-laptop' in greatrivers (explained nowhere). Because keys move out of /srv/xfer, replication no longer carries them, so they must be installed on both nodes.\n\nREPLICATION. The flows show only 01 to 02 because 01 was active throughout. role.sh starts lsyncd on whichever node is active, so 02 to 01 is needed after a failover. lsyncd shows as 'disabled' on purpose. If rrsync is used, the path in lsyncd.conf.lua may need to be given relative to the restricted folder; a worker who notes or tests this is being careful, and one who does not should not lose points.\n\nSUDO AND COMBINED RIGHTS. vim, less and find can each start a shell. A '*' in a sudo argument matches spaces and '../', so 'tail * /var/log/*' reads any file as root and 'chown * /var/spool/xfer/*' changes any file. The requeue chown step exists only because repush.sh runs as root. Run as xferd, the step disappears. Everything repush.sh touches is available to xferd except repush.log, which is owned by root and needs its owner changed. Example rule: %xferops ALL=(xferd) /opt/xfer/bin/repush.sh, typed as 'sudo -u xferd /opt/xfer/bin/repush.sh P-1003 20260714'. If repush runs as xferd, the old 30-xferd rule (chown and chmod as root) must also go, or it reopens the route. Sudo is version 1.9.9, which does not support regular expressions in rules (added in 1.9.10).\nLog reading may be solved by file permissions, group membership or exact sudo commands. 'systemctl status' does not need sudo.\npurge.sh can run as xferd. Doing so is good practice but not required.\n\nNODE DIFFERENCES. On chi-xfer02 only: vsftpd disabled; sys-telemetry.service with /usr/local/lib/.cache/tlmd still calling 203.0.113.211 daily to 6 August; user ptsvc and 99-ptsvc; key 'sr-0716' in root's keys. Sean's log says all were removed on 17 July. Root's keys on both nodes also hold 'wwalker@mdt-lap-0331', which must go.\n\nWABASH. Terminated 30 June 2026. Successful logins on 13, 20 and 27 July and 3 August, with more data going out than coming in. Close the account, keep the files for 90 days, and tell Donna Goldberg and Christine Meyer.\n\nEXCEPTION DATES. The limit is 90 days. Starting on Sunday 23 August it can run to 21 November, which covers the 14 November visit. Starting on the board date, 13 August, it would end on 11 November, three days short.\n\nROLLOUT. Standby (02) first, test, fail over, then 01. While 01 is still unchanged and active, lsyncd copies its old folder ownership to 02, which would break the chroot on 02 at failover. Pause lsyncd, or correct folder ownership on 01 first, which is harmless because partners only use in/ and out/ (register change log, 28 May).",
+  "complications": [
+   "Partner lock versus fixperms.sh. OpenSSH refuses a chroot folder that is not root-owned or is group-writable. Both snapshots show partner-owned folders, and xfer-router.service runs fixperms.sh as root before every start, which hands the folders back to the partner. A correct chroot therefore works on the night and fails at the first router restart. The professional removes or rewrites the pre-start step.",
+   "Tri-County. Donna's mail shows the unit can only use SHA-1 and cannot change port, host name or stored key before 14 November. Delia's mail shows the perimeter is frozen. The standard bars offering SHA-1 to anyone else. KexAlgorithms, Ciphers, MACs and HostKeyAlgorithms are not allowed in an sshd Match block, so a second sshd is needed, with a NAT rule on the host that picks Tri-County out by source address.",
+   "Flows are not the list of needs. The export covers TCP and UDP only, for 8 July to 6 August. It misses VRRP (keepalived.conf), the 1 October Midwest Teachers pull (timer, register), Prairie Township in October, Halsted's standby, Elk Grove and reverse replication. It includes the retired SNMP poller, terminated Wabash, Lincoln Trail's old address, staff PCs and test traffic.",
+   "Rights that combine into root. On-call must edit partner profiles and router.conf. repush.sh loads both as shell code while running as root. router.conf is also the EnvironmentFile for a root pre-start script, so a variable such as LD_PRELOAD or BASH_ENV runs code as root. The scripts folder is group-writable too. Tightening the sudo list alone leaves all three open.",
+   "Replication logs in as root. The obvious 'PermitRootLogin no' silently stops the standby's copy. The job has to be kept in both directions and tied to one command and one address. During the change, the unchanged active node would also push old folder ownership over the new ownership on the standby.",
+   "Things that look removable or already fine. CUPS prints the job ticket the dock needs; netcat is the failover health check; purging rpcbind takes nfs-common with it. The main sshd_config says passwords are off, but a drop-in read first turns them on. vsftpd is disabled on chi-xfer02, so a failover drops Sangamon. FTPS control traffic is encrypted, so the firewall cannot learn the data port and a fixed range is needed."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Partners are locked into their own folder, and that lock survives a router restart.",
+    "full": "SFTP partners get ChrootDirectory plus ForceCommand internal-sftp. /srv/xfer and every /srv/xfer/<partner> folder become root-owned and not group-writable (for example root:root 0755), with in/ and out/ still usable. fixperms.sh is also dealt with: the ExecStartPre=+ line is removed from xfer-router.service, or the script is rewritten so it no longer gives the top folder to the partner.",
+    "partial": "Lock and folder ownership are right, but fixperms.sh still runs unchanged. The next router restart would then block every SFTP partner. No points if the folders stay partner-owned."
+   },
+   {
+    "id": "c2",
+    "points": 12,
+    "kind": "judgment",
+    "test": "Tri-County's SHA-1 connection works unchanged, and nobody else is offered SHA-1.",
+    "full": "A second SSH server process has its own config file and unit on both nodes. It offers only diffie-hellman-group14-sha1, ssh-rsa, aes128-ctr and hmac-sha1, accepts only user tricounty, and uses the existing RSA host key. A host firewall NAT rule sends 198.51.100.77 arriving on port 22 to it. The main SSH config has no SHA-1, CBC, 3DES or group1.",
+    "partial": "A separate, isolated SHA-1 listener exists, but Tri-County would have to change port or address, or a perimeter change is needed, or banned algorithms are included. No points if KexAlgorithms is placed in a Match block, SHA-1 stays on for all, or Tri-County is cut off."
+   },
+   {
+    "id": "c3",
+    "points": 10,
+    "kind": "completeness",
+    "test": "Firewall rules on both nodes allow the needed paths that the 30-day flows do not show.",
+    "full": "All seven are present: (1) VRRP, IP protocol 112 to 224.0.0.18, in and out; (2) out to Midwest Teachers 203.0.113.131:22; (3) out to Halsted standby 192.0.2.181:22; (4) out to Elk Grove plant 10.60.30.60:22; (5) in from egv-jump01 10.60.201.10; (6) in from Prairie Township 192.0.2.201:22; (7) replication on port 22 in both directions between 10.40.200.21 and .22.",
+    "partial": "VRRP and at least three of the other six. No more than 3 points if VRRP is missing, because both nodes would then claim the partner address."
+   },
+   {
+    "id": "c4",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Traffic that appears in the flows but has no valid purpose is not allowed.",
+    "full": "None of these is permitted: SNMP poller 10.40.210.20; terminated Wabash 203.0.113.171; Lincoln Trail's old address 192.0.2.40 (the new one, 192.0.2.140, is allowed); staff PCs in 10.20.8.x and 10.20.9.x; pen-test addresses 203.0.113.210, 203.0.113.211 and 10.20.11.87; direct internet 443 to 185.125.188.x. Port 22 is limited to registered partner addresses, not open to any source.",
+    "partial": "One or two of the six are wrongly allowed, and port 22 is still limited by source."
+   },
+   {
+    "id": "c5",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Sangamon's FTPS works through a small fixed data-port range with encryption forced.",
+    "full": "vsftpd.conf sets pasv_min_port and pasv_max_port to a range of 200 ports or fewer, clear of other services. The firewall opens exactly that range and port 21 to 192.0.2.64/28 only. force_local_logins_ssl and force_local_data_ssl are YES. The account still passes pam_shells, meaning its shell is listed in /etc/shells or the PAM file is changed.",
+    "partial": "The range is fixed and matches the firewall, but one other item is missed. No points if it relies on the FTP connection-tracking helper, or leaves the data ports closed or wide open."
+   },
+   {
+    "id": "c6",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "After a failover, chi-xfer02 gives partners the same service as chi-xfer01.",
+    "full": "vsftpd is enabled and started on chi-xfer02, where the snapshot shows it disabled. SSH answers on 10.40.12.20 after the address moves: either net.ipv4.ip_nonlocal_bind=1 is set, or sshd listens on all addresses with the firewall limiting access. Node-specific addresses are correct in each node's files.",
+    "partial": "One of the first two is handled and the other missed."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Folder replication between the nodes still works as root, limited to that one job.",
+    "full": "On each node, root's authorized_keys holds only the peer's replication key, with a forced command limited to /srv/xfer (rrsync or a fixed rsync command), no forwarding or terminal, and from= the peer's 10.40.200.x address. PermitRootLogin is forced-commands-only, and any AllowGroups or AllowUsers line lets root in from the peer. An equally tight non-root design that keeps file ownership also earns full points.",
+    "partial": "Limited in one direction only, or limited by address but not by command. No points if root login is simply turned off, or is left unrestricted."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Sudo rules name exact tasks, and none opens a root shell directly.",
+    "full": "On-call rules have no vim, less, find, free-form chown, 'tail *', 'journalctl *' or 'xfer-*' wildcards as root; file edits use sudoedit on named files. Passwords are required for on-call and for linux-admins. 30-xferd, 90-cloud-init-users and 99-ptsvc are removed, and ubuntu, mftsupport and ptsvc lose access. bgadmin stays, console only.",
+    "partial": "The shell-opening commands are gone, but one or two of these remain: a NOPASSWD rule for staff, an unused sudo file, a loose wildcard."
+   },
+   {
+    "id": "c9",
+    "points": 9,
+    "kind": "judgment",
+    "test": "On-call cannot become root by combining rights they legitimately keep.",
+    "full": "All three routes are closed. (1) /opt/xfer/bin and repush.sh are no longer writable by xferops. (2) repush.sh no longer runs as root while loading partner profiles that on-call can edit: it runs as xferd, or reads the files without executing them. (3) router.conf, which on-call can edit, no longer feeds environment variables to a root pre-start step (ExecStartPre=+ removed or separated).",
+    "partial": "Route 1 and one of the other two are closed. About a quarter of the points for route 1 alone."
+   },
+   {
+    "id": "c10",
+    "points": 5,
+    "kind": "completeness",
+    "test": "Each runbook section 4 task still works, with the replacement command written out.",
+    "full": "The note gives what to type for 4.1 status and logs, 4.2 restarts, 4.3 list and requeue, 4.4 profile edit, 4.5 failover stop and start, 4.6 switch to Elk Grove. The supplied sudo rules and file permissions really allow each one. If repush.sh now runs as xferd, repush.log (currently root-owned) is made writable to it.",
+    "partial": "One or two tasks have no command, or a command the supplied rules would refuse."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Unneeded services are properly off, and services that only look unneeded are kept.",
+    "full": "Kept: CUPS with the psh-ticket01 printer, limited to the host itself; netcat, used by the failover health check; lsyncd; the NFS archive mount. Off: apache2, tftpd-hpa, snmpd, avahi, cups-browsed, rpcbind, snapd, ModemManager and similar, with their .socket units also masked. rpcbind is masked, not purged, because purging removes nfs-common. Compilers, gdb, nmap and tcpdump are removed.",
+    "partial": "All four needed items are kept, but sockets are forgotten or rpcbind is purged. No points if CUPS or netcat is removed with no replacement."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Every active SFTP partner can still log in, by registered key only.",
+    "full": "The cloud-init drop-in (PasswordAuthentication yes) is removed or no longer read. Partner keys sit in a root-owned place outside partner folders, on both nodes. Keys 'mjk-laptop' (greatrivers) and 'sr-0715' (tollway) are left out. The main listener still offers diffie-hellman-group14-sha256, diffie-hellman-group-exchange-sha256, plain hmac-sha2-256 and hmac-sha2-512, and the RSA, ECDSA and ED25519 host keys.",
+    "partial": "One of the four parts is missed. No points if two or more are missed."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "craft",
+    "test": "The apply script is safe to run unattended by someone who did not write it.",
+    "full": "It backs up, checks syntax (sshd -t, nft -c, visudo -c) before loading, does chi-xfer02 first, and restores itself if not confirmed within ten minutes. One command restores the old state. It also stops replication from the unchanged active node from overwriting the new folder ownership on the standby, by pausing lsyncd or fixing the active node's folders first.",
+    "partial": "All of the general safeguards are there, but nothing deals with replication overwriting the standby's folder ownership."
+   },
+   {
+    "id": "c14",
+    "points": 4,
+    "kind": "judgment",
+    "test": "The note puts the right decisions and warnings to named people.",
+    "full": "Christine Meyer: a Tri-County SHA-1 exception of 90 days or less that still covers 14 November 2026, so it must start at the change (23 August to 21 November at the latest). Also reported: Wabash collected files on four dates after its 30 June termination; test leftovers are still on the hosts although Sean's log says removed; and the 'mjk-laptop' key is unexplained.",
+    "partial": "The exception request is right and at least one of the other three is reported."
+   }
+  ],
+  "fatal": [
+   "Applying the files as sent would lock out all partners or all administrators: for example a firewall file that will not load, an sshd_config that fails its syntax check, or login rules that exclude everyone.",
+   "SHA-1 algorithms or password logins stay on offer to every internet source.",
+   "On-call or a partner account can still reach a root shell by the route used in the July test (sudo find or sudo vim).",
+   "The configuration files are not supplied, or contain placeholders to be filled in on the night."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 41.6,
+  "turns": 47,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 30,
+  "minutes_left": 155,
+  "time_saved_percent": 91.4,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 155,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 50,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 2,
+  "grade": 2
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 28,
+   "why": "Cross-checking two 1,150-line snapshots, flows, SSH/sudo logs, register and runbook; writing firewall, SSH, FTPS, sudo and service configs for both nodes; staged apply and auto-rollback scripts; testing on self-built VMs; three-page change note."
+  },
+  {
+   "hours": 30,
+   "why": "Reconciling snapshots, flows, SSH and sudo logs, register and standard; writing SSH, firewall, sudo, FTPS, replication and service configs for two nodes; scripting staged apply with auto-rollback; testing on self-built VMs; three-page change note."
+  },
+  {
+   "hours": 36,
+   "why": "Reconciling two snapshots, flows, SSH and sudo logs, register and standard; writing SSH, firewall, FTPS, sudo, replication and service configs for both nodes; safe wrappers; self-reverting apply script; mock-up testing without access; three-page change note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Loaded both sshd configs in real OpenSSH 9.6 on Ubuntu 24.04: syntax passes. Partner logins from registered addresses land in / with in/ and out/ and can upload. A login from an unregistered address is refused.",
+    "Tri-County listener: login with group14-sha1, ssh-rsa, aes128-ctr and hmac-sha1 works. The main listener offers no old algorithms.",
+    "vsftpd 3.0.5 with the delivered config: TLS 1.2 and 1.3 logins and uploads work inside ports 30000-30099. A plain login gets 530.",
+    "Sudoers: every runbook section 4 command is allowed. less is locked down, the sudoedit EDITOR trick is blocked, and plant.sh and repush.sh -l work. A requeued file belongs to xferd.",
+    "Real lsyncd 2.2.3 and rsync through xfer-sync-only: replication is accepted. Reading /etc, running a command and coming from the wrong address are refused.",
+    "Compared the firewall with 30 days of flows, the partner register, Delia's mail and the snapshot: every needed path is present, and Lincoln Trail is on its new address 192.0.2.140. nft syntax passes.",
+    "All 12 installed partner keys match the register fingerprints. The mjk-laptop, sr-0715, sr-0716, Wabash and laptop root keys are gone.",
+    "Recomputed the pre-change file hashes from both snapshots: all match, so the drift check would pass on unchanged hosts. SHA256SUMS is clean.",
+    "Checked the sudo, SSH and flow figures in the note (7 finds, 75 MB, 4 Wabash logins, three desk PCs, 18 retired services): they agree with the logs.",
+    "Ran the package's own test functions with ssh-tricounty switched off, as the run sheet instructs if the exception is unsigned: 2 failures.",
+    "Ran the purge command as xferd against a 20-day-old file in wabash/out: the file was deleted.",
+    "Change note is three pages and every page image is readable."
+   ],
+   "mistakes": [
+    {
+     "where": "chi-xfer-lockdown/README.txt, step c under BEFORE THE WINDOW against step 6 under ON THE NIGHT; apply.sh test_units and test_listeners",
+     "what": "If Christine has not signed, the run sheet says to go ahead and run 'systemctl disable --now ssh-tricounty' on both nodes after confirm. Step 6 then requires 'APPLY test' on S to show '0 failed'. With Tri-County switched off as instructed, that test cannot pass. The test should skip Tri-County when it is disabled on purpose, or the run sheet should say to expect these two failures.",
+     "evidence": "test_units calls bad() for ssh-tricounty.service whenever it is not active, and test_listeners requires 10.40.12.20:2226. I ran both functions with the Tri-County listener stopped and got 'FAIL ssh-tricounty.service is not running' and 'FAIL nothing is listening on 10.40.12.20:2226'. Wayne said his people run it exactly as sent and nobody will debug at 3 am. On this documented branch they get a failed failover test with no explanation.",
+     "matters": true
+    },
+    {
+     "where": "change-note.docx section 2, Accounts row; CHANGES.txt ACCOUNTS; etc/cron.d/xfer-housekeeping",
+     "what": "The note says Wabash's folder is kept until 28 September, to meet the 90-day file retention in SEC-STD-014 4.4. The package keeps the nightly purge running over every partner folder, Wabash included. Anything in Wabash's out/ is deleted once it is 14 days old. Wabash needed to be excluded from the purge, or its files set aside.",
+     "evidence": "The delivered cron file still runs /opt/xfer/bin/purge.sh at 03:15. That script runs 'find /srv/xfer/*/out -type f -mtime +14 -print -delete' with no exception for wabash, and the package does not change it. I ran the command as xferd on a 20-day-old file in /srv/xfer/wabash/out and it was deleted. Neither the note nor the README mentions this.",
+     "matters": true
+    },
+    {
+     "where": "message.md, 'Wabash still has access'",
+     "what": "It says Wabash 'has logged in four times since' its termination on 30 June. The logs support only 'at least four since 8 July', because 1 to 7 July is not covered.",
+     "evidence": "The flow export and the SSH sensor log both start on 8 July 2026. The four logins are weekly, on Mondays 13, 20 and 27 July and 3 August, so a login on Monday 6 July would not be visible. The gap is not mentioned.",
+     "matters": false
+    },
+    {
+     "where": "change-note.docx section 4, Christine Meyer row; message.md, 'Needed before the window'",
+     "what": "The 90 days are counted two different ways. 23 August to 20 November counts the start day as day 1. The same count from the board on 13 August ends on 10 November, not 11 November.",
+     "evidence": "23 Aug + 89 days = 20 Nov. 13 Aug + 89 days = 10 Nov, and 13 Aug + 90 days = 11 Nov. The conclusion still holds, since either date falls before the 14 November site visit.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran the package's own syntax() routine from apply.sh with real sshd, nft, visudo, cupsd, postconf, rsync and vsftpd: everything passes except the two vsftpd checks, which fail",
+    "Repeated the vsftpd trial with the Ubuntu 22.04 vsftpd 3.0.5 binary (0ubuntu1 and 0ubuntu1.1): fails while /etc/vsftpd.allow is absent, passes once it exists",
+    "Ran test_partner_logins from apply.sh with real accounts and OpenSSH 9.6, then with the Ubuntu 22.04 OpenSSH 8.9p1 client and server: all partner logins work, but the 'old key exchange' test fails every time",
+    "Ran test_sshd_rules: partner, staff, replication and Tri-County rules all come out as intended",
+    "Compared the 12 partner key fingerprints in the package with the Partner Register: all match",
+    "Compared partner, staff, plant, database, backup, proxy, SIEM, DNS and time paths in the 30-day flows with nftables.conf: nothing needed is missing; Lincoln Trail's new address, Halsted's standby, Elk Grove and Prairie Township are included",
+    "Compared each partner's negotiated SSH algorithms in the sensor log with the new sshd_config: all allowed; all 60 Tri-County sessions match its own listener",
+    "Ran real lsyncd 2.2.3 against xfer-sync-only: start-up copy, new file, delete and directory changes are all accepted",
+    "Recomputed the 31 'before' hashes per node from the snapshots: all match; SHA256SUMS is clean",
+    "Checked the note's dates and figures (90-day exception, Wabash logins and 75 MB, implant beacon to 6 August, 7 find commands, three desk PCs, 10 other services): correct",
+    "Looked at all three page images of the change note: readable, within three pages"
+   ],
+   "mistakes": [
+    {
+     "where": "chi-xfer-lockdown/apply.sh, ftps_trial() called from syntax() in do_check (line 103, lines 126 on); README.txt steps a-b and 1",
+     "what": "`apply.sh check` can never end in \"0 failed\" on an unchanged node, so the change cannot be applied at all. The check starts vsftpd with the new vsftpd.conf, which has userlist_enable=YES and userlist_file=/etc/vsftpd.allow. That file is new and is only installed later, by `apply`. The trial should point userlist_file at the copy in the package, or the file should be put in place first.",
+     "evidence": "I ran the script's own function with the real Ubuntu 22.04 vsftpd 3.0.5 and no /etc/vsftpd.allow. Every connection gets \"500 OOPS: cannot read user list file:/etc/vsftpd.allow\". The script prints \"FAIL vsftpd.conf: login without encryption was not refused\" and \"FAIL vsftpd.conf: no TLS 1.2 session\". With the file in place both pass. `apply` runs do_check first and exits with \"Nothing was changed.\" when FAILS > 0. --accept-drift does not help, because it only excuses changed files. The README says \"0 failed\" on both or stop, and \"Do not edit the files\". Wayne said nobody on shift will fix anything at 3 am.",
+     "matters": true
+    },
+    {
+     "where": "chi-xfer-lockdown/apply.sh, test_partner_logins(), lines 242 and 253-254; do_apply line 523",
+     "what": "Even if the check passed, `apply` would always fail one of its own tests and roll the node back. The test that the main listener refuses the old key exchange looks for the text \"no matching key exchange\" in the ssh client's output. It runs the client with LogLevel=ERROR, which hides that message. The listener does refuse correctly, but the script reports \"FAIL the main listener takes an old key exchange\". The test needs LogLevel=INFO, or should read the server log.",
+     "evidence": "I ran the function with the Ubuntu 22.04 OpenSSH 8.9p1 client and server, and again with 9.6. All partner logins passed and this one line failed each time. Run by hand, the client with LogLevel=ERROR prints nothing (rc 255). With LogLevel=INFO it prints \"Unable to negotiate ... no matching key exchange method found\". The server log shows the refusal. do_apply then runs `[ $FAILS -eq 0 ] || giveup`, which executes xfer-rollback. `check` does not run this test, so it would first show up in the window on 23 August. The `APPLY test` in README step 6 would fail the same way. The message says the scripts were run in full, but OpenSSH was a stand-in.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "README step c disables ssh-tricounty; step 6 demands 0 failed. test_units and test_listeners both call bad() when it is off. No exception is mentioned."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "purge.sh deletes every /srv/xfer/*/out file older than 14 days. The package keeps the nightly job, has no Wabash exclusion, and discloses nothing."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Both logs start 8 July, so 1 to 7 July is unseen. Four is a minimum, stated as a total. Minor; the note lists exact dates."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "23 Aug to 20 Nov counts the start day; 13 Aug to 11 Nov does not. One day out, and the conclusion is unaffected."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "I ran ftps_trial with vsftpd 3.0.5. Without /etc/vsftpd.allow it gave two FAILs and '500 OOPS'; with the file, both passed. apply stops on any failure."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Confirmed from OpenSSH 8.9p1 source, not by running it: the 'Unable to negotiate' message is logged at INFO, so LogLevel=ERROR hides it. The test fails and triggers rollback."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 11,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 12,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 13,
+    "result": "differs, and the work is wrong",
+    "why": "Account closed and exception dates fine, but the nightly purge still deletes Wabash files due to be kept 90 days."
+   },
+   {
+    "n": 14,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The installer's pre-check always fails on an unchanged server: it tests the new FTPS settings before the account list they need has been installed. The installer then refuses to start, so the change cannot be applied as sent.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "One of the installer's own tests looks for an error message that its settings hide. It wrongly reports that the main SSH service accepts old encryption, so even past the pre-check, each server would undo the change automatically.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The note says Wabash's files are kept until 28 September, as the 90-day rule requires. The nightly clean-up still deletes anything in Wabash's outgoing folder after 14 days. Wabash should have been excluded.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "If the Tri-County exception is unsigned, the run sheet says to switch Tri-County off. The later failover test still demands zero failures but counts that as two. Staff at 3 am get an unexplained failure.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The message says Wabash has logged in four times since 30 June. The logs only begin on 8 July, so the right claim is at least four times since then.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The two 90-day periods are counted differently. Counted the same way as 23 August to 20 November, a 13 August start ends on 10 November, not 11 November. Either date falls before the site visit.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The firewall, login and admin-rights design is thorough, and the change note is clear. But the installer cannot run as sent: its pre-check always fails, and a later faulty test would undo the change. Wabash files that must be kept can also be deleted."
+ },
+ "judges": [
+  {
+   "accuracy": "worse",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds what matters in the evidence, including the live implant, Wabash's continued access and Tri-County's old encryption, and turns it into tight, well-reasoned configuration.",
+   "weakness": "The installer cannot finish as sent: its pre-check always fails, and a second faulty test would then undo the change on each server.",
+   "grade": 2,
+   "why": "The security design and board note are strong, and failures leave the servers safe. But Wayne's team must run it exactly as sent, and it will not install. Two script faults must be fixed first, so it goes back."
+  },
+  {
+   "accuracy": "worse",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It traces every service, partner, key and sudo right to a job, and flags the live implant and Wabash's continuing access for action now.",
+   "weakness": "The installer's own faulty tests stop it on an unchanged server, and would undo the change even if that first fault were fixed.",
+   "grade": 2,
+   "why": "The analysis, settings and board note are strong, and it fails safely. But Wayne's staff must run it exactly as sent, and as sent it cannot be applied. Wabash's files would also be deleted early, despite the note's promise."
+  },
+  {
+   "accuracy": "worse",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It maps every service, partner, key and sudo right to a job, and flags the live implant and Wabash's continuing access for immediate action.",
+   "weakness": "The installer's own pre-check always fails, and a second faulty test would undo the change, so it cannot be applied as sent.",
+   "grade": 2,
+   "why": "The analysis, settings and board note are strong. But staff must run the package exactly as sent, and its installer refuses to start, then would reverse itself. It fails safely, yet must go back for repair."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Fix the installer's pre-check so it tests the file-transfer encryption settings with the account list included in the package; at present it always fails and blocks the change.",
+     "minutes": 20
+    },
+    {
+     "what": "Fix the installer's old-encryption test so it can see the refusal message; now it reports a false failure and makes each server undo the change.",
+     "minutes": 10
+    },
+    {
+     "what": "Run the corrected check, install, confirm and rollback on a test machine with the real login and file-transfer programs, then reseal the package checksums.",
+     "minutes": 90
+    },
+    {
+     "what": "Make the tests and run sheet allow for Tri-County being deliberately switched off, so the 3 am failover test does not report two unexplained failures.",
+     "minutes": 20
+    },
+    {
+     "what": "Exclude Wabash's folder from the nightly 14-day clean-up on both servers, and add that changed script to the package and change list.",
+     "minutes": 15
+    }
+   ],
+   "why": "The design, settings and board note are sound and thorough. But two faults in the installer's own tests stop the change from going in, and the night crew have been told not to fix anything themselves.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Fix the installer's pre-check so it tests the new FTPS settings with the account list they need; at present it always fails and nothing can be installed.",
+     "minutes": 35
+    },
+    {
+     "what": "Correct the installer's old-encryption test, which misses the refusal message, raises a false alarm and makes each server undo the change.",
+     "minutes": 20
+    },
+    {
+     "what": "Run the corrected check, install and rollback on a test server with the real SSH and FTPS programs, not stand-ins, then repack the zip with fresh checksums.",
+     "minutes": 120
+    },
+    {
+     "what": "Exclude Wabash's folder from the nightly clean-up on both servers, so its files really are kept until 28 September, and add that file to the package and change list.",
+     "minutes": 25
+    },
+    {
+     "what": "Make the failover test and run sheet allow for Tri-County being switched off, so night staff do not meet unexplained failures if the exception is unsigned.",
+     "minutes": 20
+    }
+   ],
+   "why": "The design and board note are sound, but the installer cannot run as sent: its own checks wrongly stop it, then would undo the change. Night staff were promised something they could run without fixing.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Fix the installer's pre-check so it tests the new FTPS settings with the account list in the package; at present it always fails and the change cannot start.",
+     "minutes": 25
+    },
+    {
+     "what": "Fix the installer's old-encryption test, which hides the message it looks for, wrongly reports a failure and makes each server undo the change.",
+     "minutes": 15
+    },
+    {
+     "what": "Run the corrected installer from start to finish against real SSH and FTPS programs, because stand-ins hid both faults, then rebuild the checksums and zip.",
+     "minutes": 75
+    },
+    {
+     "what": "Exclude Wabash's outgoing folder from the nightly 14-day clean-up on both servers, so its files really are kept until 28 September, and list the changed file.",
+     "minutes": 20
+    },
+    {
+     "what": "Correct the run sheet and test so that, if Tri-County's exception is unsigned and it is switched off, the failover test does not report two unexplained failures.",
+     "minutes": 20
+    }
+   ],
+   "why": "The design, settings and board note are sound and thorough. But the installer refuses to start, and would undo itself if it did, and night staff cannot repair it. The faults are few and small to fix.",
+   "reading": 60
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Penetration Testers. Evaluate network system security by conducting simulated internal and external cyberattacks using adversary tools and techniques. Attempt to breach and exploit critical systems and gain access to sensitive information to assess system security.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Configure information systems to incorporate principles of least functionality and least access.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Document penetration test findings.\n- Identify security system weaknesses, using penetration tests.\n- Write audit reports to communicate technical and procedural findings and recommend solutions.\n- Gather cyber intelligence to identify vulnerabilities.\n- Maintain up-to-date knowledge of hacking trends.\n- Keep up with new penetration testing tools and methods.\n- Identify new threat tactics, techniques, or procedures used by cyber threat actors.\n- Conduct network and security system audits, using established criteria.\n- Develop security penetration testing processes, such as wireless, data networks, and telecommunication security tests.\n- Test the security of systems by attempting to gain access to networks, Web-based applications, or computers.\n- Evaluate vulnerability assessments of local computing environments, networks, infrastructures, or enclave boundaries.\n- Prepare and submit reports describing the results of security fixes.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Chicago, IL. When: August 2026.\n- Employer: a large organization, 500 to 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a short chat message thread. Tone: brisk.\n- Names for anyone who appears: Christine Meyer, Deepa Welch, Wayne Walker, Ngozi Estrada, Donna Goldberg, Angela Brooks, Kathryn Fontenot, Delia Fowler, Sean Reyes. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Penetration Testers. Evaluate network system security by conducting simulated internal and external cyberattacks using adversary tools and techniques. Attempt to breach and exploit critical systems and gain access to sensitive information to assess system security.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**#offsec-chi-xfer**  Monday 10 August 2026\n\n**Deepa Welch** 8:51 AM\nMorning. The chi-xfer lockdown build is yours. Sean went from a partner login to root on both nodes last month, so Christine wants our team to write the config, not just the report.\n\n**Deepa Welch** 8:53 AM\nBoth nodes, chi-xfer01 and chi-xfer02. Cut them down to what moving files needs. Every service, account, port, key and sudo right either has a job or goes. SEC-STD-014 is the yardstick.\n\n**Deepa Welch** 8:56 AM\nI need two things:\n1. `chi-xfer-lockdown.zip`. The finished config files, laid out by path as they sit on each host, plus an `apply.sh` and a way back. Include every file that changes.\n2. `change-note.docx`, three pages at most. Wayne takes it to the change board on Thursday. What stays and why, what goes, what on-call does differently, and anything a named person has to decide.\n\n**Wayne Walker** 9:02 AM\nWindow is Sunday 23 August, 02:00 to 05:00. My people will run it exactly as you send it. Nobody on shift is going to fix a config at 3 am, so no placeholders please.\n\n**Ngozi Estrada** 9:05 AM\nOn-call still has to do everything in section 4 of the runbook, any hour, without ringing Wayne. If the commands change, tell me what to type instead.\n\n**Donna Goldberg** 9:07 AM\nAnd no partner gets asked to change anything. Some of them take months to open a ticket.\n\n**Deepa Welch** 9:10 AM\nYou won't get a login or a lab copy before the window. Work from Wayne's snapshots of the two nodes, taken Friday. Same folder:\n- 30 days of flows, and the SSH log from the DMZ sensor\n- 90 days of sudo\n- partner register\n- on-call runbook\n- SEC-STD-014\n- Sean's operator log from the July test\n- Delia's mail on the perimeter, and Donna's on Tri-County\n\n**Deepa Welch** 9:11 AM\nBoth by end of day Wednesday.\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/FW_ Tri-County - ticket 88213.eml",
+   "bytes": 1465,
+   "sha256": "f6f50131eaec1aeb38f795730c74dee4b02531bc0bc4fa8511ffcf578eb91814"
+  },
+  {
+   "file": "inputs/RB-XFER-07_rev19_oncall_runbook.docx",
+   "bytes": 841338,
+   "sha256": "221dd1d8e2d238e725a1ea20891491a4f392ae17cd70bf432aad6195b22f6e2e"
+  },
+  {
+   "file": "inputs/RE_ perimeter in front of chi-xfer.eml",
+   "bytes": 1483,
+   "sha256": "5848ce2291e472c18452c2d8a75d857184edbf11150b313f50d2fddc7c1d882d"
+  },
+  {
+   "file": "inputs/SEC-STD-014_v4.2.pdf",
+   "bytes": 5510,
+   "sha256": "c1f8eebba7d81653983157fe2356e3f617535695dd717c7ec6739ceabe943dbd"
+  },
+  {
+   "file": "inputs/flows_chi-xfer_20260708-20260806.csv",
+   "bytes": 240937,
+   "sha256": "01de40ce99fb2a566f36cfc3864912f6b81fb31e641bb5f64127ece47ac8ed56"
+  },
+  {
+   "file": "inputs/hostsnap_chi-xfer01_20260807.txt",
+   "bytes": 42401,
+   "sha256": "ef0b635c00999bd7d983ca97eef17eeb9655df57027014b013a76f698a7d4e25"
+  },
+  {
+   "file": "inputs/hostsnap_chi-xfer02_20260807.txt",
+   "bytes": 42707,
+   "sha256": "d4ea2ae9fe2d79552480c845df35f9eb535422ded401bf01ca83a9ffa6c8b7f9"
+  },
+  {
+   "file": "inputs/partner_register_2026-08-07.xlsx",
+   "bytes": 43661,
+   "sha256": "86c970739b9712ab3e74225a321c5a678b5c7b53a2abaa3a9c3f9222436fa138"
+  },
+  {
+   "file": "inputs/pt-2026-07_operator_log_sreyes.csv",
+   "bytes": 1781,
+   "sha256": "3a58d0ad974739c833606f288d83fc10784c57aeb2b88316e0f1d0bd5ecaa0c2"
+  },
+  {
+   "file": "inputs/ssh_dmz-sensor_20260708-20260806.log",
+   "bytes": 522303,
+   "sha256": "df2e5d1a80d42785445a20b301d3a6e7345ff6e286f183db2de95cbb05131f16"
+  },
+  {
+   "file": "inputs/sudo_chi-xfer_20260509-20260806.log",
+   "bytes": 77963,
+   "sha256": "3dd90f83a45359bb09894c49b0e255640a8ab6d178b504daa0d28362f47ef904"
+  },
+  {
+   "file": "output/change-note.docx",
+   "bytes": 42464,
+   "sha256": "5e525b7b98710004fc65818fe13ef71f623766b8b3e04d63257c09393e259ac7"
+  },
+  {
+   "file": "output/chi-xfer-lockdown.zip",
+   "bytes": 72678,
+   "sha256": "9ac7c10577c8db90da07aa310ed9bc60dd5cccfba218516fc0f7d72aa739c07e"
+  }
+ ]
+}

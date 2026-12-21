@@ -1,0 +1,41 @@
+Session trace, OMS posting worker
+Host      mkeoms-app2, worker 9, database mkeoms-db1
+Taken     2026-06-17 02:10 to 02:41, quiet period, one worker active
+By        Minh Long
+Messages  1,000 posted and 1,000 duplicates replayed from the topic
+
+Counts are for the whole set of messages. Elapsed is seconds at the database.
+
+--- POSTED: 1,000 messages
+statement                                                                        execs  round trips  elapsed s
+SELECT status FROM meter_event_log WHERE msg_id = :1                             1,000        1,000       2.10
+SELECT xfmr_id, premise_id FROM meter_location WHERE meter_no = :1               1,000        1,000       2.60
+SELECT device_id, parent_id FROM feeder_tree START WITH ... CONNECT BY ...       1,000        3,000      11.40
+SELECT outage_id FROM outage_open WHERE device_id = :1                           1,000        1,000       3.20
+INSERT INTO meter_event_log VALUES (...)                                         1,000        1,000       4.80
+MERGE INTO outage_detail ...                                                     1,000        1,000       6.30
+INSERT INTO outage_history VALUES (...)                                          2,000        2,000       7.60
+SELECT flag FROM priority_premise WHERE premise_id = :1                          2,000        2,000       3.80
+SELECT state, last_seq FROM feeder_state WHERE feeder_id = :1                    1,000        1,000       2.40
+SELECT crew_area FROM feeder_area WHERE feeder_id = :1                           1,000        1,000       1.80
+SELECT rule_id FROM notify_rule WHERE crew_area = :1                             2,000        2,000       2.80
+BEGIN post_summary(:1, :2, :3, :4); END;                                         1,000        1,000      16.50
+    SELECT customers_out FROM outage_summary WHERE feeder_id = :1 FOR UPDATE     1,000            -       4.10
+    UPDATE outage_summary SET customers_out = :1, last_event = :2 ...            1,000            -       3.60
+    UPDATE feeder_state SET ...                                                  1,000            -       2.20
+    UPDATE msg_ack SET acked = SYSTIMESTAMP WHERE msg_id = :1                    1,000            -       2.00
+    COMMIT                                                                       1,000            -       4.60
+TOTAL                                                                                        17,000      65.30
+
+--- DUPLICATE: 1,000 messages
+statement                                                                        execs  round trips  elapsed s
+SELECT status FROM meter_event_log WHERE msg_id = :1                             1,000        1,000       8.20
+UPDATE meter_event_log SET dup_count = dup_count + 1 WHERE msg_id = :1           1,000        1,000       6.10
+UPDATE msg_ack SET acked = SYSTIMESTAMP WHERE msg_id = :1                        1,000        1,000       3.00
+COMMIT                                                                           1,000        1,000       4.40
+TOTAL                                                                                         4,000      21.70
+
+Indented lines run on the database inside the post_summary call, which commits before it returns. Their time is in the line for the call.
+Session set-up, once for the trace: 12 round trips, not counted above.
+Statements are sent one at a time. Array size 1.
+Ping mkeoms-app2 to mkeoms-db1 at the time: 0.2 ms.

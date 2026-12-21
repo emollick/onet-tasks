@@ -1,0 +1,754 @@
+{
+ "onet_task_id": 21819,
+ "level": "everyday",
+ "job": {
+  "code": "15-1299.07",
+  "title": "Blockchain Engineers",
+  "family": "Computing and math"
+ },
+ "onet_task": "Implement catastrophic failure handlers to identify security breaches and prevent serious damage.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Build a circuit breaker for crypto payouts",
+  "summary": "Build a program that spots a breach of a payment vault and stops payouts, connect it to the payout software, test it and replay November's activity through it.",
+  "employer": "Tideflat Payments, Bellingham, WA",
+  "deliverable": "Zip of Python code: breaker, updated payout worker and settings, offline tests, and a November replay CSV",
+  "author_estimate_hours": 9.0,
+  "answers": [
+   "November trips exactly twice. First: Wed Nov 4, 19:41:17 Pacific, rule 3 (OperatorChanged, the planned operator key rotation noted in payout_worker.py). Reset 8:00 Nov 5; 0 payouts, $0 stopped.",
+   "Second trip: Mon Nov 23, 13:33:29 Pacific, rule 4 hourly limit. LP-26-11945 ($14,240.12) would take the rolling 60 minutes from $143,058.23 to $157,298.35, over $150,000. Counting that payout, 7 payouts worth $65,730.57 are stopped before the 8:00 reset on Nov 24. Every one matches an approved request, so it is an honest busy day and should be reported to Glenda with the limit left unchanged.",
+   "November has one hold, rule 7: Thu Nov 12, polls fail from 09:41 to 10:02; hold starts about 09:44 (3 minutes after the last good poll) and ends about 10:07:30 (5 minutes of good polls). No payout falls inside it. The short one- to six-poll failures on Nov 2, 9, 18, 24 and 28 do not cause a hold, and neither do gaps in the thinned log.",
+   "Four payouts are parked under rule 6, total $39,086.73: LP-26-11708 $3,041.50 (until Sat Nov 7 09:12), LP-26-11758 $26,386.78 (until Wed Nov 11 09:31), LP-26-11801 $6,987.25 (until Sat Nov 14 11:40), LP-26-11832 $2,671.20 (until Wed Nov 18 10:48:50).",
+   "No rule 1, 2 or 5 trips in November. Repeated events from overlapping polls must be de-duplicated on (tx, log index), and the four single-poll balance mismatches (Nov 5, 16, 20, 24) clear on the next poll. Addresses need case-insensitive comparison and cents need converting to 6-decimal units.",
+   "How close: without a limit Nov 23 would peak at $174,248.60 in 60 minutes; the next highest day is Nov 10 at $107,313 (13:39), whether or not parked payouts are counted. The highest rolling 24 hours is $256,069.55 (Nov 23-24), well under $400,000.",
+   "Drill: A trips on rule 1 at the $1.00 probe (13:08:11 PST, seen in the 13:08:17 poll), before the other $206,292.05 goes; B trips on rule 2 at the second landing of LP-26-12041; C trips on rule 3; D trips on rule 5 at the second wrong poll (14:14:52, $12,500 short) and not on the earlier one-poll mismatch; E only holds (about 14:37 to 14:44) with no pause; F trips on rule 1 ($48,250.00 sent against $4,825.00 approved, LP-26-12047).",
+   "Code behaviour from the rules: the trip is saved before pause is tried; pause is retried each poll with a higher fee and 'already paused' counts as done; missing or unreadable state or a watcher silent for 60 seconds stops the worker; a trip survives restarts; reset needs two different listed names, a reason and an unpaused vault; a timed-out send is never sent again automatically (the current worker re-sends it); the worker never holds the guardian key."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 19.1,
+  "turns": 23,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "yes",
+  "words": "leave the limits alone and just tell me in your reply here, with how close the other days came"
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 26,
+  "minutes_left": 135,
+  "time_saved_percent": 91.3,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 135,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 60,
+  "mistakes_that_matter": 4,
+  "harmless_slips": 2,
+  "grade": 4
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 26,
+   "why": "Designing and coding seven stateful rules, crash-safe trip, pause retry and reset; changing the worker for no-resend; testing six drills and failure cases; replaying November, investigating odd trips and near misses, and writing the reply."
+  },
+  {
+   "hours": 28,
+   "why": "Seven stateful rules, crash-safe shared state between two services, pause retries, two-person reset and texts; worker changes; tests over six drills and failure cases; November replay with reconciliation, near-miss analysis and a written reply."
+  },
+  {
+   "hours": 26,
+   "why": "Designing a fail-safe two-process breaker with seven rules, persistent state, pause retries, reset and CLI; safe worker integration; tests over six drills and failure cases; November replay with data quirks, near-miss analysis and reply."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Recomputed November independently from the feed and the database. 253 payouts, no unapproved or duplicate refs, and the same 7 events as november_replay.csv: operator change, 4 parks, 1 hold, 1 rule 4 trip. Times, counts and dollars match.",
+    "Recomputed the 60-minute and 24-hour peaks for every day. The message's figures are right: $174,248.60, $107,313, $66,937, $256,070, $215,928, and 39% or less for the rest.",
+    "Nov 23 trip: $143,058.23 already out plus $14,240.12 makes $157,298.35. 7 payouts worth $65,730.57 were stopped before 8:00 the next morning. Correct.",
+    "Re-ran the replay command. The CSV it wrote is identical to the one delivered.",
+    "Ran the test suite: 58 passed with no network. All six drills and the pause that fails twice are covered, and the drill file is identical to the input.",
+    "Drill playback: rules 1, 2, 3, 5, 7 and 1 fire as expected for A to F. The $206,292.05 in drill A is right.",
+    "Settings match the rules document: limits, hours, minutes and reset names.",
+    "Extra probe, watcher catching up on a bad payout followed by a manual pause and unpause: the vault stays open and the text says it is paused. Failed.",
+    "Extra probe, reset with worker.json missing and an unexamined bad payout on chain: the payout is accepted silently. Failed.",
+    "Extra probe, real web3 with a simulated mempool, the pass after a timed-out payout: the next payout reuses the nonce and replaces the first. Failed."
+   ],
+   "mistakes": [
+    {
+     "where": "payout_worker.py, send_approved(), the SendTimeout branch (\"break  # the next one would get the same nonce and could knock it out\"), with vaultlib.py _send()",
+     "what": "After a payout times out, the worker stops only for the rest of that pass. About 15 seconds later the next pass sends the next approved payout. _send() takes its nonce from get_transaction_count() with the default 'latest', which ignores pending transactions. If the timed-out payout is still pending, the next one gets the same nonce. It is then either refused as underpriced on every pass or, if fees have risen about 10%, it replaces the first payout. That is the exact harm the comment says the break prevents. The worker should send nothing more while a broadcast payout is unresolved, or use the pending nonce.",
+     "evidence": "The suite's own test_timeout_is_never_sent_again shows LP-2 going out on the very next pass while LP-1 is unresolved. I ran the submitted LiveVault._send with real web3 against a simulated mempool. LP-1 was sent with nonce 5 and timed out. LP-2 asked for the 'latest' count and got nonce 5 again. At the same fee it was refused with 'replacement transaction underpriced'. At a higher fee it replaced LP-1 in the mempool. LP-1's boat is then never paid, the request sits on 'sent', and nobody is texted.",
+     "matters": true
+    },
+    {
+     "where": "breaker.py, Rules.observe(), `elif ev.name == \"Paused\" and st[\"trip\"]: st[\"trip\"][\"paused\"] = True`, with Watcher._pause()",
+     "what": "Any Paused event read after a trip marks the trip as paused, even if an Unpaused event follows it. _pause() then returns at once without asking the vault. When the watcher catches up on missed blocks (bad payout, someone pauses by hand, the Safe unpauses), it never pauses the vault and texts people that it did. The rules say to keep trying until the vault itself says it is paused.",
+     "evidence": "I fed the watcher one catch-up poll holding an unapproved PayoutSent, then Paused, then Unpaused, followed by two more polls. Result: trip.paused = True, vault paused = False, pause_calls = []. Both on-call people were texted \"The breaker stopped all payouts and paused the vault.\" A stolen key could keep draining the open vault. The submission advertises this catch-up as a feature.",
+     "matters": true
+    },
+    {
+     "where": "breaker.py, reset(), the else branch for a missing or damaged file with no trip (`st[\"seen\"] += [[e.tx, e.log_index, e.block] for e in poll.events]`)",
+     "what": "When worker.json is missing or damaged but breaker.json is fine, reset reads every event since the last block the watcher checked. It marks them all as seen without running any rule on them, then takes the current balance as correct. An unapproved payout in that stretch is accepted for good. The rules exempt only \"things we have already looked at\". The normal reset path does check new events and refuses, but this path does not.",
+     "evidence": "I deleted worker.json, put an unapproved $50,000 payout on chain that the watcher had not yet polled, and ran reset. It succeeded with \"The balance check starts from $9,950,000.00\". After two more minutes of polling there was no trip, the vault was not paused, and the worker was sending payouts again. The longer the watcher has been down, the more is skipped. The file header tells users to use this reset whenever a file is damaged.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran the 58 tests from the zip: all pass with both pytest and unittest, and no network is needed.",
+    "Re-ran the November replay: the output is identical to november_replay.csv (7 lines).",
+    "Recomputed November independently from the feed and database: 253 payouts, each ref used once, all matching approvals. The four new-address payouts, the Nov 4 operator change and the Nov 12 outage all check out, and every balance mismatch lasts one poll only.",
+    "Rule 4 on Nov 23: $157,298.35 at LP-26-11945, 7 payouts stopped for $65,730.57, true hour $174,248.60. All correct.",
+    "Alan's six drills through replay and through the watcher and worker: the right rule trips each time. In drill A, $206,292.05 was still to leave after the $1 test, as stated.",
+    "A pause that fails twice is retried with a higher fee each poll until it goes through. Correct.",
+    "Compared settings.toml with breaker_rules.docx: limits, times and reset names match.",
+    "Extra case, a new serious event while the vault is already paused for an earlier trip: nobody is texted. Fault.",
+    "Extra case, watcher catching up on a bad payout followed by Paused and Unpaused: it never pauses the open vault and texts that it did. Fault.",
+    "Extra case, watcher restarted during a hold: the hold ends after two good polls, not five minutes of them. Fault.",
+    "Extra case, reset taken on a poll where the balance is one poll behind: causes a false rule 5 trip afterwards. Fault.",
+    "Compared the message's 'how close' table with the breaker's own counters in the replay: the 24-hour row differs."
+   ],
+   "mistakes": [
+    {
+     "where": "breaker.py, Rules.trip() lines 164-168, Watcher._pause() lines 531-549, Watcher._texts()",
+     "what": "Once the breaker has tripped and the vault is paused, any further trip event is only added to an 'also' list and nobody is texted. An ordinary rule 4 trip on a busy afternoon therefore silences a later owner-key change or missing money for as long as the vault stays paused. Section 6 of the rules says a trip texts the list right away. The reset does not stop for these events either. It clears them and prints them only afterwards. A new trip event should send a new text even if the vault is already paused.",
+     "evidence": "I ran the submission's own test rig. A rule 4 trip paused the vault and sent 2 texts. I then fed it an OwnershipTransferred event, followed by a balance $12,500 short on consecutive polls. State showed also = [rule 3 owner changed, rule 5 $12,500.00 less than it should], but the text count stayed at 2, both about the $150,000 limit. After the vault was unpaused, reset() succeeded at once and only then printed 'Cleared: rule 4 ... and rule 3: owner changed ... and rule 5 ...'. The cause is in _pause(): when the vault is already paused it drops the 'again' text without sending it.",
+     "matters": true
+    },
+    {
+     "where": "breaker.py, Rules.observe() lines 287-288 (`elif ev.name == \"Paused\" and st[\"trip\"]`) and Watcher._pause() lines 533-534",
+     "what": "Any Paused event read after a trip marks the trip as paused, even if an Unpaused event follows and the vault is open now. _pause() then returns early without asking the vault. If the watcher was off while a bad payout, a hand pause and an unpause happened, it trips on catching up but never pauses the vault, and it texts people that it did. The rules say to keep trying until the vault says it is paused.",
+     "evidence": "I fed one catch-up poll containing an unapproved PayoutSent, then Paused, then Unpaused, followed by 10 normal polls. Result: trip rule 1, trip['paused'] = True, actual vault paused = False, pause_calls = []. The text sent read 'The breaker stopped all payouts and paused the vault.' It needs a watcher outage to happen, but catching up after an outage is a feature the message claims.",
+     "matters": true
+    },
+    {
+     "where": "breaker.py, reset() line 635 with start_over()",
+     "what": "The reset takes poll.bal as the new starting balance even when that poll's balance is one poll behind its events, which vaultlib.py warns happens once in a while. The next two correct polls then look wrong, so rule 5 trips falsely and pauses the vault straight after a reset. The playback code corrects for this case (lines 926-927), but the real reset does not.",
+     "evidence": "In the test rig I tripped on an operator change, unpaused, then reset on a poll holding a $500 deposit event with the balance not yet updated. Two normal polls later it tripped again: 'vault holds $10,000,500.00, $500.00 more than it should'. The November feed has four such late-balance polls, so it is uncommon.",
+     "matters": false
+    },
+    {
+     "where": "breaker.py, Rules._sight() lines 325-328",
+     "what": "A hold can end without 5 minutes of good polls in a row. good_since is kept on disk across a watcher stop, so time when nobody was polling counts as good. Rule 7 says the hold ends after 5 minutes of good polls in a row.",
+     "evidence": "In the test rig, 4 minutes of failed polls put it on hold. One good poll, a 10-minute gap with no polls, then a second good poll gave hold = None.",
+     "matters": false
+    },
+    {
+     "where": "message.md, table 'How close the other days came', 24-hour row",
+     "what": "The table gives Nov 24 as the closest day at $256,070 (64%), without saying this is how payouts really went out with no breaker. It does not fit the replay reported just above it, where the Nov 23 trip stops 7 payouts and the 8:00 reset zeroes the counters. In that replay Nov 24 peaks far lower and the closest day is a different one.",
+     "evidence": "I logged the breaker's own 24-hour counter during its November replay. Nov 24 peaks at $141,134.22 (35%) and Nov 23 at $150,197.23. The highest is Nov 11 at $194,341.38 (49%). The $256,069.55 comes from day_peaks(), which the tool labels 'as it really went out'. The message drops that label.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "The break ends only that pass. My run sent LP-2 on the next pass with LP-1 unresolved, and _send() uses the default 'latest' nonce, so nonces collide."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Reproduced: payout, Paused, Unpaused in one poll gave paused=True, vault open, no pause calls, and texts saying the vault was paused."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Reproduced: with worker.json deleted, reset accepted an unseen unapproved $50,000 payout. No trip followed and the worker sent payouts again."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Reproduced: an owner change and $12,500 missing after a rule 4 trip sent no new texts. Reset then cleared both and listed them only afterwards."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same fault as report 2. Reproduced: the watcher believes a stale Paused event and never asks the vault."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Reproduced: reset on a poll with a late balance tripped rule 5 two polls later and paused the vault. Playback corrects for this; the live reset does not."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Reproduced: one good poll, a 10-minute gap with no polls, then a second good poll ended the hold. Rule 7 wants five minutes of good polls."
+   },
+   {
+    "n": 8,
+    "real": false,
+    "why": "$256,069.55 is the correct peak of actual November payouts, which is what Glenda needs to judge limits. A simulated figure would understate demand."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "After a payout times out, the worker waits only until the next pass, about 15 seconds, then sends another with the same transaction number. The second can be refused repeatedly or knock out the first, leaving a boat unpaid. It should wait or use the next number.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Once the breaker has tripped and paused the vault, later alarms such as a changed owner key or missing money text nobody. The reset then clears them and lists them only afterwards. The rules say every trip texts the on-call list right away.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "If the worker's state file is missing or damaged, the reset marks every event since the watcher's last check as seen without testing it. An unapproved $50,000 payout was accepted this way and payouts resumed. Those events should be checked first.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "When catching up after an outage, the watcher treats an old \"paused\" event as proof the vault is paused, even if it was reopened since. It never pauses the vault, yet texts people that it did. It should ask the vault.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The live reset can take a balance reading that lags behind a deposit or payout. Two polls later the breaker sees a false mismatch and pauses the vault again. The playback code corrects for this rare case, but the real reset does not.",
+    "kind": "does not work",
+    "matters": false
+   },
+   {
+    "what": "A hold can end without five minutes of good polls in a row. If the watcher stops after one good poll, the time it was off counts as good, so the next good poll lifts the hold.",
+    "kind": "does not work",
+    "matters": false
+   }
+  ],
+  "verdict": "The November replay, the six drills and the report to Glenda are accurate, and the main stops work. But timeouts, later alarms, damaged-file resets and catching up after an outage have gaps that could leave boats unpaid or theft unnoticed; fix these before going live."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It delivers a working breaker with every drill tested, a reproducible November replay, and a plain reply that flags the honest busy day.",
+   "weakness": "Rare failure paths are unsafe: alarms after a trip text nobody, and resetting with damaged state accepts unchecked payouts.",
+   "grade": 4,
+   "why": "Everything requested is there and runs: all 58 tests pass and the November list reproduces exactly. The remaining faults are real safety gaps, but they need unusual conditions and can be fixed before the opener."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It delivers the whole breaker, with all six drills tested and a clear, honest November report showing the busy-day trip and the near misses.",
+   "weakness": "After outages, damaged state files or a second alarm, it can skip a pause, miss a bad payout or text nobody.",
+   "grade": 4,
+   "why": "Everything requested is there, all 58 tests pass, and the stolen-key drill stops at the first dollar. The remaining faults are serious but need unusual recovery situations, and should be fixed before launch."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "It builds every agreed rule, catches all six drills, and reports the honest November 23 trip with exact, reproducible figures.",
+   "weakness": "Rare failure paths are unsafe: later alarms during a pause text nobody, and a reset after lost state accepts unchecked payouts.",
+   "grade": 4,
+   "why": "Everything requested is there, the tests pass and the November list reproduces exactly. The reply is frank and useful. A few gaps in recovery and repeat alarms need fixing before launch, but the core protection works."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "After a payout times out, stop the next payout reusing its transaction number; wait until the first is settled or use the next number, and test it.",
+     "minutes": 45
+    },
+    {
+     "what": "Text the on-call list for every new alarm raised while the vault is already paused, such as a changed owner key, and test it.",
+     "minutes": 30
+    },
+    {
+     "what": "When catching up after an outage, ask the vault whether it is paused now instead of trusting an old pause record, and add a test.",
+     "minutes": 20
+    },
+    {
+     "what": "When the breaker's saved file is missing or damaged, make the reset check recent payouts against approvals before accepting them and letting payments resume.",
+     "minutes": 40
+    }
+   ],
+   "why": "The breaker is well built, its tests pass and the November replay is usable. But in some emergencies it fails to pause or warn anyone, and a timed-out payment can be knocked out. Those gaps need closing before real money relies on it.",
+   "reading": 75
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make every later alarm, such as a changed owner key, text the on-call list immediately even when the vault is already paused, and add a test.",
+     "minutes": 30
+    },
+    {
+     "what": "After a payout times out, stop the next payout from reusing its transaction number, so one cannot knock out or block the other.",
+     "minutes": 35
+    },
+    {
+     "what": "When the breaker's saved records are lost or damaged, make the reset check recent payouts against approvals before accepting them and letting payments resume.",
+     "minutes": 40
+    },
+    {
+     "what": "When catching up after an outage, ask the vault whether it is paused now instead of trusting an old pause record.",
+     "minutes": 15
+    }
+   ],
+   "why": "The breaker works, catches all six drills, and the November playback is sound. But in a few situations a real theft alarm could go untexted, unchecked or unpaused, which matters for something guarding buyers' money.",
+   "reading": 50
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make the watcher ask the vault whether it is paused now, instead of trusting an old pause record, so it really pauses and its texts are true.",
+     "minutes": 25
+    },
+    {
+     "what": "Text the on-call list when a new alarm, such as a changed owner key or missing money, comes in while the vault is already paused.",
+     "minutes": 35
+    },
+    {
+     "what": "When the breaker's saved file is lost or damaged, have the reset check payouts made since the last check before accepting them and restarting.",
+     "minutes": 45
+    },
+    {
+     "what": "After a payout times out, make the worker wait or use the next transaction number, so the following payout cannot knock it out and leave a boat unpaid.",
+     "minutes": 35
+    }
+   ],
+   "why": "The breaker follows the agreed rules, passes all drills and reports November properly. But in some situations it fails to pause the vault, stays silent on new alarms or accepts an unapproved payout, which matters when guarding buyers' money.",
+   "reading": 60
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Implement catastrophic failure handlers to identify security breaches and prevent serious damage.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Test the security and performance of blockchain infrastructures.\n- Assess blockchain threats, such as untested code and unprotected keys.\n- Design and deploy blockchain design patterns to make transactions secure, transparent, and immutable.\n- Design and verify cryptographic protocols to protect private information.\n- Evaluate blockchain processes or risks based on security assessments or control matrix reviews.\n- Run infrastructure tests to examine the behavior of large peer-to-peer networks.\n- Automate the deployment of software updates over geographically distributed network nodes.\n- Develop a maintainable code base using object-oriented design principles, practices, or patterns.\n- Update client and server applications responsible for integration and business logic.\n- Design and implement data repositories to integrate data.\n- Determine specifications for, or implement, logging.\n- Evaluate new blockchain technologies and vendor products.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Bellingham, WA. When: December 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a ticket or work order in the organization's system. Tone: friendly and a little scattered.\n- Names for anyone who appears: Carlos Nichols, Glenda Little, John Miller, Alan Sanders, Sara Hussain, Kevin Henderson, Zachary Robertson, Margaret Friedman, Linda Reyes. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Blockchain Engineers. Maintain and support distributed and decentralized blockchain-based networks or block-chain applications such as cryptocurrency exchange, payment processing, document sharing, and digital voting. Design and deploy secure block-chain design patterns and solutions over geographically distributed networks using advanced technologies. May assist with infrastructure setup and testing for application transparency and security.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**TP-214: Circuit breaker for the payout service**\nOpened by: Glenda Little, Fri Dec 11, 2026\nAssigned to: Carlos Nichols\nPriority: High. Due: Fri Dec 18\n\nHi Carlos!\n\nThis is the one we keep talking about since Alan emptied the test vault with the operator key. Coastal crab could open as early as Dec 31 and I don't want to go into that with nothing standing between a stolen key and the buyers' money.\n\nSo: please build the breaker and wire it into the payout worker. What it watches for, the limits, and what happens when it trips are all in breaker_rules.docx, which we all signed off on, so just build that. Oh, and the contract stays as it is. It's audited and I'm not paying for that twice this year.\n\nWhat I need back, in one zip:\n\n- **breaker.py**, with commands to watch, show status, reset, and play back an old log, plus the changed **payout_worker.py** and **settings.toml** (and vaultlib.py if you had to touch it)\n- **Tests** that run without a network. Please put all six of Alan's drill recordings through it, and a pause that fails the first couple of times. The FakeVault in vaultlib.py is for this.\n- **november_replay.csv**: play November through the breaker and list everything it would have done, one line each. Time (ours, not UTC), which rule, what set it off, and how many payouts and dollars got stopped or parked. When it trips, pretend we reset it at 8 the next morning and keep going.\n\nIf November trips it on an honest busy day, leave the limits alone and just tell me in your reply here, with how close the other days came. We'll decide together before the opener.\n\nThe database copy is November only. Alan's drill file has its own approvals in it.\n\nThank you!! Also there is leftover pie in the office fridge, please save me from it.\n\nGlenda\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 1"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 26,
+   "minutes_left": 130,
+   "time_saved_percent": 91.7,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 130,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 60,
+   "mistakes_that_matter": 4,
+   "harmless_slips": 2,
+   "grade": 3
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Rebuilt November independently from the feed log and database: same seven events as november_replay.csv (trips Nov 4 and Nov 23, parks Nov 6, 10, 13 and 17, hold Nov 12), with no bad, duplicate or unapproved payouts",
+     "Nov 23 trip recalculated: LP-26-11945 takes the 60 minutes to $157,298.35. It plus the 6 payouts after it until 8 AM is 7 payouts, $65,730.57. Matches",
+     "Re-ran the replay command: output is identical to the CSV handed in",
+     "Busiest 60 minutes and 24 hours per day recalculated: matches the table the replay command prints",
+     "Ran the test suite: all 58 tests pass without a network, covering all six drills and a pause that fails twice",
+     "Replayed the drill file: A rule 1, B rule 2, C rule 3, D rule 5, E hold under rule 7, F rule 1. All as expected",
+     "Checked limits, list of reset names and timings in settings.toml against breaker_rules.docx: correct",
+     "Read the vaultlib.py and payout_worker.py changes: a payout is marked sent before broadcast and is not sent again after a timeout or restart",
+     "Simulated the worker's own node failing for 45 minutes while the watcher's node was fine: no hold, no text, and status says OK",
+     "Simulated a damaged breaker.json while unapproved payouts left the vault: no pause and no text during the run",
+     "Looked for the reply Glenda asked for: only the zip was handed in"
+    ],
+    "mistakes": [
+     {
+      "where": "submission/ (the reply to the ticket)",
+      "what": "The reply Glenda asked for is missing. November does trip the breaker on an honest busy day (Mon Nov 23, rule 4). The brief says to tell her so in the reply, with how close the other days came, so they can decide before the opener. Nothing handed in says the Nov 23 trip was honest business or gives the other days' figures.",
+      "evidence": "submission/ holds only TP-214.zip, with code, settings, tests and the CSV, and no note. The CSV row for Nov 23 gives the trip ($157,298.35 in 60 minutes, 7 payouts, $65,730.57) but does not say all of them were approved, matching payouts. The near misses (next closest is Nov 10 at $107,312.85, 72% of the hourly limit; highest 24 hours is $256,069.55, 64%) appear only if she runs the replay command herself.",
+      "matters": true
+     },
+     {
+      "where": "breaker.py, Watcher.step / Gate.check / status; payout_worker.py, run_once",
+      "what": "Rule 7 is applied only to the watcher's view through the backup node. If the worker's own primary node fails, the breaker records no hold, sends no text after 30 minutes, and status still says payouts can go. The worker then sends on its first good poll, not after 5 minutes of good polls. The November feed is the worker's own log, so the Nov 12 hold in the CSV would not happen live if only the primary node was down.",
+      "evidence": "I ran the test rig with the worker's polls failing for 45 minutes and the watcher's polls good, with one approved payout waiting. Texts sent: none. status printed 'OK. Payouts can go.' The payout went out on the very first good poll. In run_once a failed poll only logs a warning and returns. watch() uses rpc='backup' and the worker uses the primary.",
+      "matters": true
+     },
+     {
+      "where": "breaker.py, Watcher.step (first line, read_breaker) and watch()",
+      "what": "If breaker.json is missing or damaged, the watcher stops watching altogether. It does not poll, trip, pause or text until two people run a reset. The worker correctly sends nothing, but that does not stop someone with a stolen operator key, who does not use the worker. The only alarm is a text from the worker after more than 30 minutes, while Alan's drill emptied the vault in about two.",
+      "evidence": "In the test rig I damaged breaker.json and then put eight unapproved $1,000 payouts on chain, one per poll. step() raised Broken each time, the vault was never paused (pause_calls was empty) and no text was sent. The code logs 'NOT WATCHING, nothing is sent'. Gate.end_of_pass waits hold_text_minutes (30) before texting.",
+      "matters": true
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Ran the submitted test suite with no network: all 58 tests pass. All six of Alan's drills and a pause that fails twice are covered.",
+     "Re-ran the November replay from inputs/: the output is byte-identical to the submitted november_replay.csv.",
+     "Rebuilt November independently: 253 payouts, all matching approved requests, no repeated ref, one operator change on Nov 4, four payouts to addresses under 24 hours old, and one outage over 3 minutes. The CSV lists exactly these, in Pacific time.",
+     "Checked the Nov 23 trip by hand: LP-26-11945 would take 60 minutes to $157,298.35. 7 payouts totalling $65,730.57 are stopped before 8 AM. Correct.",
+     "Checked the rule limits, the 24-hour parking, the 3-minute and 5-minute hold timing, the reset names and the text lists against breaker_rules.docx: they match.",
+     "Checked text lengths for every trip, hold and parked message: all under 320 characters, with no hashes.",
+     "Diffed vaultlib.py, settings.toml and payout_worker.py against the originals: the changes are sensible, and a timed-out payout is never sent again.",
+     "Ran a reset while the balance read was one poll behind a deposit: the breaker tripped again by itself on rule 5 and paused the vault.",
+     "Worked out the pause fee steps: from the 8th try each step is under 10%.",
+     "Ran a timed-out payout that was cancelled and re-entered, as status advises: both copies count toward rule 4.",
+     "Looked for the reply to Glenda: the hand-in is only TP-214.zip, with no reply or note in it."
+    ],
+    "mistakes": [
+     {
+      "where": "submission/ (whole hand-in; TP-214.zip holds only code, settings, tests and the CSV)",
+      "what": "The reply Glenda asked for is missing. She wrote that if November trips on an honest busy day, \"just tell me in your reply here, with how close the other days came\". November does trip on an honest busy day (Nov 23, rule 4), but nothing handed in tells her so or says how close the other days came. The figures appear only if someone runs the replay command and reads the console output.",
+      "evidence": "The zip contains breaker.py, payout_worker.py, vaultlib.py, settings.toml, november_replay.csv and tests/. There is no message or note. The CSV has the Nov 23 trip ($157,298.35 in 60 minutes, 7 payouts, $65,730.57 stopped) but no row or column for other days. Running the replay prints the missing comparison: Nov 23 really reached $174,248.60 in 60 minutes (116%), the next closest was Nov 10 at $107,312.85 (72%), and the highest 24 hours was $256,069.55 (64%) on Nov 24. She needs this to decide on the limits before the opener.",
+      "matters": true
+     },
+     {
+      "where": "breaker.py, reset() -> rules.start_over(st, poll.head_t, poll.bal); also the comment in Playback._advance",
+      "what": "Reset takes the balance from a single poll as the new starting point, even when that poll disagrees with the events it has just read. vaultlib warns that the balance is sometimes one poll behind the events. If that happens at the reset, the breaker starts from a stale balance, trips again on rule 5 within two polls and pauses the vault again. Reset should use the expected balance or re-poll when the two disagree. The Playback code makes this correction for itself, with the comment \"the real reset would have read the right one\", but the real reset does not.",
+      "evidence": "Using the submission's own test rig: trip, unpause, then reset on a poll that contains a $5,000 deposit event but still shows the old balance. Reset succeeded with \"The balance check starts from $9,999,999.00\". On the following normal polls the state became tripped, \"vault holds $10,004,999.00, $5,000.00 more than it should\", and the vault was paused again. That needs another Safe signing and another two-person reset. The timing is narrow, but the November feed shows four such lagging polls (Nov 5, 16, 20 and 24).",
+      "matters": true
+     },
+     {
+      "where": "breaker.py, pause_fee()",
+      "what": "The docstring says a stuck transaction is only replaced by one paying at least 10% more. After the 7th try, though, the multiplier rises by a flat 1.0 a time, which is less than 10%. With a pause transaction stuck in the queue, the 8th try and some later ones would be refused as underpriced. The step should stay at 10% or more.",
+      "evidence": "Multipliers from pause_fee: try 7 = 11.39, try 8 = 12.39 (+8.8%), try 9 = 13.39 (+8.1%), try 10 = 14.39 (+7.5%), and the steps keep shrinking. The test only checks that the numbers go up and stay under 300. Two steps together pass 10%, so this delays the pause and does not block it.",
+      "matters": false
+     },
+     {
+      "where": "breaker.py, in_flight() and the advice printed by status()",
+      "what": "A payout that was broadcast but never landed, or that reverted on chain, keeps counting toward the rule 4 limits for up to 24 hours, even after the request is cancelled. status tells staff to cancel such a payout and \"enter it again under a new number\". Doing that counts the same money twice and can trip the breaker when the real total is under the limit.",
+      "evidence": "In the test rig, LP-1 for $80,000 timed out and never landed. It was cancelled and re-entered as LP-2 for $80,000. The breaker tripped with \"LP-2 ... would make $160,000.00 of payouts in 60 minutes\", although no money had left the vault. A payout raising SendReverted, whose own docstring says \"No money moved\", also showed as $80,000 of the $150,000 used.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "The zip has no note or reply. The brief asked for the honest-trip message and near misses; those figures appear only when the replay is run."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Reproduced: 45 minutes of failed worker polls gave no hold, no text and status OK; the payout went on the first good poll."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Reproduced: with breaker.json damaged, eight unapproved payouts caused no pause and no text. Only the worker texts, after 30 minutes."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "Same gap as report 1: no reply in the hand-in, though the brief asked for one if November tripped on honest business."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Reproduced: a reset on a lagging balance tripped rule 5 two polls later and paused the vault again. Needs rare timing."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Computed steps after the seventh try are 8.8%, 8.1%, 7.5% and falling, below the 10% its own docstring requires. Only delays a replacement."
+    },
+    {
+     "n": 7,
+     "real": true,
+     "why": "Reproduced: $80,000 timed out, was cancelled and re-entered as status advises; the breaker tripped at $160,000 though nothing had left."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The reply Glenda asked for is missing. Nothing tells her that the November 23 trip was an honest busy day, or that the next closest day reached $107,312.85, 72% of the hourly limit. She needs this to decide on limits.",
+     "kind": "missing",
+     "matters": true
+    },
+    {
+     "what": "If the breaker's state file is missing or damaged, the watcher stops watching. A thief with the stolen key could empty the vault with no pause, and the first text comes only after 30 minutes. It should keep guarding or alert at once.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "If only the payout program's own network connection fails, no hold is recorded, nobody is texted and status still says \"Payouts can go\". Payouts restart on the first good check, not after the agreed five good minutes.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "A payout that never went through still counts toward the spending limits after it is cancelled. Re-entering it under a new number, as the status screen advises, counts it twice and can shut everything down on an honest day.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "Reset trusts a single balance reading, even when it lags behind a deposit just seen. In that rare case the breaker trips again within two checks and pauses the vault, so the whole reset must be repeated.",
+     "kind": "does not work",
+     "matters": false
+    },
+    {
+     "what": "After the seventh attempt to pause the vault, the fee rises by less than the 10% the code itself says is needed to replace a stuck transaction. Some later attempts could be refused, causing a short delay.",
+     "kind": "does not work",
+     "matters": false
+    }
+   ],
+   "verdict": "The breaker follows the agreed rules closely, handles all six drills, passes its tests and gives a correct November list. But the requested reply about the honest busy day is missing, and some failures leave the vault unwatched or payouts stalled without prompt warning."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "worse",
+    "judgment": "about the same",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "The breaker follows the agreed rules closely, handles all six drills correctly, and its November file reproduces exactly from the code.",
+    "weakness": "No reply tells Glenda about the honest November 23 trip, and the watcher stops guarding if its state file is lost.",
+    "grade": 3,
+    "why": "The program works, its tests pass and the November results are right. But the explanation Glenda asked for is missing, and a few failure cases leave the vault unguarded or staff uninformed, needing fixes before opening."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "worse",
+    "judgment": "about the same",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "The breaker follows the agreed rules, catches all six drill attacks, passes its 58 offline tests, and its November replay reproduces exactly.",
+    "weakness": "Glenda gets no reply about the November 23 trip, and the watcher stops guarding the vault if its state file is damaged.",
+    "grade": 4,
+    "why": "The safety program works, is well tested and handles most hard cases carefully. The missing note on the busy day is quick to supply, but a few failure cases need fixing before opening day."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "worse",
+    "judgment": "about the same",
+    "clarity": "about the same",
+    "finish": "better",
+    "strength": "The breaker follows the agreed rules closely, saves trips before pausing, never resends a broadcast payout, and passes 58 offline tests including all six drills.",
+    "weakness": "Glenda's requested reply on the honest November 23 trip and the near misses is missing, and the watcher stops guarding if its state file is lost.",
+    "grade": 3,
+    "why": "The program is solid, well tested and mostly does what was agreed. But the explanation Glenda asked for, to decide on limits, is missing, and a few failure cases need fixing before real money depends on it."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the watcher keep guarding the vault, or at least text people at once, when its saved state file is missing or damaged, and test that.",
+      "minutes": 60
+     },
+     {
+      "what": "Write Glenda the reply she asked for: November 23 was an honest busy day that tripped the breaker, and how close the other days came to the limits.",
+      "minutes": 20
+     },
+     {
+      "what": "When only the payout program loses its connection, record a hold, show it in status, text people after 30 minutes, and wait five good minutes before restarting.",
+      "minutes": 50
+     }
+    ],
+    "why": "The breaker handles all the practice attacks and the November replay is there. But losing one file silently switches off the guard, a likely connection failure goes unreported, and Glenda lacks the answer she needs to decide limits.",
+    "reading": 60
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the watcher keep guarding the vault, or pause and text people at once, when its saved state file is missing or damaged, and test that.",
+      "minutes": 60
+     },
+     {
+      "what": "When only the payout program loses its connection, record a hold, show it in status, text people after 30 minutes, and wait five good minutes before restarting.",
+      "minutes": 45
+     },
+     {
+      "what": "Write Glenda the reply she asked for: November 23 was an honest busy day that tripped the limit, and how close the other days came.",
+      "minutes": 15
+     }
+    ],
+    "why": "The breaker handles all six drills and November properly, and its tests pass. But losing one file leaves the vault unguarded against a stolen key, one kind of outage goes unreported, and Glenda's requested explanation is missing.",
+    "reading": 60
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the watcher keep guarding the vault, or pause it and text people at once, when its saved record is missing or damaged, and test that.",
+      "minutes": 60
+     },
+     {
+      "what": "When only the payout program loses its connection, record a hold, show it in status, text people after 30 minutes, and wait five good minutes before restarting.",
+      "minutes": 60
+     },
+     {
+      "what": "Write Glenda's reply: November 23 was an honest busy day that tripped the hourly limit, and how close the other days came, with the next at 72%.",
+      "minutes": 20
+     }
+    ],
+    "why": "The breaker handles all six drills and November correctly, and its tests pass. But a damaged file leaves the vault unguarded, one kind of outage goes unreported, and Glenda lacks the answer she needs to decide on limits.",
+    "reading": 60
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/LandingVault.sol",
+   "bytes": 3800,
+   "sha256": "fa82329cfa8a90cc1c19ecc4cb01d1f198d33ccfe1742517c0bad4fad14169b7"
+  },
+  {
+   "file": "inputs/breaker_rules.docx",
+   "bytes": 39241,
+   "sha256": "f99c1549cf5ed1ff4ebded6c55f498c606983df80010adb2e4f92d69871a22cf"
+  },
+  {
+   "file": "inputs/drill_2026-12-02.json",
+   "bytes": 49434,
+   "sha256": "45128628d697a1c948801ee57d3a4843f856933dc26ae3227940f1a42c3fec84"
+  },
+  {
+   "file": "inputs/feed_2026-11.jsonl",
+   "bytes": 565552,
+   "sha256": "f5c92141ed0b4e9364577f06407b0ed0fb3c2b3616f0ccb1a1073d5073962e3b"
+  },
+  {
+   "file": "inputs/payout_worker.py",
+   "bytes": 3050,
+   "sha256": "a80b5f8c55de94c586b7141d2793636e1250ba03b09ab5e367e506a74909931b"
+  },
+  {
+   "file": "inputs/payouts_2026-11.db",
+   "bytes": 122880,
+   "sha256": "9170b87921b955f745c557c5f0fec35d15465f5692e6dec5454444059e8a8717"
+  },
+  {
+   "file": "inputs/settings.toml",
+   "bytes": 1511,
+   "sha256": "9ecd72bdf66a31cba99d13b3f635d57d28e7de52ba01f6432cfbff6669c81563"
+  },
+  {
+   "file": "inputs/vaultlib.py",
+   "bytes": 14970,
+   "sha256": "83070fc4c3adbad99173605ad5fb1f64636a06481f081874658bbdb77a7a3b3e"
+  },
+  {
+   "file": "output/TP-214.zip",
+   "bytes": 41710,
+   "sha256": "ef05b60bfa22119199aeb0cae45e8fd3ec02fa3043b74a8f477d008ce99dc877"
+  }
+ ]
+}

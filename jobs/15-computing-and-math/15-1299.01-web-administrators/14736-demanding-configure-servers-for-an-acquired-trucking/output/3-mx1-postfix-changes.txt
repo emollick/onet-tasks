@@ -1,0 +1,411 @@
+# =====================================================================
+# mx1 / mx2: Postfix changes for stcroixexpress.com
+# Load Saturday, March 21, 2026, 06:00, before the DNS change. G. Young
+# Written against postconf -n and /etc/postfix/virtual (last edit 2026-01-27).
+# Not tested on a live Postfix. Section 5 has the checks to run first.
+#
+#   1  main.cf          3 lines change, 1 line is new
+#   2  transport        1 line is new
+#   3  virtual, edits   3 entries come out
+#   4  virtual, new     paste at the end of the file
+#   5  load and check
+# =====================================================================
+
+
+# ---------------------------------------------------------------------
+# BEFORE SATURDAY
+# ---------------------------------------------------------------------
+# a) MBX01 takes 25 MB a message. St. Croix PODs run to 34 MB (22 over 25 MB
+#    between 2/8 and 3/9). Raise the limit on MBX01 to 40 MB, receive side and
+#    the pod-intake mailbox, or mx1 will accept those and MBX01 will bounce them.
+#    SCX-MAIL1 takes 35 MB. 40 leaves room for the headers we add.
+# b) All 15 shared mailboxes from the 3/5 notes exist on MBX01 (due 3/13).
+# c) mjlevesque@norumbegafreight.com exists on MBX01. The mailbox made 3/4 as
+#    mlevesque@ has to be renamed: that address already belongs to
+#    M. Ouellette (section 3). If it is not there by Saturday, put
+#    dcrosby@norumbegafreight.com (the Houlton manager) on that line until it is.
+# d) Make the new virtual file as /etc/postfix/virtual.new during the week and
+#    run the section 5 lookups on it. Do not put stcroixexpress.com in
+#    virtual_alias_domains before Saturday, or mail our own staff send to
+#    St. Croix goes to the new mailboxes early.
+
+
+# ---------------------------------------------------------------------
+# 1. main.cf          run on mx1 AND on mx2, as root
+# ---------------------------------------------------------------------
+cp -p /etc/postfix/main.cf /etc/postfix/main.cf.before-scx
+
+postconf -e 'virtual_alias_domains = norumbegalogistics.com, stcroixexpress.com'
+postconf -e 'recipient_delimiter = +'
+postconf -e 'message_size_limit = 36700160'
+postconf -e 'mynetworks = 127.0.0.0/8, 10.10.0.0/16, 10.20.0.0/16, 10.30.0.0/16, 10.44.10.77/32, 10.44.12.0/24, 10.44.22.0/24, 10.44.32.0/24, 10.44.42.0/24, 10.44.50.41/32, 10.44.50.42/32'
+
+# virtual_alias_domains   Was norumbegalogistics.com. Do not add
+#                         stcroixexpress.com to relay_domains as well.
+# recipient_delimiter     New. Without it pod+8812345@ is an unknown address.
+#                         533 of those came in from 2/8 to 3/9. Postfix carries
+#                         the +PRO on, so pod-intake+8812345@ reaches MBX01.
+# message_size_limit      Was 15728640 (15 MB). Now 35 MB, as on SCX-MAIL1.
+#                         57 St. Croix messages in 30 days were over 15 MB.
+# mynetworks              Added: the four copier networks, the two Machias
+#                         copiers by address, and the scale PC at Calais. All
+#                         15 send on port 25 with no login. Machias is one flat
+#                         network, so the whole /24 is not let in. No office
+#                         PCs, phones or guest Wi-Fi. SCX-APP1 (10.10.60.21) is
+#                         already covered by 10.10.0.0/16.
+
+
+# ---------------------------------------------------------------------
+# 2. /etc/postfix/transport          add this one line at the end
+# ---------------------------------------------------------------------
+discard.norumbegafreight.com   discard:
+
+# For noreply@stcroixexpress.com. SCX-MAIL1 throws that mail away today. The
+# address has to exist or mx1 refuses SCX-APP1 as a sender.
+# The name is internal to Postfix, it needs no DNS record.
+# stcroixexpress.com itself needs no transport line.
+
+
+# ---------------------------------------------------------------------
+# 3. /etc/postfix/virtual, what is there now          take these OUT
+# ---------------------------------------------------------------------
+# Postfix looks up its own answers again. With these three left in, the new
+# entries below would be sent on to the old targets.
+
+#  OUT  bgraham@norumbegafreight.com         fleet-safety@norumbegafreight.com
+#       Now Bradley Graham's own address. Safety stops getting old vendor mail.
+#  OUT  rcyr@norumbegafreight.com            bangor-dock@norumbegafreight.com
+#       Now R. Cyr's at Presque Isle.
+#  OUT  dispatch-hlt@norumbegafreight.com    dispatch-bgr@norumbegafreight.com
+#       St. Croix's Houlton terminal is open and gets this mailbox.
+
+# As commands, on mx1. The first line keeps a copy, the second writes
+# virtual.new without the three entries and the comment above each, the third
+# must show exactly those six lines going out:
+cp -p /etc/postfix/virtual /etc/postfix/virtual.before-scx
+awk '/^#/ { if (h) print c; c=$0; h=1; next } /^(bgraham|rcyr|dispatch-hlt)@norumbegafreight[.]com[ \t]/ { h=0; next } { if (h) print c; h=0; print } END { if (h) print c }' /etc/postfix/virtual > /etc/postfix/virtual.new
+diff /etc/postfix/virtual /etc/postfix/virtual.new
+
+# LEAVE AS THEY ARE
+#   mlevesque@  -> mouellette@      marked "keep", in use. The Houlton
+#                                   M. Levesque becomes mjlevesque@ instead.
+#   claims@, hr@, payroll@          already go on to claims-intake@, hr-service@
+#                                   and payroll-team@. St. Croix mail follows.
+#   dock-hlt@   -> bangor-dock@     Nothing from St. Croix uses it.
+
+
+# ---------------------------------------------------------------------
+# 4. /etc/postfix/virtual, new entries          add at the END of virtual.new
+# ---------------------------------------------------------------------
+# Paste from here to the line "END OF NEW ENTRIES".
+
+# ===== ST. CROIX VALLEY EXPRESS, stcroixexpress.com.  Added 2026-03-21.  Keep through 2028 =====
+# No wildcard. An address that is not listed here gets 550.
+
+# --- St. Croix shared mailboxes (working group, 3/5) ---
+# pod@ also covers pod+PRO@, see recipient_delimiter. The PRO is carried on to pod-intake+PRO@
+dispatch.calais@stcroixexpress.com              dispatch-cal@norumbegafreight.com
+dispatch.houlton@stcroixexpress.com             dispatch-hlt@norumbegafreight.com
+dispatch.presqueisle@stcroixexpress.com         dispatch-pqi@norumbegafreight.com
+dispatch.ellsworth@stcroixexpress.com           dispatch-ell@norumbegafreight.com
+dispatch.machias@stcroixexpress.com             dispatch-mac@norumbegafreight.com
+office@stcroixexpress.com                       calais-office@norumbegafreight.com
+billing@stcroixexpress.com                      billing-scx@norumbegafreight.com
+claims@stcroixexpress.com                       claims@norumbegafreight.com
+sales@stcroixexpress.com                        sales-scx@norumbegafreight.com
+pod@stcroixexpress.com                          pod-intake@norumbegafreight.com
+edi@stcroixexpress.com                          edi-support@norumbegafreight.com
+hr@stcroixexpress.com                           hr@norumbegafreight.com
+payroll@stcroixexpress.com                      payroll@norumbegafreight.com
+customerservice@stcroixexpress.com              custserv-scx@norumbegafreight.com
+shop@stcroixexpress.com                         shop-cal@norumbegafreight.com
+
+# --- St. Croix role and terminal names ---
+204@stcroixexpress.com                          edi-support@norumbegafreight.com
+990@stcroixexpress.com                          edi-support@norumbegafreight.com
+accounting@stcroixexpress.com                   billing-scx@norumbegafreight.com
+ap@stcroixexpress.com                           billing-scx@norumbegafreight.com
+benefits@stcroixexpress.com                     hr@norumbegafreight.com
+bol@stcroixexpress.com                          pod-intake@norumbegafreight.com
+calais@stcroixexpress.com                       calais-office@norumbegafreight.com
+cargo.claims@stcroixexpress.com                 claims@norumbegafreight.com
+contact@stcroixexpress.com                      calais-office@norumbegafreight.com
+credit@stcroixexpress.com                       billing-scx@norumbegafreight.com
+csr@stcroixexpress.com                          custserv-scx@norumbegafreight.com
+dispatch@stcroixexpress.com                     dispatch-cal@norumbegafreight.com
+drivers.recruiting@stcroixexpress.com           hr@norumbegafreight.com
+ellsworth@stcroixexpress.com                    dispatch-ell@norumbegafreight.com
+fuel@stcroixexpress.com                         calais-office@norumbegafreight.com
+gm@stcroixexpress.com                           bgraham@norumbegafreight.com
+houlton@stcroixexpress.com                      dispatch-hlt@norumbegafreight.com
+images@stcroixexpress.com                       pod-intake@norumbegafreight.com
+info@stcroixexpress.com                         calais-office@norumbegafreight.com
+invoicing@stcroixexpress.com                    billing-scx@norumbegafreight.com
+jobs@stcroixexpress.com                         hr@norumbegafreight.com
+machias@stcroixexpress.com                      dispatch-mac@norumbegafreight.com
+maintenance@stcroixexpress.com                  shop-cal@norumbegafreight.com
+osd@stcroixexpress.com                          claims@norumbegafreight.com
+parts@stcroixexpress.com                        shop-cal@norumbegafreight.com
+pickup@stcroixexpress.com                       dispatch-cal@norumbegafreight.com
+pickups@stcroixexpress.com                      dispatch-cal@norumbegafreight.com
+pqi@stcroixexpress.com                          dispatch-pqi@norumbegafreight.com
+presqueisle@stcroixexpress.com                  dispatch-pqi@norumbegafreight.com
+quotes@stcroixexpress.com                       sales-scx@norumbegafreight.com
+rates@stcroixexpress.com                        sales-scx@norumbegafreight.com
+reception@stcroixexpress.com                    calais-office@norumbegafreight.com
+tires@stcroixexpress.com                        shop-cal@norumbegafreight.com
+trace@stcroixexpress.com                        custserv-scx@norumbegafreight.com
+tracking@stcroixexpress.com                     custserv-scx@norumbegafreight.com
+# D. Howell leaves 3/31. After that take dhowell out of these three
+helpdesk@stcroixexpress.com                     dhowell@norumbegafreight.com, webadmin@norumbegafreight.com
+it@stcroixexpress.com                           dhowell@norumbegafreight.com, webadmin@norumbegafreight.com
+webmaster@stcroixexpress.com                    dhowell@norumbegafreight.com, webadmin@norumbegafreight.com
+
+# --- St. Croix lists, written out in full. all@ is not carried over ---
+managers@stcroixexpress.com                     bgraham@norumbegafreight.com, lcarver@norumbegafreight.com, dcrosby@norumbegafreight.com, mviolette@norumbegafreight.com, phooper@norumbegafreight.com, rgetchell@norumbegafreight.com
+oncall@stcroixexpress.com                       tmccluskey@norumbegafreight.com, dispatch-cal@norumbegafreight.com, ncampbell@norumbegafreight.com, nnadeau@norumbegafreight.com
+# J. Stanhope left 2/6, T. McCluskey has that mail and is already on the list
+linehaul@stcroixexpress.com                     tmccluskey@norumbegafreight.com, cbell@norumbegafreight.com, laberry@norumbegafreight.com, thennessey@norumbegafreight.com, tclark@norumbegafreight.com, bhayward@norumbegafreight.com, rbfournier@norumbegafreight.com
+safety@stcroixexpress.com                       bgraham@norumbegafreight.com, lcarver@norumbegafreight.com, dcrosby@norumbegafreight.com, mviolette@norumbegafreight.com, phooper@norumbegafreight.com, rgetchell@norumbegafreight.com, pcushing@norumbegafreight.com
+# D. Sprague left 1/30, taken off
+nightdock@stcroixexpress.com                    tramsdell@norumbegafreight.com, mdaigle@norumbegafreight.com, grhennessey@norumbegafreight.com, kmichaud@norumbegafreight.com, james@norumbegafreight.com, glevesque@norumbegafreight.com
+
+# --- St. Croix forwards to outside companies ---
+agent.grandmanan@stcroixexpress.com             freight@whalecovelines.ca
+agent.ststephen@stcroixexpress.com              dispatch@chamcooktransfer.ca
+agent.woodstock@stcroixexpress.com              office@carletonagency.ca
+customs@stcroixexpress.com                      release@millriverbrokers.ca, calais-office@norumbegafreight.com
+
+# --- addresses that only worked because of the old wildcard, with real mail 2/8 to 3/9 ---
+# 118 msgs, Pine Tree Loads tenders, 60 minutes to answer. Dispatch, with a copy to the front desk who handle them today
+loadtender@stcroixexpress.com                   dispatch-cal@norumbegafreight.com, calais-office@norumbegafreight.com
+# 57 msgs, Northern Farm Stores pickup notices, misspelled at their end
+dispatch.calias@stcroixexpress.com              dispatch-cal@norumbegafreight.com
+# 46 msgs, remittance advices
+remit@stcroixexpress.com                        billing-scx@norumbegafreight.com
+# 23 msgs, statement queries
+ar@stcroixexpress.com                           billing-scx@norumbegafreight.com
+# 5 msgs, Katahdin Savings lockbox
+statements@stcroixexpress.com                   billing-scx@norumbegafreight.com
+# 19 msgs, trace requests
+tracing@stcroixexpress.com                      custserv-scx@norumbegafreight.com
+# 8 msgs, weekly fuel card exception report. Front desk gets it today
+fuelcards@stcroixexpress.com                    calais-office@norumbegafreight.com
+# 12 msgs, customers writing first.last
+b.graham@stcroixexpress.com                     bgraham@norumbegafreight.com
+# 9 msgs
+t.mccluskey@stcroixexpress.com                  tmccluskey@norumbegafreight.com
+# 7 msgs
+l.carver@stcroixexpress.com                     lcarver@norumbegafreight.com
+
+# --- role addresses every mail domain needs ---
+# 3 msgs since 2/8, all complaints about the broken SPF record
+postmaster@stcroixexpress.com                   webadmin@norumbegafreight.com, gyoung@norumbegafreight.com
+abuse@stcroixexpress.com                        webadmin@norumbegafreight.com, gyoung@norumbegafreight.com
+# 60 msgs, daily DMARC reports, named in the _dmarc record
+dmarc@stcroixexpress.com                        webadmin@norumbegafreight.com
+
+# --- senders. mx1 refuses a St. Croix sender that is not listed (smtpd_reject_unlisted_sender) ---
+# ShipNotify sends as this until 9/30. Replies go to customer service
+notify@stcroixexpress.com                       custserv-scx@norumbegafreight.com
+# the 14 copiers
+scanner@stcroixexpress.com                      webadmin@norumbegafreight.com
+# scale PC at Calais, 10.44.10.77
+scale@stcroixexpress.com                        webadmin@norumbegafreight.com
+# SCX-APP1 sends as this. Anything sent back is thrown away, as today
+noreply@stcroixexpress.com                      noreply@discard.norumbegafreight.com
+
+# --- St. Croix people, active ---
+aharmon@stcroixexpress.com                      aharmon@norumbegafreight.com
+akinney@stcroixexpress.com                      akinney@norumbegafreight.com
+amclellan@stcroixexpress.com                    ahmclellan@norumbegafreight.com
+atrott@stcroixexpress.com                       atrott@norumbegafreight.com
+bfarley@stcroixexpress.com                      bfarley@norumbegafreight.com
+bgraham@stcroixexpress.com                      bgraham@norumbegafreight.com
+bhayward@stcroixexpress.com                     bhayward@norumbegafreight.com
+bmarshall@stcroixexpress.com                    bmarshall@norumbegafreight.com
+bpomeroy@stcroixexpress.com                     bpomeroy@norumbegafreight.com
+bwatts@stcroixexpress.com                       bpwatts@norumbegafreight.com
+calbert@stcroixexpress.com                      calbert@norumbegafreight.com
+cbell@stcroixexpress.com                        cbell@norumbegafreight.com
+cbrackett@stcroixexpress.com                    cbrackett@norumbegafreight.com
+ccorey@stcroixexpress.com                       crcorey@norumbegafreight.com
+chooper@stcroixexpress.com                      chooper@norumbegafreight.com
+cmoores@stcroixexpress.com                      cmoores@norumbegafreight.com
+dbell@stcroixexpress.com                        drbell@norumbegafreight.com
+dbrown@stcroixexpress.com                       dbrown@norumbegafreight.com
+dcrosby@stcroixexpress.com                      dcrosby@norumbegafreight.com
+dfrost@stcroixexpress.com                       dfrost@norumbegafreight.com
+dhowell@stcroixexpress.com                      dhowell@norumbegafreight.com
+dtrask@stcroixexpress.com                       dtrask@norumbegafreight.com
+ecaron@stcroixexpress.com                       ecaron@norumbegafreight.com
+edunbar@stcroixexpress.com                      edunbar@norumbegafreight.com
+ejohnson@stcroixexpress.com                     ejohnson@norumbegafreight.com
+etrott@stcroixexpress.com                       etrott@norumbegafreight.com
+ewood@stcroixexpress.com                        ewood@norumbegafreight.com
+fberry@stcroixexpress.com                       fberry@norumbegafreight.com
+fburke@stcroixexpress.com                       fburke@norumbegafreight.com
+fday@stcroixexpress.com                         fday@norumbegafreight.com
+fgardner@stcroixexpress.com                     fgardner@norumbegafreight.com
+fhennessey@stcroixexpress.com                   fhennessey@norumbegafreight.com
+fkinney@stcroixexpress.com                      fkinney@norumbegafreight.com
+ganderson@stcroixexpress.com                    ganderson@norumbegafreight.com
+gbarker@stcroixexpress.com                      gbarker@norumbegafreight.com
+gcote@stcroixexpress.com                        gcote@norumbegafreight.com
+gday@stcroixexpress.com                         gday@norumbegafreight.com
+ghennessey@stcroixexpress.com                   grhennessey@norumbegafreight.com
+glevesque@stcroixexpress.com                    glevesque@norumbegafreight.com
+gmorang@stcroixexpress.com                      gmorang@norumbegafreight.com
+gramsdell@stcroixexpress.com                    gramsdell@norumbegafreight.com
+hkinney@stcroixexpress.com                      hkinney@norumbegafreight.com
+hwheaton@stcroixexpress.com                     hwheaton@norumbegafreight.com
+james@stcroixexpress.com                        james@norumbegafreight.com
+jbeckwith@stcroixexpress.com                    jabeckwith@norumbegafreight.com
+jcampbell@stcroixexpress.com                    jcampbell@norumbegafreight.com
+jday@stcroixexpress.com                         jday@norumbegafreight.com
+jdube@stcroixexpress.com                        jdube@norumbegafreight.com
+jmathews@stcroixexpress.com                     jmathews@norumbegafreight.com
+jpomeroy@stcroixexpress.com                     jpomeroy@norumbegafreight.com
+kfournier@stcroixexpress.com                    kfournier@norumbegafreight.com
+kgove@stcroixexpress.com                        kgove@norumbegafreight.com
+kguptill@stcroixexpress.com                     kguptill@norumbegafreight.com
+kmichaud@stcroixexpress.com                     kmichaud@norumbegafreight.com
+lberry@stcroixexpress.com                       laberry@norumbegafreight.com
+lcarver@stcroixexpress.com                      lcarver@norumbegafreight.com
+lcox@stcroixexpress.com                         lscox@norumbegafreight.com
+lfeeney@stcroixexpress.com                      lfeeney@norumbegafreight.com
+lhooper@stcroixexpress.com                      lhooper@norumbegafreight.com
+lmathews@stcroixexpress.com                     lmathews@norumbegafreight.com
+lmonahan@stcroixexpress.com                     lamonahan@norumbegafreight.com
+lrichardson@stcroixexpress.com                  lrichardson@norumbegafreight.com
+lscott@stcroixexpress.com                       lscott@norumbegafreight.com
+mdaigle@stcroixexpress.com                      mdaigle@norumbegafreight.com
+mgardner@stcroixexpress.com                     mgardner@norumbegafreight.com
+mgreenlaw@stcroixexpress.com                    mgreenlaw@norumbegafreight.com
+mkelley@stcroixexpress.com                      mkelley@norumbegafreight.com
+# mjlevesque@, not mlevesque@ as on the HR list. mlevesque@norumbegafreight.com already belongs to M. Ouellette
+mlevesque@stcroixexpress.com                    mjlevesque@norumbegafreight.com
+mmorang@stcroixexpress.com                      mmorang@norumbegafreight.com
+mthompson@stcroixexpress.com                    mgthompson@norumbegafreight.com
+mviolette@stcroixexpress.com                    mviolette@norumbegafreight.com
+ncampbell@stcroixexpress.com                    ncampbell@norumbegafreight.com
+nhuntley@stcroixexpress.com                     nhuntley@norumbegafreight.com
+nkilby@stcroixexpress.com                       nhkilby@norumbegafreight.com
+nnadeau@stcroixexpress.com                      nnadeau@norumbegafreight.com
+nroix@stcroixexpress.com                        nlroix@norumbegafreight.com
+nscott@stcroixexpress.com                       nscott@norumbegafreight.com
+nstewart@stcroixexpress.com                     nstewart@norumbegafreight.com
+pberry@stcroixexpress.com                       pberry@norumbegafreight.com
+pbrown@stcroixexpress.com                       pbrown@norumbegafreight.com
+pcolson@stcroixexpress.com                      pcolson@norumbegafreight.com
+pcook@stcroixexpress.com                        pcook@norumbegafreight.com
+pcorey@stcroixexpress.com                       pcorey@norumbegafreight.com
+pcushing@stcroixexpress.com                     pcushing@norumbegafreight.com
+phooper@stcroixexpress.com                      phooper@norumbegafreight.com
+pjamieson@stcroixexpress.com                    pjamieson@norumbegafreight.com
+ptownsend@stcroixexpress.com                    ptownsend@norumbegafreight.com
+pward@stcroixexpress.com                        pward@norumbegafreight.com
+ralbert@stcroixexpress.com                      ralbert@norumbegafreight.com
+rbridges@stcroixexpress.com                     rpbridges@norumbegafreight.com
+rbutler@stcroixexpress.com                      rbutler@norumbegafreight.com
+rcyr@stcroixexpress.com                         rcyr@norumbegafreight.com
+rdennison@stcroixexpress.com                    rdennison@norumbegafreight.com
+rfournier@stcroixexpress.com                    rbfournier@norumbegafreight.com
+rgetchell@stcroixexpress.com                    rgetchell@norumbegafreight.com
+rhooper@stcroixexpress.com                      rahooper@norumbegafreight.com
+rmitchell@stcroixexpress.com                    rmitchell@norumbegafreight.com
+rrichardson@stcroixexpress.com                  rrichardson@norumbegafreight.com
+rseavey@stcroixexpress.com                      rsseavey@norumbegafreight.com
+sbarker@stcroixexpress.com                      smbarker@norumbegafreight.com
+sfarley@stcroixexpress.com                      sfarley@norumbegafreight.com
+smclellan@stcroixexpress.com                    smclellan@norumbegafreight.com
+smichaud@stcroixexpress.com                     srmichaud@norumbegafreight.com
+sseavey@stcroixexpress.com                      sseavey@norumbegafreight.com
+tallen@stcroixexpress.com                       tallen@norumbegafreight.com
+tclark@stcroixexpress.com                       tclark@norumbegafreight.com
+tdwelley@stcroixexpress.com                     tdwelley@norumbegafreight.com
+thennessey@stcroixexpress.com                   thennessey@norumbegafreight.com
+tmartin@stcroixexpress.com                      tdmartin@norumbegafreight.com
+tmccluskey@stcroixexpress.com                   tmccluskey@norumbegafreight.com
+tmorang@stcroixexpress.com                      tmorang@norumbegafreight.com
+tramsdell@stcroixexpress.com                    tramsdell@norumbegafreight.com
+wbridges@stcroixexpress.com                     wbridges@norumbegafreight.com
+wcarver@stcroixexpress.com                      wcarver@norumbegafreight.com
+wfeeney@stcroixexpress.com                      wfeeney@norumbegafreight.com
+wjohnson@stcroixexpress.com                     whjohnson@norumbegafreight.com
+wlank@stcroixexpress.com                        wlank@norumbegafreight.com
+wpottle@stcroixexpress.com                      wlpottle@norumbegafreight.com
+
+# --- St. Croix people, former names ---
+cwooster@stcroixexpress.com                     crcorey@norumbegafreight.com
+etibbetts@stcroixexpress.com                    etrott@norumbegafreight.com
+jtibbetts@stcroixexpress.com                    jdube@norumbegafreight.com
+ndorr@stcroixexpress.com                        nstewart@norumbegafreight.com
+rpineo@stcroixexpress.com                       rmitchell@norumbegafreight.com
+tdorr@stcroixexpress.com                        thennessey@norumbegafreight.com
+
+# --- St. Croix people, left ---
+# ktheriault@ is left out on purpose: HR wants it to bounce
+aparks@stcroixexpress.com                       cbrackett@norumbegafreight.com
+aviolette@stcroixexpress.com                    fberry@norumbegafreight.com
+dbailey@stcroixexpress.com                      mkelley@norumbegafreight.com
+dhartford@stcroixexpress.com                    bhayward@norumbegafreight.com
+# HR list sends dsprague to kgillespie and kgillespie back to dsprague, both gone. Their manager gets both
+dsprague@stcroixexpress.com                     lcarver@norumbegafreight.com
+ecarter@stcroixexpress.com                      chooper@norumbegafreight.com
+fleavitt@stcroixexpress.com                     akinney@norumbegafreight.com
+jfournier@stcroixexpress.com                    laberry@norumbegafreight.com
+jstanhope@stcroixexpress.com                    tmccluskey@norumbegafreight.com
+jwallace@stcroixexpress.com                     dbrown@norumbegafreight.com
+kgillespie@stcroixexpress.com                   lcarver@norumbegafreight.com
+lstevens@stcroixexpress.com                     lscox@norumbegafreight.com
+# HR list says jstanhope, who has left too; T. McCluskey has the Stanhope mail
+wpomeroy@stcroixexpress.com                     tmccluskey@norumbegafreight.com
+# ===== END OF NEW ENTRIES =====
+
+
+# ---------------------------------------------------------------------
+# 5. Load and check
+# ---------------------------------------------------------------------
+# During the week, on mx1. Nothing is live yet:
+postmap /etc/postfix/virtual.new
+for a in pod@stcroixexpress.com bgraham@stcroixexpress.com mlevesque@stcroixexpress.com \
+         dispatch.houlton@stcroixexpress.com loadtender@stcroixexpress.com scanner@stcroixexpress.com ; do
+  echo "$a -> $(postmap -q $a hash:/etc/postfix/virtual.new)" ; done
+# None of these may print anything:
+for a in bgraham@norumbegafreight.com rcyr@norumbegafreight.com dispatch-hlt@norumbegafreight.com \
+         mjlevesque@norumbegafreight.com ktheriault@stcroixexpress.com ; do
+  postmap -q $a hash:/etc/postfix/virtual.new ; done
+postconf -M discard/unix          # must print a line. It is in the stock master.cf
+
+# Saturday 06:00, on mx1:
+#   1. section 1 and section 2
+mv /etc/postfix/virtual.new /etc/postfix/virtual ; rm -f /etc/postfix/virtual.new.db
+postmap /etc/postfix/virtual /etc/postfix/transport
+postfix check && postfix reload
+#   2. rsync virtual and transport (and the .db files) to mx2 as usual, run
+#      section 1 on mx2, then "postfix check && postfix reload" there.
+#      inet_interfaces, myhostname, smtp_bind_address and the certificates
+#      stay different on mx2.
+#   3. on both:
+postconf -n virtual_alias_domains recipient_delimiter message_size_limit mynetworks
+postmap -q bgraham@stcroixexpress.com hash:/etc/postfix/virtual
+sendmail -bv pod+8812345@stcroixexpress.com       # the report mailed back must show pod-intake+8812345@
+sendmail -bv noreply@stcroixexpress.com           # must show the discard transport
+#   4. after the DNS change: one scan to email from a copier at each terminal,
+#      and a message from an outside account to office@, pod+8812345@ with a
+#      22 MB attachment (about 30 MB once encoded), and ktheriault@ (that one must come back).
+
+# Every working day for two weeks, on mx1 and mx2:
+grep 'User unknown in virtual alias table' /var/log/maillog | grep -o 'to=<[^>]*>' | sort | uniq -c | sort -rn
+# The tracking file covers 30 days only. A customer who writes to a made-up
+# St. Croix address once a quarter will show up here first. Add a line for it.
+
+# Six old names get only newsletters and will now bounce: pkeene, hbunker,
+# arossi, dmoody, gfickett, jsmall.
+
+# To go back (before the rack is pulled): restore main.cf.before-scx and
+# virtual.before-scx, postmap, reload, on both. Then reload the interim zone.
+
+# March 31: take dhowell@ out of it@, helpdesk@ and webmaster@, and ask HR who
+# gets dhowell@ itself.

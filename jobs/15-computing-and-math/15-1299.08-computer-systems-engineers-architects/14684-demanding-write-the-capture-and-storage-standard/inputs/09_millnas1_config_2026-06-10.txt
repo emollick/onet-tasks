@@ -1,0 +1,61 @@
+millnas1 - config and capacity dump
+pulled by aburke 2026-06-10 16:42 CDT
+------------------------------------------------------------------------
+
+$ zpool status tank | head
+  pool: tank
+ state: ONLINE
+  scan: scrub repaired 0B in 11:06:41 with 0 errors on Sun May 17 11:06:43 2026
+config:
+        NAME          STATE     READ WRITE CKSUM
+        tank          ONLINE       0     0     0
+          raidz2-0    ONLINE       0     0     0
+            (10 x 10 TB SATA 7200, all ONLINE)
+
+$ zfs list -o name,used,avail,usedbydataset,usedbysnapshots
+NAME              USED   AVAIL  USEDDS  USEDSNAP
+tank             19.9T  50.3T    192K        0B
+tank/house       13.1T  50.3T   13.1T      4.1G
+tank/masters      4.6T  50.3T    4.6T      1.9G
+tank/sysbackup    2.2T  50.3T    2.2T      6.3G
+
+$ zfs list -Hp -o name,used,avail tank
+tank    21880281392742  55305434877132
+
+$ zfs get compression,compressratio,recordsize tank/masters
+NAME          PROPERTY       VALUE  SOURCE
+tank/masters  compression    lz4    local
+tank/masters  compressratio  1.00x  -
+tank/masters  recordsize     1M     local
+
+Shares: \\millnas1\masters (SMB, case-insensitive), NFS export of the same path to FS1 and TP1
+
+Periodic snapshot tasks
+  id  dataset          recursive  schedule         keep      enabled
+  1   tank/masters     yes        daily 00:30      30 days   yes
+  2   tank/house       yes        weekly Sun 01:00 8 weeks   yes
+  3   tank/sysbackup   no         weekly Sun 02:00 4 weeks   yes
+
+Alerts
+  pool capacity   warn 80%   critical 90%
+  (vendor support, ticket 88213 after the March thing: "keep the pool under 80%
+  full at all times. Past that this layout falls off a cliff." They will not look
+  at a performance ticket above 80.)
+
+------------------------------------------------------------------------
+fio, large sequential, 1M blocks, mix of writers and readers from TP1/FS1,
+total MB/s through the pool (all streams added up)
+
+  pool fill    1 writer   4 writers   4 wr + 1 rd   4 wr + 3 rd
+  26%            742         688          561           402
+  78% *          655         590          486           345
+  87% *          231         196          141            88
+  (* filled with junk on a weekend, deleted after)
+
+------------------------------------------------------------------------
+notes
+ - What is on there now stays: house library, station images, training reels, and
+   4.6T of calibration and reference scans in masters. Nothing in it is
+   waiting on a client and it is not growing to speak of.
+ - Access copies and mezzanines go to the other box, not this one.
+ - No free bays. Expansion shelf + 10 drives was quoted at $14,900, parked.

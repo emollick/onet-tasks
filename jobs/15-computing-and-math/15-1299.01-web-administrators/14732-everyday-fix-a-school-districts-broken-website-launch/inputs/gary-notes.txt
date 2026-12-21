@@ -1,0 +1,125 @@
+harrowcreek - notes for Carl
+Gary Chavez, server ops, Wed 11/18/2026
+
+What's in the folder and where it lives on web-03
+
+  harrowcreek.conf            /etc/nginx/sites-available/harrowcreek.conf
+  harrowcreek-redirects.conf  /etc/nginx/snippets/harrowcreek-redirects.conf
+  harrowcreek-pool.conf       /etc/php/8.3/fpm/pool.d/harrowcreek.conf
+  hc-calendar.php             /var/www/harrowcreek/public/wp-content/plugins/hc-calendar/hc-calendar.php
+  harrowcreek-access.log      Mon 11/16 midnight to Wed 11/18 noon
+  harrowcreek-error.log       same
+  website-move-tracker.xlsx   Malia's
+
+Visitor addresses in the logs went through our scrubber, so they all show as 10.x. Same visitor
+keeps the same number. Last two fields in the access log are $request_time and
+$upstream_response_time in seconds.
+
+The box
+  Ubuntu 24.04, nginx 1.24.0, PHP 8.3 (php8.3-fpm), MariaDB on the same VM. 4 vCPU, 8 GB.
+  Two other districts live on it, loganridge and stclair. Each has its own pool, max_children 20.
+  They were fine Tuesday. Please leave their files and nginx.conf alone.
+  nginx.conf sets nothing for body size or map hash sizes, so those are at the nginx defaults.
+
+  $ free -m   (Wed 11:40, normal load)
+                 total        used        free      shared  buff/cache   available
+  Mem:            7941        2688         702          61        4551        5253
+  Swap:           2047           0        2047
+
+  $ ps, php-fpm workers, count and average resident size
+  harrowcreek    3    74 MB
+  loganridge     6    76 MB
+  stclair        5    73 MB
+
+  I like to keep about 1 GB free for MariaDB when every pool is full.
+
+The old district web server
+  Windows box, 10.40.8.21. I shut it off Sunday 11/15 around noon, after the move. It's been wiped.
+  Being Windows it never cared about upper or lower case in an address. It also answered
+  /Page/58 for the same page as /site/Default.aspx?PageID=58, and people linked to both.
+  /site/Default.aspx with nothing after it was the home page.
+
+Calendar
+  The district calendar was on that old box. It's on our calendar server now, same events,
+  one feed each:
+      whole district   https://cal.swhesc.org/feeds/harrowcreek/all.ics
+      elementary       https://cal.swhesc.org/feeds/harrowcreek/hces.ics
+      middle           https://cal.swhesc.org/feeds/harrowcreek/hcms.ics
+      high school      https://cal.swhesc.org/feeds/harrowcreek/hchs.ics
+  Buildings update it a few times a day at most. From web-03:
+
+  $ curl -s -o all.ics -w '%{http_code} %{content_type} %{time_total}\n' https://cal.swhesc.org/feeds/harrowcreek/all.ics
+  200 text/calendar; charset=utf-8 0.213
+
+  $ head -22 all.ics
+  BEGIN:VCALENDAR
+  VERSION:2.0
+  PRODID:-//SWHESC//Calendar 4.2//EN
+  X-WR-CALNAME:Harrow Creek Local Schools
+  X-WR-TIMEZONE:America/New_York
+  BEGIN:VEVENT
+  UID:hc-20261119-0418@cal.swhesc.org
+  DTSTAMP:20261116T143002Z
+  DTSTART;TZID=America/New_York:20261119T183000
+  DTEND;TZID=America/New_York:20261119T200000
+  SUMMARY:Board of Education regular meeting
+  LOCATION:High School Media Center\, Room 112
+  END:VEVENT
+  BEGIN:VEVENT
+  UID:hc-20261125-0421@cal.swhesc.org
+  DTSTAMP:20261116T143002Z
+  DTSTART;VALUE=DATE:20261125
+  DTEND;VALUE=DATE:20261128
+  SUMMARY:No school - Thanksgiving break
+  END:VEVENT
+  BEGIN:VEVENT
+  UID:hc-20261201-0430@cal.swhesc.org
+
+PHP side, Tuesday morning
+  $ grep -v NOTICE /var/log/php8.3-fpm.log     (first few, the max_children line is in there 47 times, 5:46 to 7:01)
+  [17-Nov-2026 05:45:17] WARNING: [pool harrowcreek] child 21915, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.744358 sec), logging
+  [17-Nov-2026 05:45:24] WARNING: [pool harrowcreek] child 21877, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.236286 sec), logging
+  [17-Nov-2026 05:45:48] WARNING: [pool harrowcreek] child 21902, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.848720 sec), logging
+  [17-Nov-2026 05:45:56] WARNING: [pool harrowcreek] child 21915, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.024050 sec), logging
+  [17-Nov-2026 05:46:07] WARNING: [pool harrowcreek] child 21877, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.576979 sec), logging
+  [17-Nov-2026 05:46:11] WARNING: [pool harrowcreek] server reached pm.max_children setting (5), consider raising it
+  [17-Nov-2026 05:46:11] WARNING: [pool harrowcreek] child 21875, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.234968 sec), logging
+  [17-Nov-2026 05:46:15] WARNING: [pool harrowcreek] child 21902, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.245301 sec), logging
+  [17-Nov-2026 05:46:25] WARNING: [pool harrowcreek] child 21915, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.149172 sec), logging
+  [17-Nov-2026 05:46:33] WARNING: [pool harrowcreek] child 21874, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.261387 sec), logging
+  [17-Nov-2026 05:46:37] WARNING: [pool harrowcreek] child 21875, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.780722 sec), logging
+  [17-Nov-2026 05:46:49] WARNING: [pool harrowcreek] child 21877, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.864870 sec), logging
+  [17-Nov-2026 05:46:50] WARNING: [pool harrowcreek] child 21915, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.763828 sec), logging
+  [17-Nov-2026 05:47:04] WARNING: [pool harrowcreek] child 21902, script '/var/www/harrowcreek/public/index.php' (request: "GET /index.php") executing too slow (5.335781 sec), logging
+
+  harrowcreek-slow.log has 1,484 entries since Monday midnight. I looked through a bunch and they are all
+  this same one. Two of them:
+
+  [17-Nov-2026 05:54:21]  [pool harrowcreek] pid 21874
+  script_filename = /var/www/harrowcreek/public/index.php
+  [0x00007f3c2ec1e71a] curl_exec() /var/www/harrowcreek/public/wp-includes/Requests/src/Transport/Curl.php:205
+  [0x00007f3c2ec15298] request() /var/www/harrowcreek/public/wp-includes/Requests/src/Requests.php:469
+  [0x00007f3c2ec17769] request() /var/www/harrowcreek/public/wp-includes/class-wp-http.php:396
+  [0x00007f3c2ec19c37] request() /var/www/harrowcreek/public/wp-includes/class-wp-http.php:615
+  [0x00007f3c2ec184f1] get() /var/www/harrowcreek/public/wp-includes/http.php:179
+  [0x00007f3c2ec11623] wp_remote_get() /var/www/harrowcreek/public/wp-content/plugins/hc-calendar/hc-calendar.php:28
+  [0x00007f3c2ec12982] hc_calendar_fetch() /var/www/harrowcreek/public/wp-content/plugins/hc-calendar/hc-calendar.php:94
+  [0x00007f3c2ec117b7] hc_calendar_shortcode() /var/www/harrowcreek/public/wp-includes/shortcodes.php:434
+  [0x00007f3c2ec1ece3] do_shortcode_tag() /var/www/harrowcreek/public/wp-includes/shortcodes.php:273
+  
+  [18-Nov-2026 11:58:43]  [pool harrowcreek] pid 21902
+  script_filename = /var/www/harrowcreek/public/index.php
+  [0x00007f3c2ec18f94] curl_exec() /var/www/harrowcreek/public/wp-includes/Requests/src/Transport/Curl.php:205
+  [0x00007f3c2ec1f146] request() /var/www/harrowcreek/public/wp-includes/Requests/src/Requests.php:469
+  [0x00007f3c2ec1af89] request() /var/www/harrowcreek/public/wp-includes/class-wp-http.php:396
+  [0x00007f3c2ec14a45] request() /var/www/harrowcreek/public/wp-includes/class-wp-http.php:615
+  [0x00007f3c2ec16422] get() /var/www/harrowcreek/public/wp-includes/http.php:179
+  [0x00007f3c2ec12204] wp_remote_get() /var/www/harrowcreek/public/wp-content/plugins/hc-calendar/hc-calendar.php:28
+  [0x00007f3c2ec1d359] hc_calendar_fetch() /var/www/harrowcreek/public/wp-content/plugins/hc-calendar/hc-calendar.php:94
+  [0x00007f3c2ec167c4] hc_calendar_shortcode() /var/www/harrowcreek/public/wp-includes/shortcodes.php:434
+  [0x00007f3c2ec1e1de] do_shortcode_tag() /var/www/harrowcreek/public/wp-includes/shortcodes.php:273
+
+Friday 11/20, 5:30 am
+  I copy your four files over the ones above, run nginx -t, then reload nginx and php8.3-fpm.
+  Keep the names the same and I can't get it wrong. No new plugins or packages please.
+  There's no object cache or page cache on this site, it's plain WordPress 6.8.

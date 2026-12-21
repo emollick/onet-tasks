@@ -1,0 +1,102 @@
+QUIVER RIVER COMPRESS & WAREHOUSE CO. - AS-BUILT NOTES, STORAGE SIDE
+kept by V. Bennett, last touched 2026-07-08
+
+------------------------------------------------------------------
+drew-pve1 / drew-pve2 / drew-pve3     (bale system cluster)
+------------------------------------------------------------------
+Dell PowerEdge R640, 2 x Xeon Silver 4214R, 384 GB each
+Front bays     8 x 2.5 in hot-swap, SAS/SATA backplane. No NVMe backplane.
+Controller     HBA330 Mini, 12 Gb SAS, straight pass-through
+Boot           BOSS card, 2 x M.2 mirrored (not touched by this job)
+Carriers       8 full sets per node on hand
+Network        2 x 25 GbE for Ceph, 2 x 10 GbE for everything else
+Software       Proxmox VE 8.4, Ceph 19.2 Squid
+OSDs today     4 x Crucial MX500 1 TB (CT1000MX500SSD1) per node, all bought Jan 2025.
+               osd.10 swapped 11/19/25, osd.2 swapped 2/4/26, like for like. All 12 come out.
+
+root@drew-pve1:~# ceph osd pool ls detail
+pool 1 '.mgr' replicated size 3 min_size 2 crush_rule 0 object_hash rjenkins pg_num 1 autoscale_mode on
+pool 2 'vmdata' replicated size 3 min_size 2 crush_rule 0 object_hash rjenkins pg_num 256 autoscale_mode warn application rbd
+
+root@drew-pve1:~# ceph osd crush rule dump replicated_rule | grep -A3 chooseleaf
+            "op": "chooseleaf_firstn",
+            "num": 0,
+            "type": "host"
+
+root@drew-pve1:~# ceph osd dump | grep ratio
+full_ratio 0.95
+backfillfull_ratio 0.9
+nearfull_ratio 0.85
+
+root@drew-pve1:~# ceph osd df tree        (2026-07-08 06:40)
+ID  CLASS  WEIGHT    REWEIGHT  SIZE     RAW USE  AVAIL    %USE   PGS  STATUS  TYPE NAME
+-1         10.91619         -   11 TiB  8.1 TiB  2.8 TiB  74.51    -          root default
+-3          3.63873         -  3.6 TiB  2.7 TiB  950 GiB  74.51    -              host drew-pve1
+ 0    ssd   0.90968   1.00000  931 GiB  669 GiB  263 GiB  71.80   62      up          osd.0
+ 1    ssd   0.90968   1.00000  931 GiB  689 GiB  243 GiB  73.94   64      up          osd.1
+ 2    ssd   0.90968   1.00000  931 GiB  707 GiB  224 GiB  75.91   65      up          osd.2
+ 3    ssd   0.90968   1.00000  931 GiB  711 GiB  220 GiB  76.35   66      up          osd.3
+-5          3.63873         -  3.6 TiB  2.7 TiB  950 GiB  74.51    -              host drew-pve2
+ 4    ssd   0.90968   1.00000  931 GiB  709 GiB  223 GiB  76.08   66      up          osd.4
+ 5    ssd   0.90968   1.00000  931 GiB  689 GiB  242 GiB  73.99   64      up          osd.5
+ 6    ssd   0.90968   1.00000  931 GiB  694 GiB  237 GiB  74.51   64      up          osd.6
+ 7    ssd   0.90968   1.00000  931 GiB  684 GiB  247 GiB  73.44   63      up          osd.7
+-7          3.63873         -  3.6 TiB  2.7 TiB  950 GiB  74.51    -              host drew-pve3
+ 8    ssd   0.90968   1.00000  931 GiB  674 GiB  258 GiB  72.33   62      up          osd.8
+ 9    ssd   0.90968   1.00000  931 GiB  688 GiB  243 GiB  73.91   64      up          osd.9
+10    ssd   0.90968   1.00000  931 GiB  713 GiB  219 GiB  76.54   66      up          osd.10
+11    ssd   0.90968   1.00000  931 GiB  701 GiB  231 GiB  75.24   65      up          osd.11
+
+smartctl, attribute 202 Percent_Lifetime_Remain, 2026-07-08:
+  drew-pve1   osd.0  16%   osd.1  15%   osd.2  58%   osd.3  17%
+  drew-pve2   osd.4  14%   osd.5  16%   osd.6  17%   osd.7  13%
+  drew-pve3   osd.8  16%   osd.9  15%   osd.10  42%   osd.11  18%
+
+saved from the bad week:
+root@drew-pve2:~# ceph osd perf            (2025-11-12 14:20)
+osd  commit_latency(ms)  apply_latency(ms)
+  0                  79                 79
+  1                  94                 94
+  2                  62                 62
+  3                  94                 94
+  4                  80                 80
+  5                  61                 61
+  6                  44                 44
+  7                  44                 44
+  8                  49                 49
+  9                  37                 37
+ 10                  41                 41
+ 11                  42                 42
+
+drew-pve2 that minute: CPU 31% busy, iowait 22%, 25 GbE ports under 2 Gb/s, no ECC or link errors.
+fio on the same cluster in June with nothing running: 71k IOPS random write, QD32. So it is not always slow.
+
+------------------------------------------------------------------
+drew-bk1     (backup server)
+------------------------------------------------------------------
+Supermicro tower, Xeon E-2236, 64 GB ECC
+Bays           8 x 3.5 in hot-swap
+Controller     LSI 9300-8i in IT mode
+Pool           ZFS. Old pool is 8 x 4 TB from 2017, two already failed. Disks all come out; new pool from scratch.
+Network        10 GbE
+
+------------------------------------------------------------------
+drew-nvr1    (camera recorder)
+------------------------------------------------------------------
+Asus board, Core i5, Debian 10
+Bays           6 x 3.5 in plus one spare hot-swap sled (sled is not part of the array)
+Controller     SATA ports on the motherboard, no add-in card, no free slot
+Array          Linux md. Old disks come out. One array across however many bays are filled.
+Recorder       starts deleting the oldest video when the array is 95% full
+
+------------------------------------------------------------------
+EB-01 .. EB-08   (edge boxes)
+------------------------------------------------------------------
+Fanless Atom box in a steel cabinet with the switch and power supply
+Storage        one 2.5 in SATA bay, 7 mm
+UPS            none. They go down when the building does.
+Temperature    cabinet air is logged hourly (DS18B20 probe clipped to the DIN rail, read by the box).
+               Drive case runs 18 C over cabinet air at our normal load. Checked with a thermocouple on
+               EB-01 and EB-06, March 2026, came out the same on both.
+
+Vault copies   USB 3 dock, one SATA drive at a time, on drew-bk1

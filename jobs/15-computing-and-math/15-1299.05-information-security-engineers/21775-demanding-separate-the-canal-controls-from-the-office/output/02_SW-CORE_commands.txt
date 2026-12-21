@@ -1,0 +1,166 @@
+! ======================================================================
+! SW-CORE  (Cisco WS-C2960X-48FPS-L, IOS 15.2)   Barber Bench Irrigation District
+! Separation of the canal control network, Saturday, April 11, 2026
+!
+! WHO    Arjun Dixon, from PC-ADIXON (192.168.10.250 and 10.20.10.250)
+! WHEN   Part A  runbook step 12      save and look
+!        Part B  runbook step 15     canal ports
+!        Part C  runbook step 22     shop cable
+!        Part D  runbook step 24     restart the office ports
+!        Part E  runbook step 30     tidy up and new management address
+!        Part F  only if going back
+!
+! VLAN 1   office (unchanged)     VLAN 30  canal control (new)
+! VLAN 50  guest Wi-Fi (same)     VLAN 999 unused ports (new)
+! A port that nobody has configured stays in the office, never in the canal.
+! Lines that begin with ! are notes. No passwords are needed in this file.
+! DO NOT type "write memory" before Part E. Until then, a power-off returns
+! the switch to the old arrangement.
+! ======================================================================
+
+
+! ======================================================================
+! PART A.  SAVE THE PRESENT SETTINGS
+! ======================================================================
+copy running-config flash:pre-cutover.cfg
+
+! (press Enter at the file name question)
+show flash: | include pre-cutover
+show interfaces status | include connected
+
+
+! ======================================================================
+! PART B.  CANAL PORTS.  SCADA01 and the master radio move together, so
+!          SCADA01 loses the sites for a few seconds only.
+! ======================================================================
+configure terminal
+vlan 30
+ name CANAL-CONTROL
+exit
+vlan 999
+ name UNUSED
+exit
+interface range GigabitEthernet1/0/6 - 7
+ switchport access vlan 30
+exit
+interface GigabitEthernet1/0/6
+ description CANAL SCADA01
+interface GigabitEthernet1/0/7
+ description CANAL RADIO-M
+interface GigabitEthernet1/0/31
+ description CANAL FGT-EDGE port DMZ
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet1/0/32
+ description CANAL VMHOST01 NIC2 (HIST01 only)
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet1/0/33
+ description CANAL HMI-1 Dispatch D-2
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast edge
+ no shutdown
+interface GigabitEthernet1/0/34
+ description CANAL PRN3 Dispatch D-3
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast edge
+ no shutdown
+end
+
+! VLAN 30 must list Gi1/0/6, 7, 31, 32, 33 and 34 and no others
+show vlan id 30
+! 18 or more canal addresses must appear on Gi1/0/7
+show mac address-table vlan 30
+
+
+! ======================================================================
+! PART C.  SHOP CABLE.  Enter when Bryan is ready to unplug the old desk
+!          switch in the shop. The one cable now carries both networks, with
+!          each marked. Nothing unmarked is accepted at either end.
+! ======================================================================
+configure terminal
+interface GigabitEthernet1/0/22
+ description TRUNK to SW-SHOP Gi0/9 (jack S-1)
+ no spanning-tree portfast
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 1,30
+ switchport mode trunk
+ switchport nonegotiate
+end
+
+! After Bryan has connected SW-SHOP: trunking, native 999, allowed 1,30
+show interfaces GigabitEthernet1/0/22 trunk
+! HMI-2 and ENG01 now appear in VLAN 30 on Gi1/0/22
+show mac address-table interface GigabitEthernet1/0/22
+
+
+! ======================================================================
+! PART D.  RESTART THE OFFICE PORTS so phones, PCs, printers and the time
+!          clock ask for new addresses. Enter only after DC01 and PBX01 have
+!          their new addresses. PC-ADIXON (Gi1/0/12) is left out on purpose.
+! ======================================================================
+configure terminal
+interface range GigabitEthernet1/0/10 - 11 , GigabitEthernet1/0/13 - 14 , GigabitEthernet1/0/16 - 21 , GigabitEthernet1/0/24 - 30
+ shutdown
+end
+! Wait 20 seconds
+configure terminal
+interface range GigabitEthernet1/0/10 - 11 , GigabitEthernet1/0/13 - 14 , GigabitEthernet1/0/16 - 21 , GigabitEthernet1/0/24 - 30
+ no shutdown
+end
+
+
+! ======================================================================
+! PART E.  TIDY UP AND NEW MANAGEMENT ADDRESS.
+!          THE SESSION WILL DROP AT THE "ip address" LINE. Reconnect to
+!          ssh adixon@10.20.10.2 and enter the last two lines.
+! ======================================================================
+configure terminal
+! Recording is finished. Unplug the collector laptop from Gi1/0/47.
+no monitor session 1
+interface range GigabitEthernet1/0/3 , GigabitEthernet1/0/15 , GigabitEthernet1/0/23 , GigabitEthernet1/0/35 - 48
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+exit
+interface range GigabitEthernet1/0/49 - 52
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+exit
+interface GigabitEthernet1/0/47
+ no description
+exit
+interface GigabitEthernet1/0/14
+ description Dispatch D-1 (office: PC-TWILLIS, PHONE-405)
+exit
+! Only PC-ADIXON and the set-up address may sign in to the switch
+no ip http secure-server
+access-list 10 permit 10.20.10.114
+access-list 10 permit 10.20.10.250
+no ntp server 192.168.10.10
+ntp server 10.20.10.10
+ip default-gateway 10.20.10.1
+interface Vlan1
+ ip address 10.20.10.2 255.255.255.0
+! ---- session drops here; reconnect to 10.20.10.2, then: ----
+configure terminal
+line vty 0 15
+ access-class 10 in
+end
+write memory
+
+
+! ======================================================================
+! PART F.  GOING BACK.  Only on the decision in runbook step 34.
+!          About 6 minutes. Answer "no" if asked to save.
+!          Then move HMI-1, PRN3 and the shop cable back as in the runbook.
+! ======================================================================
+! copy flash:pre-cutover.cfg startup-config
+! reload
