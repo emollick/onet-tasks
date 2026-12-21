@@ -1,0 +1,147 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## TOL-E-2140\_sht4-5\_revA.dxf
+
+[Open the file](output/TOL-E-2140_sht4-5_revA.dxf) · CAD drawing (DXF), 438 KB
+
+```
+Drawing with 473 objects on the layers 0, Defpoints, E-PNL-OUTL, E-PNL-DEV, E-PNL-DUCT, E-PNL-RAIL, E-PNL-HOLE, E-PNL-CNTR, E-PNL-HIDN, E-PNL-DIMS, E-ANNO-TEXT, E-ANNO-TABL, E-WIRE, E-SYMB, E-WNUM, G-BORDER, G-VPORT
+Text in the drawing:
+D1   480V   27.50
+D2   480V   20.25
+D3   480V   23.75
+D4   480V   8.75
+D5   480V   8.00
+D6  480V  5.50
+D7   480V   7.50
+D8   24V   37.00
+D9   24V   9.75
+D10   24V   20.00
+D11   24V   20.00
+D12   24V   20.00
+PSU1
+ITEM 12
+K1
+ITEM 9
+K2
+ITEM 9
+MMS1
+ITEM 8
+CB2
+ITEM 6
+FU1
+ITEM 10
+ITEM 11
+CP1
+ITEM 13
+CP2
+ITEM 14
+CP3
+ITEM 13
+SR1
+ITEM 17
+ESW1
+ITEM 16
+PLC1
+ITEM 15
+VFD1
+ITEM 7
+R S T   U V W
+CB1
+ITEM 3
+LINE
+LOAD
+PDB1
+ITEM 5
+LINE
+LOAD
+GB1   ITEM 25
+VFD1 FREE AIR
+2.95 ABOVE
+2.95 BELOW
+0.98 EACH SIDE
+1
+8
+TB1  ITEM 18, 19
+1
+30
+TB2  ITEM 20
+1
+9
+TB3  ITEM 21, 22
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+R1
+R2
+R5
+R3   OPEN 5.28
+R4   OPEN
+END ANCHOR, ITEM 24
+TYP, (14) TOTAL
+END COVER, ITEM 23, TYP
+480V FEED IN
+MOTOR CONDUITS
+SENSOR / PULL CORD / STACK LIGHT / NETWORK CONDUITS
+CB1 SHAFT
+0,0
+VFD1 BEHIND.
+NO 22 mm
+DEVICES
+HERE
+CB1 BEHIND
+HMI1
+ITEM 28
+PL1
+ITEM 34
+PB1
+ITEM 30
+PB2
+ITEM 31
+PB3
+ITEM 32
+SS1
+ITEM 33
+ES1
+ITEM 29
+DH1
+ITEM 4
+NP1
+NP2
+NP3
+NP4
+NP5
+NP6
+NP7
+HINGE SIDE
+LATCH
+LATCH
+DH1
+68.76 AFF
+HMI1
+60.00 AFF
+22 mm ROW
+52.00 AFF
+ES1
+44.00 AFF
+DOOR Y 0
+28.00 AFF
+0,0
+```
+
+## TOL-E-2140\_sht4-5\_revA.pdf
+
+[Open the file](output/TOL-E-2140_sht4-5_revA.pdf) · PDF, 1.8 MB
+
+2 drawn or scanned pages (1,857 KB).

@@ -1,0 +1,1400 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## PC3\_Line\_List\_RevC\_2026-09-17.xlsx
+
+[Open the file](output/PC3_Line_List_RevC_2026-09-17.xlsx) · Excel workbook, 17 KB
+
+**Sheet: Line List**
+
+| Morgan Creek RWA - Phase 3 Transmission Main - Line List, Rev C |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Five Seasons Land Services, Inc. \| Job 26-031 \| Issued 09/17/2026 \| Centerline: Hartwig &amp; Boyle Rev C (09/11/2026) |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Ownership: LIS owner table as of 07/31/2026 with recorded transfers posted through 09/11/2026. Parcel lines are GIS lines, not a boundary survey. |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Shaded = signed or recorded easement to be amended (tract still on the line). Signed or recorded easements to be released are shaded on the Dropped sheet. |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Tract No. | GPN | Owner | Contract Buyer | Mailing Address | City / St / Zip | Legal | From Sta | To Sta | CL Length (ft) | Rods | Perm Esmt (ac) | Temp Esmt (ac) | Tenant | Agent | Status |
+| PC3-001 | 13242-26001-00000 | MORGAN CREEK RURAL WATER ASSOCIATION |   | PO BOX 418 | PALO IA 52324 | PARCEL A, PLAT OF SURVEY #1188, NE NE 24-83-8 | 0+00 | 1+23 | 123 | 7.4 |   |   |   |   | FEE |
+| PC3-002 | 13242-26003-00000 | NOVAK FARMS LC |   | 4410 FEATHER HILL RD | CEDAR RAPIDS IA 52404 | NE NE EX PARCEL A, POS #1188 &amp; EX PARCEL A, POS #0934 &amp; EX RD 24-83-8 | 1+23 | 11+08 | 546 | 33.1 | 0.38 | 0.34 | Novak Farms (self) | J Vargas | SIGNED |
+| PC3-003 | 13242-26002-00000 | ERTL, SCOTT M &amp; PAMELA R |   | 5230 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | PARCEL A, PLAT OF SURVEY #0934, NE NE 24-83-8 | 4+59 | 8+99 | 439 | 26.6 | 0.3 | 0.28 |   | J Vargas | SURVEY OK |
+| PC3-004 | 13242-00001-00000 | NOVAK FARMS LC |   | 4410 FEATHER HILL RD | CEDAR RAPIDS IA 52404 | NW NE EX RD 24-83-8 | 11+08 | 24+26 | 1318 | 79.9 | 0.91 | 0.83 | Novak Farms (self) | J Vargas | SIGNED |
+| PC3-005 | 13241-26001-00000 | MAHONEY, SEAN P |   | 5404 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | LOT 1 STONEY RIDGE FIRST ADD, NE NW 24-83-8 | 24+26 | 26+46 | 220 | 13.3 | 0.15 | 0.14 |   | J Vargas | OFFERED |
+| PC3-006 | 13241-26002-00000 | OAKLEAF, TERRI L |   | 5418 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | LOT 2 STONEY RIDGE FIRST ADD, NE NW 24-83-8 | 26+46 | 28+66 | 220 | 13.3 | 0.15 | 0.14 |   | J Vargas | CONTACTED |
+| PC3-007 | 13241-26003-00000 | RIZVI, IMRAN &amp; SADIA |   | 5432 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | LOT 3 STONEY RIDGE FIRST ADD, NE NW 24-83-8 | 28+66 | 30+86 | 220 | 13.3 | 0.15 | 0.14 |   | J Vargas | SURVEY OK |
+| PC3-008 | 13241-26004-00000 | ABERNATHY, JOEL &amp; KRISTEN |   | 1127 B AVE NW | CEDAR RAPIDS IA 52405 | LOT 4 STONEY RIDGE FIRST ADD, NE NW 24-83-8 | 30+86 | 33+05 | 220 | 13.3 | 0.15 | 0.14 |   | J Vargas | OFFERED |
+| PC3-009 | 13241-26005-00000 | STONEY RIDGE DEVELOPMENT LLC |   | 1900 INDUSTRIAL AVE STE 4 | MARION IA 52302 | LOT 5 STONEY RIDGE FIRST ADD, NE NW 24-83-8 | 33+05 | 35+25 | 220 | 13.3 | 0.15 | 0.14 |   | J Vargas | NC |
+| PC3-010 | 13241-26006-00000 | KLOUBEC, BRETT &amp; ASHLEY |   | 5474 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | LOT 6 STONEY RIDGE FIRST ADD, NE NW 24-83-8 | 35+25 | 37+45 | 220 | 13.3 | 0.15 | 0.14 |   | J Vargas | SURVEY OK |
+| PC3-011 | 13241-00001-00000 | HRUBY, DOLORES M |   | 5530 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | W 1/2 NW EX RD 24-83-8 | 37+45 | 50+30 | 1285 | 77.9 | 0.89 | 0.81 | Novak Farms | J Vargas | OFFERED |
+| PC3-011A | 13232-26002-00000 | HRDLICKA, DUANE E &amp; CAROL J |   | 2875 OLD QUARRY RD | CEDAR RAPIDS IA 52404 | NE NE EX PARCEL A, POS #1467 &amp; EX RD 23-83-8 | 50+96 | 63+81 | 776 | 47 | 0.53 | 0.49 | self | J Vargas | SURVEY OK |
+| PC3-013 | 13232-26001-00000 | HRDLICKA, TYLER D |   | 6044 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | PARCEL A, PLAT OF SURVEY #1467, NE NE 23-83-8 | 55+72 | 60+82 | 509 | 30.9 | 0.35 | 0.32 |   | J Vargas | SURVEY OK |
+| PC3-014 | 13232-00001-00000 | KOUDELKA, RONALD L &amp; MARY ANN |   | 6120 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | W 1/2 NE EX RD 23-83-8 | 63+81 | 77+00 | 1319 | 79.9 | 0.91 | 1.32 | self | J Vargas | SURVEY OK |
+| PC3-015 | 13231-26001-00000 | BRENNEMAN FAMILY TRUST |   | C/O FARM MGMT DEPT, PO BOX 1180 | CEDAR RAPIDS IA 52404 | NE NW EX RD 23-83-8 | 77+00 | 89+76 | 1276 | 77.4 | 0.88 | 0.94 | T Kucera | J Vargas | AMEND |
+| PC3-015A | 13231-76001-00000 | BRENNEMAN FAMILY TRUST |   | C/O FARM MGMT DEPT, PO BOX 1180 | CEDAR RAPIDS IA 52404 | SE NW 23-83-8 | 89+76 | 107+56 | 1780 | 107.9 | 1.23 | 1.7 |   |   | NEW |
+| PC3-015B | 13231-51001-00000 | YODER, MERLE &amp; LINDA |   | 6755 STONEY RIDGE RD | CEDAR RAPIDS IA 52404 | SW NW EX RD 23-83-8 | 107+56 | 120+77 | 1320 | 80 | 0.91 | 1.36 |   |   | NEW |
+| PC3-015C | 13222-76001-00000 | ZAHRADNIK, RICHARD &amp; ZAHRADNIK-COLE, SUSAN |   | 2210 TWIN ELM RD | CEDAR RAPIDS IA 52404 | SE NE EX RD 22-83-8 | 121+43 | 134+28 | 1285 | 77.9 | 0.88 | 1.33 |   |   | NEW |
+| PC3-015D | 13222-51001-00000 | ZAHRADNIK, RICHARD &amp; ZAHRADNIK-COLE, SUSAN |   | 2210 TWIN ELM RD | CEDAR RAPIDS IA 52404 | SW NE 22-83-8 | 134+28 | 147+46 | 1318 | 79.9 | 0.91 | 1.36 |   |   | NEW |
+| PC3-015E | 13221-76001-00000 | BLAHA, GERALD &amp; NORMA REV TRUST |   | 3115 THARP RD | CEDAR RAPIDS IA 52404 | SE NW 22-83-8 | 147+46 | 160+78 | 1332 | 80.7 | 0.92 | 1.38 |   |   | NEW |
+| PC3-015F | 13221-51002-00000 | BLAHA, GERALD &amp; NORMA REV TRUST |   | 3115 THARP RD | CEDAR RAPIDS IA 52404 | SW NW EX PARCEL A, POS #0871 &amp; EX RD 22-83-8 | 160+78 | 173+66 | 1289 | 78.1 | 0.89 | 1.22 |   |   | NEW |
+| PC3-015G | 13221-51001-00000 | FENCL, CRAIG &amp; JODI |   | 3068 THARP RD | CEDAR RAPIDS IA 52404 | PARCEL A, PLAT OF SURVEY #0871, SW NW 22-83-8 | 169+10 | 173+67 | 0 | 0 | 0 | 0.11 |   |   | NEW |
+| PC3-023 | 13212-76001-00000 | SEDIVY, KEITH A |   | 7215 LINDALE CHURCH RD | PALO IA 52324 | SE NE EX RD &amp; EX RR ROW 21-83-8 | 174+32 | 179+51 | 518 | 31.4 | 0.36 | 0.35 | self | D Jimenez | AMEND |
+| PC3-024 | 13214-26002-00000 | SEDIVY, KEITH A |   | 7215 LINDALE CHURCH RD | PALO IA 52324 | NE SE EX PARCEL A, POS #1275 &amp; EX RD 21-83-8 | 179+51 | 192+66 | 877 | 53.1 | 0.6 | 0.55 | self | D Jimenez | SURVEY OK |
+| PC3-025 | 13214-26001-00000 | AUGUSTINE, ROGER D | MOSER, CALEB &amp; HANNAH | 2845 THARP RD | PALO IA 52324 | PARCEL A, PLAT OF SURVEY #1275, NE SE 21-83-8 | 185+38 | 189+77 | 438 | 26.6 | 0.3 | 0.28 |   | D Jimenez | SURVEY OK |
+| PC3-026 | 13214-76001-00000 | LINDALE PRESBYTERIAN CHURCH FARM TRUST |   | 7001 LINDALE CHURCH RD | PALO IA 52324 | SE SE EX RD 21-83-8 | 192+66 | 205+48 | 1282 | 77.7 | 0.88 | 0.81 | K Sedivy | D Jimenez | OFFERED |
+| PC3-027 | 13282-26001-00000 | TOMAN BROS FARM PARTNERSHIP |   | 8040 LINDALE CHURCH RD | PALO IA 52324 | E 1/2 NE EX RD 28-83-8 | 206+14 | 219+01 | 1288 | 78 | 0.89 | 0.81 | self | D Jimenez | SIGNED |
+| PC3-028 | 13282-00002-00000 | TOMAN BROS FARM PARTNERSHIP |   | 8040 LINDALE CHURCH RD | PALO IA 52324 | NW NE EX PARCEL A, POS #1016 &amp; EX RD 28-83-8 | 219+01 | 232+22 | 890 | 54 | 0.61 | 0.56 | self | D Jimenez | SURVEY OK |
+| PC3-029 | 13282-00001-00000 | TOMAN, RUSSELL J &amp; DEB |   | 7330 LINDALE CHURCH RD | PALO IA 52324 | PARCEL A, PLAT OF SURVEY #1016, NW NE 28-83-8 | 223+12 | 227+42 | 430 | 26.1 | 0.3 | 0.27 |   | D Jimenez | CONTACTED |
+| PC3-030 | 13281-26001-00000 | SCHMITT HERITAGE FARM LLC |   | 7544 LINDALE CHURCH RD | PALO IA 52324 | NE NW EX RD &amp; EX RR ROW 28-83-8 | 232+22 | 245+43 | 1189 | 72.1 | 0.82 | 0.75 | R Toman | D Jimenez | OFFERED |
+| PC3-031 | 13281-00002-00000 | SCHMITT HERITAGE FARM LLC |   | 7544 LINDALE CHURCH RD | PALO IA 52324 | NW NW EX PARCEL A, POS #0658 &amp; EX RD &amp; EX RR ROW 28-83-8 | 245+43 | 254+03 | 860 | 52.1 | 0.59 | 0.54 | R Toman | D Jimenez | RECORDED |
+| PC3-032 | 13281-00001-00000 | BEENBLOSSOM, KIRK L |   | 7698 LINDALE CHURCH RD | PALO IA 52324 | PARCEL A, PLAT OF SURVEY #0658, NW NW 28-83-8 | 254+03 | 258+30 | 427 | 25.9 | 0.29 | 0.27 |   | D Jimenez | SURVEY OK |
+| PC3-033 | 13292-26002-00000 | WIEDITZ FARMS INC |   | 1440 OTTER SLOUGH RD | ATKINS IA 52206 | NE NE EX PARCEL C, POS #1390 &amp; EX RD 29-83-8 | 258+96 | 271+88 | 775 | 47 | 0.53 | 0.49 | self | D Jimenez | OFFERED |
+| PC3-034 | 13292-26001-00000 | WIEDITZ, NEAL &amp; CONNIE |   | 7850 LINDALE CHURCH RD | ATKINS IA 52206 | PARCEL C, PLAT OF SURVEY #1390, NE NE 29-83-8 | 262+40 | 267+57 | 517 | 31.3 | 0.36 | 0.33 |   | D Jimenez | NC |
+| PC3-035 | 13292-00002-00000 | WIEDITZ FARMS INC |   | 1440 OTTER SLOUGH RD | ATKINS IA 52206 | NW NE EX PARCEL D, POS #1731 &amp; EX RD 29-83-8 | 271+88 | 279+21 | 733 | 44.4 | 0.5 | 0.46 | self | D Jimenez | SIGNED |
+| PC3-036 | 13292-00001-00000 | MORGAN CREEK RURAL WATER ASSOCIATION |   | PO BOX 418 | PALO IA 52324 | PARCEL D, PLAT OF SURVEY #1731, NW NE 29-83-8 | 279+21 | 280+92 | 171 | 10.3 |   |   |   |   | FEE |
+|   |   |   |   |   |   | TOTAL ON TRACTS |   |   | 27630 | 1674.4 | 18.82 | 21.1 |   |   |   |
+|   |   |   |   |   |   | ROAD AND RAILROAD ROW (Crossings sheet) |   |   | 462 |   |   |   |   |   |   |
+|   |   |   |   |   |   | CENTERLINE LENGTH |   |   | 28092 |   |   |   |   |   |   |
+
+… (more columns in the original file)
+
+**Sheet: Crossings**
+
+| Morgan Creek RWA - Phase 3 Transmission Main - Crossings, Rev C |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|
+| Five Seasons Land Services, Inc. \| Job 26-031 \| Issued 09/17/2026 \| Centerline: Hartwig &amp; Boyle Rev C (09/11/2026) |   |   |   |   |   |   |
+| Crossing | Type | Name | Agency / Operator | From Sta | To Sta | ROW Length (ft) |
+| X-01 | PIPELINE | Hawkeye Products Pipeline - 8 in. refined products | Hawkeye Products Pipeline LLC | 32+75 |   |   |
+| X-02 | STREAM | Unnamed Trib. to Morgan Creek (east) |   | 44+55 |   |   |
+| X-03 | ROAD | Old Quarry Rd | Linn County Secondary Road Dept | 50+30 | 50+96 | 66 |
+| X-04 | TRANSMISSION | 161 kV transmission line | Corridor Transmission Cooperative | 70+44 |   |   |
+| X-05 | ROAD | Twin Elm Rd | Linn County Secondary Road Dept | 120+77 | 121+43 | 66 |
+| X-06 | STREAM | Morgan Creek |   | 139+43 |   |   |
+| X-07 | ROAD | Tharp Rd | Linn County Secondary Road Dept | 173+66 | 174+32 | 66 |
+| X-08 | ROAD | Lindale Church Rd | Linn County Secondary Road Dept | 205+48 | 206+14 | 66 |
+| X-09 | STREAM | Unnamed Trib. to Morgan Creek (west) |   | 230+90 |   |   |
+| X-10 | RAILROAD | CV&amp;W main track | Cedar Valley &amp; Western Railway | 242+20 | 243+51 | 132 |
+| X-11 | ROAD | Otter Slough Rd | Linn County Secondary Road Dept | 258+30 | 258+96 | 66 |
+
+**Sheet: Dropped**
+
+| Morgan Creek RWA - Phase 3 Transmission Main - Dropped Tracts, Rev C |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|
+| Five Seasons Land Services, Inc. \| Job 26-031 \| Issued 09/17/2026 \| Centerline: Hartwig &amp; Boyle Rev C (09/11/2026) |   |   |   |   |   |   |   |
+| Shaded = signed or recorded easement to be released. |   |   |   |   |   |   |   |
+| Tract No. | GPN | Owner | Legal | Status when dropped | Document | Dropped at | Action / Remarks |
+| PC3-012 | 13144-76002-00000 | HRDLICKA, DUANE E &amp; CAROL J | SE SE EX PARCEL B, POS #1688 &amp; EX RD 14-83-8 | NC |   | Rev B | None. Rev A ran on N side of Stoney Ridge Rd here; Rev B stays on S side (see 011A) |
+| PC3-016 | 13231-00001-00000 | PETRAK LAND CO | NW NW EX RD 23-83-8 | CONTACTED |   | Rev C | NONE. Off the Rev C line. |
+| PC3-017 | 13222-26002-00000 | PETRAK LAND CO | NE NE EX PARCEL B, POS #1502 &amp; EX RD 22-83-8 | RECORDED | BK 12014 PG 366 | Rev C | RELEASE. Off the Rev C line; no strip on this parcel. |
+| PC3-018 | 13222-26001-00000 | DVORSKY, GAIL A | PARCEL B, PLAT OF SURVEY #1502, NE NE 22-83-8 | SURVEY OK |   | Rev C | NONE. Off the Rev C line. |
+| PC3-019 | 13222-00001-00000 | PETRAK LAND CO | NW NE EX RD 22-83-8 | OFFERED |   | Rev C | NONE. Off the Rev C line. OWNER CHG BK 12043 PG 277, warranty deed 09/09/26, from CARMODY, JOHN T &amp; ELAINE; Rev B offer went to prior owner. |
+| PC3-020 | 13221-26001-00000 | STATE OF IOWA DNR | NE NW EX RD 22-83-8 | CONTACTED |   | Rev C | NONE. Off the Rev C line. Was Morgan Creek Wetland tract. |
+| PC3-021 | 13221-00001-00000 | BLAHA, GERALD &amp; NORMA REV TRUST | NW NW EX RD &amp; EX RR ROW 22-83-8 | SIGNED | Signed 06/11/26 | Rev C | RELEASE. Off the Rev C line; no strip on this parcel. Same owner has new tracts 015E and 015F. |
+| PC3-022 | 13212-26001-00000 | SEDIVY, KEITH A | NE NE EX RD &amp; EX RR ROW 21-83-8 | CONTACTED |   | Rev C | NONE. Off the Rev C line. Same owner has 023 (AMEND) and 024. |
+
+## PC3\_Route\_Plots\_RevC\_2026-09-17.pdf
+
+[Open the file](output/PC3_Route_Plots_RevC_2026-09-17.pdf) · PDF, 158 KB
+
+```
+--- page 1 of 7 ---
+SEC 29
+SEC 28
+SEC 27
+SEC 26
+SEC 25
+SEC 20
+SEC 21
+SEC 22
+SEC 23
+SEC 24
+SEC 17
+SEC 16
+SEC 15
+SEC 14
+SEC 13
+STONEY RIDGE RD
+LINDALE CHURCH RD
+THARP RD
+TWIN ELM RD
+OLD QUARRY RD
+FEATHER HILL RD
+OTTER SLOUGH RD
+CV&W RAILWAY
+MORGAN CREEK
+HAWKEYE PIPELINE
+161 kV
+40+00
+85+00
+135+00
+180+00
+240+00
+002
+004
+005 to 010
+011
+011A
+014
+015 AMEND
+015A
+015B
+015C
+015D
+015E
+015F
+015G
+016
+017 RELEASE
+018
+019
+020
+021 RELEASE
+022
+023 AMEND
+024
+025
+026
+027
+028
+029
+030
+031
+032
+033
+034
+035
+003
+013
+SHEET 2
+SHEET 3
+SHEET 4
+SHEET 5
+SHEET 6
+SHEET 7
+BOP 0+00
+Booster station
+EOP 280+92
+Elevated tank
+PI-2 77+25
+PI-7 174+52
+N
+0
+1,500
+3,000
+4,500
+6,000
+FEET   1 in. = 1,500 ft at 11 x 17
+FIVE SEASONS LAND SERVICES, INC.
+ROUTE PLOTS, CENTERLINE REV C
+KEY MAP
+CLIENT
+Morgan Creek Rural Water Association
+PROJECT
+Phase 3 Transmission Main (12 in. PVC)
+JOB NO.
+26-031
+CENTERLINE
+Hartwig & Boyle Engineers, Rev C, 09/11/2026
+PLOT DATE
+09/17/2026
+SCALE
+1 in. = 1,500 ft (strip sheets 1 in. = 400 ft)
+COORD. SYSTEM
+NAD83(2011), Iowa State Plane North, US survey ft, grid
+OWNERSHIP
+LIS table 07/31/2026, transfers posted thru 09/11/2026
+PARCEL LINES ARE GIS LINES, NOT A BOUNDARY SURVEY.
+SHEET 1 OF 7
+LEGEND
+Centerline Rev C
+Centerline Rev B (superseded)
+New tract at Rev C
+Signed/recorded easement to AMEND
+Dropped tract, easement to RELEASE
+Section line
+Road right-of-way
+Railroad
+Stream
+Pipeline
+161 kV transmission line
+X-00
+Crossing number
+SHEET INDEX
+SHEET
+FROM
+TO
+TRACTS
+2
+0+00
+40+00
+001 to 011
+3
+40+00
+85+00
+011 to 015
+4
+85+00
+135+00
+014 to 015D
+5
+135+00
+180+00
+015D to 024
+6
+180+00
+240+00
+024 to 030
+7
+240+00
+280+92
+030 to 036
+EASEMENTS AFFECTED BY REV C
+TRACT
+OWNER
+DOCUMENT
+ACTION
+PC3-015
+BRENNEMAN FAMILY TRUST
+Signed 06/09/26
+AMEND
+PC3-017
+PETRAK LAND CO
+BK 12014 PG 366
+RELEASE
+PC3-021
+BLAHA, GERALD & NORMA REV TRUST
+Signed 06/11/26
+RELEASE
+PC3-023
+SEDIVY, KEITH A
+BK 12015 PG 21
+AMEND
+ROUTE SUMMARY
+Centerline length, Rev C: 28,092 ft (5.32 mi); Rev B: 28,366 ft
+Rev C leaves the Rev B line at PI-2, 77+25, and rejoins it at PI-7, 174+52
+Railroad crossings: 1 (Rev B had 3). Public road crossings: 5
+7 new tracts, 7 dropped since Rev B
+
+--- page 2 of 7 ---
+SEC 24
+SEC 13
+STONEY RIDGE RD (100 ft ROW)
+FEATHER HILL RD
+HAWKEYE PRODUCTS PIPELINE
+10+00
+20+00
+30+00
+BOP 0+00
+MATCH LINE STA 40+00
+SEE SHEET 3
+MATCH LINE STA 40+00
+SEE SHEET 3
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+MORGAN CREEK RURAL
+WATER ASSOCIATION
+NOVAK FARMS LC
+ERTL, SCOTT M &
+PAMELA R
+NOVAK FARMS LC
+MAHONEY, SEAN P
+RIZVI, IMRAN &
+SADIA
+STONEY RIDGE
+DEVELOPMENT LLC
+OAKLEAF, TERRI L
+ABERNATHY, JOEL
+& KRISTEN
+KLOUBEC, BRETT &
+ASHLEY
+HRUBY, DOLORES M
+PC3-001
+PC3-002
+PC3-003
+PC3-004
+PC3-005
+PC3-007
+PC3-009
+PC3-006
+PC3-008
+PC3-010
+PC3-011
+Hawkeye Products Pipeline
+8 in. refined products
+32+75
+X-01
+N
+0
+400
+800
+1,200
+1,600
+FEET   1 in. = 400 ft at 11 x 17
+TRACTS ON THIS SHEET, STA 0+00 TO 40+00
+TRACT
+OWNER
+FROM
+TO
+LENGTH
+STATUS
+PC3-001
+MORGAN CREEK RURAL WATER
+ASSOCIATION
+0+00
+1+23
+123
+FEE
+PC3-002
+NOVAK FARMS LC
+1+23
+11+08
+546
+SIGNED
+PC3-003
+ERTL, SCOTT M & PAMELA R
+4+59
+8+99
+439
+SURVEY OK
+PC3-004
+NOVAK FARMS LC
+11+08
+24+26
+1,318
+SIGNED
+PC3-005
+MAHONEY, SEAN P
+24+26
+26+46
+220
+OFFERED
+PC3-006
+OAKLEAF, TERRI L
+26+46
+28+66
+220
+CONTACTED
+PC3-007
+RIZVI, IMRAN & SADIA
+28+66
+30+86
+220
+SURVEY OK
+PC3-008
+ABERNATHY, JOEL & KRISTEN
+30+86
+33+05
+220
+OFFERED
+PC3-009
+STONEY RIDGE DEVELOPMENT LLC
+33+05
+35+25
+220
+NC
+PC3-010
+KLOUBEC, BRETT & ASHLEY
+35+25
+37+45
+220
+SURVEY OK
+PC3-011
+HRUBY, DOLORES M
+37+45
+50+30
+1,285
+OFFERED
+From, To and Length are for the whole tract. Length in feet on the parcel.
+CROSSINGS ON THIS SHEET
+NO.
+NAME
+FROM
+TO
+X-01
+Hawkeye Products Pipeline - 8 in. refined
+products
+32+75
+LEGEND
+Centerline Rev C
+Centerline Rev B (superseded)
+Permanent easement, 30 ft
+Temporary easement, 22.5 ft each side
+New tract at Rev C
+Signed/recorded easement to AMEND
+Dropped tract, easement to RELEASE
+Section line
+Road right-of-way
+Railroad
+Stream
+Pipeline
+161 kV transmission line
+X-00
+Crossing number
+FIVE SEASONS LAND SERVICES, INC.
+ROUTE PLOTS, CENTERLINE REV C
+STRIP SHEET, STA 0+00 TO 40+00
+CLIENT
+Morgan Creek Rural Water Association
+PROJECT
+Phase 3 Transmission Main (12 in. PVC)
+JOB NO.
+26-031
+CENTERLINE
+Hartwig & Boyle Engineers, Rev C, 09/11/2026
+PLOT DATE
+09/17/2026
+SCALE
+1 in. = 400 ft
+COORD. SYSTEM
+NAD83(2011), Iowa State Plane North, US survey ft, grid
+OWNERSHIP
+LIS table 07/31/2026, transfers posted thru 09/11/2026
+PARCEL LINES ARE GIS LINES, NOT A BOUNDARY SURVEY.
+SHEET 2 OF 7
+
+--- page 3 of 7 ---
+SEC 24
+SEC 23
+SEC 14
+SEC 13
+STONEY RIDGE RD (100 ft ROW)
+OLD QUARRY RD
+161 kV TRANSMISSION LINE
+UNNAMED TRIB.
+50+00
+60+00
+70+00
+80+00
+MATCH LINE STA 40+00
+SEE SHEET 2
+MATCH LINE STA 40+00
+SEE SHEET 2
+MATCH LINE STA 85+00
+SEE SHEET 4
+PI-1  50+63
+PI-2  77+25
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+AMEND
+HRUBY, DOLORES M
+HRDLICKA, DUANE E &
+CAROL J
+HRDLICKA, TYLER D
+KOUDELKA, RONALD L
+& MARY ANN
+BRENNEMAN
+FAMILY TRUST
+PC3-011
+PC3-011A
+PC3-013
+PC3-014
+PC3-015
+Unnamed Trib. to
+Morgan Creek (east)
+44+55
+Old Quarry Rd
+50+30 to 50+96
+161 kV transmission line
+70+44
+X-02
+X-03
+X-04
+N
+0
+400
+800
+1,200
+1,600
+FEET   1 in. = 400 ft at 11 x 17
+TRACTS ON THIS SHEET, STA 40+00 TO 85+00
+TRACT
+OWNER
+FROM
+TO
+LENGTH
+STATUS
+PC3-011
+HRUBY, DOLORES M
+37+45
+50+30
+1,285
+OFFERED
+PC3-011A
+HRDLICKA, DUANE E & CAROL J
+50+96
+63+81
+776
+SURVEY OK
+PC3-013
+HRDLICKA, TYLER D
+55+72
+60+82
+509
+SURVEY OK
+PC3-014
+KOUDELKA, RONALD L & MARY ANN
+63+81
+77+00
+1,319
+SURVEY OK
+PC3-015
+BRENNEMAN FAMILY TRUST
+77+00
+89+76
+1,276
+AMEND
+From, To and Length are for the whole tract. Length in feet on the parcel.
+CROSSINGS ON THIS SHEET
+NO.
+NAME
+FROM
+TO
+X-02
+Unnamed Trib. to Morgan Creek (east)
+44+55
+X-03
+Old Quarry Rd
+50+30
+50+96
+X-04
+161 kV transmission line
+70+44
+LEGEND
+Centerline Rev C
+Centerline Rev B (superseded)
+Permanent easement, 30 ft
+Temporary easement, 22.5 ft each side
+New tract at Rev C
+Signed/recorded easement to AMEND
+Dropped tract, easement to RELEASE
+Section line
+Road right-of-way
+Railroad
+Stream
+Pipeline
+161 kV transmission line
+X-00
+Crossing number
+FIVE SEASONS LAND SERVICES, INC.
+ROUTE PLOTS, CENTERLINE REV C
+STRIP SHEET, STA 40+00 TO 85+00
+CLIENT
+Morgan Creek Rural Water Association
+PROJECT
+Phase 3 Transmission Main (12 in. PVC)
+JOB NO.
+26-031
+CENTERLINE
+Hartwig & Boyle Engineers, Rev C, 09/11/2026
+PLOT DATE
+09/17/2026
+SCALE
+1 in. = 400 ft
+COORD. SYSTEM
+NAD83(2011), Iowa State Plane North, US survey ft, grid
+OWNERSHIP
+LIS table 07/31/2026, transfers posted thru 09/11/2026
+PARCEL LINES ARE GIS LINES, NOT A BOUNDARY SURVEY.
+SHEET 3 OF 7
+
+--- page 4 of 7 ---
+SEC 23
+SEC 22
+SEC 14
+SEC 15
+STONEY RIDGE RD (100 ft ROW)
+TWIN ELM RD
+90+00
+100+00
+110+00
+120+00
+130+00
+MATCH LINE STA 85+00
+SEE SHEET 3
+MATCH LINE STA 135+00
+SEE SHEET 5
+MATCH LINE STA 135+00
+SEE SHEET 5
+PI-3  94+17
+PI-4  117+50
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+AMEND
+NEW
+NEW
+NEW
+NEW
+DROPPED
+DROPPED - RELEASE
+DROPPED
+KOUDELKA,
+RONALD L &
+MARY ANN
+BRENNEMAN FAMILY TRUST
+BRENNEMAN FAMILY TRUST
+YODER, MERLE & LINDA
+ZAHRADNIK, RICHARD &
+ZAHRADNIK-COLE, SUSAN
+ZAHRADNIK, RICHARD &
+ZAHRADNIK-COLE, SUSAN
+PETRAK LAND CO
+PETRAK LAND
+CO
+DVORSKY, GAIL A
+PC3-014
+PC3-015
+PC3-015A
+PC3-015B
+PC3-015C
+PC3-015D
+PC3-016
+PC3-017
+PC3-018
+Twin Elm Rd
+120+77 to 121+43
+X-05
+N
+0
+400
+800
+1,200
+1,600
+FEET   1 in. = 400 ft at 11 x 17
+TRACTS ON THIS SHEET, STA 85+00 TO 135+00
+TRACT
+OWNER
+FROM
+TO
+LENGTH
+STATUS
+PC3-014
+KOUDELKA, RONALD L & MARY ANN
+(temp strip only on this
+sheet)
+63+81
+77+00
+1,319
+SURVEY OK
+PC3-015
+BRENNEMAN FAMILY TRUST
+77+00
+89+76
+1,276
+AMEND
+PC3-015A
+BRENNEMAN FAMILY TRUST
+89+76
+107+56
+1,780
+NEW
+PC3-015B
+YODER, MERLE & LINDA
+107+56
+120+77
+1,320
+NEW
+PC3-015C
+ZAHRADNIK, RICHARD &
+ZAHRADNIK-COLE, SUSAN
+121+43
+134+28
+1,285
+NEW
+PC3-015D
+ZAHRADNIK, RICHARD &
+ZAHRADNIK-COLE, SUSAN
+134+28
+147+46
+1,318
+NEW
+From, To and Length are for the whole tract. Length in feet on the parcel.
+CROSSINGS ON THIS SHEET
+NO.
+NAME
+FROM
+TO
+X-05
+Twin Elm Rd
+120+77
+121+43
+DROPPED TRACTS SHOWN (REV B LINE)
+TRACT
+OWNER
+DOCUMENT
+ACTION
+PC3-016
+PETRAK LAND CO
+NONE
+PC3-017
+PETRAK LAND CO
+BK 12014 PG 366
+RELEASE
+PC3-018
+DVORSKY, GAIL A
+NONE
+LEGEND
+Centerline Rev C
+Centerline Rev B (superseded)
+Permanent easement, 30 ft
+Temporary easement, 22.5 ft each side
+New tract at Rev C
+Signed/recorded easement to AMEND
+Dropped tract, easement to RELEASE
+Section line
+Road right-of-way
+Railroad
+Stream
+Pipeline
+161 kV transmission line
+X-00
+Crossing number
+FIVE SEASONS LAND SERVICES, INC.
+ROUTE PLOTS, CENTERLINE REV C
+STRIP SHEET, STA 85+00 TO 135+00
+CLIENT
+Morgan Creek Rural Water Association
+PROJECT
+Phase 3 Transmission Main (12 in. PVC)
+JOB NO.
+26-031
+CENTERLINE
+Hartwig & Boyle Engineers, Rev C, 09/11/2026
+PLOT DATE
+09/17/2026
+SCALE
+1 in. = 400 ft
+COORD. SYSTEM
+NAD83(2011), Iowa State Plane North, US survey ft, grid
+OWNERSHIP
+LIS table 07/31/2026, transfers posted thru 09/11/2026
+PARCEL LINES ARE GIS LINES, NOT A BOUNDARY SURVEY.
+SHEET 4 OF 7
+
+--- page 5 of 7 ---
+SEC 22
+SEC 15
+SEC 21
+SEC 16
+STONEY RIDGE RD (100 ft ROW)
+THARP RD
+MORGAN CREEK
+CV&W RAILWAY
+140+00
+150+00
+160+00
+170+00
+MATCH LINE STA 135+00
+SEE SHEET 4
+MATCH LINE STA 135+00
+SEE SHEET 4
+MATCH LINE STA 180+00
+SEE SHEET 6
+MATCH LINE STA 180+00
+SEE SHEET 6
+PI-5  149+45
+PI-6  163+61
+PI-7  174+52
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+NEW
+NEW
+NEW
+NEW - STRIP ONLY
+AMEND
+DROPPED
+DROPPED
+DROPPED - RELEASE
+DROPPED
+ZAHRADNIK,
+RICHARD &
+ZAHRADNIK-COLE,
+SUSAN
+BLAHA, GERALD & NORMA
+REV TRUST
+BLAHA, GERALD &
+NORMA REV TRUST
+FENCL, CRAIG & JODI
+SEDIVY, KEITH A
+SEDIVY, KEITH A
+PETRAK LAND CO
+STATE OF IOWA DNR
+BLAHA, GERALD &
+NORMA REV TRUST
+SEDIVY, KEITH A
+PC3-015D
+PC3-015E
+PC3-015F
+PC3-015G
+PC3-023
+PC3-024
+PC3-019
+PC3-020
+PC3-021
+PC3-022
+Morgan Creek
+139+43
+Tharp Rd
+173+66 to 174+32
+X-06
+X-07
+N
+0
+400
+800
+1,200
+1,600
+FEET   1 in. = 400 ft at 11 x 17
+TRACTS ON THIS SHEET, STA 135+00 TO 180+00
+TRACT
+OWNER
+FROM
+TO
+LENGTH
+STATUS
+PC3-015D
+ZAHRADNIK, RICHARD &
+ZAHRADNIK-COLE, SUSAN
+134+28
+147+46
+1,318
+NEW
+PC3-015E
+BLAHA, GERALD & NORMA REV
+TRUST
+147+46
+160+78
+1,332
+NEW
+PC3-015F
+BLAHA, GERALD & NORMA REV
+TRUST
+160+78
+173+66
+1,289
+NEW
+PC3-015G
+FENCL, CRAIG & JODI (STRIP
+ONLY)
+169+10
+173+67
+0
+NEW
+PC3-023
+SEDIVY, KEITH A
+174+32
+179+51
+518
+AMEND
+PC3-024
+SEDIVY, KEITH A
+179+51
+192+66
+877
+SURVEY OK
+From, To and Length are for the whole tract. Length in feet on the parcel.
+CROSSINGS ON THIS SHEET
+NO.
+NAME
+FROM
+TO
+X-06
+Morgan Creek
+139+43
+X-07
+Tharp Rd
+173+66
+174+32
+DROPPED TRACTS SHOWN (REV B LINE)
+TRACT
+OWNER
+DOCUMENT
+ACTION
+PC3-019
+PETRAK LAND CO
+NONE
+PC3-020
+STATE OF IOWA DNR
+NONE
+PC3-021
+BLAHA, GERALD & NORMA REV TRUST
+Signed 06/11/26
+RELEASE
+PC3-022
+SEDIVY, KEITH A
+NONE
+LEGEND
+Centerline Rev C
+Centerline Rev B (superseded)
+Permanent easement, 30 ft
+Temporary easement, 22.5 ft each side
+New tract at Rev C
+Signed/recorded easement to AMEND
+Dropped tract, easement to RELEASE
+Section line
+Road right-of-way
+Railroad
+Stream
+Pipeline
+161 kV transmission line
+X-00
+Crossing number
+FIVE SEASONS LAND SERVICES, INC.
+ROUTE PLOTS, CENTERLINE REV C
+STRIP SHEET, STA 135+00 TO 180+00
+CLIENT
+Morgan Creek Rural Water Association
+PROJECT
+Phase 3 Transmission Main (12 in. PVC)
+JOB NO.
+26-031
+CENTERLINE
+Hartwig & Boyle Engineers, Rev C, 09/11/2026
+PLOT DATE
+09/17/2026
+SCALE
+1 in. = 400 ft
+COORD. SYSTEM
+NAD83(2011), Iowa State Plane North, US survey ft, grid
+OWNERSHIP
+LIS table 07/31/2026, transfers posted thru 09/11/2026
+PARCEL LINES ARE GIS LINES, NOT A BOUNDARY SURVEY.
+SHEET 5 OF 7
+
+--- page 6 of 7 ---
+SEC 21
+SEC 28
+SEC 22
+SEC 27
+LINDALE CHURCH RD
+THARP RD
+UNNAMED TRIB.
+CV&W RAILWAY
+190+00
+200+00
+210+00
+220+00
+230+00
+MATCH LINE STA 180+00
+SEE SHEET 5
+MATCH LINE STA 180+00
+SEE SHEET 5
+MATCH LINE STA 240+00
+SEE SHEET 7
+MATCH LINE STA 240+00
+SEE SHEET 7
+PI-8  206+34
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+SEDIVY, KEITH A
+AUGUSTINE,
+ROGER D
+CONTRACT:
+MOSER, CALEB
+& HANNAH
+LINDALE PRESBYTERIAN
+CHURCH FARM TRUST
+TOMAN BROS FARM
+PARTNERSHIP
+TOMAN BROS FARM
+PARTNERSHIP
+TOMAN, RUSSELL
+J & DEB
+SCHMITT HERITAGE FARM LLC
+PC3-024
+PC3-025
+PC3-026
+PC3-027
+PC3-028
+PC3-029
+PC3-030
+Lindale Church Rd
+205+48 to 206+14
+Unnamed Trib. to
+Morgan Creek (west)
+230+90
+X-08
+X-09
+N
+0
+400
+800
+1,200
+1,600
+FEET   1 in. = 400 ft at 11 x 17
+TRACTS ON THIS SHEET, STA 180+00 TO 240+00
+TRACT
+OWNER
+FROM
+TO
+LENGTH
+STATUS
+PC3-024
+SEDIVY, KEITH A
+179+51
+192+66
+877
+SURVEY OK
+PC3-025
+AUGUSTINE, ROGER D (contract:
+MOSER, CALEB & HANNAH)
+185+38
+189+77
+438
+SURVEY OK
+PC3-026
+LINDALE PRESBYTERIAN CHURCH
+FARM TRUST
+192+66
+205+48
+1,282
+OFFERED
+PC3-027
+TOMAN BROS FARM PARTNERSHIP
+206+14
+219+01
+1,288
+SIGNED
+PC3-028
+TOMAN BROS FARM PARTNERSHIP
+219+01
+232+22
+890
+SURVEY OK
+PC3-029
+TOMAN, RUSSELL J & DEB
+223+12
+227+42
+430
+CONTACTED
+PC3-030
+SCHMITT HERITAGE FARM LLC
+232+22
+245+43
+1,189
+OFFERED
+From, To and Length are for the whole tract. Length in feet on the parcel.
+CROSSINGS ON THIS SHEET
+NO.
+NAME
+FROM
+TO
+X-08
+Lindale Church Rd
+205+48
+206+14
+X-09
+Unnamed Trib. to Morgan Creek (west)
+230+90
+LEGEND
+Centerline Rev C
+Centerline Rev B (superseded)
+Permanent easement, 30 ft
+Temporary easement, 22.5 ft each side
+New tract at Rev C
+Signed/recorded easement to AMEND
+Dropped tract, easement to RELEASE
+Section line
+Road right-of-way
+Railroad
+Stream
+Pipeline
+161 kV transmission line
+X-00
+Crossing number
+FIVE SEASONS LAND SERVICES, INC.
+ROUTE PLOTS, CENTERLINE REV C
+STRIP SHEET, STA 180+00 TO 240+00
+CLIENT
+Morgan Creek Rural Water Association
+PROJECT
+Phase 3 Transmission Main (12 in. PVC)
+JOB NO.
+26-031
+CENTERLINE
+Hartwig & Boyle Engineers, Rev C, 09/11/2026
+PLOT DATE
+09/17/2026
+SCALE
+1 in. = 400 ft
+COORD. SYSTEM
+NAD83(2011), Iowa State Plane North, US survey ft, grid
+OWNERSHIP
+LIS table 07/31/2026, transfers posted thru 09/11/2026
+PARCEL LINES ARE GIS LINES, NOT A BOUNDARY SURVEY.
+SHEET 6 OF 7
+
+--- page 7 of 7 ---
+SEC 28
+SEC 29
+SEC 20
+SEC 21
+LINDALE CHURCH RD
+OTTER SLOUGH RD
+CV&W RAILWAY
+250+00
+260+00
+270+00
+280+00
+MATCH LINE STA 240+00
+SEE SHEET 6
+MATCH LINE STA 240+00
+SEE SHEET 6
+EOP 280+92
+PI-9  258+63
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+SCHMITT
+HERITAGE FARM
+LLC
+SCHMITT
+HERITAGE FARM
+LLC
+BEENBLOSSOM,
+KIRK L
+WIEDITZ FARMS INC
+WIEDITZ, NEAL & CONNIE
+WIEDITZ FARMS INC
+MORGAN CREEK
+RURAL WATER
+ASSOCIATION
+PC3-030
+PC3-031
+PC3-032
+PC3-033
+PC3-034
+PC3-035
+PC3-036
+CV&W main track
+242+20 to 243+51
+Otter Slough Rd
+258+30 to 258+96
+X-10
+X-11
+N
+0
+400
+800
+1,200
+1,600
+FEET   1 in. = 400 ft at 11 x 17
+TRACTS ON THIS SHEET, STA 240+00 TO 280+92
+TRACT
+OWNER
+FROM
+TO
+LENGTH
+STATUS
+PC3-030
+SCHMITT HERITAGE FARM LLC
+232+22
+245+43
+1,189
+OFFERED
+PC3-031
+SCHMITT HERITAGE FARM LLC
+245+43
+254+03
+860
+RECORDED
+PC3-032
+BEENBLOSSOM, KIRK L
+254+03
+258+30
+427
+SURVEY OK
+PC3-033
+WIEDITZ FARMS INC
+258+96
+271+88
+775
+OFFERED
+PC3-034
+WIEDITZ, NEAL & CONNIE
+262+40
+267+57
+517
+NC
+PC3-035
+WIEDITZ FARMS INC
+271+88
+279+21
+733
+SIGNED
+PC3-036
+MORGAN CREEK RURAL WATER
+ASSOCIATION
+279+21
+280+92
+171
+FEE
+From, To and Length are for the whole tract. Length in feet on the parcel.
+CROSSINGS ON THIS SHEET
+NO.
+NAME
+FROM
+TO
+X-10
+CV&W main track
+242+20
+243+51
+X-11
+Otter Slough Rd
+258+30
+258+96
+LEGEND
+Centerline Rev C
+Centerline Rev B (superseded)
+Permanent easement, 30 ft
+Temporary easement, 22.5 ft each side
+New tract at Rev C
+Signed/recorded easement to AMEND
+Dropped tract, easement to RELEASE
+Section line
+Road right-of-way
+Railroad
+Stream
+Pipeline
+161 kV transmission line
+X-00
+Crossing number
+FIVE SEASONS LAND SERVICES, INC.
+ROUTE PLOTS, CENTERLINE REV C
+STRIP SHEET, STA 240+00 TO 280+92
+CLIENT
+Morgan Creek Rural Water Association
+PROJECT
+Phase 3 Transmission Main (12 in. PVC)
+JOB NO.
+26-031
+CENTERLINE
+Hartwig & Boyle Engineers, Rev C, 09/11/2026
+PLOT DATE
+09/17/2026
+SCALE
+1 in. = 400 ft
+COORD. SYSTEM
+NAD83(2011), Iowa State Plane North, US survey ft, grid
+OWNERSHIP
+LIS table 07/31/2026, transfers posted thru 09/11/2026
+PARCEL LINES ARE GIS LINES, NOT A BOUNDARY SURVEY.
+SHEET 7 OF 7
+```

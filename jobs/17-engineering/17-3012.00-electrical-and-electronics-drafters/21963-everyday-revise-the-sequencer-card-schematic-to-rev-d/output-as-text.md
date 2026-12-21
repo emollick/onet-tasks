@@ -1,0 +1,693 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## E-4417\_parts\_list\_revD.xlsx
+
+[Open the file](output/E-4417_parts_list_revD.xlsx) · Excel workbook, 7 KB
+
+**Sheet: E-4417 PL**
+
+| DARK CANYON LIME CO. - PARTS LIST |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|
+| Assembly: Dust Collector Pulse-Jet Sequencer Card, DC-1 / DC-2 / DC-3 |   |   |   |   |   |   |   |
+| Drawing: E-4417 |   |   | Rev: D | Date: 01-13-26 |   |   |   |
+| Quantities are per card. Schematic E-4417, bare board E-4418. |   |   |   |   |   |   |   |
+| Item | Qty | Ref Des | Description | Value / Part No. | Package | Stores No. | Remarks |
+| 1 | 4 | R2, R4, R7, R19 | Resistor, metal film, 1/4 W, 1% | 10.0K | Axial | 26-1140 |   |
+| 2 | 1 | R5 | Resistor, metal film, 1/4 W, 1% | 365K | Axial |   | Sets step interval |
+| 3 | 1 | R6 | Resistor, metal film, 1/4 W, 1% | 47.5K | Axial | 26-1158 |   |
+| 4 | 1 | R8 | Resistor, metal film, 1/4 W, 1% | 137K | Axial |   | Sets valve pulse |
+| 5 | 1 | R9 | Resistor, metal film, 1/4 W, 1% | 931 | Axial |   |   |
+| 6 | 9 | C1, C2, C9-C15 | Capacitor, ceramic X7R, 50 V, 10% | 0.1 uF | Radial .200 | 26-2010 |   |
+| 7 | 1 | C3 | Capacitor, tantalum, 25 V, 10% | 47 uF | Radial .200 | 26-2044 | Low leakage. No aluminum electrolytic. |
+| 8 | 3 | C4, C5, C7 | Capacitor, ceramic X7R, 50 V, 10% | 0.01 uF | Radial .200 | 26-2006 |   |
+| 9 | 1 | C6 | Capacitor, polyester film, 63 V, 5% | 1.0 uF | Radial .200 | 26-2031 | Film only, see Rev B |
+| 10 | 1 | C8 | Capacitor, ceramic X7R, 50 V, 10% | 0.33 uF | Radial .200 | 26-2015 |   |
+| 11 | 1 | CR1 | Diode, signal | 1N4148 | DO-35 | 26-3001 |   |
+| 12 | 8 | CR2-CR9 | Diode, rectifier, 1 A 400 V | 1N4004 | DO-41 | 26-3004 | Coil suppression |
+| 13 | 1 | DS1 | LED, green, T-1 3/4, VF 2.0 V | Green | T-1 3/4 | 26-3050 | Pulse indicator |
+| 14 | 8 | Q1-Q8 | Transistor, NPN Darlington, 100 V 5 A | TIP122 | TO-220 | 26-3112 |   |
+| 15 | 1 | U1 | IC, quad 2-input NAND, Schmitt | SN74HC132N | DIP-14 |   |   |
+| 16 | 1 | U2 | IC, dual CMOS timer | ICM7556IPDZ | DIP-14 | 26-4556 |   |
+| 17 | 1 | U3 | IC, decade counter / decoder | CD74HC4017E | DIP-16 |   |   |
+| 18 | 2 | U4, U5 | IC, quad 2-input AND | SN74HC08N | DIP-14 |   |   |
+| 19 | 1 | VR1 | Voltage regulator, +5 V 1 A | LM7805CT | TO-220 |   |   |
+| 20 | 4 | XU1, XU2, XU4, XU5 | Socket, IC, machined | 14 pin | DIP-14 | 26-5014 |   |
+| 21 | 1 | XU3 | Socket, IC, machined | 16 pin | DIP-16 | 26-5016 |   |
+| 22 | 1 | F1 | Fuse, 5 x 20 mm, slo-blo | 1 A 250 V | 5 x 20 | 31-0210 |   |
+| 23 | 2 | XF1 | Fuse clip, PC mount | 5 x 20 mm |   | 31-0290 | 2 per fuse |
+| 24 | 1 | J1 | Terminal block, 5.08 mm, PC mount | 6 pos |   | 31-1106 |   |
+| 25 | 1 | J2 | Terminal block, 5.08 mm, PC mount | 10 pos |   | 31-1110 |   |
+| 26 | 1 | PCB1 | Printed circuit board, bare | E-4418 Rev D |   |   |   |
+| 27 | 3 | R1, R3, R18 | Resistor, metal film, 1/4 W, 1% | 43.2K | Axial |   | Input dividers, upper leg |
+| 28 | 8 | R10-R17 | Resistor, metal film, 1/4 W, 1% | 1.74K | Axial |   | Base drive, Q1-Q8 |
+
+## E-4417\_revD.dxf
+
+[Open the file](output/E-4417_revD.dxf) · CAD drawing (DXF), 162 KB
+
+```
+Drawing with 528 objects on the layers 0, Defpoints, BORDER, TITLE, SYMBOL, WIRE, REFDES, PIN, NOTES
+Text in the drawing:
+8
+8
+7
+7
+6
+6
+5
+5
+4
+4
+3
+3
+2
+2
+1
+1
+A
+A
+B
+B
+C
+C
+D
+D
++24 VDC IN
+J1
+0 V
+J1
+2
+GND
+
+AT U1
+AT U2
+AT U3
+AT U4
+AT U5
+DP SWITCH
+J1
+FAN RUN
+J1
+RUN
+MAN CLEAN
+J1
+SPARE
+J1
+STEP
+PULSE
+RESET
+J2
+V1 - ROW 1 VALVE
+J2
+V2 - ROW 2 VALVE
+J2
+V3 - ROW 3 VALVE
+J2
+V4 - ROW 4 VALVE
+J2
+V5 - ROW 5 VALVE
+J2
+V6 - ROW 6 VALVE
+J2
+V7 - ROW 7 VALVE
+J2
+V8 - ROW 8 VALVE
+J2
++24V VALVE COMMON
+J2
+SPARE
+PULSE
+IC POWER PINS
+IC
+TYPE
++5V
+GND
+U1
+SN74HC132
+14
+7
+U2
+ICM7556
+14
+7
+U3
+CD74HC4017
+16
+8
+U4
+SN74HC08
+14
+7
+U5
+SN74HC08
+14
+7
+NOTES:
+1. RESISTORS 1/4W 1% METAL FILM, OHMS. CAPACITORS IN MICROFARADS.
+2. STEP INTERVAL = 0.693 (R5 + 2 R6) C3 = 15.0 SEC NOM. EIGHT ROWS = 120 SEC PER CLEANING CYCLE.
+3. VALVE PULSE = 1.1 R8 C6 = 150 MSEC NOM.
+4. DP SWITCH: 24V = HIGH DP. FAN RUN: 24V = FAN RUNNING. MAN CLEAN: 24V = CLEAN.
+5. VALVE COILS 24 VDC, 10 W. ONE VALVE ON AT A TIME.
+6. COUNTER STEPS ON RISING EDGE OF STEP. VALVE PULSE STARTS ON FALLING EDGE.
+DARK CANYON LIME CO.
+RAPID CITY, SOUTH DAKOTA
+DUST COLLECTOR PULSE-JET SEQUENCER CARD
+SCHEMATIC DIAGRAM
+KILN BAGHOUSE DC-1, DC-2, DC-3
+DRAWN
+D. BURKE
+DATE
+01-13-26
+CHECKED
+
+SIZE
+D
+DWG NO.
+E-4417
+SHEET
+1 OF 1
+REV
+D
+REDRAWN FROM PRINT
+REV
+DESCRIPTION
+DATE
+BY
+A
+ISSUED FOR BUILD
+03-11-98
+MM
+B
+C6 TO FILM TYPE; ADDED CR1
+10-02-98
+MM
+C
+R5 WAS 187K; ADDED C4, C7
+06-14-01
+MM
+-
+REDRAWN IN CAD FROM REV C PRINT, NO CHANGE
+08-21-14
+KF
+    CLEANING RUNS WHEN DP SWITCH AND FAN RUN ARE BOTH AT 24V, OR WHEN MAN CLEAN ALONE IS AT 24V.
+REV D RESISTOR VALUES (EC 26-003)
+PART
+CALCULATED
+STD VALUE USED
+CIRCUIT RESULT
+R1, R3, R18
+43.33K
+43.2K
+4.51 V AT GATE, 24.0 V IN
+4.96 V AT GATE, 26.4 V IN
+R5
+365.5K
+365K
+14.98 SEC STEP, 119.9 SEC CYCLE
+R8
+136.4K
+137K
+150.7 MSEC VALVE PULSE
+R9
+933
+931
+3.01 mA THROUGH DS1
+R10 - R17
+1.740K
+1.74K
+1.67 mA BASE, 417 mA COIL
+D
+01-13-26
+DB
+EC 26-003: +5V 74HC LOGIC, ROWS 7 AND 8, MAN CLEAN,
+NEW TIMING AND RESISTORS. CAD FILE CORRECTED TO
+REV C PRINT, 6 PLACES, LISTED IN COLUMN AT LEFT.
+REV
+DESCRIPTION (REV D, CONTINUED)
+D
+CAD FILE (08-21-14) DID NOT MATCH REV C PRINT. CORRECTED:
+1. U1A WAS DRAWN AS AN AND GATE. IT IS A NAND.
+2. U3 Q2 AND Q3 PIN NUMBERS WERE SWAPPED. Q2 IS PIN 4, Q3 IS PIN 7.
+3. U3 RESET WAS FROM Q5, PIN 1. PRINT IS Q6, PIN 5. (REV D: Q8, PIN 9)
+4. U2A TRG1, PIN 6, WAS NOT CONNECTED. IT TIES TO THR1, PIN 2.
+5. R8 WAS 9.09K. PRINT IS 90.9K. (REV D: 137K)
+6. CR5 WAS DRAWN REVERSED. CATHODE GOES TO +24V.
+```
+
+## E-4417\_revD.pdf
+
+[Open the file](output/E-4417_revD.pdf) · PDF, 643 KB
+
+```
+8
+8
+7
+7
+6
+6
+5
+5
+4
+4
+3
+3
+2
+2
+1
+1
+A
+A
+B
+B
+C
+C
+D
+D
++24 VDC IN
+1
+J1
+F1
+1A SLO-BLO
++24V
+0 V
+2
+J1
+C8
+0.33
+1
+3
+VR1
+LM7805
+IN
+OUT
+2
+GND
++5V
+C9
+0.1
+C10
+0.1
+AT U1
+C11
+0.1
+AT U2
+C12
+0.1
+AT U3
+C13
+0.1
+AT U4
+C14
+0.1
+AT U5
+DP SWITCH
+J1
+3
+R1
+43.2K
+R2
+10.0K
+C1
+0.1
+FAN RUN
+J1
+4
+R3
+43.2K
+R4
+10.0K
+C2
+0.1
+U1A
+1
+2
+3
+U1B
+4
+5
+6
+RUN
+MAN CLEAN
+J1
+5
+U1C
+9
+10
+8
+SPARE
+J1
+6
+1
+2
+6
+3
+5
+4
+U2A
+ICM7556
+DIS1
+THR1
+TRG1
+CV1
+OUT1
+/RST1
++5V
+R5
+365K
+R6
+47.5K
+C3
+47/25V
+C4
+.01
+STEP
+C5
+.01
+R7
+10.0K
++5V
+CR1
+1N4148
++5V
+10
+8
+13
+12
+11
+9
+U2B
+ICM7556
+/RST2
+TRG2
+DIS2
+THR2
+CV2
+OUT2
++5V
+R8
+137K
++5V
+C6
+1.0 FILM
+C7
+.01
+PULSE
+12
+14
+13
+15
+3
+2
+4
+7
+10
+1
+5
+6
+9
+11
+U3
+CD74HC4017
+CO
+CLK
+CKI
+RST
+Q0
+Q1
+Q2
+Q3
+Q4
+Q5
+Q6
+Q7
+Q8
+Q9
+RESET
+U4A
+1
+2
+3
+R10
+1.74K
+Q1
+TIP122
+1
+2
+3
+CR2
+1N4004
+2
+J2
+V1 - ROW 1 VALVE
+U4B
+4
+5
+6
+R11
+1.74K
+Q2
+TIP122
+1
+2
+3
+CR3
+1N4004
+3
+J2
+V2 - ROW 2 VALVE
+U4C
+9
+10
+8
+R12
+1.74K
+Q3
+TIP122
+1
+2
+3
+CR4
+1N4004
+4
+J2
+V3 - ROW 3 VALVE
+U4D
+12
+13
+11
+R13
+1.74K
+Q4
+TIP122
+1
+2
+3
+CR5
+1N4004
+5
+J2
+V4 - ROW 4 VALVE
+U5A
+1
+2
+3
+R14
+1.74K
+Q5
+TIP122
+1
+2
+3
+CR6
+1N4004
+6
+J2
+V5 - ROW 5 VALVE
+U5B
+4
+5
+6
+R15
+1.74K
+Q6
+TIP122
+1
+2
+3
+CR7
+1N4004
+7
+J2
+V6 - ROW 6 VALVE
+U5C
+9
+10
+8
+8
+J2
+V7 - ROW 7 VALVE
+U5D
+12
+13
+11
+9
+J2
+V8 - ROW 8 VALVE
++24V
+1
+J2
++24V VALVE COMMON
+10
+J2
+SPARE
+PULSE
+U1D
+12
+13
+11
+R9
+931
+DS1
+GRN
++5V
+IC POWER PINS
+IC
+TYPE
++5V
+GND
+U1
+SN74HC132
+14
+7
+U2
+ICM7556
+14
+7
+U3
+CD74HC4017
+16
+8
+U4
+SN74HC08
+14
+7
+U5
+SN74HC08
+14
+7
+NOTES:
+1. RESISTORS 1/4W 1% METAL FILM, OHMS. CAPACITORS IN MICROFARADS.
+2. STEP INTERVAL = 0.693 (R5 + 2 R6) C3 = 15.0 SEC NOM. EIGHT ROWS = 120 SEC PER CLEANING CYCLE.
+3. VALVE PULSE = 1.1 R8 C6 = 150 MSEC NOM.
+4. DP SWITCH: 24V = HIGH DP. FAN RUN: 24V = FAN RUNNING. MAN CLEAN: 24V = CLEAN.
+5. VALVE COILS 24 VDC, 10 W. ONE VALVE ON AT A TIME.
+6. COUNTER STEPS ON RISING EDGE OF STEP. VALVE PULSE STARTS ON FALLING EDGE.
+DARK CANYON LIME CO.
+RAPID CITY, SOUTH DAKOTA
+DUST COLLECTOR PULSE-JET SEQUENCER CARD
+SCHEMATIC DIAGRAM
+KILN BAGHOUSE DC-1, DC-2, DC-3
+DRAWN
+D. BURKE
+DATE
+01-13-26
+CHECKED
+SIZE
+D
+DWG NO.
+E-4417
+SHEET
+1 OF 1
+REV
+D
+REDRAWN FROM PRINT
+REV
+DESCRIPTION
+DATE
+BY
+A
+ISSUED FOR BUILD
+03-11-98
+MM
+B
+C6 TO FILM TYPE; ADDED CR1
+10-02-98
+MM
+C
+R5 WAS 187K; ADDED C4, C7
+06-14-01
+MM
+-
+REDRAWN IN CAD FROM REV C PRINT, NO CHANGE
+08-21-14
+KF
+R16
+1.74K
+Q7
+TIP122
+1
+2
+3
+CR8
+1N4004
+R17
+1.74K
+Q8
+TIP122
+1
+2
+3
+CR9
+1N4004
+R18
+43.2K
+R19
+10.0K
+C15
+0.1
+    CLEANING RUNS WHEN DP SWITCH AND FAN RUN ARE BOTH AT 24V, OR WHEN MAN CLEAN ALONE IS AT 24V.
+REV D RESISTOR VALUES (EC 26-003)
+PART
+CALCULATED
+STD VALUE USED
+CIRCUIT RESULT
+R1, R3, R18
+43.33K
+43.2K
+4.51 V AT GATE, 24.0 V IN
+4.96 V AT GATE, 26.4 V IN
+R5
+365.5K
+365K
+14.98 SEC STEP, 119.9 SEC CYCLE
+R8
+136.4K
+137K
+150.7 MSEC VALVE PULSE
+R9
+933
+931
+3.01 mA THROUGH DS1
+R10 - R17
+1.740K
+1.74K
+1.67 mA BASE, 417 mA COIL
+D
+01-13-26
+DB
+EC 26-003: +5V 74HC LOGIC, ROWS 7 AND 8, MAN CLEAN,
+NEW TIMING AND RESISTORS. CAD FILE CORRECTED TO
+REV C PRINT, 6 PLACES, LISTED IN COLUMN AT LEFT.
+REV
+DESCRIPTION (REV D, CONTINUED)
+D
+CAD FILE (08-21-14) DID NOT MATCH REV C PRINT. CORRECTED:
+1. U1A WAS DRAWN AS AN AND GATE. IT IS A NAND.
+2. U3 Q2 AND Q3 PIN NUMBERS WERE SWAPPED. Q2 IS PIN 4, Q3 IS PIN 7.
+3. U3 RESET WAS FROM Q5, PIN 1. PRINT IS Q6, PIN 5. (REV D: Q8, PIN 9)
+4. U2A TRG1, PIN 6, WAS NOT CONNECTED. IT TIES TO THR1, PIN 2.
+5. R8 WAS 9.09K. PRINT IS 90.9K. (REV D: 137K)
+6. CR5 WAS DRAWN REVERSED. CATHODE GOES TO +24V.
+```

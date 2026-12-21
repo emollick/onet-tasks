@@ -1,0 +1,267 @@
+(****************************************************************************)
+(*  PROJECT   : WAYNE TRACE TRANSFORMER SERVICE - TEST SET 2 (TS-2)         *)
+(*  FILE      : TS2_MAIN            STRUCTURED TEXT LISTING                 *)
+(*  VERSION   : V3.2     DOWNLOADED TO PLC 12/08/2025 07:10  SJH            *)
+(*  AUTHOR    : S. HANSON, HANSON CONTROLS LLC, HUNTERTOWN IN               *)
+(*  TASK      : CYCLIC 10 ms                                                *)
+(*--------------------------------------------------------------------------*)
+(*  V3.0  11/25/25  First load, bench                                       *)
+(*  V3.1  12/02/25  I/O assignments per field wiring. Commissioning load    *)
+(*  V3.2  12/08/25  OC_REG moved from 300 A, was above REG-1 nameplate.     *)
+(*                  Horn lengthened per B. Huang. Analyzer timeout added.   *)
+(****************************************************************************)
+
+VAR CONSTANT
+   (* analog input cards read loop current in microamps, 4 mA = 4000         *)
+   CNT_ZERO      : INT   := 4000;
+   CNT_SPAN      : INT   := 16000;
+
+   OC_REG_CNT    : INT   := 14080;      (* AI-1  source current, REG-1 path  *)
+   OC_FC_CNT     : INT   := 9040;       (* AI-1  source current, FC-1 path   *)
+   TW_WARN_CNT   : INT   := 14400;      (* AI-2  T-1 winding RTD             *)
+   TW_TRIP_CNT   : INT   := 16000;      (* AI-2                              *)
+
+   OV_FACTOR     : REAL  := 1.10;
+   UNBAL_LIM     : REAL  := 0.20;
+   UNBAL_MIN_PU  : REAL  := 0.02;       (* ignore below 2% of CT range       *)
+   V_SAFE        : REAL  := 30.0;       (* volts, from analyzer              *)
+
+   T_HORN        : TIME  := T#10s;
+   T_OC          : TIME  := T#500ms;
+   T_OV          : TIME  := T#200ms;
+   T_UNBAL       : TIME  := T#3s;
+   T_BLEED       : TIME  := T#5s;
+   T_COMMS       : TIME  := T#2s;
+   T_TRAVEL      : TIME  := T#60s;
+
+   TRIP_MASK     : WORD  := 16#1D77;
+END_VAR
+
+VAR_INPUT
+   DI_SR1_OK     : BOOL;    (* I:1/00  safety relay SR-1 aux, 1 = healthy    *)
+   DI_GATE_A     : BOOL;    (* I:1/01  front gate closed                     *)
+   DI_KEY_RUN    : BOOL;    (* I:1/02                                        *)
+   DI_KEY_SETUP  : BOOL;    (* I:1/03                                        *)
+   DI_ES_HEALTHY : BOOL;    (* I:1/04  ES-1 / ES-2 string                    *)
+   DI_GATE_B     : BOOL;    (* I:1/05  rear gate closed                      *)
+   DI_M1_AUX     : BOOL;    (* I:1/06                                        *)
+   DI_MHP_AUX    : BOOL;    (* I:1/07                                        *)
+   DI_GS1_OPEN   : BOOL;    (* I:1/08                                        *)
+   DI_GS1_CLSD   : BOOL;    (* I:1/09                                        *)
+   DI_REG_LL     : BOOL;    (* I:1/10  REG-1 at lower limit                  *)
+   DI_REG_UL     : BOOL;    (* I:1/11                                        *)
+   DI_HPV_LL     : BOOL;    (* I:1/12  VR-2 at lower limit                   *)
+   DI_HPV_UL     : BOOL;    (* I:1/13                                        *)
+   DI_FC_FLT     : BOOL;    (* I:1/14  FC-1 fault relay                      *)
+   DI_FAN_OK     : BOOL;    (* I:1/15  T-1 fan pressure switch               *)
+   DI_TAPCODE    : BYTE;    (* I:2/00..03 link board microswitches           *)
+   PB_START, PB_STOP, PB_RESET, PB_RAISE, PB_LOWER, PB_TIMER : BOOL;
+   AI1_ISRC      : INT;     (* 0-400 A   = 4-20 mA  source side of T-1       *)
+   AI2_TWDG      : INT;     (* 0-200 C   = 4-20 mA                           *)
+   AI3_VPRI      : INT;     (* 0-500 V   = 4-20 mA  VR-2 output              *)
+   AI4_IHP       : INT;     (* 0-200 mA  = 4-20 mA  HP-1 return lead         *)
+   PA_VLL        : REAL;    (* analyzer avg L-L volts, T-1 output            *)
+   PA_IA, PA_IB, PA_IC : REAL;
+   PA_HEARTBEAT  : BOOL;
+END_VAR
+
+VAR
+   MODE, MODE_Z  : INT;     (* 1 NO-LOAD  2 LOAD-LOSS  3 APPLIED  4 INDUCED  *)
+   TAP_SEL       : INT;     (* 1=A 2=B 3=C 4=D                               *)
+   TAP_V         : ARRAY[1..4] OF REAL := [600.0, 1200.0, 2400.0, 4800.0];
+   CT_RNG        : REAL;    (* HMI selected: 50 / 150 / 300                  *)
+   STATE         : INT;     (* 0 IDLE 10 HORN 20 LIVE 30 HOLD 40 RUNDOWN     *)
+                            (* 90 TRIPPED                                    *)
+   VSET, HP_SP, HP_ILIM, HP_TIME_SP, IND_TIME_SP, FC_HZ_SP : REAL;
+   HP_AUTO       : BOOL;
+   KV_HMI, I_HP, V_OUT, I_AVG, UNBAL : REAL;
+   ALM           : WORD;
+   FIRST_OUT     : WORD;
+   TON_HORN, TON_OC, TON_OV, TON_UB, TON_BLEED, TON_COM, TON_TRV, TON_HOLD : TON;
+END_VAR
+
+(*==========================================================================*)
+(* 1.  SCALING                                                              *)
+(*==========================================================================*)
+V_OUT  := PA_VLL;
+I_AVG  := (PA_IA + PA_IB + PA_IC) / 3.0;
+I_HP   := INT_TO_REAL(AI4_IHP  - CNT_ZERO) * 200.0 / INT_TO_REAL(CNT_SPAN);
+KV_HMI := INT_TO_REAL(AI3_VPRI - CNT_ZERO) * 500.0 / INT_TO_REAL(CNT_SPAN)
+          * (50.0 / 480.0);
+
+IF I_AVG > UNBAL_MIN_PU * CT_RNG THEN
+   UNBAL := (MAX(PA_IA, PA_IB, PA_IC) - MIN(PA_IA, PA_IB, PA_IC)) / I_AVG;
+ELSE
+   UNBAL := 0.0;
+END_IF;
+
+(*==========================================================================*)
+(* 2.  MODE / TAP ENTRY.   MODE KEYS ARE LIVE ONLY IN STATE 0               *)
+(*==========================================================================*)
+IF MODE <> MODE_Z THEN
+   VSET        := TAP_V[TAP_SEL];
+   FC_HZ_SP    := 240.0;
+   IND_TIME_SP := 18.0;
+   HP_SP       := 0.0;
+   HP_TIME_SP  := 60.0;
+   HP_ILIM     := 25.0;
+   HP_AUTO     := TRUE;
+   MODE_Z      := MODE;
+END_IF;
+
+(* HMI entry limits *)
+VSET        := LIMIT(0.0,   VSET,        TAP_V[TAP_SEL]);
+FC_HZ_SP    := LIMIT(120.0, FC_HZ_SP,    240.0);
+IND_TIME_SP := LIMIT(10.0,  IND_TIME_SP, 120.0);
+HP_SP       := LIMIT(0.0,   HP_SP,       50.0);
+HP_TIME_SP  := LIMIT(10.0,  HP_TIME_SP,  300.0);
+HP_ILIM     := LIMIT(5.0,   HP_ILIM,     150.0);
+
+(*==========================================================================*)
+(* 3.  ALARM WORD                                                           *)
+(*==========================================================================*)
+TON_OC (IN := (MODE <= 2 AND AI1_ISRC >= OC_REG_CNT)
+           OR (MODE  = 4 AND AI1_ISRC >= OC_FC_CNT),            PT := T_OC);
+TON_OV (IN := MODE <> 3 AND V_OUT > VSET * OV_FACTOR,           PT := T_OV);
+TON_UB (IN := UNBAL > UNBAL_LIM,                                PT := T_UNBAL);
+TON_COM(IN := NOT HEARTBEAT_TOGGLING(PA_HEARTBEAT),             PT := T_COMMS);
+TON_TRV(IN := (DO_REG_LOWER AND NOT DI_REG_LL)
+           OR (DO_HPV_LOWER AND NOT DI_HPV_LL),                 PT := T_TRAVEL);
+
+ALM.0  := NOT DI_SR1_OK OR NOT DI_ES_HEALTHY;
+ALM.1  := NOT DI_GATE_A;
+ALM.2  := TON_OC.Q;
+ALM.3  := AI2_TWDG >= TW_WARN_CNT;
+ALM.4  := TON_OV.Q;
+ALM.5  := MODE = 3 AND I_HP > HP_ILIM;
+ALM.6  := AI2_TWDG >= TW_TRIP_CNT;
+ALM.7  := TON_UB.Q;
+ALM.8  := TON_COM.Q;
+ALM.9  := NOT DI_GATE_B;
+ALM.10 := MODE <> 3 AND BYTE_TO_INT(DI_TAPCODE) <> TAP_SEL;
+ALM.11 := MODE = 4 AND DI_FC_FLT;
+ALM.12 := TON_TRV.Q;
+ALM.13 := NOT DI_FAN_OK AND DI_M1_AUX;
+ALM.14 := NOT DI_GS1_CLSD AND TON_BLEED.Q AND STATE = 0;
+ALM.15 := FALSE;
+
+(*==========================================================================*)
+(* 4.  TRIP                                                                 *)
+(*==========================================================================*)
+IF (ALM AND TRIP_MASK) <> 16#0000 AND STATE >= 10 AND STATE <> 90 THEN
+   FIRST_OUT := ALM AND TRIP_MASK;
+   STATE     := 90;
+   LOG_EVENT('TRIP');
+END_IF;
+
+IF STATE = 90 AND PB_RESET AND (ALM AND TRIP_MASK) = 16#0000 THEN
+   STATE := 0;
+   LOG_EVENT('RESET');
+END_IF;
+
+(*==========================================================================*)
+(* 5.  SEQUENCE                                                             *)
+(*==========================================================================*)
+CASE STATE OF
+
+ 0:  (* IDLE *)
+     IF PB_START AND DI_KEY_RUN AND (ALM AND TRIP_MASK) = 16#0000 THEN
+        IF (MODE <= 2 AND DI_REG_LL) OR (MODE = 3 AND DI_HPV_LL)
+                                     OR (MODE = 4) THEN
+           STATE := 10;
+        ELSE
+           LOG_EVENT('START_REFUSED');
+        END_IF;
+     END_IF;
+
+ 10: (* HORN, GS-1 OPENS *)
+     TON_HORN(IN := TRUE, PT := T_HORN);
+     IF TON_HORN.Q AND (DI_GS1_OPEN OR MODE = 3) THEN
+        TON_HORN(IN := FALSE);
+        STATE := 20;
+     END_IF;
+     IF PB_STOP OR NOT DI_KEY_RUN THEN STATE := 0; END_IF;
+
+ 20: (* LIVE *)
+     IF MODE = 3 AND HP_AUTO AND KV_HMI >= HP_SP AND HP_SP > 0.0 THEN
+        STATE := 30;
+     ELSIF MODE = 4 AND V_OUT >= 0.995 * VSET THEN
+        STATE := 30;
+     ELSIF MODE = 3 AND NOT HP_AUTO AND PB_TIMER THEN
+        STATE := 30;
+     END_IF;
+     IF PB_STOP OR NOT DI_KEY_RUN THEN STATE := 40; END_IF;
+
+ 30: (* HOLD, MODES 3 AND 4 ONLY *)
+     TON_HOLD(IN := TRUE, PT := SEC_TO_TIME(SEL(MODE = 4, HP_TIME_SP, IND_TIME_SP)));
+     IF TON_HOLD.Q OR PB_STOP OR NOT DI_KEY_RUN THEN
+        LOG_EVENT('HOLD_END');
+        TON_HOLD(IN := FALSE);
+        STATE := 40;
+     END_IF;
+
+ 40: (* RUNDOWN *)
+     IF (MODE <= 2 AND DI_REG_LL) OR (MODE = 3 AND DI_HPV_LL)
+                                  OR (MODE = 4 AND V_OUT < V_SAFE) THEN
+        STATE := 0;
+     END_IF;
+
+ 90: (* TRIPPED *)
+     TON_HORN(IN := FALSE);
+     TON_HOLD(IN := FALSE);
+END_CASE;
+
+(*==========================================================================*)
+(* 6.  OUTPUTS                                                              *)
+(*==========================================================================*)
+DO_HORN      := STATE = 10;
+DO_M1        := STATE >= 20 AND STATE <= 40 AND MODE <> 3;
+DO_MR        := DO_M1 AND MODE <= 2;
+DO_MF        := DO_M1 AND MODE = 4;
+DO_MHP       := STATE >= 20 AND STATE <= 40 AND MODE = 3;
+
+(* REG-1 drive motor *)
+DO_REG_RAISE := STATE = 20 AND MODE <= 2 AND PB_RAISE
+                AND NOT DI_REG_UL AND V_OUT < VSET;
+DO_REG_LOWER := NOT DI_REG_LL AND
+                ( (STATE = 20 AND MODE <= 2 AND PB_LOWER)
+                  OR (STATE = 40 AND MODE <= 2)
+                  OR (STATE = 0 AND DI_KEY_SETUP AND PB_LOWER) );
+
+(* VR-2 drive motor *)
+DO_HPV_RAISE := STATE = 20 AND MODE = 3 AND NOT DI_HPV_UL AND
+                ( (HP_AUTO AND KV_HMI < HP_SP) OR (NOT HP_AUTO AND PB_RAISE) );
+DO_HPV_LOWER := NOT DI_HPV_LL AND
+                ( ((STATE = 20 OR STATE = 30) AND MODE = 3 AND NOT HP_AUTO AND PB_LOWER)
+                  OR (STATE = 40 AND MODE = 3)
+                  OR (STATE = 0 AND DI_KEY_SETUP AND PB_LOWER) );
+
+(* FC-1 reference.  20 s ramp up, 10 s ramp down are set in the converter *)
+FC_RUN       := DO_MF AND STATE <> 40;
+FC_V_REF     := VSET / TAP_V[TAP_SEL] * 480.0;
+FC_HZ_REF    := FC_HZ_SP;
+
+(* GS-1 is spring closed.  Energize the solenoid to open it *)
+TON_BLEED(IN := NOT DI_M1_AUX, PT := T_BLEED);
+DO_GS1_OPEN  := MODE <> 3 AND
+                ( (STATE >= 10 AND STATE <= 40)
+                  OR NOT TON_BLEED.Q
+                  OR V_OUT > V_SAFE );
+
+DO_FAN       := DI_M1_AUX OR AI2_TWDG >= 8800;
+
+(* stack lights and HMI banner *)
+DO_LT_RED    := DI_M1_AUX OR DI_MHP_AUX;                    (* "HV ON"           *)
+DO_LT_GREEN  := DI_GS1_CLSD;                                (* "OUTPUT GROUNDED" *)
+DO_LT_AMBER  := ALM <> 16#0000;
+
+(*==========================================================================*)
+(* 7.  EVENT LOG:  STATE CHANGES, SETPOINT CHANGES, ALARM WORD CHANGES,     *)
+(*     SAMPLE EVERY 10 s WHILE STATE IS 20..40                              *)
+(*==========================================================================*)
+IF STATE <> STATE_Z OR ALM <> ALM_Z OR SP_CHANGED OR SAMPLE_PULSE THEN
+   LOG_ROW();
+END_IF;
+STATE_Z := STATE;   ALM_Z := ALM;
+
+(* END TS2_MAIN *)

@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VH-3 cell simulation</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:#1b242c;background:#e9edf0}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{display:grid;height:100%;grid-template-columns:minmax(0,1fr) 318px;grid-template-rows:minmax(0,1fr) auto}
+#stage{position:relative;overflow:hidden;min-width:0}#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#cv:active{cursor:grabbing}
+#lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;padding:2px 8px;border-radius:3px;background:rgba(255,255,255,.88);border:1px solid #9aa6af;will-change:transform}
+.tag i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;border:1px solid #0005;vertical-align:-1px}
+.tag.g{border:0;border-radius:50%;width:20px;height:20px;padding:0;text-align:center;line-height:20px;font-size:12px;background:#1d252b;color:#fff}
+.tag.gap{background:#d81b60;color:#fff;border:0;font-size:15px}
+#views{position:absolute;left:8px;top:8px;padding:6px 8px 8px;background:rgba(233,237,240,.94);border:1px solid #b8c2c9;border-radius:5px;z-index:2;display:flex;flex-direction:column;gap:5px;align-items:stretch}
+#views b{font-size:12px;font-weight:600;color:#3d4953;margin:2px 0 0 2px}
+#views button,#foot button{background:#fff;border:1px solid #9aa6af;border-radius:4px;padding:5px 10px;font-size:13px;text-align:left}
+#views button:hover,#foot button:hover{background:#eef4f8}#views button.on,#foot button.on{background:#1f3a4d;border-color:#1f3a4d;color:#fff}
+#legend{z-index:2;position:absolute;left:8px;bottom:10px;background:rgba(255,255,255,.88);border:1px solid #9aa6af;border-radius:4px;padding:6px 10px;font-size:13px;display:flex;gap:14px}
+#legend span i{display:inline-block;width:15px;height:11px;border:1px solid #333;margin-right:6px;vertical-align:-1px}
+#side{grid-row:1/3;grid-column:2;background:#f7f9fa;border-left:1px solid #b8c2c9;padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+h1{font-size:17px;margin:0}h1 small{display:block;font-weight:400;font-size:12.5px;color:#4d5a64;margin-top:2px}
+.big{display:grid;grid-template-columns:1.25fr 1fr;border:1px solid #b8c2c9;border-radius:5px;background:#fff}
+.big>div{padding:7px 11px}.big>div+div{border-left:1px solid #d5dce1}.big label,.k{font-size:12px;color:#4d5a64;display:block}.big strong{font-size:33px;line-height:1.12;font-variant-numeric:tabular-nums;font-weight:650}.big em{font-style:normal;font-size:12.5px;color:#33404a;display:block}
+.card{background:#fff;border:1px solid #b8c2c9;border-radius:5px;padding:7px 11px 8px}
+.card h2{font-size:14px;margin:0 0 3px;display:flex;justify-content:space-between;align-items:center}
+.pill{font-size:12px;font-weight:700;padding:2px 9px;border-radius:3px;background:#dfe4e8;color:#1b242c;min-width:76px;text-align:center}
+.pill.RUNNING{background:#1f9d4d;color:#fff}.pill.READY,.pill.LOADING{background:#ffb000;color:#1b1300}.pill.WAITING{background:#c62828;color:#fff}.pill.MOVING,.pill.WORKING{background:#1f3a4d;color:#fff}
+.row{display:flex;justify-content:space-between;font-size:13px;line-height:1.5;gap:8px}.row span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+.bar{height:5px;background:#e1e6ea;border-radius:2px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:#1f9d4d;width:0}
+#jt{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:5px;font-size:12px;text-align:center}#jt div{background:#eef2f4;border-radius:3px;padding:2px 0;font-variant-numeric:tabular-nums}#jt b{display:block;font-weight:600;color:#4d5a64;font-size:11px}
+#step{font-size:14px;min-height:38px;line-height:1.35;font-weight:600}
+#foot{grid-column:1;background:#f7f9fa;border-top:1px solid #b8c2c9;padding:8px 12px 8px}
+#ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}#ctl .sp{width:4px}
+#play{font-weight:700;min-width:92px;text-align:center!important;background:#1f3a4d!important;color:#fff;border-color:#1f3a4d!important}
+#tl{display:block;width:100%;height:104px;margin-top:7px;cursor:pointer;touch-action:none}
+#key{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:#33404a;margin-top:3px}#key i{display:inline-block;width:12px;height:10px;margin-right:5px;vertical-align:-1px}
+#about{z-index:3;position:absolute;right:12px;top:12px;width:min(520px,calc(100% - 200px));max-height:calc(100% - 24px);overflow:auto;background:#fff;border:1px solid #7f8c96;border-radius:5px;padding:12px 18px 14px;font-size:13.5px;line-height:1.45;display:none}
+#about h3{margin:10px 0 3px;font-size:14px}#about h3:first-child{margin-top:0}#about ul{margin:0;padding-left:18px}#about button{float:right;border:1px solid #9aa6af;background:#fff;border-radius:4px;padding:3px 10px}
+#err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#e9edf0;padding:40px;font-size:17px;line-height:1.5;text-align:center}
+@media(max-height:800px){#tl{height:84px!important}#key{font-size:11px;gap:0 12px}#views{gap:3px;padding:4px 7px 6px}#views button{padding:2px 9px;font-size:12.5px}#side{gap:7px;padding:8px 12px}.card{padding:5px 10px 6px}.big strong{font-size:28px}.row{line-height:1.4}#step{min-height:36px;font-size:13.5px}#tl{height:92px}}
+</style></head><body>
+<div id="app"><div id="stage"><canvas id="cv"></canvas><div id="lab"></div>
+<div id="views"><b>View</b></div>
+<div id="legend"><span><i style="background:#a8532a"></i>Raw casting</span><span><i style="background:#2f7de1"></i>OP10 done</span><span><i style="background:#f4f6f7"></i>Finished</span></div>
+<div id="about"></div><div id="err"></div></div>
+<div id="side">
+<h1>VH-3 valve housing cell<small>VH3-LAY-001 Rev B, sequence VH3-SOO-001 Rev 2</small></h1>
+<div class="big"><div><label>Run clock</label><strong id="clk">00:00</strong><em id="clk2"></em></div><div><label>Finished</label><strong id="fin">0</strong><em id="fin2"></em></div></div>
+<div class="card"><h2>R-101 robot <span class="pill" id="rp"></span></h2><div id="step"></div><div class="row"><span>Gripper A</span><span id="ga"></span></div><div class="row"><span>Gripper B</span><span id="gb"></span></div><div id="jt"></div></div>
+<div id="mc" style="display:contents"></div>
+<div class="card"><div class="row"><span>C-101 infeed, castings</span><span id="ci"></span></div><div class="row"><span>C-102 outfeed, parts</span><span id="co"></span></div><div class="row"><span>Q-101 SPC drawer</span><span id="cs"></span></div></div>
+<div class="card"><div class="row"><span>Steady average cycle</span><span><b>103.3 s per part</b></span></div><div class="row"><span>Steady rate, running</span><span><b>34.8 parts per hour</b></span></div><div class="row"><span>Robot waiting, steady</span><span><b>40%</b></span></div><div class="row"><span>Least gap, high part to spindle</span><span><b>100 mm</b></span></div></div>
+</div>
+<div id="foot"><div id="ctl"></div><canvas id="tl"></canvas><div id="key"><span><i style="background:#1f3a4d"></i>Robot at a station</span><span><i style="background:#7fa3bb"></i>Robot swinging</span><span><i style="background:#e05252"></i>Robot waiting</span><span><i style="background:#1f9d4d"></i>Machine running</span><span><i style="background:#ffb000"></i>Ready, waiting for robot</span><span><i style="background:#c98a00"></i>Loading</span><span><i style="background:#d5dce1"></i>Empty</span></div></div></div>
+<script>
+const DATA={"eq": {"R-101": {"item": "Robot, Norvane NV45-1.8", "x": 0, "y": 0, "rot": 0, "w": null, "d": null, "h": null, "z": 500}, "R-101R": {"item": "Robot riser, steel", "x": 0, "y": 0, "rot": 0, "w": 600, "d": 600, "h": 500, "z": 0}, "M-101": {"item": "VT-500 drill/tap center, OP10A", "x": -2350, "y": 0, "rot": 90, "w": 1640, "d": 2400, "h": 2350, "z": 0}, "M-102": {"item": "VT-500 drill/tap center, OP10B", "x": 0, "y": 2350, "rot": 0, "w": 1640, "d": 2400, "h": 2350, "z": 0}, "M-103": {"item": "VT-500 drill/tap center, OP20", "x": 2350, "y": 0, "rot": -90, "w": 1640, "d": 2400, "h": 2350, "z": 0}, "C-101": {"item": "Infeed roller conveyor, powered", "x": -650, "y": -2850, "rot": 0, "w": 400, "d": 3700, "h": 850, "z": 0}, "C-102": {"item": "Outfeed roller conveyor, powered", "x": 650, "y": -3150, "rot": 0, "w": 400, "d": 4300, "h": 850, "z": 0}, "B-101": {"item": "Blow-off booth", "x": 1250, "y": -1250, "rot": 45, "w": 480, "d": 480, "h": 1900, "z": 0}, "Q-101": {"item": "SPC drawer cabinet", "x": 0, "y": -1500, "rot": 0, "w": 600, "d": 800, "h": 900, "z": 0}, "G-1": {"item": "Access gate", "x": -1800, "y": -1350, "rot": 90, "w": 900, "d": 40, "h": 2000, "z": 0}, "HMI-1": {"item": "Operator station", "x": 1750, "y": -2350, "rot": 0, "w": 300, "d": 300, "h": 1500, "z": 0}, "R-101C": {"item": "Robot controller NC-4", "x": 1900, "y": 1700, "rot": 0, "w": 800, "d": 600, "h": 1400, "z": 0}, "FNC": {"item": "Guard fence", "x": null, "y": null, "rot": null, "w": null, "d": null, "h": 2000, "z": 0}, "TNL": {"item": "Conveyor tunnel guards (2)", "x": null, "y": null, "rot": null, "w": 460, "d": 400, "h": 1250, "z": 0}}, "st": {"IN": {"name": "C-101 pick position", "ready": [-400, -800, 1160], "app": [-650, -1200, 1160], "work": [-650, -1200, 910], "head": 270}, "10A": {"name": "M-101 fixture", "ready": [-900, 0, 1160], "app": [-1750, 0, 1160], "work": [-1750, 0, 1060], "head": 180}, "10B": {"name": "M-102 fixture", "ready": [0, 900, 1160], "app": [0, 1750, 1160], "work": [0, 1750, 1060], "head": 90}, "20": {"name": "M-103 fixture", "ready": [900, 0, 1160], "app": [1750, 0, 1160], "work": [1750, 0, 1060], "head": 0}, "BO": {"name": "B-101 blow-off point", "ready": [636, -636, 1160], "app": [1200, -1200, 1160], "work": [1200, -1200, 1160], "head": 315}, "OUT": {"name": "C-102 place position", "ready": [400, -800, 1160], "app": [650, -1200, 1160], "work": [650, -1200, 910], "head": 270}, "SPC": {"name": "Q-101 drawer nest", "ready": [0, -900, 1160], "app": [0, -1350, 1160], "work": [0, -1350, 960], "head": 270}}, "T": {"T01": 1.8, "T02": 2.4, "T03": 1.8, "T04": 2.4, "T05": 2.8, "T06": 2, "T07": 1.8, "T08": 1.5, "T09": 2, "T10": 3.2, "T11": 3.4, "T12": 2.8, "W01": 4, "W02": 1.8, "W03": 3.6, "W04": 1.8, "W05": 1.2, "W06": 4.6, "W07": 10, "W08": 3.8, "W09": 5, "EX": 16.6, "LO": 8.2}, "mach": {"M-101": {"close": 2, "cut": 186, "open": 2}, "M-102": {"close": 2, "cut": 186, "open": 2}, "M-103": {"close": 2, "cut": 74, "open": 2}}, "conv": {"C-101": 3, "C-102": 3}};
+// VH-3 cell model: schedule + kinematics. Pure functions of time, no drawing.
+// World frame: mm, X east, Y north, Z up, origin = robot J1 axis at finished floor.
+function makeCell(D, tEnd){
+const DEG=Math.PI/180, T=D.T, ST=D.st;
+const ROB={base:500,shoulderR:150,shoulderH:500,L2:790,off:155,L4:836,flange:100,tool:160,drop:230};
+const LIM={J1:[-185,185,175],J2:[-60,135,165],J3:[-78,180,175],J4:[-360,360,250],J5:[-125,125,250],J6:[-450,450,360]};
+const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
+// ---------- poses: azimuth/heading measured from north, CCW + (same sense as J1), never passing south
+const POSE={};
+for(const k in ST){const s=ST[k];
+  let h=s.head-90; if(h>180)h-=360; if(h<-180)h+=360;          // heading from north
+  if(Math.abs(h)===180) h=(s.ready[0]<0)?180:-180;              // south-facing stations: infeed from the west, others from the east
+  let az=Math.atan2(-s.ready[0],s.ready[1])/DEG; if(k==='SPC')az=-180;
+  POSE[k]={h,az,r:Math.hypot(s.ready[0],s.ready[1]),ready:s.ready,app:s.app,work:s.work};
+}
+// ---------- schedule
+const segs=[];      // robot segments
+const parts=[];     // part life histories
+const mach={'M-101':[],'M-102':[],'M-103':[]}; // state intervals {t0,t1,s}
+const runs={'M-101':[],'M-102':[],'M-103':[]}; // door/cut cycles
+const inIdx=[],outIdx=[],finished=[],visits=[];
+const STN={'M-101':'10A','M-102':'10B','M-103':'20'};
+let t=0,idx=0,grip={A:null,B:null};
+const jaw={A:[[0,1]],B:[[0,1]]}; // jaw openness keys
+const holds={'M-101':null,'M-102':null,'M-103':null}, readyAt={}, lastFree={'M-101':0,'M-102':0,'M-103':0};
+function seg(dur,o){const s=Object.assign({t0:t,t1:t+dur,idx0:idx,idx1:idx},o);idx=s.idx1;segs.push(s);t+=dur;return s;}
+function state(m,s,t0,t1){if(t1>t0+1e-9)mach[m].push({t0,t1,s});}
+const line=(a,b)=>({kind:'line',a,b});
+function move(code,from,to,index){seg(T[code],{kind:'swing',from,to,code,cat:'move',idx1:index===undefined?idx:index,
+  label:'Swing '+NAME[from]+' to '+NAME[to]});}
+const NAME={IN:'infeed','10A':'M-101','10B':'M-102','20':'M-103',BO:'blow-off',OUT:'outfeed',SPC:'SPC drawer'};
+function jawKey(g,t0,t1,v){const k=jaw[g];k.push([t0,k[k.length-1][1]],[t1,v]);}
+// in/down/act/up/out for conveyor-type stations
+function visit(code,stn,g,splits,act,total,cat,label){
+  const P=ST[stn],h=POSE[stn].h,t0=t;
+  const [a,b,c,d,e]=splits; if(Math.abs(a+b+c+d+e-total)>1e-9)throw 'split '+code;
+  const o={code,cat,h,stn};
+  seg(a,{...o,...line(P.ready,P.app),label:label+': in'});
+  seg(b,{...o,...line(P.app,P.work),label:label+': down'});
+  act(t,t+c); seg(c,{...o,...line(P.work,P.work),label});
+  seg(d,{...o,...line(P.work,P.app),label:label+': up'});
+  seg(e,{...o,...line(P.app,P.ready),label:label+': back out'});
+  return [t0,t];
+}
+let nextPart=1;
+for(let i=1;i<=12;i++)parts.push({id:i,ev:[{t:0,at:'in'}]});
+const P=i=>parts[i-1];
+let trip=0;
+function pick(){
+  const n=nextPart++, p=P(n);
+  visit('W01','IN','A',[0.9,0.7,0.8,0.7,0.9],(a,b)=>{jawKey('A',a,b,0);p.ev.push({t:b,at:'A'});grip.A=p;},T.W01,'work','Pick casting, gripper A');
+  inIdx.push({t0:t,t1:t+D.conv['C-101'],n});
+  const q={id:n+12,ev:[{t:t+D.conv['C-101'],at:'in'}]}; parts.push(q);
+}
+function enter(m){const s=ST[STN[m]];return {h:POSE[STN[m]].h,stn:STN[m],cat:'exch',m};}
+function unload(m,g){const s=ST[STN[m]],o=enter(m),p=holds[m];
+  seg(T.W02,{...o,code:'W02',...line(s.ready,s.app),label:'Enter '+m+', gripper '+g+' low and empty'});
+  seg(0.9,{...o,code:'W03',...line(s.app,s.work),label:'Unload '+m+': down'});
+  jawKey(g,t,t+0.9,0); seg(0.9,{...o,code:'W03',...line(s.work,s.work),label:'Unload '+m+': grip part'});
+  p.ev.push({t,at:g}); grip[g]=p; holds[m]=null;
+  seg(0.6,{...o,code:'W03',...line(s.work,s.work),label:'Unload '+m+': fixture unclamp'});
+  seg(T.W03-2.4,{...o,code:'W03',...line(s.work,s.app),label:'Unload '+m+': up'});
+  seg(T.W04,{...o,code:'W04',...line(s.app,s.ready),label:'Back out of '+m});
+}
+function load(m,g){const s=ST[STN[m]],o=enter(m),p=grip[g];
+  seg(T.W02,{...o,code:'W02',...line(s.ready,s.app),label:'Enter '+m+' with part in gripper '+g});
+  seg(1.1,{...o,code:'W06',...line(s.app,s.work),label:'Load '+m+': down'});
+  seg(1.2,{...o,code:'W06',...line(s.work,s.work),label:'Load '+m+': fixture clamp'});
+  p.ev.push({t,at:m}); holds[m]=p; grip[g]=null;
+  jawKey(g,t,t+0.9,1); seg(0.9,{...o,code:'W06',...line(s.work,s.work),label:'Load '+m+': release'});
+  seg(T.W06-3.2,{...o,code:'W06',...line(s.work,s.app),label:'Load '+m+': up'});
+  seg(T.W04,{...o,code:'W04',...line(s.app,s.ready),label:'Back out of '+m});
+}
+function serve(m,gUn,gLo){ // returns true on exchange, false on first load
+  const t0=t; let full=!!holds[m];
+  if(full){
+    const rdy=readyAt[m];
+    if(rdy>t){seg(rdy-t,{kind:'hold',at:ST[STN[m]].ready,h:POSE[STN[m]].h,stn:STN[m],code:'WAIT',cat:'wait',m,label:'Waiting at '+m+', door not open yet'});}
+    state(m,'READY',rdy,t);
+    visits.push({m,arrive:t0,enter:t,wait:t-t0,ready:rdy});
+  } else {state(m,'EMPTY',0,t);visits.push({m,arrive:t0,enter:t,wait:0,ready:null});}
+  const e=t;
+  if(full){unload(m,gUn); seg(T.W05,{kind:'hold',at:ST[STN[m]].ready,h:POSE[STN[m]].h,stn:STN[m],code:'W05',cat:'exch',m,idx1:gLo==='A'?0:180,label:'Index gripper, '+gLo+' low'});}
+  load(m,gLo); state(m,'LOADING',e,t);
+  const c=D.mach[m], r={t0:t,c1:t+c.close,c2:t+c.close+c.cut,t1:t+c.close+c.cut+c.open,part:holds[m].id};
+  runs[m].push(r); state(m,'RUNNING',r.t0,r.t1); readyAt[m]=r.t1;
+  holds[m].ev.push({t:r.c2,state:m==='M-103'?'FIN':'OP10'});
+  return full;
+}
+while(t<tEnd+400){
+  pick();
+  const m=trip%2===0?'M-101':'M-102', s=STN[m]; trip++;
+  move(m==='M-101'?'T01':'T02','IN',s,holds[m]?180:0);
+  if(!serve(m,'B','A')){move(m==='M-101'?'T03':'T04',s,'IN');continue;}
+  const m3=!!holds['M-103'];
+  move(m==='M-101'?'T05':'T06',s,'20',m3?0:180);
+  if(!serve('M-103','A','B')){move('T12','20','IN',0);continue;}
+  move('T07','20','BO',0);
+  const b=ST.BO,o={code:'W07',cat:'work',h:POSE.BO.h,stn:'BO'};
+  seg(1,{...o,...line(b.ready,b.app),label:'Blow-off: in'});
+  seg(T.W07-2,{...o,...line(b.work,b.work),air:true,label:'Blow-off: air on'});
+  seg(1,{...o,...line(b.app,b.ready),label:'Blow-off: out'});
+  const n=finished.length+1, spc=n%10===0, p=grip.A;
+  if(spc){move('T09','BO','SPC');
+    visit('W09','SPC','A',[1,1,1,1,1],(a,c)=>{p.ev.push({t:a+0.1,at:'spc'});grip.A=null;jawKey('A',a+0.1,c,1);},T.W09,'work','Place part '+n+' in SPC drawer');
+  }else{move('T08','BO','OUT');
+    visit('W08','OUT','A',[0.9,0.65,0.7,0.65,0.9],(a,c)=>{p.ev.push({t:a+0.1,at:'out'});grip.A=null;jawKey('A',a+0.1,c,1);},T.W08,'work','Place part '+n+' on outfeed');
+    outIdx.push({t0:t,t1:t+D.conv['C-102'],n});}
+  p.fin=n; p.finT=t; finished.push({n,t,spc,id:p.id});
+  move(spc?'T11':'T10',spc?'SPC':'OUT','IN');
+}
+for(const m in mach){mach[m].sort((a,b)=>a.t0-b.t0);}
+// outfeed and SPC removal (people take finished parts away: our assumption, only for the picture)
+const SPC_HOLD=240;
+parts.forEach(p=>{p.ev.sort((a,b)=>a.t-b.t); const o=p.ev.find(e=>e.at==='out'),q=p.ev.find(e=>e.at==='spc');
+  if(o){const later=outIdx.filter(i=>i.t0>o.t); p.out0=o.t; p.gone=later.length>12?later[12].t1+10:1e9;}
+  if(q){p.gone=q.t+SPC_HOLD;}
+});
+// ---------- lookups
+function find(arr,t){let a=0,b=arr.length-1;while(a<b){const c=(a+b+1)>>1;if(arr[c].t0<=t+1e-9)a=c;else b=c-1;}return arr[a];}
+function keyVal(k,t){let v=k[0][1];for(let i=1;i<k.length;i++){const[a0,v0]=k[i-1],[a1,v1]=k[i];if(t>=a1){v=v1;continue;}if(t>a0)v=v0+(v1-v0)*(t-a0)/(a1-a0);break;}return v;}
+// ---------- kinematics
+function tcpAt(t){
+  const s=find(segs,t),u=ease((t-s.t0)/(s.t1-s.t0||1)),idx=s.idx0+(s.idx1-s.idx0)*u;
+  if(s.kind==='line')return{s,p:[0,1,2].map(i=>s.a[i]+(s.b[i]-s.a[i])*u),h:s.h,idx};
+  if(s.kind==='hold')return{s,p:s.at.slice(),h:s.h,idx};
+  const A=POSE[s.from],B=POSE[s.to],az=A.az+(B.az-A.az)*u,r=A.r+(B.r-A.r)*u,d=(A.h-A.az)+((B.h-B.az)-(A.h-A.az))*u;
+  return{s,p:[-r*Math.sin(az*DEG),r*Math.cos(az*DEG),A.ready[2]],h:az+d,idx};
+}
+const nrm=a=>{while(a>180)a-=360;while(a<-180)a+=360;return a;};
+function ik(p,h,idx){
+  const hx=-Math.sin(h*DEG),hy=Math.cos(h*DEG),k=ROB.flange+ROB.tool;
+  const wc=[p[0]-k*hx,p[1]-k*hy,p[2]+ROB.drop], r=Math.hypot(wc[0],wc[1]);
+  let j1=Math.atan2(-wc[0],wc[1])/DEG; if(j1-h>180)j1-=360; if(h-j1>180)j1+=360;
+  const dx=r-ROB.shoulderR,dz=wc[2]-ROB.base-ROB.shoulderH,dist=Math.hypot(dx,dz);
+  const b=Math.hypot(ROB.off,ROB.L4),a=ROB.L2,c=(a*a+dist*dist-b*b)/(2*a*dist);
+  if(Math.abs(c)>1)return null;
+  const up=Math.atan2(dz,dx)+Math.acos(c), j2=90-up/DEG;
+  const ex=a*Math.cos(up),ez=a*Math.sin(up), beta=Math.atan2(dz-ez,dx-ex), e=beta/DEG-Math.atan2(ROB.off,ROB.L4)/DEG, j3=e+j2;
+  // heading in forearm frame (x forward, y left, z up of forearm)
+  const g=(h-j1)*DEG, fx=Math.cos(g),fy=Math.sin(g), E=e*DEG;
+  const d=[fx*Math.cos(E),fy,-fx*Math.sin(E)];
+  const j5=Math.acos(d[0])/DEG, j4=Math.atan2(-d[1],d[2])/DEG;
+  // tool up vector wanted (world z) in forearm frame, versus frame after J4,J5
+  const zw=[Math.sin(E),0,Math.cos(E)], c4=Math.cos(j4*DEG),s4=Math.sin(j4*DEG),c5=d[0],s5=Math.sin(j5*DEG);
+  const zt=[-s5,-c5*s4,c5*c4], yt=[0,c4,s4];
+  const j6=nrm(Math.atan2(-(zw[0]*yt[0]+zw[1]*yt[1]+zw[2]*yt[2]),zw[0]*zt[0]+zw[1]*zt[1]+zw[2]*zt[2])/DEG)+idx;
+  return{j:[j1,j2,j3,j4,j5,j6],wc,r,dist,reach:a+b,ext:dist/(a+b),e};
+}
+function joints(t){const q=tcpAt(t);return Object.assign(ik(q.p,q.h,q.idx),{tcp:q.p,h:q.h,idx:q.idx,seg:q.s});}
+// ---------- state readers
+function machine(m,t){
+  const s=find(mach[m],t); let door=1,spin=0,cut=null,r=null;
+  for(const x of runs[m])if(x.t0<=t&&t<x.t1)r=x;
+  if(r){door=t<r.c1?1-ease((t-r.t0)/(r.c1-r.t0)):t<r.c2?0:ease((t-r.c2)/(r.t1-r.c2)); if(t>=r.c1&&t<r.c2)cut=[t-r.c1,r.c2-r.c1];}
+  return{state:s.s,door,cut,left:s.t1-t,since:t-s.t0,run:r};
+}
+function part(p,t){ // where is it, what state
+  if(t<p.ev[0].t||t>=(p.gone||1e9))return null;
+  let at='in',st='RAW',t0=0; for(const e of p.ev){if(e.t>t)break;if(e.at){at=e.at;t0=e.t;}if(e.state)st=e.state;}
+  const o={at,st,since:t-t0};
+  if(at==='in'){let s=p.id-1;for(const i of inIdx){if(i.t0>t)break;s-=ease((t-i.t0)/(i.t1-i.t0));}o.slot=s;}
+  if(at==='out'){let s=0;for(const i of outIdx){if(i.t0<p.out0)continue;if(i.t0>t)break;s+=ease((t-i.t0)/(i.t1-i.t0));}o.slot=s;}
+  return o;
+}
+function beltTravel(list,t){let s=0;for(const i of list){if(i.t0>t)break;s+=ease((t-i.t0)/(i.t1-i.t0));}return s;}
+return{D,ROB,LIM,POSE,segs,parts,mach,runs,inIdx,outIdx,finished,visits,jaw,joints,ik,tcpAt,machine,part,beltTravel,find,ease,SPC_HOLD,
+  jawOpen:(g,t)=>keyVal(jaw[g],t),count:t=>{let n=0;for(const f of finished)if(f.t<=t+1e-9)n++;return n;},NAME};
+}
+if(typeof module!=='undefined')module.exports=makeCell;
+
+// Static cell geometry to VH3-LAY-001 Rev B and the Equipment sheet. mm. Each box: centre, size, rotation about Z.
+function makeLayout(D){
+const E=D.eq, B=[], cyl=[], DEG=Math.PI/180;
+function add(g,name,c,s,rot,o){B.push(Object.assign({g,name,c,s,rot:rot||0},o||{}));}
+function local(e){const a=e.rot*DEG,c=Math.cos(a),s=Math.sin(a);return(x,y,z)=>[e.x+c*x-s*y,e.y+s*x+c*y,z];}
+// x0..x1 across, y0..y1 depth from front face, z0..z1
+const MACH=['M-101','M-102','M-103'];
+for(const m of MACH){const e=E[m],L=local(e),d0=-e.d/2,W=e.w/2,H=e.h;
+  const bx=(g,n,x0,x1,y0,y1,z0,z1,o)=>add(g,m+' '+n,L((x0+x1)/2,d0+(y0+y1)/2,(z0+z1)/2),[x1-x0,y1-y0,z1-z0],e.rot,Object.assign({m},o));
+  bx('body','rear cabinet',-W,W,1300,2400,0,H,{col:'mach'});
+  bx('body','base',-W,W,0,1300,0,700,{col:'mach'});
+  bx('shell','front left',-W,-380,0,15,700,H); bx('shell','front right',380,W,0,15,700,H);
+  bx('shell','front header',-380,380,0,15,1800,H); bx('shell','sill',-380,380,0,15,700,850);
+  bx('shell','side left',-W,-W+15,15,1300,700,H); bx('shell','side right',W-15,W,15,1300,700,H);
+  bx('shell','roof',-W+15,W-15,15,1300,H-15,H);
+  bx('body','table',-350,350,390,810,700,820,{col:'table'});
+  bx('body','fixture base',-180,180,440,760,820,950,{col:'fixt'});
+  for(const sx of[-1,1])for(const sy of[-1,1])bx('body','pad',sx*50-25,sx*50+25,600+sy*90-25,600+sy*90+25,950,1000,{col:'pad'});
+  bx('ref','spindle (door-open)',-60,60,540,660,1780,2250);
+  // stack light mast: rear left corner of roof, seen from the front
+  cyl.push({m,c:L(-W+90,d0+e.d-90,H),r:20,h:120,col:'dark'});
+}
+add('body','riser',[0,0,250],[600,600,500],0,{col:'riser'});
+// conveyors
+for(const k of['C-101','C-102']){const e=E[k],n=e.d,z=e.h;
+  for(const s of[-1,1]){add('body',k+' rail',[e.x+s*185,e.y,z-45],[30,n,90],0,{col:'rail'});
+    for(let i=0;i<4;i++)add('body',k+' leg',[e.x+s*180,e.y-n/2+120+i*(n-240)/3,(z-90)/2],[50,50,z-90],0,{col:'leg'});}
+  for(let i=0;i<4;i++)add('body',k+' cross',[e.x,e.y-n/2+120+i*(n-240)/3,300],[310,40,40],0,{col:'leg'});
+  for(let y=-1060;y>=e.y-n/2+40;y-=100)cyl.push({roller:k,c:[e.x,y,z-28]});
+  // tunnel guard, open ends
+  const t=E.TNL; for(const s of[-1,1])add('tunnel',k+' tunnel side',[e.x+s*(t.w/2-5),-2100,150+(t.h-150)/2],[10,t.g||400,t.h-150],0);
+  add('tunnel',k+' tunnel top',[e.x,-2100,t.h-5],[t.w,400,10],0);
+}
+// SPC cabinet: body + drawer top carrying the nest
+const q=E['Q-101']; add('body','SPC cabinet',[q.x,q.y,(q.h-120)/2],[q.w,q.d,q.h-120],0,{col:'cab'});
+add('drawer','SPC drawer',[q.x,q.y,q.h-60],[q.w-20,q.d,120],0,{col:'drawer'});
+// blow-off booth, opens NW
+{const e=E['B-101'],L=local(e),w=e.w/2,bx=(n,x0,x1,y0,y1,z0,z1,g)=>add(g||'booth','booth '+n,L((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),[x1-x0,y1-y0,z1-z0],e.rot);
+ // Rot 45 as listed; the NW opening is the +Y side of the box in its own frame
+ bx('base',-w,w,-w,w,0,700,'boothbase'); bx('left',-w,-w+15,-w,w,700,e.h); bx('right',w-15,w,-w,w,700,e.h); bx('back',-w+15,w-15,-w,-w+15,700,e.h);
+ bx('roof',-w+15,w-15,-w+15,w,e.h-15,e.h); bx('header',-220,220,w-15,w,1750,e.h-15);}
+add('body','HMI',[E['HMI-1'].x,E['HMI-1'].y,600],[120,120,1200],0,{col:'leg'});
+add('body','HMI head',[E['HMI-1'].x,E['HMI-1'].y,1350],[300,300,300],0,{col:'dark'});
+add('body','controller',[E['R-101C'].x,E['R-101C'].y,700],[800,600,1400],0,{col:'ctrl'});
+for(const c of[[-2300,2500],[5320,2500]])add('body','column',[c[0],c[1],1500],[300,300,3000],0,{col:'col'});
+// fence runs from the plan
+const F=[[[-1800,-820],[-1800,-900]],[[-1800,-1800],[-1800,-1900]],[[-1800,-1900],[-850,-1900]],[[-450,-1900],[-300,-1900]],[[300,-1900],[450,-1900]],[[850,-1900],[1800,-1900]],[[1800,-1900],[1800,-820]],[[-1150,820],[-820,1150]],[[820,1150],[1150,820]]];
+const gate=[[-1800,-900],[-1800,-1800]];
+const posts=[[-1800,-820],[-1800,-900],[-1800,-1800],[-1800,-1900],[1800,-1900],[1800,-820],[-850,-1900],[850,-1900]];
+for(const p of posts)add('body','post',[p[0],p[1],1000],[40,40,2000],0,{col:'post'});
+return{boxes:B,cyl,fence:F,gate,posts,MACH,local};
+}
+if(typeof module!=='undefined')module.exports=makeLayout;
+
+// ---- small matrix kit (column-major 4x4, metres)
+const M4={
+ I:()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
+ mul(a,b){const r=new Array(16);for(let c=0;c<4;c++)for(let i=0;i<4;i++)r[c*4+i]=a[i]*b[c*4]+a[4+i]*b[c*4+1]+a[8+i]*b[c*4+2]+a[12+i]*b[c*4+3];return r;},
+ T:(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x/1000,y/1000,z/1000,1],
+ Rx(d){const a=d*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1];},
+ Ry(d){const a=d*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1];},
+ Rz(d){const a=d*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1];},
+ S:(x,y,z)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1],
+ pt(m,p){return[0,1,2,3].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i]);},
+ persp(f,a,n,r){const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0];},
+ ortho(w,h,n,f){return[1/w,0,0,0,0,1/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1];},
+ look(e,t,u){const s3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l);},dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const z=nm(s3(e,t)),x=nm(cr(u,z)),y=cr(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dt(x,e),-dt(y,e),-dt(z,e),1];}
+};
+const hex=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+// ---- mesh builder: input in mm, stored in metres
+class Mesh{
+ constructor(){this.v=[];this.e=[];}
+ tri(a,b,c,n,k){for(const p of[a,b,c])this.v.push(p[0]/1000,p[1]/1000,p[2]/1000,n[0],n[1],n[2],k[0],k[1],k[2]);}
+ quad(a,b,c,d,n,k){this.tri(a,b,c,n,k);this.tri(a,c,d,n,k);}
+ line(a,b,k){for(const p of[a,b])this.e.push(p[0]/1000,p[1]/1000,p[2]/1000,0,0,1,k[0],k[1],k[2]);}
+ box(c,s,rot,col,edge=true,ec){const k=typeof col==='string'?hex(col):col,a=(rot||0)*Math.PI/180,C=Math.cos(a),S=Math.sin(a),h=s.map(v=>v/2);
+  const P=(x,y,z)=>[c[0]+C*x*h[0]-S*y*h[1],c[1]+S*x*h[0]+C*y*h[1],c[2]+z*h[2]],N=(x,y,z)=>[C*x-S*y,S*x+C*y,z];
+  this.quad(P(1,-1,-1),P(1,1,-1),P(1,1,1),P(1,-1,1),N(1,0,0),k);this.quad(P(-1,1,-1),P(-1,-1,-1),P(-1,-1,1),P(-1,1,1),N(-1,0,0),k);
+  this.quad(P(1,1,-1),P(-1,1,-1),P(-1,1,1),P(1,1,1),N(0,1,0),k);this.quad(P(-1,-1,-1),P(1,-1,-1),P(1,-1,1),P(-1,-1,1),N(0,-1,0),k);
+  this.quad(P(-1,-1,1),P(1,-1,1),P(1,1,1),P(-1,1,1),N(0,0,1),k);this.quad(P(-1,1,-1),P(1,1,-1),P(1,-1,-1),P(-1,-1,-1),N(0,0,-1),k);
+  if(edge){const q=ec||k.map(v=>v*.42);for(const z of[-1,1]){this.line(P(-1,-1,z),P(1,-1,z),q);this.line(P(1,-1,z),P(1,1,z),q);this.line(P(1,1,z),P(-1,1,z),q);this.line(P(-1,1,z),P(-1,-1,z),q);}
+   for(const[x,y]of[[-1,-1],[1,-1],[1,1],[-1,1]])this.line(P(x,y,-1),P(x,y,1),q);}
+  return this;}
+ // cylinder between two points; r1 optional taper
+ cyl(a,b,r,col,n=28,r1,edge=true,col2){const k=typeof col==='string'?hex(col):col,k2=col2?hex(col2):k;if(r1===undefined)r1=r;
+  const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d),z=d.map(v=>v/l),t=Math.abs(z[2])<.9?[0,0,1]:[1,0,0];
+  let x=[t[1]*z[2]-t[2]*z[1],t[2]*z[0]-t[0]*z[2],t[0]*z[1]-t[1]*z[0]];const m=Math.hypot(...x);x=x.map(v=>v/m);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+  const q=k.map(v=>v*.42);
+  for(let i=0;i<n;i++){const A=2*Math.PI*i/n,B=2*Math.PI*(i+1)/n,nA=[0,1,2].map(j=>x[j]*Math.cos(A)+y[j]*Math.sin(A)),nB=[0,1,2].map(j=>x[j]*Math.cos(B)+y[j]*Math.sin(B));
+   const p=(o,nn,R)=>[0,1,2].map(j=>o[j]+nn[j]*R),a1=p(a,nA,r),a2=p(a,nB,r),b1=p(b,nA,r1),b2=p(b,nB,r1),c=col2&&i%(n/2)<1?k2:k;
+   // smooth side normals
+   const put=(P,N)=>this.v.push(P[0]/1000,P[1]/1000,P[2]/1000,N[0],N[1],N[2],c[0],c[1],c[2]);
+   put(a1,nA);put(a2,nB);put(b2,nB);put(a1,nA);put(b2,nB);put(b1,nA);
+   this.tri(b,b1,b2,z,c);this.tri(a,a2,a1,z.map(v=>-v),c);
+   if(edge){this.line(a1,a2,q);this.line(b1,b2,q);}}
+  return this;}
+ disc(c,n,r,col,N=20){const k=hex(col),t=Math.abs(n[2])<.9?[0,0,1]:[1,0,0];let x=[t[1]*n[2]-t[2]*n[1],t[2]*n[0]-t[0]*n[2],t[0]*n[1]-t[1]*n[0]];const y=[n[1]*x[2]-n[2]*x[1],n[2]*x[0]-n[0]*x[2],n[0]*x[1]-n[1]*x[0]];
+  for(let i=0;i<N;i++){const A=2*Math.PI*i/N,B=2*Math.PI*(i+1)/N,p=a=>[0,1,2].map(j=>c[j]+r*(x[j]*Math.cos(a)+y[j]*Math.sin(a)));this.tri(c,p(A),p(B),n,k);}return this;}
+}
+const VS=`#version 300 es
+layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 c;
+uniform mat4 M,VP,LP;out vec3 vN,vC,vW;out vec4 vL;
+void main(){vec4 w=M*vec4(p,1.);vW=w.xyz;vN=mat3(M)*n;vC=c;vL=LP*w;gl_Position=VP*w;}`;
+const FS=`#version 300 es
+precision highp float;precision highp sampler2DShadow;
+in vec3 vN,vC,vW;in vec4 vL;uniform vec3 eye,sun;uniform float alpha,glow,shOn;uniform sampler2DShadow sh;out vec4 o;
+void main(){vec3 n=normalize(vN);vec3 v=normalize(eye-vW);if(dot(n,v)<0.)n=-n;
+ float d=max(dot(n,sun),0.);float s=1.;
+ if(shOn>.5){vec3 q=vL.xyz/vL.w*.5+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.){s=0.;float b=.0012+.002*(1.-d);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(sh,vec3(q.xy+vec2(i,j)/2048.,q.z-b));s/=9.;}}
+ vec3 amb=mix(vec3(.40,.39,.38),vec3(.62,.65,.69),n.z*.5+.5);
+ float sp=pow(max(dot(reflect(-sun,n),v),0.),28.)*.16*s;
+ vec3 col=vC*(amb+vec3(.58,.56,.52)*d*s)+sp;
+ o=vec4(mix(col,vC,glow),alpha);}`;
+const SVS=`#version 300 es
+layout(location=0) in vec3 p;uniform mat4 M,VP;void main(){gl_Position=VP*M*vec4(p,1.);}`;
+const SFS=`#version 300 es
+precision mediump float;void main(){}`;
+class Renderer{
+ constructor(cv){const g=this.g=cv.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});if(!g)throw new Error('nogl');this.cv=cv;
+  const prog=(a,b)=>{const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,a],[g.FRAGMENT_SHADER,b]]){const h=g.createShader(t);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(h));g.attachShader(p,h);}g.linkProgram(p);const u={};const n=g.getProgramParameter(p,g.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const k=g.getActiveUniform(p,i).name;u[k]=g.getUniformLocation(p,k);}return{p,u};};
+  this.main=prog(VS,FS);this.sp=prog(SVS,SFS);
+  const N=this.N=2048;this.tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,this.tex);g.texStorage2D(g.TEXTURE_2D,1,g.DEPTH_COMPONENT24,N,N);
+  for(const[a,b]of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE],[g.TEXTURE_COMPARE_MODE,g.COMPARE_REF_TO_TEXTURE],[g.TEXTURE_COMPARE_FUNC,g.LEQUAL]])g.texParameteri(g.TEXTURE_2D,a,b);
+  this.fb=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,this.tex,0);g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);g.bindFramebuffer(g.FRAMEBUFFER,null);
+  this.shadows=true;const s=[-.42,-.5,.76],l=Math.hypot(...s);this.sun=s.map(v=>v/l);
+  this.LP=M4.mul(M4.ortho(6.6,6.6,1,22),M4.look([this.sun[0]*11,this.sun[1]*11-1,this.sun[2]*11+.5],[0,-1,.5],[0,0,1]));
+ }
+ up(m){const g=this.g,mk=a=>{if(!a.length)return null;const v=g.createVertexArray();g.bindVertexArray(v);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);for(let i=0;i<3;i++){g.enableVertexAttribArray(i);g.vertexAttribPointer(i,3,g.FLOAT,false,36,i*12);}g.bindVertexArray(null);return{v,n:a.length/9};};
+  const r={f:mk(m.v),e:mk(m.e)};m.v=m.e=null;return r;}
+ // items: {m:mesh, M:matrix, a:alpha, glow, noShadow, edgeA}
+ draw(items,VP,eye,w,h){const g=this.g,I=M4.I();
+  g.enable(g.DEPTH_TEST);g.depthMask(true);
+  const op=items.filter(i=>!(i.a<1)),tr=items.filter(i=>i.a<1);
+  if(this.shadows){g.bindFramebuffer(g.FRAMEBUFFER,this.fb);g.viewport(0,0,this.N,this.N);g.clear(g.DEPTH_BUFFER_BIT);g.useProgram(this.sp.p);g.uniformMatrix4fv(this.sp.u.VP,false,this.LP);
+   for(const i of op)if(i.m.f&&!i.noShadow){g.uniformMatrix4fv(this.sp.u.M,false,i.M||I);g.bindVertexArray(i.m.f.v);g.drawArrays(g.TRIANGLES,0,i.m.f.n);}
+   g.bindFramebuffer(g.FRAMEBUFFER,null);}
+  g.viewport(0,0,w,h);g.clearColor(.80,.835,.865,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+  const u=this.main.u;g.useProgram(this.main.p);g.uniformMatrix4fv(u.VP,false,VP);g.uniformMatrix4fv(u.LP,false,this.LP);g.uniform3fv(u.eye,eye);g.uniform3fv(u.sun,this.sun);g.uniform1i(u.sh,0);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,this.tex);
+  const fill=i=>{if(!i.m.f)return;g.uniformMatrix4fv(u.M,false,i.M||I);g.uniform1f(u.alpha,i.a===undefined?1:i.a);g.uniform1f(u.glow,i.glow||0);g.uniform1f(u.shOn,this.shadows&&!(i.a<1)?1:0);g.bindVertexArray(i.m.f.v);g.drawArrays(g.TRIANGLES,0,i.m.f.n);};
+  const edge=(i,al)=>{if(!i.m.e)return;g.uniformMatrix4fv(u.M,false,i.M||I);g.uniform1f(u.alpha,i.edgeA===undefined?al:i.edgeA);g.uniform1f(u.glow,1);g.uniform1f(u.shOn,0);g.bindVertexArray(i.m.e.v);g.drawArrays(g.LINES,0,i.m.e.n);};
+  g.disable(g.BLEND);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1);for(const i of op)fill(i);g.disable(g.POLYGON_OFFSET_FILL);
+  g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE);g.depthMask(false);for(const i of op)edge(i,.55);
+  const dist=i=>i.at?Math.hypot(i.at[0]/1000-eye[0],i.at[1]/1000-eye[1],i.at[2]/1000-eye[2]):0;tr.sort((a,b)=>dist(b)-dist(a));
+  for(const i of tr){fill(i);edge(i,.5);}
+  g.depthMask(true);g.bindVertexArray(null);}
+}
+
+// Builds meshes from the layout and poses them from the cell model at time t
+const COL={RAW:'#a8532a',OP10:'#2f7de1',FIN:'#f4f6f7',mach:'#d5dbe0',table:'#7d8890',fixt:'#55606a',pad:'#c9a227',riser:'#59636c',rail:'#8d99a3',leg:'#6f7b85',cab:'#8fa0ad',drawer:'#b9c5ce',boothbase:'#9aa7b1',dark:'#2c343b',ctrl:'#b9c0c6',col:'#a6adb3',post:'#e3b007',
+ robot:'#f2a413',joint:'#3a444d',spindle:'#aeb8c0',head:'#66737e',jaw:'#39434b',shell:'#bcd3e6',door:'#4d7fa8'};
+function buildScene(R,C,L,D){
+ const up=m=>R.up(m), S={};
+ // floor, aisle line, north arrow
+ let m=new Mesh();const fl=hex('#b4bbc0');m.quad([-6500,-7600,0],[7500,-7600,0],[7500,5200,0],[-6500,5200,0],[0,0,1],fl);
+ const gc=hex('#98a1a8');for(let x=-6000;x<=7000;x+=1000)m.line([x,-7600,1],[x,5200,1],gc);for(let y=-7000;y<=5000;y+=1000)m.line([-6500,y,1],[7500,y,1],gc);
+ S.floor=up(m);
+ m=new Mesh();m.box([700,-5700,1.5],[9800,102,3],0,'#f0c419',false);
+ m.quad([-3600,-4300,3],[-3480,-4300,3],[-3480,-3700,3],[-3600,-3700,3],[0,0,1],hex('#4b565f'));m.tri([-3720,-3700,3],[-3360,-3700,3],[-3540,-3350,3],[0,0,1],hex('#4b565f'));S.marks=up(m);
+ // reach circles (plan note 2)
+ m=new Mesh();for(const[r,c,z]of[[1790,'#c2185b',6],[900,'#1565c0',6]])for(let i=0;i<120;i++){if(i%3===2)continue;const a=i*Math.PI/60,b=(i+1)*Math.PI/60,k=hex(c),q=r-7,o=r+7;m.quad([q*Math.cos(a),q*Math.sin(a),z],[o*Math.cos(a),o*Math.sin(a),z],[o*Math.cos(b),o*Math.sin(b),z],[q*Math.cos(b),q*Math.sin(b),z],[0,0,1],k);}S.reach=up(m);
+ // static solids
+ m=new Mesh();for(const b of L.boxes)if(b.g==='body')m.box(b.c,b.s,b.rot,COL[b.col],b.name!=='post');
+ m.cyl([0,0,500],[0,0,530],290,COL.joint).cyl([0,0,530],[0,0,850],230,COL.robot,36);
+ for(const c of L.cyl)if(!c.roller)m.cyl(c.c,[c.c[0],c.c[1],c.c[2]+c.h],c.r,COL[c.col],12);
+ {const q=D.eq['HMI-1'];m.box([q.x,q.y-151,1370],[230,4,170],0,'#3f88b5',false);}
+ S.solid=up(m);
+ // transparent groups
+ S.shell={};for(const k of L.MACH){m=new Mesh();for(const b of L.boxes)if(b.g==='shell'&&b.m===k)m.box(b.c,b.s,b.rot,COL.shell,true,[.25,.33,.4]);S.shell[k]=up(m);}
+ m=new Mesh();for(const b of L.boxes)if(b.g==='tunnel')m.box(b.c,b.s,b.rot,'#f3d36a',true,[.5,.4,.05]);S.tunnel=up(m);
+ m=new Mesh();for(const b of L.boxes)if(b.g==='booth')m.box(b.c,b.s,b.rot,COL.shell,true,[.25,.33,.4]);S.booth=up(m);
+ m=new Mesh();for(const b of L.boxes)if(b.g==='drawer')m.box(b.c,b.s,b.rot,COL.drawer);
+ {const n=[0,-1350,900];for(const x of[-1,1]){m.box([x*83,-1350,900.5],[6,210,1],0,'#c9a227',false);m.box([0,-1350+x*108,900.5],[172,6,1],0,'#c9a227',false);}m.box([0,-1905,845],[200,12,18],0,COL.dark,false);}S.drawer=up(m);
+ // fence mesh 150 off floor to 2000
+ const mesh=(f)=>{const[a,b]=f,l=Math.hypot(b[0]-a[0],b[1]-a[1]),k=hex('#39434b'),p=(u,z)=>[a[0]+(b[0]-a[0])*u/l,a[1]+(b[1]-a[1])*u/l,z];const M=new Mesh(),n=Math.max(1,Math.round(l/75));for(let i=0;i<=n;i++)M.line(p(i*l/n,150),p(i*l/n,2000),k);for(let z=150;z<=2000;z+=1850/18)M.line(p(0,z),p(l,z),k);return M;};
+ m=new Mesh();for(const f of L.fence)m.e.push(...mesh(f).e);m.e.push(...mesh(L.gate).e);
+ {const k=hex('#e3b007');const[a,b]=L.gate;for(const z of[150,2000])for(const o of[-12,0,12])m.line([a[0]+o,a[1],z],[b[0]+o,b[1],z],k);for(const f of L.fence)for(const z of[150,2000])m.line([...f[0],z],[...f[1],z],k);}
+ S.fence=up(m);
+ // doors: one leaf per side, 380 wide, sill to header, 30 thick behind the front panel
+ m=new Mesh();m.box([0,0,0],[380,30,950],0,COL.door,true,[.1,.2,.3]).box([0,-16,40],[240,3,420],0,'#a9cbe4',false);S.door=up(m);
+ // spindle, unit height, top fixed at Z 2250
+ m=new Mesh();m.cyl([0,0,0],[0,0,1000],60,COL.spindle,24,60,true,'#5c6770');S.spindle=up(m);
+ // stack light lamps
+ const lamp=(c)=>up(new Mesh().cyl([0,0,0],[0,0,120],55,c,20));S.gOn=lamp('#19e35a');S.gOff=lamp('#2f5a40');S.aOn=lamp('#ffb000');S.aOff=lamp('#6b5526');S.cap=up(new Mesh().cyl([0,0,0],[0,0,20],57,COL.dark,20));
+ m=new Mesh();m.cyl([-165,0,0],[165,0,0],25,'#c3ccd3',12,25,false,'#55616b');S.roller=up(m);
+ // robot links, each in its own joint frame (x forward, y left, z up)
+ m=new Mesh();m.box([-65,0,925],[436,340,150],0,COL.robot).cyl([0,0,850],[0,0,870],240,COL.joint,36).box([60,135,1000],[250,70,220],0,COL.robot).box([60,-135,1000],[250,70,220],0,COL.robot).cyl([150,-185,1000],[150,185,1000],140,COL.joint,36);S.l1=up(m);
+ m=new Mesh();m.cyl([0,0,100],[0,0,700],90,COL.robot,32).cyl([0,-95,0],[0,95,0],135,COL.robot,36).cyl([0,-95,790],[0,95,790],112,COL.robot,36).cyl([0,-125,790],[0,125,790],92,COL.joint,32);S.l2=up(m);
+ m=new Mesh();m.box([10,0,155],[250,190,170],0,COL.robot).box([0,-100,60],[170,12,180],0,COL.robot).box([0,100,60],[170,12,180],0,COL.robot).cyl([-115,0,155],[-190,0,155],70,COL.joint,24).cyl([135,0,155],[420,0,155],80,COL.robot,32);S.l3=up(m);
+ m=new Mesh();m.cyl([-416,0,0],[-404,0,0],82,COL.joint,32).cyl([-404,0,0],[-95,0,0],80,COL.robot,32,74).box([-50,62,0],[120,32,110],0,COL.robot).box([-50,-62,0],[120,32,110],0,COL.robot).cyl([0,-80,0],[0,-46,0],70,COL.robot,28).cyl([0,46,0],[0,80,0],70,COL.robot,28);S.l4=up(m);
+ m=new Mesh();m.cyl([0,-45,0],[0,45,0],66,COL.joint,28).cyl([0,0,0],[78,0,0],50,COL.joint,24);S.l5=up(m);
+ m=new Mesh();m.cyl([78,0,0],[100,0,0],62,'#8c979f',28).cyl([100,0,0],[140,0,0],80,'#a9b4bc',32).box([230,0,0],[180,120,120],0,'#a9b4bc');
+ for(const s of[-1,1])m.box([260,0,s*100],[120,160,100],0,COL.head);m.box([321,0,-100],[2,60,60],0,'#ffffff',false).box([321,0,100],[2,60,60],0,'#1d252b',false);S.l6=up(m);
+ S.jaw=up(new Mesh().box([0,0,0],[100,40,100],0,COL.jaw));
+ // housing, L along x, W along y, H along z; envelope 200 x 150 x 120
+ S.part={};for(const st of['RAW','OP10','FIN']){m=new Mesh();const c=COL[st],dk={RAW:'#7c3a1b',OP10:'#143f78',FIN:'#4a555e'}[st];m.box([0,0,0],[200,150,120],0,c,true,st==='FIN'?[.25,.3,.34]:undefined);
+  for(const s of[-1,1]){for(const x of[-45,45])m.disc([x,s*75.6,2],[0,s,0],18,dk);m.disc([s*100.6,0,2],[s,0,0],st==='RAW'?18:26,dk);}
+  if(st!=='RAW'){m.quad([-65,-40,60.5],[65,-40,60.5],[65,40,60.5],[-65,40,60.5],[0,0,1],hex(st==='OP10'?'#8db8f2':'#c6ced4'));for(const x of[-38,0,38])m.disc([x,0,61],[0,0,1],12,dk);for(const x of[-86,86])for(const y of[-61,61])m.disc([x,y,61],[0,0,1],6,dk);}
+  if(st==='FIN')for(const s of[-1,1])m.box([0,s*75.4,-50],[196,1,14],0,'#c6ced4',false);
+  S.part[st]=up(m);}
+ // gap marker: between the top of the high part and the spindle nose
+ m=new Mesh();m.cyl([0,0,0],[0,0,1000],5,'#d81b60',8,5,false);S.gap=up(m);
+ const AIR=[];for(let i=0;i<14;i++){const a=new Mesh();a.line([0,0,0],[0,0,-90],[1,1,1]);AIR.push(up(a));}
+ const tr=M4.mul, XF={};for(const k of L.MACH){const e=D.eq[k];XF[k]=tr(tr(M4.T(e.x,e.y,0),M4.Rz(e.rot)),M4.T(0,-e.d/2,0));} // machine frame: x across, y into machine from front face
+ const STN={'M-101':'10A','M-102':'10B','M-103':'20'};
+ function frame(t,opt){
+  const it=[],q=C.joints(t),A=(m,M,o)=>it.push(Object.assign({m,M},o||{}));
+  A(S.floor,null,{noShadow:true,edgeA:.6});A(S.marks,null,{noShadow:true});if(opt.reach)A(S.reach,null,{noShadow:true,glow:1});
+  A(S.solid,null);
+  // robot chain
+  const J=q.j,m1=M4.Rz(J[0]+90),m2=tr(tr(m1,M4.T(150,0,1000)),M4.Ry(J[1])),m3=tr(tr(m2,M4.T(0,0,790)),M4.Ry(-J[2])),m4=tr(tr(m3,M4.T(836,0,155)),M4.Rx(J[3])),m5=tr(m4,M4.Ry(-J[4])),m6=tr(m5,M4.Rx(J[5]));
+  A(S.l1,m1);A(S.l2,m2);A(S.l3,m3);A(S.l4,m4);A(S.l5,m5);A(S.l6,m6);
+  for(const[g,s]of[['A',-1],['B',1]]){const o=C.jawOpen(g,t)*15;for(const y of[-1,1])A(S.jaw,tr(m6,M4.T(260,y*(95+o),s*200)));}
+  // machines
+  const info={q,mach:{},carry:{A:null,B:null},gap:null,inCount:0,outCount:0,spc:false,m6};
+  for(const k of L.MACH){const s=C.machine(k,t),F=XF[k];info.mach[k]=s;
+   for(const x of[-1,1])A(S.door,tr(F,M4.T(x*(190+380*s.door),35,1325)),{a:opt.solid?1:.62,at:M4.pt(F,[x*.4,0.03,1.3]).slice(0,3).map(v=>v*1000)});
+   let nz=1780,sx=0,sy=600,spin=0;
+   if(s.cut){const[a,T]=s.cut,w=T-6;if(a<3)nz=1780-650*C.ease(a/3);else if(a>T-3)nz=1130+650*C.ease((a-T+3)/3);else{const u=a-3,n=12,i=Math.min(n-1,Math.floor(u/w*n)),f=u/w*n-i,pos=j=>[[-45,-60],[45,-60],[45,0],[-45,0],[-45,60],[45,60]][j%6],p=pos(i),r=pos((i+1)%n),z=C.ease((f-.8)/.2);
+      const end=i===n-1?[0,0]:r,beg=p;sx=beg[0]+(end[0]-beg[0])*z;sy=600+beg[1]+(end[1]-beg[1])*z;nz=1124+12*Math.abs(Math.sin(u*1.3))+(f>.8?20*Math.sin((f-.8)/.2*Math.PI):0);}
+     if(a<3){const z=C.ease(a/3);sx=-45*z;sy=600-60*z;}spin=a*720;}
+   A(S.spindle,tr(tr(tr(F,M4.T(sx,sy,nz)),M4.Rz(spin)),M4.S(1,1,(2250-nz)/1000)));
+   const c=tr(F,M4.T(-730,2310,2470)),am=s.state==='READY'||s.state==='LOADING',gr=s.state==='RUNNING';
+   A(am?S.aOn:S.aOff,tr(c,M4.T(0,0,0)),{glow:am?1:0});A(gr?S.gOn:S.gOff,tr(c,M4.T(0,0,124)),{glow:gr?1:0});A(S.cap,tr(c,M4.T(0,0,244)));
+   A(S.shell[k],null,{a:opt.solid?1:.2,at:[D.eq[k].x*.8,D.eq[k].y*.8,1500],edgeA:.45});}
+  // parts
+  for(const p of C.parts){if(p.ev[0].t>t)break;const w=C.part(p,t);if(!w)continue;let M;
+   if(w.at==='A')M=tr(m6,M4.T(260,0,-230));else if(w.at==='B')M=tr(tr(m6,M4.T(260,0,230)),M4.Rx(180));
+   else if(w.at==='in'){if(w.slot>11.01)continue;M=tr(M4.T(-650,-1200-300*w.slot,910),M4.Rz(-90));info.inCount++;}
+   else if(w.at==='out'){M=tr(M4.T(650,-1200-300*w.slot,910),M4.Rz(-90));info.outCount++;}
+   else if(w.at==='spc'){M=tr(M4.T(0,-1350-drawer(w.since),960),M4.Rz(-90));info.spc=true;}
+   else{const W=C.D.st[STN[w.at]].work;M=tr(M4.T(W[0],W[1],W[2]),M4.Rz(C.D.st[STN[w.at]].head));info.mach[w.at].part={id:p.id,st:w.st};}
+   if(w.at==='A'||w.at==='B')info.carry[w.at]={id:p.id,st:w.st};
+   A(S.part[w.st],M);}
+  // SPC drawer slides south when Quality takes the part
+  let dx=0;const last=C.finished.filter(f=>f.spc&&f.t<=t+3).pop();if(last){const e=C.parts[last.id-1];const g=t-(e.gone-C.SPC_HOLD);dx=drawer(g);}
+  A(S.drawer,M4.T(0,-dx,0));
+  // rollers
+  const spin={'C-101':C.beltTravel(C.inIdx,t)*300/25*180/Math.PI,'C-102':-C.beltTravel(C.outIdx,t)*300/25*180/Math.PI};
+  for(const r of L.cyl)if(r.roller)A(S.roller,tr(M4.T(...r.c),M4.Rx(-spin[r.roller]%360)),{noShadow:true});
+  // air
+  if(q.seg.air)for(let i=0;i<14;i++){const u=((t*2.6+i*.37)%1),a=i*2.4;A(AIR[i],tr(tr(M4.T(1200+Math.cos(a)*90,-1200+Math.sin(a)*90,1700-430*u),M4.Rx(6*Math.sin(a))),M4.S(1,1,1+u)),{edgeA:.95*(1-u*.6),noShadow:true});}
+  A(S.fence,null,{edgeA:.42,noShadow:true});A(S.tunnel,null,{a:.22,at:[0,-2100,700]});A(S.booth,null,{a:opt.solid?1:.25,at:[1250,-1250,1200]});
+  // live gap while the hand is under a spindle
+  const hi=Math.abs(q.idx)<90?'B':'A',z=q.seg;if(z.m&&(z.code[0]==='W')&&info.carry[hi]){const x=q.tcp,w=C.D.st[z.stn].work,d=Math.hypot(x[0]-w[0],x[1]-w[1]);if(d<160&&Math.abs(q.idx%180)<.01){const top=x[2]+460+60;info.gap={v:1780-top,p:[x[0],x[1],(1780+top)/2]};
+    A(S.gap,tr(M4.T(x[0]-0,x[1],top),M4.S(1,1,(1780-top)/1000)),{glow:1,noShadow:true});}}
+  return{it,info};
+ }
+ function drawer(g){const H=C.SPC_HOLD;if(g<H-8)return 0;if(g<H-4)return 600*C.ease((g-H+8)/4);if(g<H+4)return 600;if(g<H+8)return 600*(1-C.ease((g-H-4)/4));return 0;}
+ return{frame};
+}
+
+(function(){
+const T_END=3600,$=id=>document.getElementById(id);
+const C=makeCell(DATA,T_END),L=makeLayout(DATA);
+let R;const cv=$('cv');
+try{R=new Renderer(cv);}catch(e){$('err').style.display='flex';$('err').innerHTML=e.message==='nogl'?'<div><b>This browser cannot show 3D.</b><br>Turn on hardware acceleration (WebGL 2) in the browser settings, or open this file in a current Edge, Chrome or Firefox.</div>':'<div>The 3D view could not start: '+e.message+'</div>';}
+const S=R?buildScene(R,C,L,DATA):null;
+// ---- state
+let t=0,playing=false,speed=1,opt={solid:false,reach:false,labels:true};
+const firstSPC=C.finished.find(f=>f.spc);
+// ---- camera: target (m), yaw (deg, 0 = looking north), pitch, distance
+const V={
+ 'Whole cell':[[0,-.95,.5],24,39,12.9],'Plan':[[0,-.9,0],0,89.9,16.5],'Robot':[[0,-.25,1.15],30,27,7.2],
+ 'M-101':[[-1.35,0,1.2],-52,24,5.4],'M-102':[[0,1.35,1.2],24,24,5.4],'M-103':[[1.35,0,1.2],52,24,5.4],
+ 'Spindle gap':[[-1.62,0,1.42],176,6,3.3],'Conveyors':[[0,-2.5,.7],-38,30,7.6],'Blow-off':[[1.0,-1.05,1.2],-8,28,4.8],'SPC drawer':[[0,-1.15,1.05],14,38,4.3]};
+let cam={t:V['Whole cell'][0].slice(),y:24,p:38,d:15.2},goal=null,view='Whole cell';
+function setView(n,snap){const v=V[n];view=n;let dy=v[1]-cam.y;dy=((dy+540)%360)-180;goal={t:v[0].slice(),y:cam.y+dy,p:v[2],d:v[3]};if(snap){cam=goal;goal=null;}document.querySelectorAll('#views button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===n));}
+const VW=$('views');
+for(const n in V){const b=document.createElement('button');b.textContent=n;b.dataset.v=n;b.onclick=()=>setView(n);VW.appendChild(b);}
+function tog(txt,key,inv){const b=document.createElement('button');b.textContent=txt;const f=()=>b.classList.toggle('on',inv?!opt[key]:opt[key]);b.onclick=()=>{opt[key]=!opt[key];f();};f();VW.appendChild(b);}
+{const h=document.createElement('b');h.textContent='Show';VW.appendChild(h);}
+tog('See-through','solid',true);tog('Labels','labels');tog('Reach circles','reach');
+{const b=document.createElement('button');b.textContent='About';b.onclick=()=>{const a=$('about');a.style.display=a.style.display==='block'?'none':'block';};VW.appendChild(b);}
+$('about').innerHTML=`<button onclick="this.parentNode.style.display='none'">Close</button><h3>Controls</h3><ul><li>Drag to orbit. Right-drag or Shift-drag to pan. Wheel to zoom.</li><li>Space = play or pause. Left and right arrows = 5 s. Up and down arrows = speed.</li><li>Click or drag on the timing bars to go to any moment.</li></ul>
+<h3>From your files</h3><ul><li>Positions and sizes: VH3-LAY-001 Rev B and the Equipment sheet. Scale is 1:1.</li><li>Robot links, joint zeros and ranges: NV45-1.8 datasheet. Joint angles are solved at every frame from the Stations sheet; none passes its range or rated speed.</li><li>Order of work: VH3-SOO-001 Rev 2. All step, machine and conveyor times: Timing sheet.</li><li>Housing and gripper: HV-4410 Rev D and EOAT-118 Rev A.</li></ul>
+<h3>Drawn by assumption</h3><ul><li>Timing inside a step (down, grip, up) is split to fit the step total.</li><li>Spindle movement while cutting, the air jet, body shapes of robot and machines, lamp size, conveyor legs and column height are for looks only.</li><li>The operator adds a casting as soon as the infeed has indexed. Finished parts leave the outfeed at position 14. Quality takes the SPC part 4 minutes after it lands.</li></ul>`;
+// ---- pointer control
+let drag=null;const pts=new Map();
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);drag={pan:e.button===2||e.button===1||e.shiftKey};goal=null;});
+cv.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(!pts.size)drag=null;});cv.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);drag=null;});
+function pan(dx,dy){const k=cam.d*.00115,y=cam.y*Math.PI/180,p=cam.p*Math.PI/180; // right = (cos y, -sin y, 0), up = (sin y sin p, cos y sin p, cos p)
+ cam.t[0]+=k*(-dx*Math.cos(y)+dy*Math.sin(y)*Math.sin(p));cam.t[1]+=k*(dx*Math.sin(y)+dy*Math.cos(y)*Math.sin(p));cam.t[2]+=k*dy*Math.cos(p);}
+cv.addEventListener('pointermove',e=>{if(!drag||!pts.has(e.pointerId))return;const o=pts.get(e.pointerId),dx=e.clientX-o[0],dy=e.clientY-o[1];
+ if(pts.size===2){const a=[...pts.values()],d0=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);pts.set(e.pointerId,[e.clientX,e.clientY]);const b=[...pts.values()],d1=Math.hypot(b[0][0]-b[1][0],b[0][1]-b[1][1]);cam.d=Math.min(30,Math.max(.8,cam.d*d0/d1));pan(dx/2,dy/2);return;}
+ pts.set(e.pointerId,[e.clientX,e.clientY]);if(drag.pan)pan(dx,dy);else{cam.y+=dx*.35;cam.p=Math.min(89.9,Math.max(-5,cam.p+dy*.3));}});
+cv.addEventListener('wheel',e=>{e.preventDefault();goal=null;cam.d=Math.min(30,Math.max(.8,cam.d*Math.exp(e.deltaY*(e.deltaMode?.04:.0011))));},{passive:false});
+// ---- transport
+const CT=$('ctl');function btn(txt,f,id){const b=document.createElement('button');b.textContent=txt;b.onclick=()=>{f(b);b.blur();};if(id)b.id=id;CT.appendChild(b);return b;}const gap=()=>{const s=document.createElement('span');s.className='sp';CT.appendChild(s);};
+function setPlay(p){if(p&&t>=T_END)t=0;playing=p;$('play').textContent=p?'Pause':'Play';}
+btn('Play',()=>setPlay(!playing),'play');btn('Start over',()=>{t=0;});gap();
+CT.appendChild(Object.assign(document.createElement('span'),{textContent:'Speed'}));
+const SP=[1,2,5,10,20,60],sb=SP.map(s=>btn(s+'×',()=>setSpeed(s)));function setSpeed(s){speed=s;sb.forEach((b,i)=>b.classList.toggle('on',SP[i]===s));}setSpeed(1);
+gap();CT.appendChild(Object.assign(document.createElement('span'),{textContent:'Go to'}));
+const go=(x,v)=>()=>{t=x;setView(v);setSpeed(1);setPlay(true);};
+btn('First exchange',go(C.visits.find(v=>v.ready!==null).enter-3,'M-101'));btn('Spindle gap',go(C.visits.filter(v=>v.m==='M-101'&&v.ready!==null)[2].enter-1,'Spindle gap'));btn('First finished part',go(C.finished[0].t-18,'Robot'));btn('Part 10 to SPC',go(firstSPC.t-9,'SPC drawer'));
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();setPlay(!playing);}else if(e.code==='ArrowRight')t=Math.min(T_END,t+5);else if(e.code==='ArrowLeft')t=Math.max(0,t-5);else if(e.code==='ArrowUp'||e.code==='ArrowDown'){e.preventDefault();const i=SP.indexOf(speed)+(e.code==='ArrowUp'?1:-1);if(SP[i])setSpeed(SP[i]);}});
+// ---- side panel
+const OP={'M-101':'OP10A','M-102':'OP10B','M-103':'OP20'};const mc={};
+for(const m of L.MACH){const d=document.createElement('div');d.className='card';d.innerHTML=`<h2>${m} ${OP[m]} <span class="pill"></span></h2><div class="row"><span></span><span></span></div><div class="bar"><i></i></div>`;$('mc').appendChild(d);const s=d.querySelectorAll('.row span');mc[m]={p:d.querySelector('.pill'),a:s[0],b:s[1],i:d.querySelector('.bar i')};}
+const ST={RAW:'raw casting',OP10:'OP10 part',FIN:'finished part'};
+const mmss=s=>{s=Math.max(0,s);const a=Math.floor(s/60),b=Math.floor(s%60);return String(a).padStart(2,'0')+':'+String(b).padStart(2,'0');};
+const jt=$('jt');for(let i=1;i<=6;i++)jt.innerHTML+=`<div><b>J${i}</b><span></span></div>`;const jv=jt.querySelectorAll('span');
+const put=(e,s)=>{if(e.textContent!==s)e.textContent=s;},cls=(e,s)=>{const c='pill '+s;if(e.className!==c)e.className=c;put(e,s);};
+function panel(I){
+ put($('clk'),mmss(t));put($('clk2'),t.toFixed(1)+' s');const n=C.count(t),q=C.finished.slice(0,n).filter(f=>f.spc).length;put($('fin'),String(n));put($('fin2'),(n-q)+' outfeed, '+q+' SPC');
+ const s=I.q.seg;cls($('rp'),s.cat==='wait'?'WAITING':s.cat==='move'?'MOVING':'WORKING');put($('step'),s.label+(s.cat==='wait'?' ('+Math.ceil(s.t1-t)+' s left)':''));
+ const low=Math.cos(I.q.idx*Math.PI/180)>0?'A':'B';for(const g of['A','B'])put($(g==='A'?'ga':'gb'),(low===g?'low, ':'high, ')+(I.carry[g]?ST[I.carry[g].st]+' '+I.carry[g].id:'empty'));
+ I.q.j.forEach((v,i)=>put(jv[i],(Math.abs(v)<.5?0:Math.round(v))+'°'));
+ for(const m of L.MACH){const x=I.mach[m],k=mc[m];cls(k.p,x.state);let a='',b='',f=0;const pt=x.part?ST[x.part.st]+' '+x.part.id:'no part';
+  if(x.state==='RUNNING'){const r=x.run;a=(t<r.c1?'Door closing':t<r.c2?'Cutting':'Door opening')+', '+pt;b=mmss(x.left)+' left';f=(t-r.t0)/(r.t1-r.t0);}
+  else if(x.state==='READY'){a='Door open, '+pt;b='idle '+mmss(x.since);f=1;}else if(x.state==='LOADING'){a='Door open, '+pt;b='robot in';}else{a='Door open, '+pt;}
+  put(k.a,a);put(k.b,b);k.i.style.width=(f*100).toFixed(1)+'%';k.i.style.background=x.state==='READY'?'#ffb000':'#1f9d4d';}
+ put($('ci'),I.inCount+' of 12');put($('co'),I.outCount+' of 14');put($('cs'),I.spc?'1 part':'empty');
+}
+// ---- labels
+const lab=$('lab'),tags={};function tag(k,txt,p,c){const e=document.createElement('div');e.className='tag '+(c||'');e.innerHTML=txt;lab.appendChild(e);tags[k]={e,p};}
+tag('M-101','<i></i>M-101 OP10A',[-2350,0,2750]);tag('M-102','<i></i>M-102 OP10B',[0,2350,2750]);tag('M-103','<i></i>M-103 OP20',[2350,0,2750]);
+tag('c1','C-101 infeed',[-650,-4350,1060]);tag('c2','C-102 outfeed',[650,-4950,1060]);tag('b','B-101 blow-off',[1250,-1250,2020]);tag('q','Q-101 SPC drawer',[0,-1900,1000]);tag('g','Gate G-1',[-1800,-1350,2100]);tag('h','HMI-1',[1750,-2350,1640]);tag('ctl','R-101 control',[1900,1700,1520]);
+tag('n','North',[-3540,-3250,60]);tag('A','A',null,'g');tag('B','B',null,'g');tag('gap','',null,'gap');
+const LC={RUNNING:'#19c653',READY:'#ffb000',LOADING:'#ffb000',EMPTY:'#6f7b85'};
+function labels(VP,I,w,h,eye){for(const k in tags){const g=tags[k];let p=g.p,vis=opt.labels,c=null;
+  if(k==='A'||k==='B'){vis=vis&&cam.d<9;c=M4.pt(I.m6,[.335,0,k==='A'?-.1:.1]);}
+  else if(k==='gap'){vis=!!I.gap;if(I.gap){p=I.gap.p;put(g.e,Math.round(I.gap.v)+' mm to spindle');}}
+  else if(I.mach[k])g.e.firstChild.style.background=LC[I.mach[k].state];
+  if(!c&&p)c=p.map(v=>v/1000);if(vis&&g.p&&k!=='gap'&&cam.d<3.6)vis=false;if(vis&&g.p&&k!=='gap'&&Math.hypot(c[0]-eye[0],c[1]-eye[1],c[2]-eye[2])>cam.d*1.6)vis=false;if(!vis||!c){g.e.style.display='none';continue;}
+  const q=M4.pt(VP,c);if(q[3]<.05){g.e.style.display='none';continue;}const x=(q[0]/q[3]*.5+.5)*w,y=(.5-q[1]/q[3]*.5)*h;if(x<-80||x>w+80||y<-30||y>h+30){g.e.style.display='none';continue;}
+  g.e.style.display='';g.e.style.transform=k==='gap'?`translate(${(x+16).toFixed(1)}px,${y.toFixed(1)}px) translate(0,-50%)`:`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;}}
+// ---- timing strip
+const tl=$('tl');let tlBase=null,tlW=0;const GC={work:'#1f3a4d',exch:'#1f3a4d',move:'#7fa3bb',wait:'#e05252',RUNNING:'#1f9d4d',READY:'#ffb000',LOADING:'#c98a00',EMPTY:'#d5dce1'},X0=52;
+function drawTL(){const r=tl.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1),w=Math.round(r.width*dp),h=Math.round(r.height*dp);if(!w)return;
+ if(!tlBase||tl.width!==w||tl.height!==h){tl.width=w;tl.height=h;tlBase=document.createElement('canvas');tlBase.width=w;tlBase.height=h;const g=tlBase.getContext('2d');g.scale(dp,dp);const W=r.width,H=r.height,rh=(H-30)/4,x=s=>X0+(W-X0-8)*s/T_END;tlW=W;g.font='12px "Segoe UI",Arial';g.textBaseline='middle';
+  const rows=[['Robot',C.segs.map(s=>[s.t0,s.t1,GC[s.cat]])]].concat(L.MACH.map(m=>[m,C.mach[m].map(s=>[s.t0,s.t1,GC[s.s]])]));
+  rows.forEach(([n,a],i)=>{const y=13+i*rh;g.fillStyle='#1b242c';g.textAlign='left';g.fillText(n,0,y+rh/2);for(const[p,q,c]of a){if(p>=T_END)break;g.fillStyle=c;g.fillRect(x(p),y+1.5,Math.max(.4,x(Math.min(q,T_END))-x(p)),rh-3);}});
+  g.textAlign='center';for(let m=0;m<=60;m+=5){g.fillStyle='#4d5a64';g.fillText(m+(m===60?' min':''),Math.min(W-20,x(m*60)),H-7);g.fillRect(x(m*60),H-17,1,4);}
+  for(const f of C.finished){if(f.t>T_END)break;g.fillStyle=f.spc?'#c2185b':'#1b242c';const a=x(f.t);g.beginPath();g.moveTo(a-(f.spc?5:3),1);g.lineTo(a+(f.spc?5:3),1);g.lineTo(a,f.spc?11:8);g.fill();}
+  for(const f of C.finished)if(f.spc&&f.t<=T_END){const s='SPC, part '+f.n,w0=g.measureText(s).width;let a=x(f.t)+8;if(a+w0>W)a=x(f.t)-9-w0;g.textAlign='left';g.fillStyle='#f7f9fa';g.fillRect(a-1,0,g.measureText(s).width+4,12);g.fillStyle='#c2185b';g.fillText(s,a,6);}}
+ const g=tl.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.drawImage(tlBase,0,0);g.scale(dp,dp);const px=X0+(tlW-X0-8)*t/T_END;g.fillStyle='#d81b60';g.fillRect(px-1,10,2,r.height-26);}
+const scrub=e=>{const r=tl.getBoundingClientRect();t=Math.min(T_END,Math.max(0,(e.clientX-r.left-X0)/(r.width-X0-8)*T_END));};let sc=false;
+tl.addEventListener('pointerdown',e=>{sc=true;tl.setPointerCapture(e.pointerId);scrub(e);});tl.addEventListener('pointermove',e=>{if(sc)scrub(e);});tl.addEventListener('pointerup',()=>sc=false);
+// ---- frame loop, drops quality by itself on a slow PC
+let last=0,slow=0,scale=1,fixed=false;
+function render(){const st=$('stage'),w=st.clientWidth,h=st.clientHeight,dp=Math.min(2,devicePixelRatio||1)*scale,W=Math.round(w*dp),H=Math.round(h*dp);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+ const y=cam.y*Math.PI/180,p=cam.p*Math.PI/180,dir=[Math.sin(y)*Math.cos(p),Math.cos(y)*Math.cos(p),-Math.sin(p)],asp=w/h,d=cam.d*Math.max(1,1.35/asp),eye=cam.t.map((v,i)=>v-dir[i]*d),up=[Math.sin(y)*Math.sin(p),Math.cos(y)*Math.sin(p),Math.cos(p)];
+ const VP=M4.mul(M4.persp(32*Math.PI/180,asp,.1,60),M4.look(eye,cam.t,up));const f=S.frame(t,opt);R.draw(f.it,VP,eye,W,H);panel(f.info);labels(VP,f.info,w,h,eye);drawTL();}
+function loop(now){const dt=Math.min(1,(now-last)/1000||0);last=now;
+ if(playing){t+=dt*speed;if(t>=T_END){t=T_END;setPlay(false);}}
+ if(goal){const k=1-Math.exp(-dt*5);for(const a of['y','p','d'])cam[a]+=(goal[a]-cam[a])*k;for(let i=0;i<3;i++)cam.t[i]+=(goal.t[i]-cam.t[i])*k;if(Math.abs(goal.d-cam.d)<.005&&Math.abs(goal.y-cam.y)<.05)goal=null;}
+ if(!fixed){if(dt>.05)slow++;else slow=Math.max(0,slow-.5);if(slow>25){slow=0;if(scale>.6)scale*=.75;else if(R.shadows)R.shadows=false;else fixed=true;}}
+ render();requestAnimationFrame(loop);}
+window.VH3={C,set:(x,v,o)=>{t=x;if(v)setView(v,true);Object.assign(opt,o||{});render();},get t(){return t;},setPlay,setSpeed,freeze(){fixed=true;},cam:c=>{cam=Object.assign(cam,c);goal=null;render();}};
+setView('Whole cell',true);if(R)requestAnimationFrame(loop);
+})();
+
+</script></body></html>

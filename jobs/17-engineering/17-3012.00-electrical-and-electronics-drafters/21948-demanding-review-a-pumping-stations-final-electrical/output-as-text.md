@@ -1,0 +1,2654 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## 26-214-3E\_100pct\_comment\_log.xlsx
+
+[Open the file](output/26-214-3E_100pct_comment_log.xlsx) · Excel workbook, 15 KB
+
+**Sheet: 100% comments**
+
+| CONTRACT 26-214-3E   DISTRICT COMMENTS ON 100% SUBMITTAL (DATED 07/10/2026) |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|
+| 122nd Street Pumping Station, MCC and Standby Power Replacement. Work order ENG-26-0719. Issued July 24, 2026. |   |   |   |   |   |   |
+| Disposition: C, REVISE AND RESUBMIT. 17 Category 1 comments, 5 Category 2, 1 Category 3. |   |   |   |   |   |   |
+| Category 1: must be corrected before advertisement. 2: correct in the conformed set; no back-check needed. 3: drafting correction. Numbers match the red tags on the marked sheets. E-001 has no comments. |   |   |   |   |   |   |
+| No. | Sheet | Location on sheet | Comment | Basis | Category | Effect on cost |
+| 1 | E-002, E-301 | E-002: T-U tag, MSB, ATS-1, MCC-1, sheet note 1. E-301: sheet note 4, MCC-1 DATA table. | Use the utility's fault current, not a calculated one. Prairie Lakes Electric (letter of June 26, 2026, service request 4471902) states 51,600 A symmetrical at the transformer secondary, not counting motors. Its padmounts run 3.5% to 5.75% impedance and it may swap any of them without notice. 42 kA … | NFPA 70 110.9, 110.10; ED-200 4.6 | 1 | Yes |
+| 2 | E-002, E-501 | E-002: ATS-1 block. E-501: detail 1, ATS-1. | The neutral is now bonded to ground at both MSB and G-1, and the 3-pole ATS ties the two neutrals together. Neutral current will return on the ground wires, and the MSB ground-fault relay can misread a fault.<br>1. Change ATS-1 to 4-pole, switched neutral, 1200 A, 65 kA WCR. Replace 3-POLE, SOLID … | NFPA 70 250.6, 250.24(A)(5), 250.30(A), 250.142(B), 230.95(C) | 1 | Yes |
+| 3 | E-002 | MSB main and G-1 breaker, sheet note 4. | Both breakers trip at 1200 A, so a method to reduce arc energy is required and must be documented. Add to sheet note 4: MSB MAIN AND G-1 BREAKER SHALL HAVE ENERGY-REDUCING MAINTENANCE SWITCHING WITH LOCAL STATUS INDICATOR, or name another method listed in 240.87(B). | NFPA 70 240.87 | 2 | No |
+| 4 | E-101 | Section bubble on the ductbank, east of MH-1. | The bubble reads 2/E-501. Detail 2 is the equipment pad. Change it to 3/E-501, the ductbank section. | ED-200 3.4 | 3 | No |
+| 5 | E-101, E-401 | E-101: T-U and C-001. E-401: row C-001, length. | E-401 lists C-001 at 35 ft. E-101 to scale puts T-U 62 ft from the west wall, and E-102 puts MSB 8 ft inside. That is about 75 ft with risers. Correct the length on E-401, or move T-U on E-101. Send the answer with the revised estimate. | ED-200 3.4, 5.2 | 2 | Yes |
+| 6 | E-102, E-103 | Aisle dimension between MCC-1 and MSB / ATS-1. Same equipment on E-103. | The 4'-0" dimension is typed over. The CAD file measures 45 in. (3'-9"). With the 20 in. deep MCC in comment 12 it falls to 3'-4". Live parts face each other at 277 V to ground, so 4'-0" is the minimum.<br>1. Hold MCC-1 4 in. off the north wall. Move MSB and ATS-1 8 in. south. The aisle becomes … | NFPA 70 110.26(A)(1), Table 110.26(A)(1) Condition 3; ED-200 3.2, 4.7 | 1 | No |
+| 7 | E-102, E-103 | Door D-2, key note 3. | D-2 swings into the electrical room and keeps its old hardware. It is one of two ways out of a room with 1200 A gear, so it must open outward with listed panic hardware. Replace the door and frame. Show it swinging into the pump room, as D-1 swings out of the building. Rewrite key note 3: NEW DOOR … | NFPA 70 110.26(C)(2), 110.26(C)(3) | 1 | Yes |
+| 8 | E-102 | 4 in. storm drain over MCC-1, key note 5. | The drain runs over MCC-1 at 11'-2" AFF. The space above MCC-1 must be clear of piping to 13'-10" AFF (4 in. pad + 90 in. + 6 ft). The slab is higher, at 14'-6".<br>1. Change key note 5 from TO REMAIN to RELOCATE.<br>2. Show the new route. About 3 ft south of the MCC-1 front is clear of MCC-1, MSB … | NFPA 70 110.26(E)(1)(a) | 1 | Yes |
+| 9 | E-102 | C-033 (GD-1) at the wet well wall. | C-033 leaves the Division 1 wet well with no seal fitting. The other conduits have one. Add a seal on the pump room side and tag it to detail 4/E-501. | NFPA 70 501.15(A)(4); ED-200 1.3 | 1 | Yes |
+| 10 | E-102, E-402 | E-102: three receptacles marked 11 in the pump room. E-402: panel RP-1, circuit 11. | 90% comment 6 was done for circuit 9 only. The pump room is a wash-down area.<br>1. On E-102, mark all three circuit 11 receptacles GFI/WP.<br>2. On E-402, change RP-1-11 to RECEPTACLES - PUMP ROOM (GFCI). | NFPA 70 210.8(B)(6), 406.9(B)(1); District 90% comment 6 | 1 | Yes |
+| 11 | E-102 | Pump room and storage. Heaters UH-1, UH-2, UH-3. | Panel HP-1 feeds three 10 kW unit heaters (circuits 7, 8 and 13) and the estimate carries them, but no plan shows them. Show location, mounting height and circuit number for each. Keep UH-1 and UH-2 clear of the monorail. | ED-200 3.4, 5.2 | 2 | No |
+| 12 | E-301, E-102, E-103 | E-301: side view, MCC-1 DATA (DEPTH), front elevation pad. E-102: MCC-1 outline, key note 1. E-103: MCC-1 outline. | The 65 kA version of the basis-of-design MCC (Midland MPC-26-3381, Option B) is 20 in. deep, not 15 in. Section count, 20 in. width, 90 in. height and unit layout do not change.<br>1. E-301: make the side view 1'-8" deep, keep the 0'-4" wall gap, deepen the pad, and change DEPTH to 20 IN.<br>2. … | ED-200 3.4, 4.6, 4.7 | 1 | Yes |
+| 13 | E-301 | Unit 7E, AC-1. Front elevation and unit schedule. | Both places show 30 A. E-002, E-401 and E-402 show 50 A. 50 A is right for 15 HP: 21 A x 250% = 52.5 A. Change both to 50/3. | ED-200 3.4; NFPA 70 430.52(C)(1) | 2 | No |
+| 14 | E-401, E-501 | E-401: rows C-023 and C-041. E-501: detail 3. | C-023 phase wires went from #3/0 to 250 kcmil for voltage drop, so the ground wire must grow in the same ratio. 26,240 CM x 250/167.8 = 39,100 CM, which is #4. With #4 the 2-1/2 in. duct is 40.6% full, over the 40% limit.<br>1. C-023: ground wire 1-#4, raceway 3 in. PVC SCH 80, fill 25.9%.<br>2. … | NFPA 70 250.122(B), Chapter 9 Table 1; ED-200 4.4, 4.5 | 1 | Yes |
+| 15 | E-601 | Lines 1 and 2, LSLL-1. Sheet notes 1 and 5. | LSLL-1 is only in the AUTO branch, so in HAND the pump still runs the wet well dry. Moving it closes 90% comment 11.<br>1. Move LSLL-1 to line 1, between the point where HAND and AUTO join and terminal n06. Close up line 2 and correct the terminal numbers here and in the FIELD WIRING table.<br>2. … | ED-200 4.9; District 90% comment 11 | 1 | No |
+| 16 | E-601, E-401, E-102 | E-601: FIELD WIRING and STATUS TO PLC-1 tables. E-401: conduit schedule. | No raceway is shown between PLC-1 and MCC-1. It has to carry the PLC run contacts, the LSLL-1 contacts and the pump status signals. The table lists C-031, which goes to the floats.<br>1. Add a conduit, PLC-1 to MCC-1 section 9, to E-401 and E-102 with wire count and size. C-027 is free.<br>2. … | ED-200 3.4, 5.2 | 2 | Yes |
+| 17 | Estimate | Summary, row 17. | Remove the 10.25% sales tax (\$107,686 before markups). Permanent materials are exempt. | ED-200 5.6 | 1 | Yes |
+| 18 | Estimate | Summary, row 24. | Escalation stops at bid opening. Carry it to the midpoint of construction: notice to proceed November 2, 2026, plus 150 days, is April 1, 2027. That is 274 days, not 72. If the District changes the notice to proceed, use the new date. | ED-200 5.5 | 1 | Yes |
+| 19 | Estimate | Detail, row 76, Subtotal J. | The sum stops at row 74, so NETA testing in row 75 (\$28,684) is not in the total. Extend all four sums to row 75. | ED-200 5.2; E-001 note 14 | 1 | Yes |
+| 20 | Estimate | Detail, section A. | The rental generator in E-001 note 12 is missing. Add item 02-160, 500 kW, 6 weeks (\$50,270 direct). The note is right. | ED-200 5.2, 5.4; E-001 note 12 | 1 | Yes |
+| 21 | Estimate | Cable takeoff, row 7, C-003. | The takeoff has 1 set. E-401 shows 4 sets. Change SETS to 4 (adds \$41,911 direct). The lug count is already right. | ED-200 5.2 | 1 | Yes |
+| 22 | Estimate | Detail, row 41, type A luminaires. | The estimate has 14. E-103 shows 17: 5 electrical room, 6 control room, 6 storage. The HP-1-1 load also works out to 17. Change the quantity to 17. | ED-200 5.2 | 1 | Yes |
+| 23 | Estimate | Detail and Cable takeoff, items that follow from the drawing comments. | Reprice to the corrected sheets:<br>Comment 1: MSB 26-2413-65.<br>Comments 1 and 2: ATS-1 26-3623-465.<br>Comments 1 and 12: MCC-1 Option B, \$236,900, and a pad 5 in. deeper.<br>Comment 5: C-001 at the length you confirm.<br>Comment 7: door 08-110, quantity 2.<br>Comment 8: drain 22-110, length of … | ED-200 5.1, 5.2 | 1 | Yes |
+
+**Sheet: 90% back-check**
+
+| CONTRACT 26-214-3E   BACK-CHECK OF DISTRICT COMMENTS ON 90% SUBMITTAL (DATED 04/24/2026) |   |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|---|
+| Checked against the 100% sheets dated 07/10/2026. |   |   |   |   |   |   |   |   |
+| 9 closed, 7 open, 2 withdrawn by the District. |   |   |   |   |   |   |   |   |
+| No. | Reviewer | Sheet | District comment | KWA response | KWA status | District back-check | What the 100% sheets show | See 100% comment |
+| 1 | Denise Lewis | E-001 | Add a note requiring arc-flash labels on the new gear after the power system study. | General note 8 added. | Incorporated | Closed | E-001 general note 8 calls for the labels. |   |
+| 2 | Scott Rahman | E-002 | Show utility transformer size and the available fault current at the MSB. | 1500 kVA, 5.75%Z and 31.4 kA shown. | Incorporated | Open | Both values are shown, but they are not the utility's. The utility states 51.6 kA and 3.5% to 5.75% impedance. | 1 |
+| 3 | Scott Rahman | E-002 | No short-circuit ratings shown on MSB, ATS-1 or MCC-1. Add them. | 42 kA added to all three. | Incorporated | Open | Ratings are shown on all three, at 42 kA. They must exceed 51.6 kA. | 1 |
+| 4 | Scott Rahman | E-002, E-501 | Generator neutral is shown floating. A generator neutral has to be grounded. Show the neutral-ground bond and the electrode conductor at G-1. | Bonding jumper and #3/0 GEC added at G-1 on E-002. Detail 1 on E-501 revised to match. | Incorporated | Closed | Bond and #3/0 electrode conductor are on E-002 and E-501 detail 1. They stay. The trouble is the switch, see comment 10 below. | 2 |
+| 5 | Yolanda Washington | E-102 | Show the existing monorail. We have to be able to pull P-4 without taking conduit down. | Monorail added, key note 7. | Incorporated | Closed | Monorail is on E-102 over P-1 to P-4, with key note 7. |   |
+| 6 | Denise Lewis | E-402, E-102 | Receptacle circuits RP-1-9 (exterior) and RP-1-11 (pump room, wash-down area) need GFCI protection. Show it on the schedule and at the devices. | GFCI added to the panel schedule and the plan. | Incorporated | Open | Circuit 9 is done on both sheets. Circuit 11 is not marked on E-102 or E-402. | 10 |
+| 7 | Scott Rahman | E-401, E-002 | Pump feeders are #3/0, good for 200 A, on 350 A breakers. The conductors are not protected. Reduce the breakers to 200 A. | Not changed. NFPA 70 430.52 permits an inverse-time breaker up to 250% of motor full-load current. 350 A is 224% of 156 A. Overload protection is by the starter. A 200 A breaker may trip on starting. | Not incorporated | Withdrawn by District | KWA is right. 350 A is 224% of 156 A, within the 250% allowed by NFPA 70 430.52. #3/0 is good for 200 A, and 125% of 156 A is 195 A. Leave the breakers at 350 A. |   |
+| 8 | Denise Lewis | E-102 | Dimension the aisle between MCC-1 and the MSB / ATS-1 line-up. | Dimension added, 4'-0". | Incorporated | Open | The dimension says 4'-0", but the text is typed over. The CAD file measures 3'-9". | 6 |
+| 9 | Scott Rahman | E-301 | Show a spare feeder breaker and at least 20% spare unit space. | Unit 6D is a spare 100 A breaker. 13X of space shown in sections 6 to 8. | Incorporated | Closed | Unit 6D is a spare 100 A breaker. 13X of 36X in sections 6 to 8 is 36%. Sections 2 to 5 are full-height starters and are not counted. |   |
+| 10 | Denise Lewis | E-002 | A 4-pole transfer switch is more than we need here and costs about \$10,000 extra. Change ATS-1 to 3-pole with solid neutral. | ATS-1 changed to 3-pole, solid neutral. Estimate reduced. | Incorporated | Withdrawn by District | KWA made the change we asked for. Our comment was wrong. With the G-1 neutral bonded (comment 4), a 3-pole switch leaves two neutral-to-ground bonds. ATS-1 goes back to 4-pole. | 2 |
+| 11 | Yolanda Washington | E-601 | Low-low wet well level has to stop the pump no matter where the selector is. We ran P-2 dry in Hand in March and lost the seals. | LSLL-1 contact added to the pump start circuit, line 2. | Incorporated | Open | LSLL-1 was added to the AUTO branch only. In HAND the pump still runs at low-low level. | 15 |
+| 12 | Denise Lewis | E-401 | Voltage drop to DP-2 is over 3% with #3/0. Upsize. | Phase and neutral conductors increased to 250 kcmil. Drop is now 2.7%. See table on E-401. | Incorporated | Open | Phase and neutral are 250 kcmil and the 2.7% drop checks. The ground wire was not upsized to match. | 14 |
+| 13 | Cheryl Greene | Estimate | Contingency should be 5% at the 100% stage, not 10%. | Changed to 5%. | Incorporated | Closed | Summary row 22 is 5%. |   |
+| 14 | Denise Lewis | E-501 | Ductbank needs a spare duct per ED-200. It must match the largest power duct. | 2-1/2 in. spare added, C-041. | Incorporated | Open | C-041 is there and matched the 2-1/2 in. power duct. The power duct now has to be 3 in., so the spare does too. | 14 |
+| 15 | Scott Rahman | E-101 | MH-2 sat on top of the 12 in. water main. Move it clear. | MH-2 moved west. Key note 4 added. | Incorporated | Closed | MH-2 scales about 28 ft west of the water main. Key note 4 holds 5 ft clear. |   |
+| 16 | Denise Lewis | E-103 | Put exit / battery units at both electrical room doors. | Added at D-1 and D-2. | Incorporated | Closed | Units are shown at D-1 and D-2 on E-103. |   |
+| 17 | Scott Rahman | E-401 | T-1 primary breaker was 100 A. Too large for 45 kVA with the conductors shown. | Changed to 70 A. | Incorporated | Closed | 70 A on E-002, E-301 and E-401. #4 wire is good for it. |   |
+| 18 | Denise Lewis | E-001 | E-601 was missing from the sheet index. | Added. | Incorporated | Closed | E-601 is in the index. All ten sheets are listed. |   |
+
+## 26-214-3E\_100pct\_marked\_sheets.pdf
+
+[Open the file](output/26-214-3E_100pct_marked_sheets.pdf) · PDF, 172 KB
+
+```
+--- page 1 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-002.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+ONE-LINE DIAGRAM
+SCALE:
+NONE
+SHEET NO.
+E-002
+SHEET 2 OF 10
+SHEET NOTES
+1.
+AVAILABLE FAULT CURRENT IS CALCULATED FROM 1500 KVA, 5.75%
+IMPEDANCE, INFINITE PRIMARY BUS.
+2.
+METERING CTs AND METER BY UTILITY IN MSB METERING
+COMPARTMENT.
+3.
+FEEDER TAGS REFER TO E-401.
+4.
+MSB MAIN BREAKER: ELECTRONIC LSIG TRIP, GROUND-FAULT PICKUP
+400 A, 0.3 SEC DELAY.
+5.
+GENERATOR NEUTRAL BONDED TO GENERATOR FRAME. SEE DETAIL 1 ON
+E-501.
+6.
+UNIT NUMBERS AT MCC-1 ARE SECTION AND POSITION ON E-301.
+UTILITY 12.47 KV PRIMARY
+T-U (BY UTILITY)
+1500 KVA, 5.75%Z
+12.47 KV - 480Y/277 V
+C-001
+MSB   1200 A, 480Y/277 V, 3PH, 4W
+SERVICE ENTRANCE RATED
+42 KA SYM BRACING
+AND INTERRUPTING
+AVAILABLE FAULT CURRENT
+31.4 KA SYM AT MSB
+CT
+M
+1200AF / 1200AT, 3P
+LSIG
+1200 A BUS
+N BUS
+G BUS
+MAIN
+BONDING
+JUMPER
+#3/0 GEC TO GROUND RING
+N
+C-002
+G-1
+750 KW
+STANDBY GENERATOR G-1
+750 KW / 938 KVA, 0.8 PF
+480Y/277 V, 3PH, 4W
+GENERATOR ENCLOSURE
+1200AF / 1200AT, 3P
+LSIG
+GENERATOR NEUTRAL (N)
+NEUTRAL-GROUND
+BONDING JUMPER
+#3/0 GEC TO GROUND RING
+C-003
+ATS-1   1200 A, 480Y/277 V
+3-POLE, SOLID NEUTRAL
+42 KA WCR
+N
+E
+C-004
+NEUTRAL (NOT SWITCHED)
+MCC-1    1200 A, 480Y/277 V, 3PH, 4W    42 KA SYM BRACING AND INTERRUPTING
+350/3
+2A
+RVSS
+C-011
+125
+P-1
+350/3
+3A
+RVSS
+C-012
+125
+P-2
+350/3
+4A
+RVSS
+C-013
+125
+P-3
+350/3
+5A
+RVSS
+C-014
+125
+P-4
+25/3
+7A
+FVNR
+C-015
+7.5
+EF-1
+30/3
+7B
+FVNR
+C-016
+10
+SF-1
+15/3
+7C
+FVNR
+C-017
+5
+SP-1
+15/3
+7D
+FVNR
+C-018
+5
+SP-2
+50/3
+7E
+FVNR
+C-019
+15
+AC-1
+15/3
+8A
+FVR
+C-025
+3
+SG-1
+100/3
+6B
+C-020
+70/3
+6C
+C-021
+200/3
+6A
+C-023
+100/3
+6D
+SPARE
+MAIN PUMP
+MAIN PUMP
+MAIN PUMP
+MAIN PUMP (STBY)
+EXHAUST FAN
+SUPPLY FAN
+SUMP PUMP
+SUMP PUMP
+AIR COMPR.
+SLIDE GATE
+HP-1
+100 A MLO
+480Y/277 V
+25 KAIC
+T-1
+45 KVA
+480-208Y/120
+C-022
+RP-1
+150 A MCB
+208Y/120 V
+10 KAIC
+DP-2
+HEADWORKS BLDG
+200 A MCB
+480Y/277 V
+22 KAIC
+LOAD SUMMARY - MCC-1
+AMPS
+MAIN PUMPS P-1, P-2, P-3 (3 x 156 A)
+468.0
+25% OF LARGEST MOTOR
+39.0
+DP-2 HEADWORKS DEMAND
+180.0
+T-1 / RP-1 (45 KVA)
+54.0
+HP-1 LIGHTING AND HEATERS
+38.0
+AC-1
+21.0
+SP-1 AND SP-2 (2 x 7.6 A)
+15.2
+SF-1
+14.0
+EF-1
+11.0
+SG-1
+4.8
+TOTAL DEMAND AT 480 V
+845.0
+P-4 STANDBY, NOT COUNTED. SEE E-001 NOTE 9.
+GENERATOR LOAD: 845 A = 703 KVA, WITHIN 938 KVA.
+1
+3.5% TO 5.75%Z, PER UTILITY
+1
+51.6 KA SYM AT T-U SECONDARY,
+PER UTILITY, MOTORS NOT INCL.
+1
+65 KA SYM
+2
+1
+4-POLE, SWITCHED NEUTRAL
+65 KA WCR
+2
+NEUTRAL SWITCHED BY 4TH POLE
+KEEP AS DRAWN
+2
+1
+65 KA SYM BRACING AND INTERRUPTING
+1
+3
+3
+3
+NOTE 1: AVAILABLE FAULT CURRENT IS 51.6 KA
+SYM AT T-U SECONDARY, PER PRAIRIE LAKES
+ELECTRIC LETTER 06/26/2026. MOTOR
+CONTRIBUTION NOT INCLUDED.
+NOTE 4, ADD: MSB MAIN AND G-1 BREAKER
+SHALL HAVE ENERGY-REDUCING MAINTENANCE
+SWITCHING WITH LOCAL STATUS INDICATOR
+(NFPA 70 240.87), OR NAME ANOTHER METHOD.
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+
+--- page 2 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-101.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+SITE PLAN
+AND DUCTBANK
+SCALE:
+1" = 40'-0"
+SHEET NO.
+E-101
+SHEET 3 OF 10
+KEY NOTES
+1
+UTILITY PADMOUNT TRANSFORMER T-U ON NEW CONCRETE PAD. PAD
+BY CONTRACTOR.
+2
+GENERATOR G-1 IN WEATHERPROOF SOUND-ATTENUATED ENCLOSURE
+ON NEW PAD.
+3
+CONCRETE-ENCASED DUCTBANK, THREE DUCTS WIDE, ONE HIGH.
+MINIMUM COVER 30 IN.
+4
+MANHOLE 6 FT x 6 FT x 7 FT, TRAFFIC RATED. KEEP MH-2 5 FT CLEAR OF
+12 IN. WATER MAIN.
+5
+STUB UP UNDER DP-2 IN HEADWORKS BUILDING ELECTRICAL CLOSET.
+122ND STREET
+PUMPING STATION
+PROPERTY LINE / SECURITY FENCE
+EAST 122ND STREET
+ACCESS DRIVE
+T-U
+1
+G-1
+2
+C-001
+C-003,
+C-039
+MH-1
+4
+MH-2
+4
+210'-0"
+290'-0"
+320'-0"
+C-023
+C-040
+C-041
+3
+HEADWORKS
+BUILDING
+DP-2
+5
+EXIST 12" WATER MAIN
+2
+E-501
+SETTLING BASIN (EXIST)
+GRIT STORAGE (EXIST)
+ELECTRICAL SITE PLAN
+SCALE: 1" = 40'-0"
+N
+0
+40
+80
+120
+160 FT
+4
+3 / E-501
+5
+C-001 SCALES ABOUT
+75 FT TO MSB. E-401
+SAYS 35 FT. CORRECT
+E-401 OR MOVE T-U.
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+
+--- page 3 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-102.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+POWER PLAN
+SCALE:
+3/8" = 1'-0"
+SHEET NO.
+E-102
+SHEET 4 OF 10
+KEY NOTES
+1
+MCC-1, NINE SECTIONS, 15'-0" LONG x 15 IN. DEEP, ON 4 IN. PAD.
+OVERALL HEIGHT 90 IN. PLUS PAD. SEE E-301.
+2
+MSB AND ATS-1, FRONT ACCESSIBLE, 36 IN. DEEP, FRONTS ALIGNED, ON
+4 IN. PAD.
+3
+EXISTING DOOR D-2. DOOR, FRAME, SWING AND HARDWARE TO REMAIN.
+4
+NEW DOOR D-1, OUTSWING, LISTED PANIC HARDWARE.
+5
+EXISTING 4 IN. STORM DRAIN, BOTTOM OF PIPE 11'-2" AFF. TO REMAIN.
+6
+CONDUITS BELOW SLAB BETWEEN MSB, ATS-1 AND MCC-1.
+7
+EXISTING MONORAIL OVER PUMPS. KEEP CONDUIT CLEAR OF HOIST
+TRAVEL.
+8
+PASS CONDUIT THROUGH GASTIGHT WALL WITH LINK SEAL. SEE DETAIL
+4 ON E-501.
+9
+CAP DUCTBANK STUB-UPS UNDER MCC-1 UNTIL CUTOVER.
+D-1
+D-2
+D-3
+D-4
+D-5
+ELECTRICAL ROOM
+CONTROL ROOM
+STORAGE
+PUMP ROOM
+WET WELL
+MCC-1
+MSB
+ATS-1
+HP-1
+T-1
+RP-1
+PLC-1 / I.S. BARRIERS
+C-002
+C-004
+C-001
+C-003
+FROM T-U
+FROM G-1
+6
+DUCTBANK TO HEADWORKS BUILDING
+C-023, C-040, C-041 (SEE E-101)
+9
+EXIST 4" SD, BOP 11'-2" AFF
+5
+1
+2
+3
+4
+4'-0"
+1'-2"
+28'-0"
+18'-8"
+11'-8"
+62'-0"
+10'-0"
+13'-2"
+9'-6"
+36'-0"
+EXIST MONORAIL
+7
+P-1
+125 HP
+C-011
+C-035
+MCC-1
+P-2
+125 HP
+C-012
+C-036
+MCC-1
+P-3
+125 HP
+C-013
+C-037
+MCC-1
+P-4
+125 HP
+C-014
+C-038
+MCC-1
+10
+SF-1
+C-016
+7.5
+EF-1
+C-015
+5
+SP-1
+C-017
+5
+SP-2
+C-018
+15
+AC-1
+C-019
+SG-1
+3 HP, XP
+C-025
+SG-1 LCS
+XP
+C-034
+PLC-1
+LIT-1
+C-032
+PLC-1
+LSHH-1, LSLL-1
+C-031
+PLC-1
+GD-1
+XP
+C-033
+PLC-1
+MCC-1
+8
+4
+E-501
+11
+11
+11
+13
+13
+13
+15
+15
+9
+GFI/WP
+9
+GFI/WP
+9 GFI/WP
+POWER PLAN
+SCALE: 3/8" = 1'-0"
+N
+0
+4
+8
+12 FT
+12
+4'-0"
+6
+6
+MOVE MSB AND ATS-1 8 IN. SOUTH.
+AISLE 4'-0" (CAD NOW MEASURES 3'-9").
+6 IN. LEFT BEHIND GEAR.
+6
+7
+OUTSWING, PANIC HARDWARE
+RELOCATE 4 IN. SD, ABOUT 36 LF
+8
+9
+ADD SEAL, 4/E-501
+GFI/WP
+10
+GFI/WP
+10
+GFI/WP
+10
+SHOW UH-1 AND UH-2 IN PUMP ROOM,
+UH-3 IN STORAGE, WITH CIRCUITS
+11
+ADD CONDUIT
+PLC-1 TO MCC-1
+16
+12
+6
+7
+8
+NOTE 1: 20 IN. DEEP.
+NOTE 2, ADD: 36 IN. MAXIMUM DEPTH.
+NOTE 3: NEW DOOR D-2, OUTSWING INTO
+PUMP ROOM, LISTED PANIC HARDWARE.
+NOTE 5: RELOCATE. CLEAR OF MCC-1 TO
+13'-10" AFF.
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+
+--- page 4 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-103.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+LIGHTING AND AREA
+CLASSIFICATION PLAN
+SCALE:
+3/8" = 1'-0"
+SHEET NO.
+E-103
+SHEET 5 OF 10
+KEY NOTES
+1
+WET WELL INTERIOR IS CLASS I, DIVISION 1, GROUP D (NFPA 820: NOT
+CONTINUOUSLY VENTILATED AT 12 AIR CHANGES PER HOUR).
+2
+BOUNDARY IS THE GASTIGHT WALL. PUMP ROOM IS UNCLASSIFIED.
+3
+TYPE X LUMINAIRES LISTED FOR CLASS I, DIVISION 1, GROUP D.
+4
+EXIT / BATTERY UNITS FED AHEAD OF LOCAL SWITCHING.
+5
+LUMINAIRE TYPES: SEE SCHEDULE ON E-402.
+D-1
+D-2
+D-3
+D-4
+D-5
+ELECTRICAL ROOM
+CONTROL ROOM
+STORAGE
+PUMP ROOM
+WET WELL
+MCC-1
+MSB
+ATS-1
+A
+A
+A
+A
+A
+A
+A
+A
+A
+A
+A
+A
+A
+A
+A
+A
+A
+B
+B
+B
+B
+B
+B
+B
+B
+C-026
+HP-1-5
+4
+E-501
+X
+X
+X
+X
+EX
+EX
+EX
+EX
+EX
+HP-1-1
+HP-1-1
+HP-1-1
+HP-1-3
+1
+2
+3
+4
+CLASS I, DIV. 1, GROUP D
+ENTIRE WET WELL
+LIGHTING AND AREA CLASSIFICATION PLAN
+SCALE: 3/8" = 1'-0"
+N
+0
+4
+8
+12 FT
+12
+20 IN. DEEP
+6
+MOVE 8 IN. SOUTH, SEE E-102
+7
+OUTSWING, SEE E-102
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+
+--- page 5 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-301.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+MCC-1 ELEVATION
+AND UNIT SCHEDULE
+SCALE:
+1" = 1'-0"
+SHEET NO.
+E-301
+SHEET 6 OF 10
+SHEET NOTES
+1.
+NEMA 12 ENCLOSURE, CLASS II TYPE B WIRING. 90 IN. HIGH, 20 IN. WIDE
+SECTIONS.
+2.
+HORIZONTAL BUS 1200 A TIN-PLATED COPPER, 300 A VERTICAL BUS (600
+A IN SECTIONS 2 THROUGH 6). FULL NEUTRAL BUS IN SECTIONS 1 AND 6.
+3.
+CONTINUOUS GROUND BUS, 1/4 IN. x 2 IN. COPPER.
+4.
+ALL UNITS 42 KA SYM AT 480 V.
+5.
+1 X = 6 IN. OF VERTICAL UNIT SPACE. 12 X PER SECTION.
+6.
+BASIS OF DESIGN: MIDLAND POWER CONTROLS SERIES 60.
+1
+INCOMING
+LUGS
+1200 A
+METER /
+SPD
+2
+2A  P-1
+125 HP RVSS
+350/3
+3
+3A  P-2
+125 HP RVSS
+350/3
+4
+4A  P-3
+125 HP RVSS
+350/3
+5
+5A  P-4
+125 HP RVSS
+350/3
+6
+6A  DP-2
+200/3
+6B  HP-1
+100/3
+6C  T-1
+70/3
+6D  SPARE
+100/3
+6E  SPACE
+7
+7A  EF-1
+7.5 HP 25/3
+7B  SF-1
+10 HP 30/3
+7C  SP-1
+5 HP 15/3
+7D  SP-2
+5 HP 15/3
+7E  AC-1
+15 HP 30/3
+7F  SPACE
+8
+8A  SG-1
+3 HP FVR 15/3
+8B  SPACE
+8C  SPACE
+8D  SPACE
+9
+CONTROL
+RELAY /
+PLC I/O
+INTERFACE
+4 IN. CONCRETE PAD
+1'-8"
+1'-8"
+1'-8"
+1'-8"
+1'-8"
+1'-8"
+1'-8"
+1'-8"
+1'-8"
+15'-0"
+7'-6"
+NORTH WALL
+1'-3"
+0'-4"
+FRONT
+MCC-1 FRONT ELEVATION
+SCALE: 1" = 1'-0"
+SIDE VIEW
+SCALE: 1" = 1'-0"
+MCC-1 UNIT SCHEDULE
+UNIT
+LOAD
+HP / KVA
+STARTER
+BREAKER
+CONTROL
+REMARKS
+2A
+P-1 MAIN PUMP
+125 HP
+RVSS, BYPASS
+350 A / 3P
+HOA, RUN, OFF, FAULT, ETM
+SEE E-601
+3A
+P-2 MAIN PUMP
+125 HP
+RVSS, BYPASS
+350 A / 3P
+HOA, RUN, OFF, FAULT, ETM
+SEE E-601
+4A
+P-3 MAIN PUMP
+125 HP
+RVSS, BYPASS
+350 A / 3P
+HOA, RUN, OFF, FAULT, ETM
+SEE E-601
+5A
+P-4 MAIN PUMP
+125 HP
+RVSS, BYPASS
+350 A / 3P
+HOA, RUN, OFF, FAULT, ETM
+SEE E-601. STANDBY
+6A
+DP-2 HEADWORKS
+-
+-
+200 A / 3P
+-
+FEEDER
+6B
+HP-1
+-
+-
+100 A / 3P
+-
+FEEDER
+6C
+T-1
+45 KVA
+-
+70 A / 3P
+-
+FEEDER
+6D
+SPARE
+-
+-
+100 A / 3P
+-
+7A
+EF-1 EXHAUST FAN
+7.5 HP
+FVNR SIZE 1
+25 A / 3P
+HOA, RUN
+7B
+SF-1 SUPPLY FAN
+10 HP
+FVNR SIZE 1
+30 A / 3P
+HOA, RUN
+7C
+SP-1 SUMP PUMP
+5 HP
+FVNR SIZE 0
+15 A / 3P
+HOA, RUN
+FLOAT BY PUMP MFR
+7D
+SP-2 SUMP PUMP
+5 HP
+FVNR SIZE 0
+15 A / 3P
+HOA, RUN
+FLOAT BY PUMP MFR
+7E
+AC-1 AIR COMPRESSOR
+15 HP
+FVNR SIZE 2
+30 A / 3P
+OFF-AUTO, RUN
+8A
+SG-1 SLIDE GATE
+3 HP
+FVR SIZE 0
+15 A / 3P
+OPEN-STOP-CLOSE
+TORQUE / LIMIT BY MFR
+MCC-1 DATA
+ITEM
+VALUE
+VOLTAGE
+480Y/277 V, 3PH, 4W, 60 HZ
+MAIN BUS
+1200 A
+SHORT-CIRCUIT RATING
+42 KA SYM
+ENCLOSURE
+NEMA 12
+DEPTH
+15 IN.
+SECTIONS / LENGTH
+9 / 15'-0"
+SPARE SPACE
+13 X OF 36 X IN SECTIONS 6-8
+INCOMING
+CABLE LUGS, BOTTOM, 4 SETS
+13
+50/3
+13
+50 A
+12
+1'-8" DEEP, FRONT AND PAD MOVE 5 IN. KEEP 0'-4" AT WALL.
+1
+65 KA SYM
+12
+20 IN.
+1
+NOTE 4: 65 KA SYM
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+
+--- page 6 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-401.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+CONDUIT AND CABLE
+SCHEDULE
+SCALE:
+NONE
+SHEET NO.
+E-401
+SHEET 7 OF 10
+SHEET NOTES
+1.
+CONDUCTOR COUNTS ARE PER RACEWAY. WHERE SETS EXCEED 1, EACH
+SET IS IN ITS OWN RACEWAY.
+2.
+FILL IS CALCULATED FROM NFPA 70 CHAPTER 9, TABLES 1, 4 AND 5 FOR
+TYPE THWN-2 (40% MAXIMUM).
+3.
+LOAD AMPS FOR MOTORS ARE TABLE 430.250 VALUES.
+4.
+VOLTAGE DROP = 1.732 x K x I x L / CM, K = 12.9 FOR COPPER.
+5.
+VERIFY LENGTHS IN FIELD BEFORE CUTTING CABLE.
+CONDUIT AND CABLE SCHEDULE
+NO.
+FROM
+TO
+ONE-WAY
+LENGTH (FT)
+SETS
+PHASE / NEUTRAL /
+CONTROL CONDUCTORS
+EQUIP. GND
+(PER SET)
+RACEWAY
+(PER SET)
+FILL
+OCPD
+(A)
+LOAD
+(A)
+REMARKS
+C-001
+UTILITY XFMR T-U
+MSB
+35
+4
+4-350 KCMIL
+-
+3" PVC SCH 80
+32.5%
+-
+845
+SERVICE. NEUTRAL GROUNDED AT MSB
+C-002
+MSB
+ATS-1 (NORMAL)
+12
+4
+4-350 KCMIL
+1-#3/0
+3" RGS
+31.5%
+1200
+845
+C-003
+GENERATOR G-1
+ATS-1 (EMERG)
+110
+4
+4-350 KCMIL
+1-#3/0
+3" PVC SCH 80
+36.7%
+1200
+845
+C-004
+ATS-1 (LOAD)
+MCC-1
+20
+4
+4-350 KCMIL
+1-#3/0
+3" RGS
+31.5%
+1200
+845
+C-011
+MCC-1
+PUMP P-1
+85
+1
+3-#3/0
+1-#3
+2" RGS
+26.4%
+350
+156
+C-012
+MCC-1
+PUMP P-2
+95
+1
+3-#3/0
+1-#3
+2" RGS
+26.4%
+350
+156
+C-013
+MCC-1
+PUMP P-3
+105
+1
+3-#3/0
+1-#3
+2" RGS
+26.4%
+350
+156
+C-014
+MCC-1
+PUMP P-4
+115
+1
+3-#3/0
+1-#3
+2" RGS
+26.4%
+350
+156
+C-015
+MCC-1
+FAN EF-1
+75
+1
+3-#10
+1-#10
+3/4" RGS
+15.3%
+25
+11
+C-016
+MCC-1
+FAN SF-1
+60
+1
+3-#10
+1-#10
+3/4" RGS
+15.3%
+30
+14
+C-017
+MCC-1
+SUMP PUMP SP-1
+90
+1
+3-#12
+1-#12
+3/4" RGS
+9.7%
+15
+7.6
+C-018
+MCC-1
+SUMP PUMP SP-2
+95
+1
+3-#12
+1-#12
+3/4" RGS
+9.7%
+15
+7.6
+C-019
+MCC-1
+AIR COMPR. AC-1
+80
+1
+3-#10
+1-#10
+3/4" RGS
+15.3%
+50
+21
+C-020
+MCC-1
+PANEL HP-1
+60
+1
+4-#3
+1-#8
+1-1/4" RGS
+27.9%
+100
+38
+C-021
+MCC-1
+XFMR T-1
+40
+1
+3-#4
+1-#8
+1" RGS
+32.0%
+70
+54
+45 KVA
+C-022
+XFMR T-1
+PANEL RP-1
+12
+1
+4-#1/0
+1-#6
+2" RGS
+23.3%
+150
+125
+GRN = SUPPLY-SIDE BONDING JUMPER
+C-023
+MCC-1
+PANEL DP-2 (HEADWORKS)
+820
+1
+4-250 KCMIL
+1-#6
+2-1/2" PVC SCH 80
+39.8%
+200
+180
+UPSIZED FOR VOLTAGE DROP, SEE TABLE
+C-025
+MCC-1
+SLIDE GATE SG-1
+120
+1
+3-#12
+1-#12
+3/4" RGS
+9.7%
+15
+4.8
+C-026
+PANEL HP-1
+WET WELL LTG
+110
+1
+2-#12
+1-#12
+3/4" RGS
+7.3%
+20
+3
+HP-1, CKT 5
+C-031
+PLC-1
+FLOATS LSHH-1/LSLL-1
+95
+1
+4-#14
+1-#14
+3/4" RGS
+8.8%
+-
+-
+VIA I.S. BARRIERS
+C-032
+PLC-1
+LEVEL XMTR LIT-1
+95
+1
+1-#16 TSP
+1-#14
+3/4" RGS
+10.7%
+-
+-
+VIA I.S. BARRIER
+C-033
+PLC-1
+GAS DETECTOR GD-1
+100
+1
+2-#16 TSP
+1-#14
+3/4" RGS
+19.6%
+-
+-
+C-034
+PLC-1
+SLIDE GATE SG-1
+120
+1
+8-#14
+1-#14
+3/4" RGS
+15.9%
+-
+-
+OPEN/CLOSE/POSN
+C-035
+MCC-1
+P-1 MOTOR SENSORS
+85
+1
+6-#14
+1-#14
+3/4" RGS
+12.3%
+-
+-
+TSH / MSH
+C-036
+MCC-1
+P-2 MOTOR SENSORS
+95
+1
+6-#14
+1-#14
+3/4" RGS
+12.3%
+-
+-
+TSH / MSH
+C-037
+MCC-1
+P-3 MOTOR SENSORS
+105
+1
+6-#14
+1-#14
+3/4" RGS
+12.3%
+-
+-
+TSH / MSH
+C-038
+MCC-1
+P-4 MOTOR SENSORS
+115
+1
+6-#14
+1-#14
+3/4" RGS
+12.3%
+-
+-
+TSH / MSH
+C-039
+GENERATOR G-1
+ATS-1 / PLC-1
+125
+1
+10-#12
+1-#12
+1-1/4" PVC SCH 80
+11.8%
+-
+-
+START, STATUS, BATT CHGR
+C-040
+PLC-1
+HEADWORKS RIO-2
+820
+1
+12-#14
+1-#14
+2" PVC SCH 80
+4.4%
+-
+-
+CONTROL
+C-041
+MCC-1
+DP-2 (STUB & CAP)
+820
+1
+-
+-
+2-1/2" PVC SCH 80
+-
+-
+-
+SPARE DUCT WITH PULL ROPE
+FEEDER VOLTAGE DROP
+CONDUIT
+LOAD (A)
+LENGTH (FT)
+MIN. SIZE
+FOR AMPACITY
+SELECTED
+SIZE
+VOLTS
+DROP
+% DROP
+REMARKS
+C-004
+845
+20
+4 x 350
+4 x 350
+0.3
+0.1%
+C-014
+156
+115
+#3/0
+#3/0
+2.4
+0.5%
+C-020
+38
+60
+#3
+#3
+1.0
+0.2%
+C-021
+54
+40
+#4
+#4
+1.2
+0.2%
+C-023
+180
+820
+#3/0
+250 KCMIL
+13.2
+2.7%
+#3/0 WOULD BE 4.1%, #4/0 3.2%
+RGS = RIGID GALVANIZED STEEL.  PVC SCH 80 = RIGID PVC SCHEDULE 80.
+C-005 THROUGH C-010, C-024 AND C-027 THROUGH C-030: NOT USED.
+C-001 IS SERVICE CONDUCTOR; NEUTRAL SERVES AS GROUNDED SERVICE CONDUCTOR.
+5
+ABOUT 75 FT PER E-101, E-102.
+CORRECT ONE.
+14
+1-#4, 3" PVC SCH 80,
+FILL 25.9%
+14
+3" PVC SCH 80
+16
+ADD JACKET HEATER
+WIRE, RP-1-4/6
+16
+ADD ROW: PLC-1 TO MCC-1 SECTION 9, PUMP RUN, LSLL-1 AND
+STATUS CONTACTS. NUMBER C-027 IS FREE. KWA TO SIZE.
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+
+--- page 7 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-402.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+MOTOR, PANEL AND
+LUMINAIRE SCHEDULES
+SCALE:
+NONE
+SHEET NO.
+E-402
+SHEET 8 OF 10
+SHEET NOTES
+1.
+FLC IS FROM NFPA 70 TABLE 430.250. OVERLOAD SETTINGS ARE BASED
+ON NAMEPLATE AMPS.
+2.
+GFCI = PERSONNEL PROTECTION, 5 MA, AT THE DEVICE OR BREAKER AS
+NOTED.
+3.
+PROVIDE TYPED DIRECTORIES AFTER LOADS ARE VERIFIED.
+MOTOR SCHEDULE - 460 V, 3 PH, 1.15 SF
+TAG
+SERVICE
+HP
+FLC (A)
+NAMEPLATE
+FLA (A)
+OVERLOAD
+SET (A)
+BREAKER
+CONDUIT
+P-1
+MAIN PUMP
+125
+156
+148
+170
+350
+C-011
+P-2
+MAIN PUMP
+125
+156
+148
+170
+350
+C-012
+P-3
+MAIN PUMP
+125
+156
+148
+170
+350
+C-013
+P-4
+MAIN PUMP (STBY)
+125
+156
+148
+170
+350
+C-014
+EF-1
+EXHAUST FAN
+7.5
+11
+9.8
+11.2
+25
+C-015
+SF-1
+SUPPLY FAN
+10
+14
+12.6
+14.5
+30
+C-016
+SP-1
+SUMP PUMP
+5
+7.6
+6.9
+7.9
+15
+C-017
+SP-2
+SUMP PUMP
+5
+7.6
+6.9
+7.9
+15
+C-018
+AC-1
+AIR COMPRESSOR
+15
+21
+19.4
+22.3
+50
+C-019
+SG-1
+SLIDE GATE
+3
+4.8
+4.3
+4.9
+15
+C-025
+LUMINAIRE SCHEDULE
+TYPE
+DESCRIPTION
+LAMP / WATTS
+VOLTS
+MOUNTING
+A
+4 FT VAPORTIGHT LINEAR, FIBERGLASS HOUSING, NEMA 4X
+LED, 42 W
+277
+CEILING / CHAIN 10'-0" AFF
+B
+HIGH BAY, DIE-CAST, WET LOCATION LISTED
+LED, 112 W
+277
+PENDANT 16'-0" AFF
+X
+CLASS I, DIV. 1, GROUP D FACTORY-SEALED, GUARD
+LED, 78 W
+277
+WALL BRACKET
+EX
+EXIT / TWIN-HEAD BATTERY UNIT, 90 MIN, NEMA 4X
+LED, 5 W
+277
+ABOVE DOOR
+PANEL HP-1
+100 A MLO, 480Y/277 V, 3PH, 4W, NEMA 4X, SURFACE, 18 POLE
+25 KAIC.  FED FROM MCC-1 UNIT 6B (C-020).  CONNECTED 31.9 KVA = 38 A
+CKT
+DESCRIPTION
+VA
+BKR
+BKR
+VA
+DESCRIPTION
+CKT
+1
+LTG - ELECTRICAL, CONTROL, STORAGE, EXITS
+740
+20/1
+20/1
+0
+SPARE
+2
+3
+LTG - PUMP ROOM
+896
+20/1
+20/1
+0
+SPARE
+4
+5
+LTG - WET WELL (C-026)
+312
+20/1
+20/1
+0
+SPARE
+6
+7
+UH-1 ELECTRIC HEATER, PUMP ROOM
+3333
+20/3
+20/3
+3333
+UH-2 ELECTRIC HEATER, PUMP ROOM
+8
+9
+  "
+3333
+-
+-
+3333
+  "
+10
+11
+  "
+3333
+-
+-
+3333
+  "
+12
+13
+UH-3 ELECTRIC HEATER, STORAGE
+3333
+20/3
+20/3
+0
+SPARE
+14
+15
+  "
+3333
+-
+-
+0
+  "
+16
+17
+  "
+3333
+-
+-
+0
+  "
+18
+PANEL RP-1
+150 A MCB, 208Y/120 V, 3PH, 4W, NEMA 12, SURFACE, 24 POLE
+10 KAIC.  FED FROM T-1 (C-022).
+CKT
+DESCRIPTION
+VA
+BKR
+BKR
+VA
+DESCRIPTION
+CKT
+1
+PLC-1 AND I.S. BARRIERS
+800
+20/1
+20/1
+300
+CONTROL RM UNIT HEATER FAN
+2
+3
+GENERATOR BATTERY CHARGER
+600
+20/1
+20/2
+1500
+GENERATOR JACKET HEATER
+4
+5
+GAS DETECTION PANEL
+300
+20/1
+-
+1500
+  "
+6
+7
+SECURITY / SCADA RADIO
+500
+20/1
+20/1
+400
+FIRE ALARM PANEL (LOCK-ON)
+8
+9
+RECEPTACLES - EXTERIOR (GFCI)
+540
+20/1
+20/1
+250
+CHART RECORDER
+10
+11
+RECEPTACLES - PUMP ROOM
+540
+20/1
+20/1
+600
+SUMP ALARM PANEL
+12
+13
+RECEPTACLES - CONTROL ROOM
+540
+20/1
+20/2
+1800
+WINDOW A/C, CONTROL ROOM
+14
+15
+RECEPTACLES - STORAGE
+360
+20/1
+-
+1800
+  "
+16
+17
+INFLUENT SAMPLER (GFCI)
+1200
+20/1
+30/2
+2400
+WELDING OUTLET, STORAGE
+18
+19
+WATER HEATER
+2250
+30/2
+-
+2400
+  "
+20
+21
+  "
+2250
+-
+20/1
+0
+SPARE
+22
+23
+SPARE
+0
+20/1
+20/1
+0
+SPARE
+24
+PANEL DP-2
+200 A MCB, 480Y/277 V, 3PH, 4W, NEMA 12, SURFACE, 24 POLE
+22 KAIC.  FED FROM MCC-1 UNIT 6A (C-023).  DEMAND 149.7 KVA = 180 A
+CKT
+DESCRIPTION
+VA
+BKR
+BKR
+VA
+DESCRIPTION
+CKT
+1
+BAR SCREEN MCP-1
+9000
+60/3
+60/3
+12000
+GRIT BLOWER
+2
+3
+  "
+9000
+-
+-
+12000
+  "
+4
+5
+  "
+9000
+-
+-
+12000
+  "
+6
+7
+SCREENINGS PRESS
+5000
+40/3
+70/3
+15000
+XFMR / HVAC, HEADWORKS
+8
+9
+  "
+5000
+-
+-
+15000
+  "
+10
+11
+  "
+5000
+-
+-
+15000
+  "
+12
+13
+GRIT CLASSIFIER
+3000
+20/3
+20/3
+2500
+ODOR SCRUBBER FAN
+14
+15
+  "
+3000
+-
+-
+2500
+  "
+16
+17
+  "
+3000
+-
+-
+2500
+  "
+18
+19
+GRIT PUMP
+3400
+30/3
+20/3
+0
+SPARE
+20
+21
+  "
+3400
+-
+-
+0
+  "
+22
+23
+  "
+3400
+-
+-
+0
+  "
+24
+10
+ADD (GFCI)
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+
+--- page 8 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-501.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+ELECTRICAL DETAILS
+SCALE:
+AS NOTED
+SHEET NO.
+E-501
+SHEET 9 OF 10
+SHEET NOTES
+1.
+GROUND RING: #3/0 BARE COPPER, 30 IN. DEEP, 24 IN. OUT FROM
+FOUNDATION, EXOTHERMIC CONNECTIONS.
+2.
+GROUND RODS 3/4 IN. x 10 FT COPPER-CLAD AT EACH CORNER.
+3.
+BOND WATER PIPE AND REBAR TO RING WITH #3/0.
+4.
+SEAL COMPOUND AND FIBER DAM PER FITTING LISTING. POUR AFTER
+DISTRICT INSPECTS.
+1
+SYSTEM GROUNDING RISER
+NO SCALE
+#3/0 BARE CU GROUND RING
+MSB
+N BUS
+G BUS
+MAIN BONDING JUMPER
+#3/0 GEC
+ATS-1
+SOLID NEUTRAL BAR
+G BUS
+GENERATOR G-1
+G-1
+N LUG
+FRAME / G BUS
+BONDING JUMPER
+#3/0 GEC
+N
+N
+#3/0 EGC, EACH SET
+#3/0 EGC, EACH SET
+ROD
+ROD
+2
+EQUIPMENT PAD AND ANCHORAGE
+NO SCALE
+EXISTING STRUCTURAL SLAB
+4 IN. PAD, 4000 PSI, #4 AT 12 IN. E.W.
+FLOOR-STANDING GEAR
+1/2 IN. STAINLESS WEDGE
+ANCHOR, 3-1/2 IN. EMBED,
+4 PER SECTION
+3
+DUCTBANK SECTION
+NO SCALE
+FINISHED GRADE / DRIVE
+C-023
+2-1/2" - DP-2 POWER
+C-040
+2" - CONTROL
+C-041
+2-1/2" - SPARE
+RED WARNING TAPE, 12 IN. ABOVE ENCASEMENT
+30" MIN.
+3000 PSI RED-DYED CONCRETE
+3 IN. MIN. BETWEEN DUCTS
+AND TO OUTER FACE
+PVC SCH 80, SPACERS AT 5 FT
+4
+CONDUIT SEAL AT WET WELL WALL
+NO SCALE
+GASTIGHT WALL
+WET WELL
+CLASS I, DIV. 1, GROUP D
+PUMP ROOM
+UNCLASSIFIED
+SEAL FITTING
+LINK SEAL
+18" MAX.
+NO UNION, COUPLING OR BOX BETWEEN SEAL AND WALL
+2
+SWITCHED NEUTRAL POLE
+KEEP
+2
+14
+14
+3" - DP-2 POWER
+3" - SPARE
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+
+--- page 9 of 9 ---
+LOWER CALUMET WATER
+RECLAMATION DISTRICT
+ENGINEERING DEPARTMENT  -  CHICAGO, ILLINOIS
+KESSLER WRAY ASSOCIATES, LTD.
+CONSULTING ENGINEERS
+318 W. KINZIE STREET, CHICAGO, IL 60654
+100% SUBMITTAL
+FOR DISTRICT REVIEW - NOT FOR CONSTRUCTION
+KEY NOTES / SHEET NOTES APPLY TO THIS SHEET ONLY
+REV
+DATE
+DESCRIPTION
+BY
+C
+07/10/26
+100% SUBMITTAL
+PM
+B
+04/24/26
+90% SUBMITTAL
+PM
+A
+01/30/26
+60% SUBMITTAL
+PM
+DRAWN:  T. ABARA
+DESIGNED:  P. MENDOZA
+CHECKED:  P. MENDOZA
+KWA PROJECT NO. 2517
+CAD FILE: 26-214-3E_E-601.DWG
+CONTRACT 26-214-3E
+122ND STREET PUMPING STATION
+MCC AND STANDBY POWER
+REPLACEMENT
+PUMP CONTROL
+SCHEMATIC
+SCALE:
+NONE
+SHEET NO.
+E-601
+SHEET 10 OF 10
+SHEET NOTES
+1.
+TYPICAL FOR P-1 THROUGH P-4. REPLACE "n" WITH PUMP NUMBER.
+LSLL-1 AND LSHH-1 ARE COMMON; EACH STARTER USES ITS OWN
+CONTACT FROM REPEAT RELAY IN PLC-1.
+2.
+CONTACTS SHOWN DE-ENERGIZED, WET WELL EMPTY, MOTOR COOL AND
+DRY.
+3.
+LSLL-1 CONTACT OPENS ON FALLING LEVEL AT EL. -14.5 FT.
+4.
+TERMINALS n01-n20 ARE IN THE MCC UNIT. SEE E-401 FOR FIELD WIRING.
+5.
+LOSS OF PLC-1 DOES NOT PREVENT HAND OPERATION.
+120 V
+N
+480-120 V, 500 VA CONTROL TRANSFORMER, FUSED, IN EACH PUMP STARTER UNIT
+1
+2
+HOA-n  HAND
+X O O
+HOA-n  AUTO
+O O X
+PLC-n RUN
+PLC-1 DO
+LSLL-1
+OPENS LOW-LOW
+n03
+n04
+n05
+n01
+n02
+ES-n
+E-STOP AT PUMP
+OL-n
+OVERLOAD
+TR-n
+WINDING TEMP
+SSF-n
+RVSS FAULT
+CR-n
+n06
+n07
+n08
+n09
+n10
+RUN PERMISSIVE RELAY
+CONTACTS: 3, 4, 5, 7
+CR-n
+SS-n
+3
+RVSS START / STOP INPUT
+CR-n
+AS-n
+RVSS AT SPEED
+BC-n
+4
+BYPASS CONTACTOR
+CR-n
+ETM
+5
+ELAPSED TIME METER
+AS-n
+G
+6
+RUN LIGHT, GREEN
+CR-n
+R
+7
+OFF LIGHT, RED
+TSH-n
+CLOSES ON HIGH TEMP
+TR-n
+8
+WINDING TEMPERATURE
+RELAY. CONTACTS: 1, 10
+MSH-n
+CLOSES ON SEAL LEAK
+LR-n
+9
+SEAL LEAK RELAY,
+ALARM ONLY
+TR-n
+A
+10
+FAULT LIGHT, AMBER
+SSF-n
+FIELD WIRING
+TERMINALS
+FIELD DEVICE
+CONDUIT
+n06, n07
+ES-n E-STOP AT PUMP
+C-035 TO C-038
+n11, n12
+TSH-n WINDING TEMPERATURE
+C-035 TO C-038
+n13, n14
+MSH-n SEAL LEAK
+C-035 TO C-038
+n04, n05
+LSLL-1 REPEAT CONTACT FROM PLC-1
+C-031 (FLOAT)
+STATUS TO PLC-1
+PLC-1 INPUT
+FROM
+PUMP n RUNNING
+AS-n AUX CONTACT
+PUMP n IN AUTO
+HOA-n AUX CONTACT
+PUMP n FAULT
+TR-n, SSF-n PARALLEL
+PUMP n SEAL LEAK
+LR-n CONTACT
+TYPICAL MAIN PUMP CONTROL
+P-1 THROUGH P-4
+15
+LSLL-1
+15
+MOVE LSLL-1 HERE, AFTER HAND AND AUTO JOIN.
+JOIN n04 TO n05 WHERE IT WAS.
+15
+15
+NOTE 1: REPEAT CONTACT FROM HARDWIRED
+I.S. RELAY, NOT A PLC OUTPUT. OPEN WHEN
+DE-ENERGIZED. KEEPS NOTE 5 TRUE.
+16
+WRONG CONDUIT. C-031 GOES TO THE FLOATS. ADD A PLC-1 TO MCC-1 CONDUIT (E-401).
+ADD A ROW FOR THE PLC-n RUN CONTACT.
+16
+DISTRICT REVIEW 07/24/2026, WO ENG-26-0719
+C - REVISE AND RESUBMIT
+RED TAG = COMMENT LOG NUMBER
+```
+
+## 26-214-3E\_100pct\_review\_memo.docx
+
+[Open the file](output/26-214-3E_100pct_review_memo.docx) · Word document, 38 KB
+
+**MEMORANDUM**
+
+**To:** Pamela Jordan, Supervising Electrical Engineer
+
+**From:** Electrical Drafting and Design Review
+
+**Date:** July 24, 2026
+
+**Re:** Contract 26-214-3E, 122nd Street Pumping Station, 100% review (WO ENG-26-0719)
+
+**No, we cannot advertise on August 7.** The corrected estimate is **\$2,186,848**. That is \$36,848 over the \$2,150,000 in Board Order 26-0318. The drawings are **Disposition C, revise and resubmit**. Either one stops the ad.
+
+##### The number
+
+| KWA estimate, July 10                                                                                     | \$2,031,297     |
+|-----------------------------------------------------------------------------------------------------------|-----------------|
+| Scope KWA left out or miscounted: rental generator, three of four G-1 feeder sets, NETA testing, 3 lights | +\$166,656      |
+| Drawing corrections: 65 kA gear, 4-pole ATS, larger DP-2 ducts, drain, door D-2, small items              | +\$91,121       |
+| Escalation to mid-construction, not bid opening                                                           | +\$41,421       |
+| Sales tax removed; we are exempt                                                                          | -\$143,647      |
+| **Corrected estimate**                                                                                    | **\$2,186,848** |
+
+##### Why the drawings go back
+
+There are 17 Category 1 comments, 10 on the drawings and 7 on the estimate. The ones that matter most:
+
+- The main gear is rated 42 kA. The utility says to plan for 51.6 kA. It has to be 65 kA, and that MCC is 5 in. deeper.
+
+- The MCC aisle is labeled 4'-0" but measures 3'-9" in CAD. The gear can move 8 in. and make 4'-0" with the deeper MCC.
+
+- A storm drain runs over the MCC, and door D-2 swings the wrong way.
+
+- Low-low level still does not stop a main pump in Hand, the failure that cost us the P-2 seals.
+
+Of the 18 comments from 90%, 9 are closed, 7 are still open and 2 were our mistakes. KWA was right on the pump breakers (7), and we should not have asked for a 3-pole transfer switch (10).
+
+##### What you have to decide
+
+1.  **Amount for the Board.** I recommend \$2,250,000. A yes on August 20 puts the ad near September 4, bids near October 9 and notice to proceed near November 30. That slip takes the estimate to \$2,193,437. Two open questions to KWA could take it to \$2,222,274. Cheryl needs the agenda item by Wednesday, August 5.
+
+2.  **Transfer switch.** I recommend 4-pole, and priced it. Staying 3-pole and removing the neutral bond at the generator also meets code and saves \$15,930, but the total is still \$2,170,918. It also leaves the generator relying on the main switchboard for its ground. If you want 3-pole, comment 2, back-check lines 4 and 10, and the E-002 and E-501 redlines must change before they go out.
+
+3.  **Release to KWA today.** Send the log, the marked sheets and the utility letter of June 26. The letter came to you, and KWA's fault calculation suggests they never saw it. Ask for the resubmittal by August 14, so we can check it before the new ad date.
+
+##### Assumed
+
+The E-401 cable lengths stand, except the one KWA must confirm (C-001, about \$25,000 if the site plan is right). The relocated drain is 36 ft. I did no field check.
+
+## 26-214-3E\_engineers\_estimate\_100pct\_District\_corrected.xlsx
+
+[Open the file](output/26-214-3E_engineers_estimate_100pct_District_corrected.xlsx) · Excel workbook, 39 KB
+
+**Sheet: Summary**
+
+| LOWER CALUMET WATER RECLAMATION DISTRICT |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|
+| CONTRACT 26-214-3E - 122ND STREET PUMPING STATION, MCC AND STANDBY POWER REPLACEMENT |   |   |   |   |   |   |
+| ENGINEER'S ESTIMATE OF PROBABLE CONSTRUCTION COST - 100% SUBMITTAL, DISTRICT CORRECTED COPY |   |   |   |   |   |   |
+| Prepared by: Yasmin Ford, Kessler Wray Associates, Ltd.     Date: July 10, 2026     Price date: July 1, 2026 |   |   |   |   |   |   |
+| Corrected under WO ENG-26-0719, July 24, 2026. Yellow cells were changed. KWA figures in columns F, K, L and P are fixed values from the July 10 file. |   |   |   |   |   |   |
+| Div. | Description | Material \$ | Labor \$ | Total \$ | KWA 7/10/2026 \$ | Change \$ |
+| A | Demolition And Temporary Work | 54636 | 40359.4 | 94995.4 | 38917.2 | 56078.3 |
+| B | Distribution And Standby Equipment | 827029 | 82299.1 | 909328 | 861499 | 47828.4 |
+| C | Raceway And Conductors | 164338 | 140941 | 305279 | 255415 | 49863.3 |
+| D | Ductbank And Site | 52340 | 56930.5 | 109271 | 109271 | 0 |
+| E | Lighting, Devices And Heating | 33248 | 30957 | 64205 | 62601 | 1603.98 |
+| F | Instruments And Classified Area | 10046 | 5268.76 | 15314.8 | 15078.8 | 235.96 |
+| G | Grounding | 4022 | 7235.44 | 11257.4 | 11257.4 | 0 |
+| H | Doors | 5960 | 3642 | 9602 | 4801 | 4801 |
+| J | Testing And Closeout | 52400 | 32535.2 | 84935.2 | 56251.2 | 28684 |
+|   | Direct cost | 1,204,018.90 | 400168 | 1,604,186.87 | 1,415,091.95 | 189095 |
+|   | Sales tax on materials (exempt, ED-200 5.6) |   | 0 | 0 | 107686 | -107686 |
+|   | Subtotal |   |   | 1,604,186.87 | 1,522,777.84 | 81409 |
+|   | General conditions |   | 0.08 | 128335 | 121822 | 6512.72 |
+|   | Overhead and profit |   | 0.15 | 259878 | 246690 | 13188.3 |
+|   | Subtotal |   |   | 1,992,400.10 | 1,891,290.07 | 101110 |
+|   | Contingency, 100% design |   | 0.05 | 99620 | 94564.5 | 5055.5 |
+|   | Subtotal at July 2026 prices |   |   | 2,092,020.10 | 1,985,854.58 | 106166 |
+|   | Escalation, 4.0% per year, 07/01/2026 to midpoint of construction 04/01/2027 (274 days) |   | 0.04 | 62509.8 | 15423.5 | 47086.3 |
+|   | Subtotal |   |   | 2,154,529.89 | 2,001,278.10 | 153252 |
+|   | Bond and insurance |   | 0.015 | 32317.9 | 30019.2 | 2298.78 |
+|   | TOTAL ESTIMATED CONSTRUCTION COST |   |   | 2,186,847.84 | 2,031,297.27 | 155551 |
+|   | Schedule inputs (C. Greene email, July 17, 2026; ED-200 5.5) |   |   |   |   |   |
+|   | Price book effective date |   |   | 2026-07-01 |   |   |
+|   | Notice to proceed |   |   | 2026-11-02 |   |   |
+|   | Contract time, calendar days |   |   | 300 |   |   |
+|   | Midpoint of construction |   |   | 2027-04-01 |   |   |
+|   | Days escalated |   |   | 274 |   |   |
+|   | Board authorization check (ED-200 5.7) |   |   |   |   |   |
+|   | Board Order 26-0318, construction not to exceed |   |   | 2150000 |   |   |
+|   | Estimate over (under) authorization |   |   | 36847.8 |   |   |
+
+**Sheet: Changes**
+
+| WHAT MOVED, KWA 100% ESTIMATE TO DISTRICT CORRECTED ESTIMATE |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|
+| Corrected figures are live. KWA figures are fixed values. Effect on total = direct cost change x the markup multiplier in F4. |   |   |   |   |   |   |
+|   |   |   |   | Markup multiplier, direct cost to total (corrected) | 1.3632 |   |
+|   |   |   |   | Markup multiplier in KWA estimate | 1.3339 |   |
+|   | Item | Log no. | KWA estimate | Corrected | Direct cost change \$ | Effect on total \$ |
+|   | KWA estimate, July 10, 2026 |   |   |   |   | 2,031,297.27 |
+| 1 | Rental generator, 6 weeks | 20 | Not carried | 02-160, 500 kW, 6 WK | 50270.4 | 68529.2 |
+| 2 | G-1 feeder C-003 | 21 | 1 set of conductors and conduit | 4 sets, per E-401 | 41911 | 57133.6 |
+| 3 | NETA acceptance testing | 19 | Listed, but left out of subtotal J | In subtotal J | 28684 | 39102.4 |
+| 4 | MCC-1 to 65 kA | 1, 12 | Option A, 42 kA, \$214,600 | Option B, 65 kA, \$236,900 | 22300 | 30399.6 |
+| 5 | ATS-1 to 4-pole, 65 kA | 1, 2 | 26-3623-342 | 26-3623-465 | 16885.6 | 23018.7 |
+| 6 | MSB to 65 kA | 1 | 26-2413-42 | 26-2413-65 | 8500 | 11587.3 |
+| 7 | DP-2 ground wire, power duct and spare duct | 14 | #6; 2-1/2 in. ducts | #4; 3 in. ducts, C-023 and C-041 | 7952.27 | 10840.6 |
+| 8 | Storm drain over MCC-1 | 8 | Drain to remain | 22-110, relocate 36 LF | 5807.88 | 7917.38 |
+| 9 | Door D-2 | 7 | 1 door (D-1) | 2 doors (D-1, D-2) | 4801 | 6544.78 |
+| 10 | Type A luminaires | 22 | 14 | 17, per E-103 | 1386.72 | 1890.39 |
+| 11 | Conduit seal on C-033 | 9 | 5 seals | 6 seals | 235.96 | 321.664 |
+| 12 | Pump room receptacles to GFCI / WP | 10 | 8 duplex, 3 GFCI / WP | 5 duplex, 6 GFCI / WP | 217.26 | 296.172 |
+| 13 | MCC-1 pad, 5 in. deeper | 12 | 62 SF | 68.3 SF | 142.842 | 194.724 |
+| 14 | Escalate to midpoint of construction, not bid opening | 18 | 72 days, to 09/11/2026 | To 04/01/2027, 274 days |   | 41420.7 |
+| 15 | Remove sales tax | 17 | 10.25% of materials, before markup | None. District work is exempt. |   | -143647 |
+|   | District corrected estimate |   |   |   | 189095 | 2,186,847.84 |
+|   | Net change from KWA |   |   |   |   | 155551 |
+|   | Check: this table less Summary total (should be 0) |   |   |   |   | 0 |
+| AGAINST THE AUTHORIZATION |   |   |   |   |   |   |
+|   | Case |   | Notice to proceed | Basis | Total \$ | Over authorization \$ |
+|   | Current dates |   | 2026-11-02 | Advertise August 7 | 2,186,847.84 | 36847.8 |
+|   | Dates after the August 20 Board meeting | 28 | 2026-11-30 | Assumes Board August 20, two weeks to reset the ad, advertise September 4. All dates move 4 weeks. | 2,193,437.35 | 43437.3 |
+| NOT IN THE TOTAL |   |   |   |   |   |   |
+|   | Item | Log no. | Why it is outside | How it was priced | Direct cost \$ | Effect on total \$ |
+|   | Service conductors C-001, 40 ft longer | 5 | E-401 says 35 ft. E-101 to scale gives about 75 ft. KWA must say which is right. | 4 sets, 4-350 kcmil and 3 in. PVC, 40 ft more, with allowances | 18324 | 24979.6 |
+|   | Raceway, PLC-1 to MCC-1 | 16 | No raceway is shown. KWA must size it. | Allowance: 35 ft, 2 in. RGS, 40-#14 | 2765.6 | 3770.1 |
+|   | Total with both, after the August 20 Board meeting |   |   | Upper figure for sizing the amended order |   | 2,222,273.65 |
+| ATS-1 ALTERNATIVE |   |   |   |   |   |   |
+|   | Item | Log no. | Scope change | Pricing | Direct cost \$ | Effect on total \$ |
+|   | Keep ATS-1 at 3-pole, 65 kA | 2 | Take the neutral bond and electrode conductor off G-1 | 26-3623-365 in place of 26-3623-465. No credit taken for the bond. | -11685.6 | -15930 |
+|   | Total with the 3-pole switch, current dates |   |   |   |   | 2,170,917.89 |
+
+**Sheet: Detail**
+
+| ENGINEER'S ESTIMATE - DETAIL |   |   |   |   |   |   |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Labor rate, \$/hr (burdened) |   |   | 121.4 |   |   |   |   |   |   |   |   |   |   |
+| Item | Description | Unit | Qty | Material \$/unit | Labor hr/unit | Material \$ | Labor hr | Labor \$ | Total \$ | KWA qty | KWA total \$ | Change \$ | District correction (comment log no.) |
+| A | DEMOLITION AND TEMPORARY WORK |   |   |   |   |   |   |   |   |   |   |   |   |
+| 02-110 | Remove existing MCC, disconnect, rig out | EA | 1 | 0 | 96 | 0 | 96 | 11654.4 | 11654.4 | 1 | 11654.4 | 0 |   |
+| 02-120 | Remove existing conduit and wire | LF | 1450 | 0 | 0.065 | 0 | 94.25 | 11442 | 11442 | 1450 | 11442 | 0 |   |
+| 02-130 | Haul and dispose, 20 CY load | LOAD | 4 | 620 | 4 | 2480 | 16 | 1942.4 | 4422.4 | 4 | 4422.4 | 0 |   |
+| 02-140 | Temporary branch feeder and reconnection, per pump | EA | 4 | 1150 | 14 | 4600 | 56 | 6798.4 | 11398.4 | 4 | 11398.4 | 0 |   |
+| 02-160 | Rental generator, 500 kW trailer, with temporary cable, fuel and service | WK | 6 | 7650 | 6 | 45900 | 36 | 4370.4 | 50270.4 | 0 | 0 | 50270.4 | Log 20. Required by E-001 note 12. Not in KWA estimate. 6 weeks. |
+| 22-110 | Relocate existing 4 in. storm drain, no-hub, with hangers and tie-ins | LF | 36 | 46 | 0.95 | 1656 | 34.2 | 4151.88 | 5807.88 | 0 | 0 | 5807.88 | Log 8. New work. 36 LF route measured on E-102 CAD, over the aisle. |
+|   | Subtotal A |   |   |   |   | 54636 | 332.45 | 40359.4 | 94995.4 |   | 38917.2 | 56078.3 |   |
+| B | DISTRIBUTION AND STANDBY EQUIPMENT |   |   |   |   |   |   |   |   |   |   |   |   |
+| 26-2413-65 | Switchboard 1200 A, 480Y/277 V, service entrance, LSIG main, 65 kA | EA | 1 | 66300 | 64 | 66300 | 64 | 7769.6 | 74069.6 | 1 | 65569.6 | 8500 | Log 1. 65 kA for 51.6 kA available. Was 26-2413-42. |
+| 26-3623-465 | Automatic transfer switch 1200 A, 4-pole, 65 kA WCR | EA | 1 | 50900 | 48 | 50900 | 48 | 5827.2 | 56727.2 | 1 | 39841.6 | 16885.6 | Log 1 and 2. 65 kA and switched neutral. Was 26-3623-342. |
+| QUOTE | MCC-1, nine sections, 1200 A, 65 kA (Midland Power Controls quotation MPC-26-3381, Option B) | EA | 1 | 236900 | 0 | 236900 | 0 | 0 | 236900 | 1 | 214600 | 22300 | Log 1 and 12. Option B, 65 kA. Was Option A, \$214,600. |
+| 26-2419-I | Install motor control center, per 20 in. section (equipment by quotation) | SECT | 9 | 85 | 15 | 765 | 135 | 16389 | 17154 | 9 | 17154 | 0 |   |
+| 26-2213 | Dry-type transformer 45 kVA, 480-208Y/120 V | EA | 1 | 3240 | 14 | 3240 | 14 | 1699.6 | 4939.6 | 1 | 4939.6 | 0 |   |
+| 26-2416-1 | Panelboard 480Y/277 V, 100 A MLO, 18 pole, 25 kA | EA | 1 | 2560 | 12 | 2560 | 12 | 1456.8 | 4016.8 | 1 | 4016.8 | 0 |   |
+| 26-2416-2 | Panelboard 208Y/120 V, 150 A MCB, 24 pole, 10 kA | EA | 1 | 1720 | 14 | 1720 | 14 | 1699.6 | 3419.6 | 1 | 3419.6 | 0 |   |
+| 26-2416-3 | Panelboard 480Y/277 V, 200 A MCB, 24 pole, 22 kA | EA | 1 | 5050 | 18 | 5050 | 18 | 2185.2 | 7235.2 | 1 | 7235.2 | 0 |   |
+| 26-3213-750 | Diesel generator 750 kW, 480Y/277 V, enclosure, sub-base tank, LSIG breaker | EA | 1 | 402000 | 180 | 402000 | 180 | 21852 | 423852 | 1 | 423852 | 0 |   |
+| 40-9400 | PLC panel with I/O, I.S. barriers and UPS | EA | 1 | 47200 | 72 | 47200 | 72 | 8740.8 | 55940.8 | 1 | 55940.8 | 0 |   |
+| 03-110 | Housekeeping pad, 4 in., reinforced | SF | 68.3333 | 9.2 | 0.11 | 628.667 | 7.5167 | 912.523 | 1541.19 | 62 | 1398.35 | 142.842 | Log 12. MCC pad 5 in. deeper over 15.2 ft. |
+| 03-120 | Generator pad, 12 in., reinforced, with excavation | CY | 19 | 385 | 4.6 | 7315 | 87.4 | 10610.4 | 17925.4 | 19 | 17925.4 | 0 |   |
+| 03-130 | Utility transformer pad, per utility standard | EA | 1 | 2450 | 26 | 2450 | 26 | 3156.4 | 5606.4 | 1 | 5606.4 | 0 |   |
+|   | Subtotal B |   |   |   |   | 827029 | 677.917 | 82299.1 | 909328 |   | 861499 | 47828.4 |   |
+| C | RACEWAY AND CONDUCTORS |   |   |   |   |   |   |   |   |   |   |   |   |
+| TAKEOFF | Wire, cable and conduit per Cable takeoff tab | LS | 1 | 159660 | 1025.36 | 159660 | 1025.36 | 124479 | 284139 | 1 | 234276 | 49863.3 | Log 14 and 21. See Cable takeoff tab. |
+| 26-0519 | Termination, compression lug, 250 to 350 kcmil | EA | 136 | 28 | 0.9 | 3808 | 122.4 | 14859.4 | 18667.4 | 136 | 18667.4 | 0 |   |
+| 26-0510 | Wall penetration, gastight, with link seal, to 2 in. conduit | EA | 6 | 145 | 2.2 | 870 | 13.2 | 1602.48 | 2472.48 | 6 | 2472.48 | 0 |   |
+|   | Subtotal C |   |   |   |   | 164338 | 1160.96 | 140941 | 305279 |   | 255415 | 49863.3 |   |
+| D | DUCTBANK AND SITE |   |   |   |   |   |   |   |   |   |   |   |   |
+| 02-310 | Concrete-encased ductbank 3W x 1H, ducts to 4 in., excavate, encase, backfill (duct not included) | LF | 820 | 41.5 | 0.46 | 34030 | 377.2 | 45792.1 | 79822.1 | 820 | 79822.1 | 0 |   |
+| 02-320 | Precast electrical manhole 6x6x7, traffic rated | EA | 2 | 7850 | 38 | 15700 | 76 | 9226.4 | 24926.4 | 2 | 24926.4 | 0 |   |
+| 02-330 | Bituminous pavement restoration | SY | 45 | 58 | 0.35 | 2610 | 15.75 | 1912.05 | 4522.05 | 45 | 4522.05 | 0 |   |
+|   | Subtotal D |   |   |   |   | 52340 | 468.95 | 56930.5 | 109271 |   | 109271 | 0 |   |
+| E | LIGHTING, DEVICES AND HEATING |   |   |   |   |   |   |   |   |   |   |   |   |
+| 26-5100-A | Luminaire, 4 ft vaportight LED, 277 V | EA | 17 | 268 | 1.6 | 4556 | 27.2 | 3302.08 | 7858.08 | 14 | 6471.36 | 1386.72 | Log 22. Count on E-103: electrical 5, control 6, storage 6. |
+| 26-5100-B | Luminaire, LED high bay, wet location, 277 V | EA | 8 | 415 | 2.2 | 3320 | 17.6 | 2136.64 | 5456.64 | 8 | 5456.64 | 0 |   |
+| 26-5100-X | Luminaire, LED, Class I Div. 1, 277 V | EA | 4 | 1980 | 3.8 | 7920 | 15.2 | 1845.28 | 9765.28 | 4 | 9765.28 | 0 |   |
+| 26-5200 | Exit / battery unit combination, NEMA 4X, 277 V | EA | 5 | 342 | 1.8 | 1710 | 9 | 1092.6 | 2802.6 | 5 | 2802.6 | 0 |   |
+| 26-2726-1 | Receptacle, 20 A, duplex, with box | EA | 5 | 38 | 0.9 | 190 | 4.5 | 546.3 | 736.3 | 8 | 1178.08 | -441.78 | Log 10. Three circuit RP-1-11 devices moved to GFCI. |
+| 26-2726-2 | Receptacle, 20 A, GFCI, weatherproof in-use cover, with box | EA | 6 | 74 | 1.2 | 444 | 7.2 | 874.08 | 1318.08 | 3 | 659.04 | 659.04 | Log 10. Three on circuit 9 plus three on circuit 11, pump room. |
+| 26-8200 | Electric unit heater 10 kW, 480 V | EA | 3 | 1260 | 5 | 3780 | 15 | 1821 | 5601 | 3 | 5601 | 0 |   |
+| 26-5900 | Branch circuit rough-in, 3/4 in. RGS, 3-#12, boxes and supports | LF | 1180 | 9.6 | 0.135 | 11328 | 159.3 | 19339 | 30667 | 1180 | 30667 | 0 |   |
+|   | Subtotal E |   |   |   |   | 33248 | 255 | 30957 | 64205 |   | 62601 | 1603.98 |   |
+| F | INSTRUMENTS AND CLASSIFIED AREA |   |   |   |   |   |   |   |   |   |   |   |   |
+| 26-0501-1 | Conduit seal fitting, 3/4 in., Class I Div. 1, with compound | EA | 6 | 66 | 1.4 | 396 | 8.4 | 1019.76 | 1415.76 | 5 | 1179.8 | 235.96 | Log 9. Adds the seal on C-033 (GD-1). |
+| 40-9100-1 | Float switch, intrinsically safe circuit, with bracket | EA | 2 | 310 | 3 | 620 | 6 | 728.4 | 1348.4 | 2 | 1348.4 | 0 |   |
+| 40-9100-2 | Level transmitter, submersible, with bracket | EA | 1 | 2150 | 8 | 2150 | 8 | 971.2 | 3121.2 | 1 | 3121.2 | 0 |   |
+| 40-9100-3 | Combustible gas detector, Class I Div. 1, with controller | EA | 1 | 5400 | 16 | 5400 | 16 | 1942.4 | 7342.4 | 1 | 7342.4 | 0 |   |
+| 40-9100-4 | Local control station, Class I Div. 1 | EA | 1 | 1480 | 5 | 1480 | 5 | 607 | 2087 | 1 | 2087 | 0 |   |
+|   | Subtotal F |   |   |   |   | 10046 | 43.4 | 5268.76 | 15314.8 |   | 15078.8 | 235.96 |   |
+| G | GROUNDING |   |   |   |   |   |   |   |   |   |   |   |   |
+| 26-0526-1 | Ground ring, #3/0 bare copper, with trench | LF | 260 | 9.1 | 0.13 | 2366 | 33.8 | 4103.32 | 6469.32 | 260 | 6469.32 | 0 |   |
+| 26-0526-2 | Ground rod 3/4 in. x 10 ft with exothermic connection | EA | 4 | 62 | 1.8 | 248 | 7.2 | 874.08 | 1122.08 | 4 | 1122.08 | 0 |   |
+| 26-0526-3 | Exothermic connection | EA | 14 | 24 | 0.7 | 336 | 9.8 | 1189.72 | 1525.72 | 14 | 1525.72 | 0 |   |
+| 26-0526-4 | Grounding electrode conductor #3/0, in raceway | LF | 80 | 13.4 | 0.11 | 1072 | 8.8 | 1068.32 | 2140.32 | 80 | 2140.32 | 0 |   |
+|   | Subtotal G |   |   |   |   | 4022 | 59.6 | 7235.44 | 11257.4 |   | 11257.4 | 0 |   |
+| H | DOORS |   |   |   |   |   |   |   |   |   |   |   |   |
+
+… (9 more rows in the original file)
+
+**Sheet: Cable takeoff**
+
+| CABLE AND CONDUIT TAKEOFF - FROM SHEET E-401 |   |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Cable allowance |   | 1.1 | Conduit allowance |   | 1.05 |   |   |   |   |   |   |   |   |   |   |
+| Conduit | From | To | Length ft | Sets | Cond. per set | Cond. item | EGC item | Conduit item | Conductor LF | EGC LF | Conduit LF | Material \$ | Labor hr | Total \$ | KWA total \$ |
+| C-001 | Utility Xfmr T-U | MSB | 35 | 4 | 4 | W-350 |   | P-300 | 616 | 0 | 147 | 11101.3 | 40.628 | 16033.5 | 16033.5 |
+| C-002 | MSB | ATS-1 (NORMAL) | 12 | 4 | 4 | W-350 | W-3-0 | R-300 | 211.2 | 52.8 | 50.4 | 5400.86 | 23.2776 | 8226.76 | 8226.76 |
+| C-003 | Generator G-1 | ATS-1 (EMERG) | 110 | 4 | 4 | W-350 | W-3-0 | P-300 | 1936 | 484 | 462 | 38558.5 | 142.692 | 55881.3 | 13970.3 |
+| C-004 | ATS-1 (LOAD) | MCC-1 | 20 | 4 | 4 | W-350 | W-3-0 | R-300 | 352 | 88 | 84 | 9001.44 | 38.796 | 13711.3 | 13711.3 |
+| C-011 | MCC-1 | PUMP P-1 | 85 | 1 | 3 | W-3-0 | W-3 | R-200 | 280.5 | 93.5 | 89.25 | 3775.28 | 25.0113 | 6811.64 | 6811.64 |
+| C-012 | MCC-1 | PUMP P-2 | 95 | 1 | 3 | W-3-0 | W-3 | R-200 | 313.5 | 104.5 | 99.75 | 4219.43 | 27.9537 | 7613.01 | 7613.01 |
+| C-013 | MCC-1 | PUMP P-3 | 105 | 1 | 3 | W-3-0 | W-3 | R-200 | 346.5 | 115.5 | 110.25 | 4663.57 | 30.8962 | 8414.38 | 8414.38 |
+| C-014 | MCC-1 | PUMP P-4 | 115 | 1 | 3 | W-3-0 | W-3 | R-200 | 379.5 | 126.5 | 120.75 | 5107.73 | 33.8387 | 9215.75 | 9215.75 |
+| C-015 | MCC-1 | FAN EF-1 | 75 | 1 | 3 | W-10 | W-10 | R-075 | 247.5 | 82.5 | 78.75 | 557.362 | 9.8925 | 1758.31 | 1758.31 |
+| C-016 | MCC-1 | FAN SF-1 | 60 | 1 | 3 | W-10 | W-10 | R-075 | 198 | 66 | 63 | 445.89 | 7.914 | 1406.65 | 1406.65 |
+| C-017 | MCC-1 | SUMP PUMP SP-1 | 90 | 1 | 3 | W-12 | W-12 | R-075 | 297 | 99 | 94.5 | 605.475 | 11.3562 | 1984.12 | 1984.12 |
+| C-018 | MCC-1 | SUMP PUMP SP-2 | 95 | 1 | 3 | W-12 | W-12 | R-075 | 313.5 | 104.5 | 99.75 | 639.112 | 11.9871 | 2094.35 | 2094.35 |
+| C-019 | MCC-1 | AIR COMPR. AC-1 | 80 | 1 | 3 | W-10 | W-10 | R-075 | 264 | 88 | 84 | 594.52 | 10.552 | 1875.53 | 1875.53 |
+| C-020 | MCC-1 | PANEL HP-1 | 60 | 1 | 4 | W-3 | W-8 | R-125 | 264 | 66 | 63 | 1311.51 | 12.741 | 2858.27 | 2858.27 |
+| C-021 | MCC-1 | XFMR T-1 | 40 | 1 | 3 | W-4 | W-8 | R-100 | 132 | 44 | 42 | 608.24 | 6.852 | 1440.07 | 1440.07 |
+| C-022 | Xfmr T-1 | PANEL RP-1 | 12 | 1 | 4 | W-1-0 | W-6 | R-200 | 52.8 | 13.2 | 12.6 | 473.844 | 3.564 | 906.514 | 906.514 |
+| C-023 | MCC-1 | PANEL DP-2 (HEADWORKS) | 820 | 1 | 4 | W-250 | W-4 | P-300 | 3608 | 902 | 861 | 50571.9 | 229.846 | 78475.2 | 74046.5 |
+| C-025 | MCC-1 | SLIDE GATE SG-1 | 120 | 1 | 3 | W-12 | W-12 | R-075 | 396 | 132 | 126 | 807.3 | 15.1416 | 2645.49 | 2645.49 |
+| C-026 | Panel Hp-1 | WET WELL LTG | 110 | 1 | 2 | W-12 | W-12 | R-075 | 242 | 121 | 115.5 | 703.725 | 13.0086 | 2282.97 | 2282.97 |
+| C-031 | PLC-1 | FLOATS LSHH-1/LSLL-1 | 95 | 1 | 4 | W-14 | W-14 | R-075 | 418 | 104.5 | 99.75 | 623.438 | 12.1125 | 2093.89 | 2093.89 |
+| C-032 | PLC-1 | LEVEL XMTR LIT-1 | 95 | 1 | 1 | W-TSP16 | W-14 | R-075 | 104.5 | 104.5 | 99.75 | 600.447 | 10.3882 | 1861.58 | 1861.58 |
+| C-033 | PLC-1 | GAS DETECTOR GD-1 | 100 | 1 | 2 | W-TSP16 | W-14 | R-075 | 220 | 110 | 105 | 700.25 | 11.76 | 2127.91 | 2127.91 |
+| C-034 | PLC-1 | SLIDE GATE SG-1 | 120 | 1 | 8 | W-14 | W-14 | R-075 | 1056 | 132 | 126 | 898.38 | 18.468 | 3140.4 | 3140.4 |
+| C-035 | MCC-1 | P-1 MOTOR SENSORS | 85 | 1 | 6 | W-14 | W-14 | R-075 | 561 | 93.5 | 89.25 | 597.082 | 11.9595 | 2048.97 | 2048.97 |
+| C-036 | MCC-1 | P-2 MOTOR SENSORS | 95 | 1 | 6 | W-14 | W-14 | R-075 | 627 | 104.5 | 99.75 | 667.327 | 13.3665 | 2290.02 | 2290.02 |
+| C-037 | MCC-1 | P-3 MOTOR SENSORS | 105 | 1 | 6 | W-14 | W-14 | R-075 | 693 | 115.5 | 110.25 | 737.572 | 14.7735 | 2531.08 | 2531.08 |
+| C-038 | MCC-1 | P-4 MOTOR SENSORS | 115 | 1 | 6 | W-14 | W-14 | R-075 | 759 | 126.5 | 120.75 | 807.817 | 16.1805 | 2772.13 | 2772.13 |
+| C-039 | Generator G-1 | ATS-1 / PLC-1 | 125 | 1 | 10 | W-12 | W-12 | P-125 | 1375 | 137.5 | 131.25 | 795 | 17.4525 | 2913.73 | 2913.73 |
+| C-040 | PLC-1 | HEADWORKS RIO-2 | 820 | 1 | 12 | W-14 | W-14 | P-200 | 10824 | 902 | 861 | 6250.86 | 123.738 | 21272.7 | 21272.7 |
+| C-041 | MCC-1 | DP-2 (STUB &amp; CAP) | 820 | 1 |   |   |   | P-300 | 0 | 0 | 861 | 7835.1 | 79.212 | 17451.4 | 13927.9 |
+| TOTAL |   |   |   |   |   |   |   |   |   |   |   | 159660 | 1025.36 | 284139 | 234276 |
+
+… (more columns in the original file)
+
+**Sheet: Unit prices**
+
+| UNIT PRICES USED (LCWRD FY2026 PRICE BOOK, EFFECTIVE 07/01/2026) |   |   |   |   |
+|---|---|---|---|---|
+| Item | Description | Unit | Material \$ | Labor hr |
+| 02-110 | Remove existing MCC, disconnect, rig out | EA | 0 | 96 |
+| 02-120 | Remove existing conduit and wire | LF | 0 | 0.065 |
+| 02-130 | Haul and dispose, 20 CY load | LOAD | 620 | 4 |
+| 02-140 | Temporary branch feeder and reconnection, per pump | EA | 1150 | 14 |
+| 02-160 | Rental generator, 500 kW trailer, with temporary cable, fuel and service | WK | 7650 | 6 |
+| 02-170 | Rental generator, 1000 kW trailer, with temporary cable, fuel and service | WK | 12900 | 8 |
+| 02-310 | Concrete-encased ductbank 3W x 1H, ducts to 4 in., excavate, encase, backfill (duct not included) | LF | 41.5 | 0.46 |
+| 02-312 | Concrete-encased ductbank 2W x 2H, ducts to 4 in. (duct not included) | LF | 52 | 0.55 |
+| 02-320 | Precast electrical manhole 6x6x7, traffic rated | EA | 7850 | 38 |
+| 02-330 | Bituminous pavement restoration | SY | 58 | 0.35 |
+| 03-110 | Housekeeping pad, 4 in., reinforced | SF | 9.2 | 0.11 |
+| 03-120 | Generator pad, 12 in., reinforced, with excavation | CY | 385 | 4.6 |
+| 03-130 | Utility transformer pad, per utility standard | EA | 2450 | 26 |
+| 08-110 | Hollow metal door and frame 3-0 x 7-0, outswing, closer, listed panic hardware | EA | 2980 | 15 |
+| 08-120 | Hollow metal door and frame 3-0 x 7-0, lever lockset | EA | 1890 | 12 |
+| 22-110 | Relocate existing 4 in. storm drain, no-hub, with hangers and tie-ins | LF | 46 | 0.95 |
+| 26-0501-1 | Conduit seal fitting, 3/4 in., Class I Div. 1, with compound | EA | 66 | 1.4 |
+| 26-0501-2 | Conduit seal fitting, 1 in., Class I Div. 1, with compound | EA | 84 | 1.6 |
+| 26-0510 | Wall penetration, gastight, with link seal, to 2 in. conduit | EA | 145 | 2.2 |
+| 26-0519 | Termination, compression lug, 250 to 350 kcmil | EA | 28 | 0.9 |
+| 26-0526-1 | Ground ring, #3/0 bare copper, with trench | LF | 9.1 | 0.13 |
+| 26-0526-2 | Ground rod 3/4 in. x 10 ft with exothermic connection | EA | 62 | 1.8 |
+| 26-0526-3 | Exothermic connection | EA | 24 | 0.7 |
+| 26-0526-4 | Grounding electrode conductor #3/0, in raceway | LF | 13.4 | 0.11 |
+| 26-0800-1 | Short-circuit, coordination and arc-flash study with labels | LS | 18500 | 0 |
+| 26-0800-2 | Operator training and O&amp;M manuals | LS | 3600 | 40 |
+| 26-0800-3 | Generator and ATS site acceptance test with load bank | LS | 8900 | 48 |
+| 26-0800-4 | NETA acceptance testing, all new equipment | LS | 21400 | 60 |
+| 26-2213 | Dry-type transformer 45 kVA, 480-208Y/120 V | EA | 3240 | 14 |
+| 26-2214 | Dry-type transformer 75 kVA, 480-208Y/120 V | EA | 4480 | 18 |
+| 26-2413-42 | Switchboard 1200 A, 480Y/277 V, service entrance, LSIG main, 42 kA | EA | 57800 | 64 |
+| 26-2413-65 | Switchboard 1200 A, 480Y/277 V, service entrance, LSIG main, 65 kA | EA | 66300 | 64 |
+| 26-2416-1 | Panelboard 480Y/277 V, 100 A MLO, 18 pole, 25 kA | EA | 2560 | 12 |
+| 26-2416-2 | Panelboard 208Y/120 V, 150 A MCB, 24 pole, 10 kA | EA | 1720 | 14 |
+| 26-2416-3 | Panelboard 480Y/277 V, 200 A MCB, 24 pole, 22 kA | EA | 5050 | 18 |
+| 26-2419-I | Install motor control center, per 20 in. section (equipment by quotation) | SECT | 85 | 15 |
+| 26-2726-1 | Receptacle, 20 A, duplex, with box | EA | 38 | 0.9 |
+| 26-2726-2 | Receptacle, 20 A, GFCI, weatherproof in-use cover, with box | EA | 74 | 1.2 |
+| 26-2726-3 | Receptacle, 20 A, GFCI, with box | EA | 61 | 1 |
+| 26-3213-1000 | Diesel generator 1000 kW, 480Y/277 V, enclosure, sub-base tank | EA | 538000 | 210 |
+| 26-3213-750 | Diesel generator 750 kW, 480Y/277 V, enclosure, sub-base tank, LSIG breaker | EA | 402000 | 180 |
+| 26-3623-342 | Automatic transfer switch 1200 A, 3-pole, 42 kA WCR | EA | 34500 | 44 |
+| 26-3623-365 | Automatic transfer switch 1200 A, 3-pole, 65 kA WCR | EA | 39700 | 44 |
+| 26-3623-442 | Automatic transfer switch 1200 A, 4-pole, 42 kA WCR | EA | 44300 | 48 |
+| 26-3623-465 | Automatic transfer switch 1200 A, 4-pole, 65 kA WCR | EA | 50900 | 48 |
+| 26-5100-A | Luminaire, 4 ft vaportight LED, 277 V | EA | 268 | 1.6 |
+| 26-5100-B | Luminaire, LED high bay, wet location, 277 V | EA | 415 | 2.2 |
+| 26-5100-X | Luminaire, LED, Class I Div. 1, 277 V | EA | 1980 | 3.8 |
+| 26-5200 | Exit / battery unit combination, NEMA 4X, 277 V | EA | 342 | 1.8 |
+| 26-5900 | Branch circuit rough-in, 3/4 in. RGS, 3-#12, boxes and supports | LF | 9.6 | 0.135 |
+| 26-8200 | Electric unit heater 10 kW, 480 V | EA | 1260 | 5 |
+| 40-9100-1 | Float switch, intrinsically safe circuit, with bracket | EA | 310 | 3 |
+| 40-9100-2 | Level transmitter, submersible, with bracket | EA | 2150 | 8 |
+| 40-9100-3 | Combustible gas detector, Class I Div. 1, with controller | EA | 5400 | 16 |
+| 40-9100-4 | Local control station, Class I Div. 1 | EA | 1480 | 5 |
+| 40-9400 | PLC panel with I/O, I.S. barriers and UPS | EA | 47200 | 72 |
+| 40-9410 | PLC / SCADA programming | HR | 0 | 1 |
+| P-075 | PVC conduit, Schedule 80, 3/4 in. | LF | 1.35 | 0.042 |
+
+… (31 more rows in the original file)
+
+**Sheet: Basis**
+
+| BASIS OF ESTIMATE |   |
+|---|---|
+| 1 | Quantities are from the 100% drawings dated July 10, 2026. |
+| 2 | Unit material prices and labor hours are from the District FY2026 price book, effective July 1, 2026. MCC-1 is by vendor quotation. |
+| 3 | Labor rate is \$121.40 per hour, burdened, Cook County prevailing wage. |
+| 4 | Cable lengths include 10% for makeup and waste. Conduit lengths include 5%. |
+| 5 | Markups are applied in the order shown on the Summary tab. |
+| 6 | Contingency is 5% at the 100% stage, per District comment 13 on the 90% submittal. |
+| 7 | Utility company charges, if any, are not included. |
+| 8 | Luminaires, devices and instruments are counted from E-102 and E-103. |
+|   | District corrections, July 24, 2026 (WO ENG-26-0719). Nos. 1 to 8 above are KWA's. Where they differ, the items below govern. |
+| 9 | MCC-1 is Midland Power Controls quotation MPC-26-3381, Option B, 65 kA, \$236,900. MSB and ATS-1 are 65 kA. ATS-1 is 4-pole. |
+| 10 | No sales tax (ED-200 5.6). Escalation runs from July 1, 2026 to the midpoint of construction, notice to proceed plus 150 days (ED-200 5.5). |
+| 11 | The storm drain route is 36 LF, measured on the E-102 CAD file: over the aisle, clear of MCC-1, MSB and ATS-1. Field conditions may change it. |
+| 12 | Cable and conduit lengths are the E-401 lengths. C-001 is priced at 35 ft as scheduled. See Changes tab for the cost if it is longer. |
+| 13 | Quantities not marked yellow were checked against the drawings where the drawings show them and left as KWA had them. |

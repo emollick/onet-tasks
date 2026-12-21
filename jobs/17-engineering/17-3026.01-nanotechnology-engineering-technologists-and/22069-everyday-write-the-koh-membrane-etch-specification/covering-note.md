@@ -1,0 +1,1 @@
+The background task that just finished was a leftover check on an earlier build of the file. It doesn't change anything: `output/PS-031_RevA_KOH_membrane_release_etch_DRAFT.docx` is final, and my covering note above still stands.

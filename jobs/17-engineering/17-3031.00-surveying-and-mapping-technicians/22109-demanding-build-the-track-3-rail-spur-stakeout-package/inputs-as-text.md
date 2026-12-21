@@ -1,0 +1,1044 @@
+# The files that came with the request, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## Baden\_Landing\_Trk3\_IFC\_2026-10-30.pdf
+
+[Open the file](inputs/Baden_Landing_Trk3_IFC_2026-10-30.pdf) · PDF, 87 KB
+
+```
+--- page 1 of 5 ---
+COMPTON HILL
+CIVIL & RAIL, LLC
+ST. LOUIS, MISSOURI
+BADEN LANDING
+TERMINAL CO.
+TRACK 3 — DRY BULK TRANSLOAD
+PRAIRIE LANDING RD., ST. LOUIS, MO
+REVISIONS
+A   08/21/26   GBT REVIEW
+B   09/25/26   GBT COMMENTS
+0   10/30/26   ISSUED FOR CONSTRUCTION
+SEALED ORIGINAL ON FILE
+GRACE RUIZ, P.E.
+MISSOURI
+PROJECT NO.  CH-2611
+DRAWN: I.P.     CHECKED: G.R.
+SCALE: AS NOTED
+GENERAL NOTES
+AND INDEX
+T-1
+SHEET 1 OF 5
+BADEN LANDING TERMINAL — TRACK 3 INDUSTRIAL SPUR
+CONNECTION TO GATEWAY BELT TERMINAL RAILWAY (GBT) NORTH RIVERFRONT LEAD, M.P. 4.1
+GENERAL
+1.  COORDINATES ARE PROJECT GROUND COORDINATES BASED ON THE MISSOURI COORDINATE SYSTEM, EAST ZONE, IN U.S. SURVEY FEET.
+     ELEVATIONS ARE NAVD 88. SEE CONTRACTOR-FURNISHED CONTROL LIST FOR SITE CONTROL.
+2.  STATIONING IS ALONG THE CENTERLINE OF TRACK 3. STA. 10+00.00 IS THE POINT OF SWITCH (PS) ON THE GBT LEAD.
+3.  EXISTING GBT LEAD TRACK IS SHOWN FROM 2022 AERIAL MAPPING. EXISTING LOADING PLATFORM, SITE LIGHTING AND ROADS ARE FROM GROUND SURVEY.
+4.  CONTRACTOR SHALL FIELD VERIFY EXISTING TRACK AND UTILITIES PRIOR TO LAYOUT.
+5.  CONTACT MISSOURI ONE CALL NOT LESS THAN THREE WORKING DAYS BEFORE EXCAVATION.
+6.  DIMENSIONS GOVERN OVER SCALE. DO NOT SCALE DRAWINGS.
+TRACK
+7.  TRACK CONSTRUCTION SHALL CONFORM TO GBT "STANDARDS FOR INDUSTRIAL TRACKAGE", REV. 6, EXCEPT WHERE A MORE RESTRICTIVE REQUIREMENT IS SHOWN.
+8.  PROFILE GRADE IS TOP OF RAIL (T/R). BOTH RAILS LEVEL; NO SUPERELEVATION.
+9.  TURNOUT: NO. 9 RIGHT HAND, 115 RE, WITH 16'-6" STRAIGHT SPLIT SWITCH, PANELIZED, FURNISHED BY OWNER AND STORED ON SITE.
+10. RAIL 115 RE, SECONDHAND, JOINTED. TIES 7" x 9" x 8'-6" INDUSTRIAL GRADE AT 21" C-C. CROSSING TIES 7" x 9" x 10'-0" AT 18" C-C.
+11. BALLAST AREMA NO. 4A OR NO. 4, CRUSHED LIMESTONE NOT PERMITTED UNDER TURNOUT.
+12. TRACK 3 CENTERLINE IS PARALLEL TO THE EXISTING LOADING PLATFORM AND 8'-6" FROM ITS FACE.
+GRADING AND DRAINAGE
+13. SUBGRADE SHALL BE COMPACTED TO 95% STANDARD PROCTOR (ASTM D698), TOP 12 INCHES TO 98%.
+14. SIDE SLOPES 2H:1V MAXIMUM. FINISHED SUBGRADE TOLERANCE +0.00 FT, -0.10 FT.
+15. CULVERT: 24" RCP CLASS V WITH FLARED END SECTIONS. SEE T-5.
+16. GEOTEXTILE UNDER SUBBALLAST FROM STA. 14+00 TO STA. 17+00 ONLY.
+SHEET INDEX
+SHEET
+T-1
+T-2
+T-3
+T-4
+T-5
+TITLE
+GENERAL NOTES AND INDEX
+TRACK PLAN AND ALIGNMENT DATA
+TRACK PROFILE
+TYPICAL SECTIONS AND TURNOUT
+DETAILS
+QUANTITIES (FOR INFORMATION)
+ITEM
+NO. 9 RH TURNOUT, 115 RE (OWNER FURNISHED)
+TRACK CONSTRUCTION, 115 RE (LAST LONG TIE TO BUMPING POST)
+CONCRETE PANEL ROAD CROSSING
+SLIDING DERAIL WITH STAND AND SIGN
+BUMPING POST
+24" RCP CLASS V
+24" FLARED END SECTION
+QTY
+1
+1,069
+1
+1
+1
+56
+2
+UNIT
+EA
+TF
+EA
+EA
+EA
+LF
+EA
+LEGEND
+PROPOSED TRACK CENTERLINE
+EXISTING TRACK CENTERLINE
+PROPERTY LINE
+CULVERT
+
+--- page 2 of 5 ---
+COMPTON HILL
+CIVIL & RAIL, LLC
+ST. LOUIS, MISSOURI
+BADEN LANDING
+TERMINAL CO.
+TRACK 3 — DRY BULK TRANSLOAD
+PRAIRIE LANDING RD., ST. LOUIS, MO
+REVISIONS
+A   08/21/26   GBT REVIEW
+B   09/25/26   GBT COMMENTS
+0   10/30/26   ISSUED FOR CONSTRUCTION
+SEALED ORIGINAL ON FILE
+GRACE RUIZ, P.E.
+MISSOURI
+PROJECT NO.  CH-2611
+DRAWN: I.P.     CHECKED: G.R.
+SCALE: 1" = 50'
+TRACK PLAN AND
+ALIGNMENT DATA
+T-2
+SHEET 2 OF 5
+10+00
+11+00
+12+00
+13+00
+14+00
+15+00
+16+00
+17+00
+18+00
+19+00
+20+00
+21+00
+PS STA 10+00.00
+NO. 9 RH TURNOUT
+PITO STA 10+29.54
+PC STA 11+42.50
+PT STA 13+85.88
+PC STA 17+40.88
+PT STA 20+40.94
+BUMPING POST
+STA 21+80.94
+PI-1
+PI-2
+LAST LONG TIE
+STA 11+12.00
+SLIDING DERAIL STA 12+00
+THROW AWAY FROM LEAD
+EX. LOADING PLATFORM
+FACE 8'-6" FROM CL TRACK 3
+PLATFORM COR.
+STA 14+30.0
+PLATFORM COR.
+STA 15+90.0
+EX. LIGHT POLE TO REMAIN
+STA 12+62, 9'-10" RT TO CTR
+PLANT ROAD CROSSING
+CL STA 16+60, SEE T-5
+PRAIRIE
+LANDING RD.
+N. EDGE CROSSING PANELS
+57.5' SOUTH OF PS
+EX. GBT NORTH RIVERFRONT LEAD
+24" RCP STA 18+20
+SEE T-5
+PROPERTY LINE / FENCE
+N 43°10'00" E
+N 31°10'00" E
+CURVE 1
+CURVE 2
+N
+0
+50
+100
+150
+200'
+SCALE: 1" = 50'
+TRACK 3 ALIGNMENT DATA
+POINT
+PS
+PITO
+PC-1
+PI-1
+PT-1
+PC-2
+PI-2
+PT-2
+BUMPING POST
+STATION
+10+00.00
+10+29.54
+11+42.50
+—
+13+85.88
+17+40.88
+—
+20+40.94
+21+80.94
+NORTHING
+1,028,383.53
+1,028,412.37
+1,028,519.27
+1,028,636.18
+1,028,726.29
+1,028,985.22
+1,029,095.05
+1,029,223.90
+1,029,343.69
+EASTING
+907,648.79
+907,655.18
+907,691.69
+907,731.63
+907,816.15
+908,059.01
+908,162.03
+908,239.96
+908,312.41
+BEARING AHEAD
+N 12°30'00" E
+N 18°51'35" E
+N 43°10'00" E
+N 31°10'00" E
+CURVE DATA
+CURVE
+1
+2
+Δ
+24°18'25" RT
+12°00'00" LT
+D
+10°00'00"
+4°00'00"
+T
+123.55'
+150.58'
+L
+243.38'
+300.06'
+PI
+PI-1
+PI-2
+1.  STATIONS ARE CENTERLINE TRACK 3. RIGHT AND LEFT ARE LOOKING AHEAD STATION.
+2.  EXISTING LEAD BEARING N 12°30'00" E.
+3.  SEE T-3 FOR PROFILE AND T-4 FOR TURNOUT DATA.
+4.  EXISTING LEAD TRACK: 115 RE JOINTED, TANGENT THROUGH TURNOUT LIMITS.
+
+--- page 3 of 5 ---
+COMPTON HILL
+CIVIL & RAIL, LLC
+ST. LOUIS, MISSOURI
+BADEN LANDING
+TERMINAL CO.
+TRACK 3 — DRY BULK TRANSLOAD
+PRAIRIE LANDING RD., ST. LOUIS, MO
+REVISIONS
+A   08/21/26   GBT REVIEW
+B   09/25/26   GBT COMMENTS
+0   10/30/26   ISSUED FOR CONSTRUCTION
+SEALED ORIGINAL ON FILE
+GRACE RUIZ, P.E.
+MISSOURI
+PROJECT NO.  CH-2611
+DRAWN: I.P.     CHECKED: G.R.
+SCALE: H 1" = 50'   V 1" = 2'
+TRACK PROFILE
+T-3
+SHEET 3 OF 5
+418
+420
+422
+424
+426
+428
+430
+432
+434
+436
+438
+10+00
+11+00
+12+00
+13+00
+14+00
+15+00
+16+00
+17+00
+18+00
+19+00
+20+00
+21+00
+22+00
+EXISTING GROUND AT CL
+PROPOSED T/R
+PVI-1  STA 11+00.00
+EL. 431.50
+V.C. = 100'
+PVC 10+50.00
+EL. 431.50
+PVT 11+50.00
+EL. 431.03
+PVI-2  STA 13+25.00
+EL. 429.38
+V.C. = 100'
+PVC 12+75.00
+EL. 429.85
+PVT 13+75.00
+EL. 429.38
+PVI-3  STA 17+70.00
+EL. 429.38
+V.C. = 50'
+PVC 17+45.00
+EL. 429.38
+PVT 17+95.00
+EL. 429.48
+0.00%
+-0.94%
+0.00%
++0.40%
+PS / MATCH EX. LEAD T/R
+STA 10+00.00
+EL. 431.50
+BUMPING POST
+STA 21+80.94
+EL. 431.02
+EX. PLATFORM
+ROAD XING
+24" RCP, STA 18+20
+INV. AT CL 423.43
+PROPOSED TOP OF RAIL AT 50-FT STATIONS
+STA
+T/R
+10+00
+431.50
+10+50
+431.50
+11+00
+431.38
+11+50
+431.03
+12+00
+430.56
+12+50
+430.09
+13+00
+429.64
+13+50
+429.41
+14+00
+429.38
+14+50
+429.38
+15+00
+429.38
+15+50
+429.38
+16+00
+429.38
+16+50
+429.38
+17+00
+429.38
+17+50
+429.38
+18+00
+429.50
+18+50
+429.70
+19+00
+429.90
+19+50
+430.10
+20+00
+430.30
+20+50
+430.50
+21+00
+430.70
+21+50
+430.90
+21+80.94
+431.02
+PROFILE GRADE IS TOP OF RAIL, BOTH RAILS LEVEL. SEE T-4 FOR DEPTH TO SUBGRADE.   EXISTING GROUND FROM 2022 AERIAL MAPPING AND IS APPROXIMATE.
+
+--- page 4 of 5 ---
+COMPTON HILL
+CIVIL & RAIL, LLC
+ST. LOUIS, MISSOURI
+BADEN LANDING
+TERMINAL CO.
+TRACK 3 — DRY BULK TRANSLOAD
+PRAIRIE LANDING RD., ST. LOUIS, MO
+REVISIONS
+A   08/21/26   GBT REVIEW
+B   09/25/26   GBT COMMENTS
+0   10/30/26   ISSUED FOR CONSTRUCTION
+SEALED ORIGINAL ON FILE
+GRACE RUIZ, P.E.
+MISSOURI
+PROJECT NO.  CH-2611
+DRAWN: I.P.     CHECKED: G.R.
+SCALE: NOT TO SCALE
+TYPICAL SECTIONS
+AND TURNOUT
+T-4
+SHEET 4 OF 5
+2:1 MAX
+2:1 MAX
+CL TRACK
+115 RE RAIL   6 5/8"
+TIE PLATE   3/4"
+TIE   7"
+BALLAST   12"
+SUBBALLAST   6"
+T/R (PROFILE GRADE)
+10'-0"
+10'-0"
+2%
+2%
+TYPICAL SECTION — TRACK
+TOP OF SUBGRADE AT CL SHOWN; DEPTHS AT CL TRACK
+2:1 MAX
+2:1 MAX
+CL TRACK
+115 RE RAIL   6 5/8"
+TIE PLATE   3/4"
+TIE   7"  (10'-0" LONG)
+BALLAST   12"
+SUBBALLAST   6"
+HMA UNDERLAYMENT   6"
+T/R (PROFILE GRADE)
+10'-0"
+10'-0"
+2%
+2%
+TYPICAL SECTION — ROAD CROSSING
+LIMITS: CROSSING PANELS PLUS 10 FT BEYOND EACH END
+NO. 9 RIGHT HAND TURNOUT — LAYOUT DATA
+PS
+PITO
+1/2" PF
+LAST LONG TIE
+29.54'
+LEAD 72.29' (72'-3 1/2")
+112.00'
+EX. LEAD
+TRACK 3
+NO. 9 TURNOUT DATA
+ITEM
+FROG NUMBER
+FROG ANGLE
+SWITCH
+LEAD, PS TO 1/2" PF
+PS TO PITO
+PS TO LAST LONG TIE
+GAUGE
+HAND
+VALUE
+9
+6°21'35"
+16'-6" SPLIT
+72.29'
+29.54'
+112.00'
+4'-8 1/2"
+RIGHT
+TRACK 3 IS TANGENT FROM PITO
+THROUGH LAST LONG TIE.
+
+--- page 5 of 5 ---
+COMPTON HILL
+CIVIL & RAIL, LLC
+ST. LOUIS, MISSOURI
+BADEN LANDING
+TERMINAL CO.
+TRACK 3 — DRY BULK TRANSLOAD
+PRAIRIE LANDING RD., ST. LOUIS, MO
+REVISIONS
+A   08/21/26   GBT REVIEW
+B   09/25/26   GBT COMMENTS
+0   10/30/26   ISSUED FOR CONSTRUCTION
+SEALED ORIGINAL ON FILE
+GRACE RUIZ, P.E.
+MISSOURI
+PROJECT NO.  CH-2611
+DRAWN: I.P.     CHECKED: G.R.
+SCALE: NOT TO SCALE
+DETAILS
+T-5
+SHEET 5 OF 5
+CL TRACK 3
+8'-6" TO FACE
+3.62'
+EX. CONC. PLATFORM
+TOP EL. 433.00
+T/R EL. 429.38
+1
+TRACK AT EXISTING LOADING PLATFORM, STA 14+30 TO 15+90
+CL CROSSING STA 16+60.00
+24'-0" PANELS (3 @ 8'-0")
+2
+CONCRETE PANEL ROAD CROSSING
+T/R FLUSH WITH
+PANEL SURFACE.
+SUBGRADE PER
+CROSSING SECTION, T-4.
+CL TRACK 3  STA 18+20.00
+30.0' LT
+26.0' RT
+INV. 423.10
+INV. 423.72
+24" RCP CL. V, 56 LF @ 1.11%
+3
+CULVERT (LOOKING AHEAD STATION)
+PIPE BEARING N 62°00'00" W THROUGH CL STA 18+20. LENGTHS AND INVERTS ARE ALONG PIPE TO JOINT WITH FLARED END SECTION.
+FACE OF BUMPING POST
+STA 21+80.94
+4
+BUMPING POST AND END OF TRACK
+RAIL EXTENDS 10 FT BEYOND FACE OF POST.
+DETAIL NOTES
+A.  EXISTING PLATFORM IS IN SERVICE. DO NOT DISTURB LOADING SPOUTS OR DOCK EQUIPMENT.
+B.  CROSSING PANELS: STEEL-CLAD CONCRETE, GAUGE AND FIELD, WITH FLANGEWAY FILLER. END RESTRAINTS ON ALL PANELS.
+C.  DERAIL: SLIDING TYPE WITH STAND, LOCK AND SIGN. LOCATE PER GBT STANDARDS AND AS SHOWN ON T-2.
+D.  CULVERT BEDDING CLASS B. COMPACT BACKFILL IN 8-INCH LIFTS. PLACE CULVERT BEFORE SUBBALLAST.
+E.  SAW CUT ROAD PAVEMENT FULL DEPTH AT LIMITS OF CROSSING SECTION.
+```
+
+## CH-2611\_track3\_base.dxf
+
+[Open the file](inputs/CH-2611_track3_base.dxf) · CAD drawing (DXF), 23 KB
+
+```
+Drawing with 35 objects on the layers 0, Defpoints, TRK-PROP-CL, TRK-EXIST, PLATFORM, ROAD, UTIL-POLE, CULVERT, PROPERTY, TEXT, TRK-PI
+Text in the drawing:
+EX LP
+PS 10+00.00
+PITO 10+29.54
+PC 11+42.50
+PT 13+85.88
+PC 17+40.88
+PT 20+40.94
+BUMPING POST 21+80.94
+EX GBT LEAD (2022 AERIAL)
+```
+
+## CTS\_layout\_package\_howto.docx
+
+[Open the file](inputs/CTS_layout_package_howto.docx) · Word document, 37 KB
+
+#### How we do layout packages
+
+Carondelet Track & Switch Co. Updated 2/2026, Mark
+
+##### Points file
+
+- CSV, no header: point, northing, easting, elevation, description. Three decimals on N and E, two on elevation.
+
+- Elevation on every track point and track hub is design top of rail at that station. Pipe points carry the invert.
+
+- Description starts with the station, then offset, then what it is. Example: 15+00 L12 HUB.
+
+- Numbers: 100s turnout, 1000s centerline, 3000s left hubs, 5000s right hubs, 7000s pipe, crossing and everything else.
+
+##### What gets a stake
+
+- Every 25 ft on curves, every 50 ft on tangent, on even stations.
+
+- Every PC, PT, PVC, PVI, PVT, turnout point, derail, crossing panel end and end of track.
+
+- Hubs 12 ft left and right, square to the track. If one side won't hold a hub, put two on the other side at 12 and 17.
+
+- No centerline stakes between PS and last long tie except the turnout points.
+
+- Pipe: each end at the flared end joint, plus an offset hub 15 ft past each joint, on line.
+
+##### Cut sheet (Excel)
+
+- One row per hub: point, station, offset, top of rail, top of subgrade at centerline, top of subgrade at the shoulder.
+
+- Leave a blank for the hub elevation. Jose shoots the hub and types it in, and the sheet works out cut or fill to top of rail and to subgrade.
+
+- Feet and hundredths. C or F spelled out on the print so nobody has to guess at a minus sign.
+
+- Put the alignment and curve data on its own tab.
+
+##### Layout sheets (PDF)
+
+- 11x17, to a real scale, north arrow, control points shown, stakes numbered so you can find them from the truck.
+
+- Print in black and white. If it only reads in color it doesn't read.
+
+## Field\_notes\_12-03-26\_JMason.docx
+
+[Open the file](inputs/Field_notes_12-03-26_JMason.docx) · Word document, 37 KB
+
+#### Field notes, Baden Landing Track 3 (NM26-041)
+
+Thursday 12/3/26. Jose Mason, Zachary Dunn on rod. 34°F, overcast, wind NW 10 to 15, flurries after lunch. GBT flagman (from Anthony Simpson's office) on site 10:45 to 1:15, left after we cleared the lead.
+
+Copied over from the book Friday morning.
+
+| **Setup** | **Occupied** | **Backsight** | **HI (taped)** | **Rod** | **Points** | **Where**                                      |
+|-----------|--------------|---------------|----------------|---------|------------|------------------------------------------------|
+| 1, 8:34   | CP-2         | CP-1          | 5.43           | 6.56    | 1001 up    | Platform, plant road, ground on the curve side |
+| 2, 11:06  | CP-3         | CP-2          | 5.21           | 6.56    | 2001 up    | GBT lead and public crossing                   |
+| 3, 1:47   | CP-4         | CP-2          | 5.36           | 6.56    | 3001 up    | North end, ditch, fence                        |
+
+- TOR shots are center of rail head, W rail then E rail, rod on the head. Lead is straight by eye the whole way through. Both rails look level with each other.
+
+- JT is a rail joint. Crossing panel edge shots are on the concrete at the outside of the panels.
+
+- LP at the curve: round concrete base, 24" across, sticks up about 3 1/2 ft. Shot the pole at the center (LP CTR) and the top of the base on the track side.
+
+- Platform edge shots are on the face, top of concrete. Timber bumpers are not on yet.
+
+- GS is ground. TOE BLST is toe of ballast on the lead.
+
+- Checked BM-A and a control point on each setup, all saved in the raw file. Backsight distances were good.
+
+- Fence on the west side of the north end is chain link, about 40 ft off.
+
+- Spoil pile at the far end, past the bumping post. Beverly says it will be gone before we start.
+
+- One Call tickets: no marks inside the spur except the light pole feed, which runs east from the pole away from track.
+
+## GBT\_Industrial\_Track\_Standards\_Rev6.pdf
+
+[Open the file](inputs/GBT_Industrial_Track_Standards_Rev6.pdf) · PDF, 7 KB
+
+```
+--- page 1 of 3 ---
+GBT Standards for Industrial Trackage — Rev. 6 — March 2024
+Page 1
+GATEWAY BELT TERMINAL RAILWAY
+STANDARDS FOR INDUSTRIAL TRACKAGE
+Engineering Department, St. Louis, Missouri
+Revision 6 — March 2024
+1. GENERAL
+1.1   These standards apply to all private and industrial tracks connecting to Gateway Belt Terminal Railway
+(GBT). They are minimums. State and federal requirements apply in addition.
+1.2   Tracks are built and maintained at the Industry's expense from the clearance point of the connecting
+switch. GBT owns and maintains the turnout from the point of switch through the last long tie.
+1.3   The location of each point of switch on GBT track is approved by the GBT Roadmaster. Any change in
+an approved location needs the Roadmaster's written approval before the track is cut.
+1.4   Revised alignment or profile shall be submitted by the Industry's engineer with the curve data, station
+and elevation of each affected point.
+2. WORK ON OR NEAR GBT TRACK
+2.1   No person or equipment may be within 25 feet of the centerline of any GBT track without a GBT
+flagman on site. This includes surveying and staking.
+2.2   Request flagging from the Roadmaster's office at least five working days ahead. Saturdays, Sundays
+and GBT holidays are not working days.
+2.3   All personnel within 25 feet shall have current roadway worker protection training and a job briefing
+before starting.
+2.4   No stakes, hubs, paint cans, tools or materials may be left within 7 feet 6 inches of the centerline of an
+in-service GBT track.
+3. ALIGNMENT AND GRADE
+3.1   Maximum degree of curve on industrial track: 10°00'.
+3.2   Minimum tangent from the last long tie of a turnout to the beginning of a curve: 30 feet.
+3.3   Minimum tangent between reverse curves: 60 feet.
+3.4   A point of switch shall be no closer than 50 feet to the nearest edge of any public road crossing surface.
+3.5   Maximum grade on industrial track: 1.50 percent. Where cars are spotted for loading or unloading: 0.25
+percent.
+3.6   Grade changes shall be joined by vertical curves. The rate of change shall not exceed 1.0 percent per
+100 feet. Minimum vertical curve length: 50 feet.
+3.7   Turnouts into industrial track shall be No. 9 or flatter with 115 RE or heavier rail. Turnouts shall not be
+placed in curves.
+
+--- page 2 of 3 ---
+GBT Standards for Industrial Trackage — Rev. 6 — March 2024
+Page 2
+3.8   Minimum distance between track centers, parallel tracks: 14 feet. With roadway between: 25 feet.
+4. CLEARANCE POINT AND DERAILS
+4.1   The clearance point is where the centerline of the industrial track is 13 feet 0 inches from the centerline
+of the GBT track, measured square to the GBT track.
+4.2   A derail is required on every industrial track. It shall be at least 50 feet beyond the clearance point and
+shall turn equipment away from GBT track.
+4.3   Derails shall be blue-flag lockable, painted yellow, with a sign visible from both directions.
+5. SIDE AND OVERHEAD CLEARANCE
+5.1   Minimum side clearance from centerline of tangent track to any obstruction, including loading
+platforms, poles and their foundations, doors and signs: 8 feet 6 inches.
+5.2   Side clearance shall be increased on account of curvature as provided in the AREMA Manual for
+Railway Engineering, Chapter 28.
+5.3   Minimum overhead clearance above top of rail: 23 feet 0 inches. Wires: see Plate C (furnished on
+request).
+5.4   Any obstruction closer than 5.1 and 5.2 require shall be moved, or a written clearance exception
+obtained from GBT, before cars are placed on the track.
+6. ROADBED
+6.1   Top of subgrade: 20 feet wide minimum, crowned or sloped to drain at 2 percent.
+6.2   Ballast: 12 inches minimum under the tie. Subballast: 6 inches minimum.
+6.3   Culverts under track: 24-inch minimum diameter, Class V reinforced concrete pipe or approved equal.
+6.4   No ponding is permitted within 15 feet of centerline.
+7. TRACK MATERIALS
+7.1   Rail: 115 RE or heavier; secondhand Class II or better. Joint bars fully bolted.
+7.2   Ties: 7 inch x 9 inch x 8 feet 6 inches hardwood, maximum 21-inch spacing. Switch ties per the turnout
+plan.
+7.3   Four rail-holding spikes per tie on tangent; add plate-holding spikes on curves over 6 degrees.
+7.4   Box anchor every third tie; every other tie within 200 feet of a turnout.
+7.5   Gauge: 56 1/2 inches on tangents and on curves through 10 degrees.
+8. ROAD CROSSINGS
+8.1   Concrete, steel-clad panels on 10-foot ties. Panels extend at least 2 feet past the edge of the traveled
+way on each side.
+8.2   No rail joints within the crossing or within 15 feet of its ends.
+8.3   Asphalt underlayment is required under crossings carrying loaded trucks.
+
+--- page 3 of 3 ---
+GBT Standards for Industrial Trackage — Rev. 6 — March 2024
+Page 3
+9. INSPECTION AND ACCEPTANCE
+9.1   The Roadmaster inspects the subgrade before ballast is placed within GBT right-of-way and the
+finished track before the switch is unlocked.
+9.2   As-built alignment and top-of-rail elevations at 50-foot stations are due within 30 days of acceptance.
+```
+
+## NM26-041\_12-03-26.rw5
+
+[Open the file](inputs/NM26-041_12-03-26.rw5) · RW5 file, 10 KB
+
+```
+JB,NM26-041 BADEN LDG,DT12-03-2026,TM08:21:07
+MO,AD0,UN1,SF1.00000000,EC0,EO0.0,AU0
+--Data collector: CTS #2   Operator: J MASON
+SP,PN1,N 1028230.1000,E 907654.1600,EL431.8700,--CP-1 60D SPIKE
+SP,PN2,N 1028685.7100,E 907835.6000,EL428.9600,--CP-2 5/8 RBR CAP
+SP,PN3,N 1028480.8800,E 907634.4500,EL430.4200,--CP-3 5/8 RBR CAP
+SP,PN4,N 1029175.6500,E 908171.3900,EL429.7300,--CP-4 MAG NAIL
+SP,PN9,N 1028868.5400,E 907967.5400,EL430.6400,--BM-A CHIS SQ DOCK STEP
+--TM08:34:50  SETUP 1
+OC,OP2,N 1028685.7100,E 907835.6000,EL428.9600,--CP-2 5/8 RBR CAP
+BK,OP2,BP1,BS201.42511,BC0.0000
+LS,HI5.4300,HR6.5600
+SS,OP2,FP1001,AR22.45586,ZE89.28499,SD287.0991,--CHK CP-3
+SS,OP2,FP1002,AR194.06089,ZE89.17032,SD225.4850,--CHK BM-A
+SS,OP2,FP1003,AR7.40224,ZE89.31132,SD412.2632,--TOR W XING N EDGE
+SS,OP2,FP1004,AR7.00429,ZE89.31125,SD410.8268,--TOR E XING N EDGE
+SS,OP2,FP1005,AR13.29356,ZE89.24518,SD311.8223,--TOR W JT
+SS,OP2,FP1006,AR12.39089,ZE89.24410,SD309.8997,--TOR E JT
+SS,OP2,FP1007,AR172.28445,ZE85.43536,SD69.2669,--DOCK COR SW TOP
+SS,OP2,FP1008,AR183.02024,ZE87.12142,SD105.9654,--DOCK EDGE
+SS,OP2,FP1009,AR188.03137,ZE87.56572,SD144.4426,--DOCK EDGE
+SS,OP2,FP1010,AR190.57035,ZE88.23183,SD183.5658,--DOCK EDGE
+SS,OP2,FP1011,AR192.49229,ZE88.40080,SD222.9995,--DOCK COR NW TOP
+SS,OP2,FP1012,AR203.09135,ZE88.39281,SD220.5701,--DOCK COR NE TOP
+SS,OP2,FP1013,AR207.38470,ZE85.07448,SD61.0133,--DOCK COR SE TOP
+SS,OP2,FP1014,AR31.46095,ZE89.57423,SD106.2446,--LP CTR
+SS,OP2,FP1015,AR32.15554,ZE88.01511,SD106.6934,--LP BASE TOP NR EDGE
+SS,OP2,FP1016,AR205.16274,ZE90.07594,SD271.0049,--LP CTR
+SS,OP2,FP1017,AR187.36309,ZE90.29389,SD49.8734,--MH RIM SAN
+SS,OP2,FP1018,AR195.08119,ZE90.03196,SD233.8334,--BOLLARD
+SS,OP2,FP1019,AR196.17482,ZE90.03213,SD233.3523,--BOLLARD
+SS,OP2,FP1020,AR24.12513,ZE89.42145,SD220.4402,--GS
+SS,OP2,FP1021,AR19.53065,ZE89.41565,SD213.0935,--GS
+SS,OP2,FP1022,AR15.14520,ZE89.45030,SD207.0064,--GS
+SS,OP2,FP1023,AR31.04077,ZE89.39177,SD174.5529,--GS
+SS,OP2,FP1024,AR25.36494,ZE89.50371,SD166.7606,--GS
+SS,OP2,FP1025,AR19.40081,ZE89.46498,SD160.7048,--GS
+SS,OP2,FP1026,AR40.57378,ZE89.48149,SD129.9845,--GS
+SS,OP2,FP1027,AR33.48429,ZE89.51530,SD121.1493,--GS
+SS,OP2,FP1028,AR25.41067,ZE89.54436,SD114.4075,--GS
+SS,OP2,FP1029,AR58.00152,ZE89.52262,SD89.5454,--GS
+SS,OP2,FP1030,AR48.37018,ZE90.02467,SD77.8330,--GS
+SS,OP2,FP1031,AR36.21034,ZE90.16078,SD68.8774,--GS
+SS,OP2,FP1032,AR92.02237,ZE90.14486,SD62.3225,--GS
+SS,OP2,FP1033,AR85.53271,ZE90.50207,SD45.2876,--GS
+SS,OP2,FP1034,AR72.28235,ZE91.09522,SD29.4039,--GS
+SS,OP2,FP1035,AR138.20548,ZE90.16550,SD67.2492,--GS
+SS,OP2,FP1036,AR147.23577,ZE90.47508,SD51.8200,--GS
+SS,OP2,FP1037,AR163.17274,ZE91.27545,SD38.7402,--GS
+SS,OP2,FP1038,AR164.44278,ZE90.18254,SD100.2903,--GS
+SS,OP2,FP1039,AR173.55298,ZE90.29124,SD90.6797,--GS
+SS,OP2,FP1040,AR176.46132,ZE90.09447,SD143.5489,--GS
+SS,OP2,FP1041,AR183.36591,ZE90.21339,SD136.9643,--GS
+SS,OP2,FP1042,AR183.04292,ZE90.13571,SD190.1066,--GS
+SS,OP2,FP1043,AR188.22018,ZE90.12554,SD185.2011,--GS
+SS,OP2,FP1044,AR186.52248,ZE90.09539,SD238.0759,--GS
+SS,OP2,FP1045,AR191.07266,ZE90.10500,SD234.1931,--GS
+SS,OP2,FP1046,AR195.30591,ZE90.17143,SD231.6270,--GS
+SS,OP2,FP1047,AR189.23156,ZE90.03155,SD286.7460,--GS
+SS,OP2,FP1048,AR192.56389,ZE90.09296,SD283.5505,--GS
+SS,OP2,FP1049,AR196.34019,ZE90.10377,SD281.4212,--GS
+SS,OP2,FP1050,AR184.59420,ZE89.41240,SD289.2548,--EP RD
+SS,OP2,FP1051,AR186.20098,ZE89.42549,SD314.2933,--EP RD
+SS,OP2,FP1052,AR188.51484,ZE89.41588,SD284.2544,--EP RD
+SS,OP2,FP1053,AR189.54456,ZE89.43386,SD309.6829,--EP RD
+SS,OP2,FP1054,AR192.51077,ZE89.42499,SD280.5738,--EP RD
+SS,OP2,FP1055,AR193.34380,ZE89.44242,SD306.3025,--EP RD
+SS,OP2,FP1056,AR196.56064,ZE89.43393,SD278.2872,--EP RD
+SS,OP2,FP1057,AR197.18572,ZE89.45107,SD304.2036,--EP RD
+SS,OP2,FP1058,AR201.02466,ZE89.44263,SD277.4283,--EP RD
+SS,OP2,FP1059,AR201.05118,ZE89.45573,SD303.4178,--EP RD
+SS,OP2,FP1060,AR359.59567,ZE89.31434,SD490.4283,--CHK CP-1
+--TM11:06:12  SETUP 2
+OC,OP3,N 1028480.8800,E 907634.4500,EL430.4200,--CP-3 5/8 RBR CAP
+BK,OP3,BP2,BS44.28504,BC0.0000
+LS,HI5.0000,HR6.5600
+SS,OP3,FP2001,AR356.11227,ZE89.49258,SD511.0976,--CHK BM-A
+SS,OP3,FP2002,AR139.04076,ZE89.21539,SD209.9896,--TOR W
+SS,OP3,FP2003,AR137.44500,ZE89.21402,SD210.7813,--TOR E
+SS,OP3,FP2004,AR137.55049,ZE89.17395,SD185.3031,--TOR W
+SS,OP3,FP2005,AR136.25062,ZE89.17500,SD186.2071,--TOR E
+SS,OP3,FP2006,AR139.36180,ZE89.17457,SD183.6843,--XING PNL S EDGE
+SS,OP3,FP2007,AR134.40189,ZE89.18143,SD186.6319,--XING PNL S EDGE
+SS,OP3,FP2008,AR137.53518,ZE89.11005,SD151.8651,--XING PNL N EDGE
+SS,OP3,FP2009,AR132.00082,ZE89.11468,SD155.4412,--XING PNL N EDGE
+SS,OP3,FP2010,AR135.56418,ZE89.10554,SD154.4049,--TOR W XING N EDGE
+SS,OP3,FP2011,AR134.09153,ZE89.11172,SD155.4628,--TOR E XING N EDGE
+SS,OP3,FP2012,AR134.48554,ZE89.07065,SD141.1534,--TOR W
+SS,OP3,FP2013,AR132.52480,ZE89.07496,SD142.3242,--TOR E
+SS,OP3,FP2014,AR132.05552,ZE88.58172,SD116.9150,--TOR W
+SS,OP3,FP2015,AR129.47391,ZE88.58529,SD118.3523,--TOR E
+SS,OP3,FP2016,AR127.57072,ZE88.44160,SD93.0958,--TOR W
+SS,OP3,FP2017,AR125.07393,ZE88.45266,SD94.8792,--TOR E
+SS,OP3,FP2018,AR120.59476,ZE88.23018,SD70.0727,--TOR W
+SS,OP3,FP2019,AR117.32033,ZE88.25375,SD72.4385,--TOR E
+SS,OP3,FP2020,AR112.19296,ZE87.56258,SD54.3545,--TOR W JT
+SS,OP3,FP2021,AR108.18076,ZE88.03281,SD57.3528,--TOR E JT
+SS,OP3,FP2022,AR79.28287,ZE86.49357,SD33.9303,--TOR W
+SS,OP3,FP2023,AR76.46477,ZE87.13157,SD38.5388,--TOR E
+SS,OP3,FP2024,AR36.08557,ZE86.56081,SD33.8342,--TOR W
+SS,OP3,FP2025,AR38.50075,ZE87.17178,SD38.4688,--TOR E
+SS,OP3,FP2026,AR7.42496,ZE87.56204,SD48.8848,--TOR W
+SS,OP3,FP2027,AR11.52226,ZE88.04511,SD52.1944,--TOR E
+SS,OP3,FP2028,AR354.25156,ZE88.37176,SD69.8976,--TOR W
+SS,OP3,FP2029,AR357.56105,ZE88.39222,SD72.2478,--TOR E
+SS,OP3,FP2030,AR347.27150,ZE89.00083,SD92.9071,--TOR W
+SS,OP3,FP2031,AR350.16151,ZE89.00449,SD94.6822,--TOR E
+SS,OP3,FP2032,AR343.18083,ZE89.14225,SD116.7039,--TOR W
+SS,OP3,FP2033,AR345.36184,ZE89.14105,SD118.1668,--TOR E
+SS,OP3,FP2034,AR136.49304,ZE89.34321,SD140.0990,--TOE BLST
+SS,OP3,FP2035,AR141.29385,ZE89.55007,SD138.4369,--GS
+SS,OP3,FP2036,AR130.54533,ZE89.25514,SD91.5369,--TOE BLST
+SS,OP3,FP2037,AR138.01564,ZE90.04017,SD88.8375,--GS
+SS,OP3,FP2038,AR112.36457,ZE89.02138,SD45.9659,--TOE BLST
+SS,OP3,FP2039,AR126.05056,ZE90.17299,SD40.5159,--GS
+SS,OP3,FP2040,AR32.37102,ZE88.41190,SD29.1754,--TOE BLST
+SS,OP3,FP2041,AR17.51094,ZE90.39246,SD19.4060,--GS
+SS,OP3,FP2042,AR350.36552,ZE89.31339,SD67.7464,--TOE BLST
+SS,OP3,FP2043,AR341.08002,ZE90.14150,SD64.1668,--GS
+SS,OP3,FP2044,AR340.52407,ZE89.46517,SD115.4621,--TOE BLST
+SS,OP3,FP2045,AR335.13136,ZE90.12021,SD113.3929,--GS
+SS,OP3,FP2046,AR130.55401,ZE89.35508,SD143.6483,--TOE BLST
+SS,OP3,FP2047,AR126.38343,ZE89.53164,SD147.4895,--GS
+SS,OP3,FP2048,AR122.24211,ZE89.28290,SD96.8486,--TOE BLST
+SS,OP3,FP2049,AR116.33235,ZE89.55419,SD102.2779,--GS
+SS,OP3,FP2050,AR99.59463,ZE89.11271,SD55.9549,--TOE BLST
+SS,OP3,FP2051,AR93.04222,ZE89.57578,SD64.9824,--GS
+SS,OP3,FP2052,AR138.40331,ZE89.42300,SD137.3450,--XBUCK SIGN
+SS,OP3,FP2053,AR134.27033,ZE89.48047,SD200.9866,--XBUCK SIGN
+SS,OP3,FP2054,AR131.01321,ZE89.21389,SD251.5723,--CHK CP-1
+--TM13:47:33  SETUP 3
+OC,OP4,N 1029175.6500,E 908171.3900,EL429.7300,--CP-4 MAG NAIL
+BK,OP4,BP2,BS214.25320,BC0.0000
+LS,HI5.3600,HR6.5600
+SS,OP4,FP3001,AR359.09002,ZE89.40158,SD368.6079,--CHK BM-A
+SS,OP4,FP3002,AR2.00082,ZE90.11555,SD258.4520,--GS
+SS,OP4,FP3003,AR358.04301,ZE90.19014,SD261.1540,--GS
+SS,OP4,FP3004,AR354.15063,ZE90.17279,SD265.0931,--GS
+SS,OP4,FP3005,AR0.23578,ZE90.16118,SD208.9466,--GS
+SS,OP4,FP3006,AR355.35215,ZE90.16229,SD212.2446,--GS
+SS,OP4,FP3007,AR350.56545,ZE90.20002,SD216.8996,--GS
+SS,OP4,FP3008,AR358.15590,ZE90.14290,SD160.0988,--GS
+SS,OP4,FP3009,AR352.00434,ZE90.21398,SD163.5966,--GS
+SS,OP4,FP3010,AR346.05301,ZE90.20545,SD168.9371,--GS
+SS,OP4,FP3011,AR355.06226,ZE90.18444,SD111.2862,--GS
+SS,OP4,FP3012,AR346.16493,ZE90.23454,SD115.5345,--GS
+SS,OP4,FP3013,AR338.12599,ZE90.28476,SD122.3021,--GS
+SS,OP4,FP3014,AR348.38127,ZE90.29048,SD62.7917,--GS
+SS,OP4,FP3015,AR334.01504,ZE90.17337,SD69.3100,--GS
+SS,OP4,FP3016,AR322.31503,ZE90.31300,SD79.5105,--GS
+SS,OP4,FP3017,AR312.08028,ZE91.20091,SD18.2564,--GS
+SS,OP4,FP3018,AR291.18474,ZE90.53025,SD33.9364,--GS
+SS,OP4,FP3019,AR284.05548,ZE90.47415,SD51.0858,--GS
+SS,OP4,FP3020,AR199.19071,ZE90.24508,SD39.3966,--GS
+SS,OP4,FP3021,AR219.25222,ZE90.29359,SD48.8081,--GS
+SS,OP4,FP3022,AR232.04538,ZE90.36434,SD62.1454,--GS
+SS,OP4,FP3023,AR187.07118,ZE90.04338,SD87.2641,--GS
+SS,OP4,FP3024,AR198.10243,ZE90.10397,SD92.1710,--GS
+SS,OP4,FP3025,AR207.49188,ZE90.18214,SD100.1845,--GS
+SS,OP4,FP3026,AR183.20023,ZE90.01296,SD136.7231,--GS
+SS,OP4,FP3027,AR190.41095,ZE90.06192,SD139.9531,--GS
+SS,OP4,FP3028,AR197.34508,ZE90.07405,SD145.3219,--GS
+SS,OP4,FP3029,AR181.33142,ZE89.56056,SD186.4797,--GS
+SS,OP4,FP3030,AR187.01093,ZE89.59086,SD188.8767,--GS
+SS,OP4,FP3031,AR192.17257,ZE90.04092,SD192.9398,--GS
+SS,OP4,FP3032,AR6.53075,ZE90.05265,SD256.7668,--FNC CL
+SS,OP4,FP3033,AR6.13537,ZE90.09157,SD177.9092,--FNC CL
+SS,OP4,FP3034,AR6.44481,ZE90.09037,SD100.1621,--FNC CL
+SS,OP4,FP3035,AR21.22312,ZE89.39377,SD23.4017,--FNC CL
+SS,OP4,FP3036,AR170.13059,ZE89.36514,SD56.7813,--FNC CL
+SS,OP4,FP3037,AR174.05257,ZE89.49582,SD135.9784,--FNC CL
+SS,OP4,FP3038,AR175.03480,ZE89.50449,SD215.9075,--FNC CL
+SS,OP4,FP3039,AR6.57285,ZE92.13042,SD145.5909,--DITCH FL
+SS,OP4,FP3040,AR2.08377,ZE92.12264,SD142.3239,--DITCH FL
+SS,OP4,FP3041,AR338.17540,ZE91.57562,SD140.6946,--DITCH FL
+SS,OP4,FP3042,AR333.20111,ZE91.49564,SD143.3184,--DITCH FL
+SS,OP4,FP3043,AR347.46515,ZE90.20339,SD70.2086,--FH
+SS,OP4,FP3044,AR185.03048,ZE89.47171,SD233.2688,--TOE SPOIL PILE
+SS,OP4,FP3045,AR3.16211,ZE89.52366,SD878.0816,--CHK CP-3
+```
+
+## NM26-041\_control.csv
+
+[Open the file](inputs/NM26-041_control.csv) · CSV table, 1 KB
+
+| Point | Northing | Easting | Elev | Description |
+|---|---|---|---|---|
+| 1 | 1028230.10 | 907654.16 | 431.87 | CP-1 60D SPIKE |
+| 2 | 1028685.71 | 907835.60 | 428.96 | CP-2 5/8 RBR CAP |
+| 3 | 1028480.88 | 907634.45 | 430.42 | CP-3 5/8 RBR CAP |
+| 4 | 1029175.65 | 908171.39 | 429.73 | CP-4 MAG NAIL |
+| 9 | 1028868.54 | 907967.54 | 430.64 | BM-A CHISELED SQ DOCK STEP |
+
+## NM26-041\_shots\_12-03-26.csv
+
+[Open the file](inputs/NM26-041_shots_12-03-26.csv) · CSV table, 7 KB
+
+| 1001 | 1028480.876 | 907634.448 | 430.433 | CHK CP-3 |
+|---|---|---|---|---|
+| 1002 | 1028868.540 | 907967.542 | 430.647 | CHK BM-A |
+| 1003 | 1028326.508 | 907633.306 | 431.281 | TOR W XING N EDGE |
+| 1004 | 1028325.457 | 907638.154 | 431.271 | TOR E XING N EDGE |
+| 1005 | 1028430.943 | 907655.832 | 431.017 | TOR W JT |
+| 1006 | 1028429.919 | 907660.675 | 431.014 | TOR E JT |
+| 1007 | 1028752.676 | 907852.537 | 432.985 | DOCK COR SW TOP |
+| 1008 | 1028781.829 | 907879.908 | 432.999 | DOCK EDGE |
+| 1009 | 1028811.012 | 907907.268 | 432.999 | DOCK EDGE |
+| 1010 | 1028840.182 | 907934.636 | 432.993 | DOCK EDGE |
+| 1011 | 1028869.358 | 907961.994 | 433.010 | DOCK COR NW TOP |
+| 1012 | 1028841.993 | 907991.164 | 432.997 | DOCK COR NE TOP |
+| 1013 | 1028725.304 | 907881.731 | 433.011 | DOCK COR SE TOP |
+| 1014 | 1028622.489 | 907750.213 | 427.901 | LP CTR |
+| 1015 | 1028623.003 | 907749.357 | 431.496 | LP BASE TOP NR EDGE |
+| 1016 | 1028870.574 | 908033.763 | 427.200 | LP CTR |
+| 1017 | 1028729.192 | 907860.024 | 427.400 | MH RIM SAN |
+| 1018 | 1028872.823 | 907975.838 | 427.604 | BOLLARD |
+| 1019 | 1028869.567 | 907979.301 | 427.602 | BOLLARD |
+| 1020 | 1028532.384 | 907677.222 | 428.969 | GS |
+| 1021 | 1028526.360 | 907694.125 | 428.949 | GS |
+| 1022 | 1028520.306 | 907711.131 | 428.730 | GS |
+| 1023 | 1028580.136 | 907696.597 | 428.881 | GS |
+| 1024 | 1028572.680 | 907712.991 | 428.285 | GS |
+| 1025 | 1028565.133 | 907729.360 | 428.446 | GS |
+| 1026 | 1028626.042 | 907720.121 | 428.274 | GS |
+| 1027 | 1028617.136 | 907735.727 | 428.116 | GS |
+| 1028 | 1028608.270 | 907751.386 | 428.005 | GS |
+| 1029 | 1028669.727 | 907747.493 | 428.027 | GS |
+| 1030 | 1028659.513 | 907762.308 | 427.767 | GS |
+| 1031 | 1028649.277 | 907777.148 | 427.507 | GS |
+| 1032 | 1028710.814 | 907778.558 | 427.562 | GS |
+| 1033 | 1028699.406 | 907792.438 | 427.167 | GS |
+| 1034 | 1028687.857 | 907806.281 | 427.232 | GS |
+| 1035 | 1028748.928 | 907812.669 | 427.499 | GS |
+| 1036 | 1028736.593 | 907825.814 | 427.109 | GS |
+| 1037 | 1028724.290 | 907838.979 | 426.839 | GS |
+| 1038 | 1028785.363 | 907846.875 | 427.293 | GS |
+| 1039 | 1028773.029 | 907860.044 | 427.060 | GS |
+| 1040 | 1028821.853 | 907881.112 | 427.423 | GS |
+| 1041 | 1028809.503 | 907894.198 | 426.971 | GS |
+| 1042 | 1028858.298 | 907915.307 | 427.058 | GS |
+| 1043 | 1028845.966 | 907928.428 | 427.134 | GS |
+| 1044 | 1028894.760 | 907949.520 | 427.144 | GS |
+| 1045 | 1028882.479 | 907962.595 | 427.092 | GS |
+| 1046 | 1028870.131 | 907975.738 | 426.669 | GS |
+| 1047 | 1028931.236 | 907983.722 | 427.558 | GS |
+| 1048 | 1028918.946 | 907996.849 | 427.047 | GS |
+| 1049 | 1028906.618 | 908009.946 | 426.960 | GS |
+| 1050 | 1028944.097 | 907965.607 | 429.395 | EP RD |
+| 1051 | 1028963.082 | 907983.393 | 429.392 | EP RD |
+| 1052 | 1028930.433 | 907980.200 | 429.320 | EP RD |
+| 1053 | 1028949.396 | 907997.991 | 429.304 | EP RD |
+| 1054 | 1028916.751 | 907994.784 | 429.231 | EP RD |
+| 1055 | 1028935.719 | 908012.560 | 429.220 | EP RD |
+| 1056 | 1028903.045 | 908009.403 | 429.153 | EP RD |
+| 1057 | 1028922.018 | 908027.164 | 429.142 | EP RD |
+| 1058 | 1028889.395 | 908023.954 | 429.086 | EP RD |
+| 1059 | 1028908.332 | 908041.756 | 429.070 | EP RD |
+| 1060 | 1028230.094 | 907654.166 | 431.864 | CHK CP-1 |
+
+… (99 more rows in the original file)
+
+## RFI\_log\_CH-2611.pdf
+
+[Open the file](inputs/RFI_log_CH-2611.pdf) · PDF, 3 KB
+
+```
+RFI LOG — BADEN LANDING TERMINAL, TRACK 3
+Engineer: Compton Hill Civil & Rail, LLC, Project CH-2611   |   Track contractor: Carondelet Track & Switch Co.   |   Log printed 12/04/26
+NO.
+SENT
+QUESTION (CTS)
+ANSWER (G. RUIZ, P.E.)
+ANSWERED
+1
+11/09/26
+Is the turnout on site final? Tag on the switch
+panel says No. 9 RH, straight split. Can it be
+swapped?
+It is final. Owner bought it and it is delivered as panels.
+No. 9 RH per T-4.
+11/10/26
+2
+11/12/26
+Which parts of the alignment are fixed if we
+find something different in the field?
+The platform is poured and the spouts are set, so the
+tangent along the platform and everything past it stays
+where it is drawn, line and grade. Between there and
+the lead, work with what you find, inside GBT's
+standards. Send me the curve and profile numbers and
+I will turn them around quickly.
+11/13/26
+3
+11/16/26
+Crossing panels: supplier stocks 8'-1 1/2"
+panels, not 8'-0". Plant also asked for more
+width for trucks turning off the scale.
+Use four 8'-1 1/2" panels, 32'-6" total. Centerline of
+crossing stays at 16+60. Crossing section limits adjust
+with the panels. No drawing revision will be issued.
+11/18/26
+4
+11/16/26
+Will Class IV pipe be accepted at 18+20?
+No. Class V per GBT 6.3.
+11/17/26
+5
+11/19/26
+Who owns the light poles along the spur?
+The Terminal. Two weeks' notice to Beverly Parker for
+any outage or relocation. The pole at 12+62 feeds the
+two behind it.
+11/23/26
+6
+11/24/26
+Geotextile roll width: 12.5 ft stock, two rolls
+lapped 2 ft?
+Acceptable.
+11/24/26
+7
+12/01/26
+Is anybody else's survey control to be used?
+No. Use your own control list. I checked it against our
+ground survey at the platform and it agrees within 0.02
+ft. We have no ground survey on the lead.
+12/02/26
+```
