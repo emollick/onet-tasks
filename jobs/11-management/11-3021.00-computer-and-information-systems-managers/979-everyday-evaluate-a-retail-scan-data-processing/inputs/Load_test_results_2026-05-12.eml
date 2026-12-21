@@ -1,0 +1,38 @@
+From: Anthony Tucker <atucker@dunbarplatte.com>
+To: Rachel Herrera <rherrera@dunbarplatte.com>
+Cc: Folake Carlson <fcarlson@dunbarplatte.com>
+Date: Tue, 12 May 2026 15:47:00 -0500
+Subject: Scan data load test, IT-26-041
+Message-ID: <20260512204700.41c7@dunbarplatte.com>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Rachel,
+
+David got us three weeks of real files from 12 stores, so Folake and I ran them through a rough load on both test boxes. Test boxes are the same spec as production. It stages, validates, matches UPCs to the item master, and builds the store summaries.
+
+Rows        ERP test, min    DW test, min
+ 52,400         13.4             8.0
+148,900         32.9            17.1
+301,200         63.1            31.8
+
+So it's a straight line: about 3 minutes to get going, then 5,000 rows a minute on ERP and 10,500 a minute on the DW. Time to email out the reports is in there.
+
+Other things we saw:
+
+- One row is one item line, not one ticket. Size it off lines.
+- Fridays ran 1.3 times the average day across the 12 stores. I'd use that for peak.
+- With indexes, a row takes 0.42 KB. The 301,200 rows came to 127 MB. I'm counting 37 months as 1,126 days, and average days are fine for storage.
+- 91% of lines matched a UPC on the first pass. Most of the misses are things we don't sell: beer, bread, fountain drinks, store-made food. Some are just short UPCs with the check digit missing.
+- 5 of the 252 files came in twice, and 1 store sent nothing on Sunday and then two days on Monday.
+- CornerPro and PumpLine files have cashier names. Loyalty IDs are in all of them and they're mostly phone numbers.
+- Files land between midnight and 2:30. After that it's stragglers.
+
+Where it can run: NIGHTQ and DWQ each do one job at a time, and I don't want to change that. On ERPPRD it would go last, behind BKPERP, and DWREF would start on time as usual since it doesn't need the scan data. On DWPRD it would go behind DWREF. CPU and memory were fine on both, so it's the clock and the disk you need to look at.
+
+ERPPRD disk can't be expanded in place. DWPRD has room.
+
+The batch log for the last six weeks and the capacity sheet are in the folder. April 15 is the night EDIOUT died on a bad partner file and I had to rerun it.
+
+Anthony
