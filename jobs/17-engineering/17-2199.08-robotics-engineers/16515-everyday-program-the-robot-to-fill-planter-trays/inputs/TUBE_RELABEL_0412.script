@@ -1,0 +1,137 @@
+# ------------------------------------------------------------------
+# TUBE_RELABEL_0412.script
+# Cell 2, UR5e, PolyScript 5.14
+# One-off: second label on 24 tubes of the 2026 increase lots.
+#   Rack in nest S1, rows A and B. Each tube goes to the labeler
+#   V-block (LBL), is labeled, and goes back to the same hole.
+# Author: T. Washington        Date: 12 Apr 2026
+# Nests as taught 9 Apr 2026
+# ------------------------------------------------------------------
+
+global DRY_RUN = False
+global HOME    = [-1.9501, -1.9467, 1.8605, -1.4846, -1.5708, 2.7623]
+global Z_TRAVEL = 0.260
+global PITCH    = 0.032
+
+# S1 hole A1, tool X along holes 1 to 12, tool Y along rows A to F
+global S1  = p[0.3921, 0.2497, 0.0920, 0.0052, 3.1412, 0.0007]
+global LBL = p[-0.4772, 0.2103, 0.1312, 0.0041, 3.1390, 0.0020]
+
+# ---------- gripper ----------
+def jaws_open():
+  set_standard_digital_out(0, False)
+  set_standard_digital_out(1, True)
+  local n = 0
+  while (not get_standard_digital_in(1) and n < 100):
+    sleep(0.01)
+    n = n + 1
+  end
+end
+
+# returns True when a tube is in the jaws
+def jaws_close():
+  set_standard_digital_out(1, False)
+  set_standard_digital_out(0, True)
+  sleep(0.35)
+  return (get_standard_digital_in(2) and not get_standard_digital_in(3))
+end
+
+# ---------- motion ----------
+# same point, at travel height
+def above(target):
+  return p[target[0], target[1], Z_TRAVEL, target[3], target[4], target[5]]
+end
+
+def lifted(target, dz):
+  return p[target[0], target[1], target[2] + dz, target[3], target[4], target[5]]
+end
+
+def travel_to(target):
+  movej(get_inverse_kin(above(target), qnear=HOME), a=2.0, v=1.2)
+end
+
+def go_down(target):
+  movel(lifted(target, 0.040), a=1.0, v=0.25)
+  movel(target, a=0.5, v=0.06)
+end
+
+def go_up(target):
+  movel(lifted(target, 0.040), a=0.5, v=0.10)
+  movel(above(target), a=1.0, v=0.25)
+end
+
+def call_operator(msg):
+  set_standard_digital_out(4, True)
+  popup(msg, title="Cell 2", warning=True, error=False, blocking=True)
+  set_standard_digital_out(4, False)
+end
+
+def pick(target, label):
+  travel_to(target)
+  if (DRY_RUN):
+    go_down(lifted(target, 0.100))
+    go_up(lifted(target, 0.100))
+  else:
+    jaws_open()
+    go_down(target)
+    while (not jaws_close()):
+      jaws_open()
+      go_up(target)
+      call_operator(str_cat("No tube at ", label))
+      go_down(target)
+    end
+    go_up(target)
+  end
+end
+
+def place(target):
+  travel_to(target)
+  if (DRY_RUN):
+    go_down(lifted(target, 0.100))
+    go_up(lifted(target, 0.100))
+  else:
+    go_down(lifted(target, 0.003))
+    jaws_open()
+    go_up(target)
+  end
+end
+
+# ---------- main ----------
+def TUBE_RELABEL_0412():
+  set_tcp(p[0, 0, 0.172, 0, 0, 0])
+  set_payload(0.92, [0, 0, 0.061])
+
+  while (not get_standard_digital_in(0)):
+    call_operator("Air pressure is low. Restore air, then Continue.")
+  end
+  movej(HOME, a=1.4, v=1.0)
+  jaws_open()
+  call_operator("Rack in S1, tubes in rows A and B, labeler on. Continue to start.")
+
+  local first = request_integer_from_primary_client("Start at tube number (1 to 24)")
+  if (first < 1 or first > 24):
+    first = 1
+  end
+
+  local i = first - 1
+  while (i < 24):
+    local row = floor(i / 12)
+    local col = i - 12 * row
+    local hole = pose_trans(S1, p[col * PITCH, row * PITCH, 0, 0, 0, 0])
+    textmsg("RELABEL tube ", i + 1)
+
+    pick(hole, str_cat("S1 tube ", i + 1))
+    place(LBL)
+    set_standard_digital_out(6, True)      # labeler cycle
+    sleep(1.8)
+    set_standard_digital_out(6, False)
+    pick(LBL, "labeler")
+    place(hole)
+    i = i + 1
+  end
+
+  movej(HOME, a=1.4, v=1.0)
+  popup("Relabel complete, 24 tubes.", title="Cell 2", blocking=True)
+end
+
+TUBE_RELABEL_0412()

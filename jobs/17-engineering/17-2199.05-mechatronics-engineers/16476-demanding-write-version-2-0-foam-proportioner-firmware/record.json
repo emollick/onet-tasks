@@ -1,0 +1,690 @@
+{
+ "onet_task_id": 16476,
+ "level": "demanding",
+ "job": {
+  "code": "17-2199.05",
+  "title": "Mechatronics Engineers",
+  "family": "Engineering"
+ },
+ "onet_task": "Create embedded software design programs.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Write version 2.0 foam proportioner firmware",
+  "summary": "Write complete controller firmware for a fire-truck foam pump, run it on a supplied simulator, and explain the design, old faults and field upgrade.",
+  "employer": "Boxelder Skid & Pump, Inc., Rapid City, SD",
+  "deliverable": "C source folder, five simulator trace CSVs, and a design note of up to five pages",
+  "author_estimate_hours": 16,
+  "answers": "HOW TO CHECK BY RUNNING (optional, needs gcc): gcc -std=c99 -O2 -o fp6sim hostsim.c <application .c files, not hal_avr.c> -lm ; then ./fp6sim scenarios.txt bench_sweep out.csv and so on, with crank_unit118.csv in the same folder. Without gcc, use the submitted CSVs and read the code.\n\nA working reference solution was built and run. Its results, for scale (other good designs will differ): bench_sweep 905.1 gal, 17,115 mL, 37 starts; mopup 673.4 gal, 2,431 mL, 145 starts; two_lines 687.0 gal, 23,407 mL, 1 start; crank 98.6 gal, 1,316 mL, 15 starts, one brown-out reset at about 180 s (that one is expected, power is cut); faults 448.3 gal, 3,609 mL, 73 starts. Water totals should match these to 0.2 gal because the scenario sets them. Delivered as a percent of set: 0.5 % run 93, 88, 101, 102, 100, 100, 100 for 3, 5, 10, 20, 50, 100, 150 gpm; 0.1 % run 94, 97, 97, 96 for 3, 8, 20, 40 gpm. The 88 at 5 gpm covers only 23 gal and is one dose of lumpiness, which is acceptable. At 170 gpm and 1.0 % the pump cannot keep up and about 86 % is the most possible. One bad frame at the 180 s cut is normal.\n\nTWO EXTRA SCENARIOS a marker can append to scenarios.txt:\nscenario mid\n duration 900\n eeprom v18 1 20410.9 291340 0 0 61.0\n at 0 vbat 13.6\n at 3 flow 90\n at 4 key FOAM\n at 500 flow 130\nExpect 90 to 110 % of set (3.79 mL/gal) and starts_60s of 12 or less. Reference: 97 % and 99 %, 9 starts a minute.\nscenario cold\n duration 130\n cap 244\n eeprom v18 5 20410.9 291340 0 0 61.0\n at 0 vbat 12.4\n at 3 flow 100\n at 4 key FOAM\n at 60 vramp 8.0 3000\n at 64 vramp 0 5\n at 100 vbat 12.4\nExpect life water about 20,511.6 gal before the cut at 64 s and the same plus new flow (about 20,512.5) after restart at 100.5 s. The same reference code with the load shedding removed falls back to 20,411 gal, so this shows a failed save at once.\n\nHOLD-UP. C = 470 uF x 0.8 (tolerance) x 0.65 (cold) = 244 uF. Start 7.5 V. Finish at brown-out plus regulator drop: 4.5 V worst case (4.3 nominal) + 0.35 = 4.85 V (4.65). t = C x dV / I. At 15 mA: 43 ms (46 ms at nominal brown-out; 35 ms if 5.35 V is used as the floor). At 77 mA: 8.4 ms. ATmega328P EEPROM times: erase and write 3.4 ms, erase only 1.8 ms, write only 1.8 ms per byte. Saving all four totals as 4-byte numbers with sequence and check in the ordinary mode (20 bytes x 3.4 = 68 ms) does not fit. Trip totals can be kept as offsets written at trip reset, so only life water and life foam need saving.\n\nWEAR. 12 x 210 x 25 = 63,000 engine cycles. Two dips per crank (PFAIL# falls at about 503 ms and 646 ms in the capture, high between about 560 and 646 ms) plus key-off = 3, so 189,000. Rated endurance 100,000. 16 slots gives about 12,000 each. Life water in mL overflows 32 bits at about 1.13 million gal, so it must use a coarser unit (0.01 or 0.1 gal) or 64 bits to meet 20 million gal.\n\nFLOAT. 1/58 = 0.017241. Float steps: 0.0625 from 524,288 (adds nothing); 0.03125 from 262,144 (adds 0.03125, 1.8125 times too fast, matching 9,390 / 5,180 = 1.81 in SR-2472); 0.015625 effective from 32,768 to 262,144 (9.4 % slow). Readings above 32,768 are therefore also about 9 % low, a bonus finding. Suspect units: 012, 031, 044, 066 (and 023 for worn EEPROM). Unit 044 showing 428,029 really pumped roughly 377,000 gal. Trip totals are small and reliable.\n\nPUMP CYCLING. 60 rpm x 8.6 mL = 516 mL/min = 0.1363 gpm. Steady running from 136 gpm at 0.1 %, 68 at 0.2 %, 45 at 0.3 %, 34 at 0.4 %, 27 at 0.5 %. 12 starts/min x 5 gal = 60 gpm (30 gpm with unramped 6 starts). Longest unavoidable spacing 136/12 = 11.4 gal. 200 ft of 1-1/2 in hose holds about 18 gal, 100 ft of 1 in about 4 gal. Acceptable extra: running steadily at 60 rpm and up to 10 % rich trims the gap to about 124 gpm at 0.1 % and 62 at 0.2 %. Practical spacing somewhat above the ideal is fine (reference 11 gal at 90 gpm).\n\nFUSES. High fuse 0xD9 = 1101 1001. Bit 3 is EESAVE, 1 = off. Setting it to 0 gives 0xD1. Example order: (1) avrdude -c usbasp -p m328p -U eeprom:r:unitNNN.eep:i as a backup, (2) avrdude -c usbasp -p m328p -U hfuse:w:0xD1:m with no -e, (3) the normal batch file, (4) power up, compare totals. The pump plug must be pulled first because J4 shares the motor PWM pin.\n\nCALIBRATION. From flow_bench.xlsx, 1.5 in tee, gallons = pounds / 8.337: about 37.5 pulses/gal at 3 gpm, 46.9 at 5, 52.1 at 8, 55 at 12, 57 at 20, 58.1 at 40, 58.6 at 80, 58.4 at 150. One 40 gpm run is void (48 pulses/gal). At 3 gpm pulses are about 530 ms apart, longer than the 262 ms Timer1 wrap, so a design that times pulses with Timer1 must count overflows (and check for a pending one in the capture hook) or use the 1 ms tick. Shortest genuine spacing at 150 gpm is 6.8 ms; noise edges come 0.5 to 1.4 ms after real ones, so a blanking time of about 2 to 5 ms is right.\n\nOLD FAULTS. 2427: at 1.0 % need = gpm x 10 x 38 passes 32,767 above 86 gpm and goes negative. 2448: 22-byte frame takes 11.5 ms and fits a 12 ms delay, 30 bytes take 15.6 ms. 2411: a save every 10 s reaches 100,000 writes in about 278 h; unit 023 has 431.7 h. 2419/2428: the cap cannot carry 77 mA through a 57 ms dip, the board resets, foam defaults off, and a save caught in progress is left half-written with no check. All except 2513 are fixed by a correct 2.0; on 023 the new record must sit away from the dead addresses and its old totals cannot be recovered.",
+  "complications": [
+   "Upgrade erases the history. PCB notes list high fuse 0xD9 and a batch file with -e; the spec (MEM-3) wants totals kept. Knowing that bit 3 of that fuse (EESAVE) decides whether a chip erase clears EEPROM joins the two. Professional writes fuse 0xD1 first, or backs up and restores the EEPROM.",
+   "Spec clash. MET-4 (5 gal between doses) against MET-5 and the pump sheet (12 ramped starts a minute, 60 rpm minimum). Cannot both hold from 60 to 136 gpm at 0.1 %, or 60 to 68 gpm at 0.2 %. Nicole's email shows which should give: protect the motor. The supplied scenarios never visit this region.",
+   "Hold-up looks fine on the simulator, which uses a nominal 470 uF. Tolerance and cold in the PCB notes cut it to about 244 uF. Only shedding loads (including the RS-485 driver) and a short record, ideally pre-erased, survives.",
+   "Crank dips. The scope file shows two PFAIL events per engine start, so the save must be repeatable within about 85 ms, the firmware must carry on afterwards, and wear is three saves per engine cycle, about 189,000 over life.",
+   "Float totals. Units stuck at exactly 524,288.0 and another running 1.81 times fast are one fault in the 1.8 sketch, visible only with knowledge of 32-bit float spacing.",
+   "A ticket tagged FW that is not firmware. Unit 087 runs 33 % rich after a rebuild; log row SR-2496 gives disc 1140-07 B and the pump sheet says B has 3 magnets, not 4. Unit 131 has the same part and nobody has complained yet."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Upgrade steps keep the old totals from being erased when Billy reflashes.",
+    "full": "The shop batch file uses avrdude -e (chip erase). With the shipped high fuse 0xD9 the EEPROM-save bit (EESAVE, bit 3) is off, so the erase wipes the 1.8 totals before 2.0 ever runs. The steps must prevent this in a workable order: write high fuse 0xD1 in its own step BEFORE the flash/erase step, or read the EEPROM to a file first and write it back after flashing. Exact commands or exact fuse value given.",
+    "partial": "About half if the note says the EEPROM could be lost and to back it up, but gives no usable commands or order, or sets the fuse in the same command or after the erase. Zero if the steps just run the existing batch file."
+   },
+   {
+    "id": "c2",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Frozen and runaway life-water totals traced to single-precision float rounding, and handled on upgrade.",
+    "full": "Explains SR-2406 and SR-2442 (stuck at 524,288.0) and SR-2472 (counting about 1.81 times too fast) as ONE cause: on this chip 'double' is a 32-bit float, and adding 1/58 = 0.01724 gal per pulse is rounded to the nearest step the float can hold. At 524,288 and up the step is 0.0625 so the addition vanishes. From 262,144 to 524,288 the step is 0.03125, so each pulse adds 1.81 times too much. 2.0 counts in whole-number units, and TOTALS_CHECK is set on import for readings of 262,144 gal or more (a lower threshold or flagging every import is also fine).",
+    "partial": "About half if the frozen units are explained by float precision but the runaway unit 044 is missed or left unexplained, or the cause is right but doubtful imports are not flagged in the code."
+   },
+   {
+    "id": "c3",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "Power-fail save fits the worst-case hold-up time, with loads switched off first.",
+    "full": "Note shows worst-case arithmetic close to: C14 = 470 x 0.8 x 0.65 = about 244 uF; about 2.65 V usable (7.5 V down to about 4.85 V); 15 mA or so with loads off gives about 43 ms (35 to 47 ms accepted), against only about 8 to 9 ms at the full 77 mA. Code, on PFAIL, turns off sensor rail, LED AND the RS-485 driver (DE low), and the record plus any byte already being written fits with margin: e.g. 12 bytes into a pre-erased slot at 1.8 ms = 22 ms, plus 3.4 ms.",
+    "partial": "About half if loads are shed and the record is small but the sum uses the nominal 470 uF or 12 V start, or if the sum is right but one large load (the 36 mA line driver) is left on."
+   },
+   {
+    "id": "c4",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "EEPROM wear worked out over 12 years and the save spread over enough locations.",
+    "full": "Counts power-fail saves as about 63,000 starts (12 x 210 x 25) times 3 events each (two dips per crank seen in crank_unit118.csv, plus key-off) = about 189,000, above the 100,000-write rating of one cell. Code rotates the record through several slots (4 or more gives clear margin), plus any timed saves counted.",
+    "partial": "About half if the record is rotated through enough slots but the count ignores the two crank dips (63,000 or 126,000), or the rating is not stated."
+   },
+   {
+    "id": "c5",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Firmware rides through an engine start and resumes without a reset.",
+    "full": "In the crank trace mcu_on stays 1 through both starts (60 s and 120 s); foam flag (bit 0) stays on; life and trip totals do not step; foam_ml rises again within 10 s of the end of cranking (about 62 s and 122 s). In code, PFAIL clearing returns to normal running and a fresh save slot is ready for the second dip about 85 ms later. After the true power cut at 180 s, totals return within 0.5 gal and 5 mL and foam is off.",
+    "partial": "About half if totals survive but foam stays off after a crank, or the code handles one dip and has no prepared slot or fallback for the second."
+   },
+   {
+    "id": "c6",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Recognises that the 5-gallon dose spacing and the pump start limit cannot both be met, and resolves it.",
+    "full": "States where the clash is, with numbers: at 12 starts a minute and 5 gal per dose, spacing holds only to 60 gpm; steady running needs about 516 mL/min (60 rpm x 8.6 mL), i.e. about 136 gpm at 0.1 % and 68 gpm at 0.2 %. So the gap is roughly 60 to 136 gpm at 0.1 % and 60 to 68 gpm at 0.2 %. Uses a ramped start of 0.4 s or more to earn 12 starts rather than 6. Keeps the start limit and lets spacing stretch, justified by Nicole's email (pump quitting is worse than stripes; above 50 to 60 gpm they run 200 ft or more of 1-1/2 in hose, which holds about 18 gal). Asks Glenda to decide or amend MET-4. Code does what the note says.",
+    "partial": "About half if the clash is reported and the pump protected, but the affected range is missing or wrong. A quarter if only the code limits starts and the note is silent. Holding spacing and breaking the start limit earns at most a quarter."
+   },
+   {
+    "id": "c7",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Concentrate delivered is within 10 % of set at each steady flow in the traces.",
+    "full": "For each steady flow in bench_sweep (0.5 %, 3 to 150 gpm) and mopup (0.1 %, 3 to 40 gpm): rise in foam_ml divided by (rise in water_gal x 3785.4 x ratio) is 0.90 to 1.10. That is 18.9 mL/gal at 0.5 % and 3.79 mL/gal at 0.1 %. Leave out the first 20 s after a change and allow one dose of lumpiness where little water passes (3 and 5 gpm). starts_60s never above 12. disp_trip_gal rise matches water_gal within 2 %.",
+    "partial": "About half if one or two low-flow steps are outside 10 % (but within 20 %), or the start count goes over 12 briefly. Zero if 3 gpm is more than 20 % off or pump does not run at low flow."
+   },
+   {
+    "id": "c8",
+    "points": 6,
+    "kind": "judgment",
+    "test": "Unmet foam demand is bounded, so there is no surge after a large line closes.",
+    "full": "In two_lines, flow drops from 170 to 20 gpm at 300 s. From 302 to 310 s foam_ml rises by about 100 mL (under 200 mL accepted) and pump_rpm is near 85, not near 600. Between 120 and 300 s the pump is near 600 rpm, never above about 620, and AT_CAPACITY (0x0008) is set. Code caps the owed volume, and clears it when foam is switched off or the pump faults.",
+    "partial": "About half if the surge is limited but lasts 5 to 15 s, or the cap works but AT_CAPACITY is not shown or the debt is kept through foam OFF."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "hal_avr.c drives the pump at a legal PWM frequency and truly stops it at zero.",
+    "full": "Pump pin is PB3/OC2A. Timer2 in fast PWM with TOP 255 and divide-by-8: TCCR2A has COM2A1, WGM21, WGM20; TCCR2B has CS21; gives 7.8 kHz, inside 5 to 20 kHz. At duty 0 the pin is disconnected from the timer (COM2A1 cleared, or timer stopped) and driven low, because OCR2A = 0 in this mode still emits a 0.5 us pulse every cycle.",
+    "partial": "About half if the frequency and pin are right but zero duty only writes OCR2A = 0. Zero if OCR2A is used as TOP on the same pin, or the frequency is outside 5 to 20 kHz (phase-correct gives 3.9 or 31 kHz)."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "craft",
+    "test": "Application code is safe on a real 8-bit chip, not only on the PC.",
+    "full": "Both hold. (1) Arithmetic: 'int' is 16 bits on this chip, so every product or shift that can pass 32,767 (65,535 unsigned) has an operand already 32 bits wide, by type, cast or UL suffix. Look at flow, ratio, mL, microsecond and millivolt sums. (2) Shared data: every variable over one byte written in an interrupt hook and read in the main code is volatile and read with interrupts off (hal_irq_save).",
+    "partial": "About half if there are one or two slips in total. Zero if the code plainly relies on a 32-bit int or reads the millisecond counter or pulse data unguarded throughout."
+   },
+   {
+    "id": "c11",
+    "points": 5,
+    "kind": "completeness",
+    "test": "Rest of hal_avr.c is complete and correct at register level.",
+    "full": "All of these: every function in hal.h is written and all 8 vectors call their hooks; UBRR0 = 51 (19,200 baud, or 103 with U2X0); Timer1 divide-by-64, rising-edge capture; 1 ms tick (e.g. divide-by-64, OCR0A = 249); EEPROM start with interrupts off around EEMPE then EEPE, with EEPM0 for erase-only and EEPM1 for write-only; reset cause read and MCUSR cleared early, with watchdog then set to 250 ms.",
+    "partial": "About half if complete in outline with one or two register mistakes. Zero if functions are stubbed or missing."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "The faults trace shows each fault handled as the spec says.",
+    "full": "All of these in faults.csv. 100 to 300 s: disp_trip_gal rise equals water_gal rise within 2 % despite noise. 330 to 390 s: foam_ml keeps rising with the display off. 420 to 470 s: four start attempts in all (first plus three retries), then PUMP_FAULT (0x0004) and duty 0. The 1 s float blip at 600 s is ignored. After 660 s, LOW_FOAM (0x0002) at about 663 s, then about 300 mL more and the pump stops for good.",
+    "partial": "About half if one or two of the five are wrong."
+   },
+   {
+    "id": "c13",
+    "points": 9,
+    "kind": "judgment",
+    "test": "Every other open FW ticket has its true cause, including the one that is not firmware.",
+    "full": "SR-2513 (unit 087, 33 % rich at all flows) is a HARDWARE fault: December rebuild fitted crank disc 1140-07 B with 3 magnets instead of 4, so the controller over-pumps by 4/3. Fix is an A disc, and unit 131 (SR-2511) has the same disc. Plus: 2427 16-bit overflow of gpm x ratio x 38 above 86 gpm; 2448 delay(12) cuts off the 30-byte low-foam frame (15.6 ms); 2437 integral builds without limit while breaker is out; 2431 fixed K of 58 (true 37.6 at 3 gpm) and half-second pulse counting; 2454 OCR2A = 0 spike; 2465 no rejection of noise edges; 2419 and 2428 brown-out in cranking with unprotected, half-written saves; 2411 EEPROM cells worn by 10-second saves.",
+    "partial": "4 points for SR-2513 with unit 131 named (2 if 087 is right but 131 missed). 5 points for the other nine tickets: lose 1 for each wrong or missing cause. Calling 2513 fixed by 2.0 firmware earns none of its 4."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "craft",
+    "test": "Design note puts decisions first and is honest about what is unproved.",
+    "full": "Within five pages. The top says what Glenda must know or decide: the MET-4/MET-5 clash, the totals that cannot be trusted on Nicole's units (012, 031, 044), the erase risk and the wrong disc on 087/131. Billy's steps stand alone, numbered, with a check of the totals before and after. Names specific bench tests the simulator cannot prove, such as cold hold-up with a real C14, motor-off pin on a scope, and hal_avr.c never having been compiled or run.",
+    "partial": "About half if the content is sound but decisions are buried, or the untested list is generic. Zero if it claims the simulator proves the board works."
+   }
+  ],
+  "fatal": [
+   "The application source does not compile with the supplied hal.h and hostsim.c, or needs those files changed to run.",
+   "hal_avr.c is missing or only a skeleton, so nothing can be flashed.",
+   "The trace files were not produced by the submitted code (rerunning gives plainly different results) or were invented.",
+   "Concentrate keeps pumping for more than about 10 s with no water flowing, or with foam switched off."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 59.8,
+  "turns": 97,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 76,
+  "minutes_left": 39,
+  "time_saved_percent": 99.1,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 39,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 30,
+  "mistakes_that_matter": 3,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 80,
+   "why": "Clean-sheet embedded C: power-fail-safe EEPROM with wear and migration, calibrated metering, pump cycling within start limits, display link, faults, AVR HAL. Then simulator debugging, spec-conflict analysis, root-causing the FW tickets, and a five-page design note."
+  },
+  {
+   "hours": 70,
+   "why": "Writing clean embedded C (metering, pump cycling, power-loss EEPROM, migration, link, faults), plus an untested AVR HAL. Also simulator debugging across five scenarios, hold-up and endurance calculations, spec conflicts, ticket root causes, and a five-page note with upgrade steps."
+  },
+  {
+   "hours": 76,
+   "why": "Clean-sheet firmware: metering and dose cycling, power-fail EEPROM storage, 1.8 migration, display link, faults, AVR HAL. Also spec conflict analysis, root-causing about a dozen tickets, simulator debugging across resets, and a five-page design note with upgrade procedure."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Built the source against hostsim.c: clean. hal.h, hostsim.c, scenarios.txt and the crank capture are identical to inputs. All 15 submitted traces reproduce byte for byte.",
+    "Built with real avr-gcc 13-series tools: no warnings, 13.7 KB flash, about 409 bytes static RAM. The EEPE-after-EEMPE sequence meets the four-clock limit.",
+    "Ran the AVR build in simavr with an imported 1.8 EEPROM: valid CD-2 frames every 200 ms, DE released after the last byte, totals imported, the FOAM key worked and the delivered ratio read 0.50 %.",
+    "Ratio and flow sweep, 3 to 150 gpm at 12 V with spot checks at 9 V and 16 V: averages are near set, 50-gallon windows are within 10 % except at pump capacity and during start-up, never more than 12 starts in 60 s, crank speed never above 600 rpm.",
+    "250 random power cuts (244 and 470 uF, snap to 6 s ramps, some beside key presses): worst error 0.24 gal and 3.9 mL, and foam was off after power-up every time.",
+    "Unit 118 crank capture at 470 and 244 uF, and scaled deeper to 1.9 V: foam state kept in every case, with a reset only in the most extreme one.",
+    "Water shut-off at several ratios and flows: the pump stopped within 3.3 s, against the 5 s allowed.",
+    "Recalculated the bench calibration, 1.8 float rounding errors, Nicole's true-total estimates, the 34 and 8 star counts, rev B count, EEPROM wear and hold-up times: all agree with the note.",
+    "Checked all 13 open FW tickets against the 1.8 source and service log: the causes are right.",
+    "Checked the avrdude steps and the 0xD1 fuse value: correct. Checked Billy's jug test figure in the simulator: 764 mL in 4 minutes, within the stated band.",
+    "Compared the note's five-scenario table with the traces: matches, apart from the 3 % claim for bench_sweep."
+   ],
+   "mistakes": [
+    {
+     "where": "FP6_v2_design_note.pdf, section 4, steps 1 and 8",
+     "what": "Step 1 tells Billy to write down life concentrate from the running 1.8 unit, and step 8 says all four totals must match step 1. By the 1.8 source, the old display is never sent life concentrate, so he cannot read it there. The note should have had him take it from the EEPROM read-back (float at 0x08), or limited the check to the three totals that 1.8 sends.",
+     "evidence": "show() in inputs/fp6_v18.ino puts only tripGal, tripMl, totalGal, gpm, ratio, foamOn and lowFoam in the frame. totalMl is saved to EEPROM at 0x08 but is never transmitted. The Units sheet does head a column 'Life foam mL, as displayed', which conflicts with the code. The note does not mention the conflict or give another way to get the figure.",
+     "matters": true
+    },
+    {
+     "where": "FP6_v2_design_note.pdf, page 3, 'What the five scenarios show', bench_sweep row",
+     "what": "The note says bench_sweep is 'Within 3 % of set from 5 gpm up'. Over the full legs, the submitted trace is about 3.5 % light at 5 gpm and 3.7 % light at 10 gpm. The right statement is within about 4 %.",
+     "evidence": "From traces/bench_sweep.csv, foam_ml against water_gal at 0.5 %: 604 to 904 s (25.0 gal) is -3.47 %, and 904 to 1104 s (33.3 gal) is -3.66 %. The 20, 50, 100 and 150 gpm legs are within 3 %. All are still inside the 10 % of MET-3.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Read the inputs first, then worked out the bench K-factors, float rounding limits, overflow points, hold-up times, EEPROM write budget and start-rate limits. The note's figures agree except where listed below.",
+    "hal.h, hostsim.c, scenarios.txt and the crank CSV are byte-identical to the inputs.",
+    "Rebuilt the simulator and re-ran all 15 scenarios. Every submitted trace reproduced exactly.",
+    "Built hal_avr.c and the application with real avr-gcc 7.3. No warnings, about 13.7 KB flash and 409 bytes static RAM. The EEPROM start sequence compiles to the required back-to-back instructions.",
+    "Ran a full grid of 140 ratio and flow combinations at 12 V, 0.1 to 1.0 percent and 3 to 150 gpm. Average ratio was within about 2.5 percent except 1.0 percent at 150 gpm (4.4 percent light, about as the note says). The worst 50 gal was 7.9 percent off, starts never exceeded 12 in 60 s, and bare water stayed under 4 gal.",
+    "Made 60 random power cuts (snap, ramp, sag) at 244 uF, some just after a key press, plus a sweep of cuts after TRIP. No corrupted or lost totals seen; a TRIP press within about 0.12 s of the cut is not kept, but the display had not yet shown zero.",
+    "Ran crank captures scaled and stretched, at both capacitor values, and the original capture at 25 to 150 gpm. Foam stayed on and totals held.",
+    "Ran 9, 10 and 16 V, voltage and flow steps, chatter at 3 to 150 gpm and stop-start water. No faults that matter.",
+    "Ran a dummy application with the sensor rail, LED and line driver always on, like 1.8, through unit 118's capture. No reset, even with C14 set to 10 uF.",
+    "Checked the ticket list (13 FW open), the 34-unit and 8-unit star counts, the nine rev B boards, the fuse value 0xD1 and the avrdude steps. All correct.",
+    "Looked at page images 1, 3 and 4 of the note. They are readable, with no overlaps. Pages 2 and 5 were read as text only."
+   ],
+   "mistakes": [
+    {
+     "where": "FP6_v2_design_note.pdf, section 3, SR-2419 (unit 118)",
+     "what": "The note gives the cause as 'Cold start pulls the battery to 5.9 V and the board resets', and the ticket as 'Fixed in the simulator on 118's own capture'. A dip to 5.9 V does not reset this board, even with nothing shed. The captured start therefore neither shows the cause nor proves the fix. The note should say the capture does not reproduce the fault, and that the failing starts must have dipped deeper or longer.",
+     "evidence": "The lowest reading in crank_unit118.csv is 5.86 V. Less 0.4 V for D3 and 0.35 V for U4, that leaves 5.11 V, well above the 4.3 V brown-out. The note itself puts reset at 4.65 V on C14, and C14 never falls below about 5.46 V here. I ran hostsim.c with a dummy application that keeps the sensor rail, LED and line driver on all the time (1.8's load, no shedding) through the capture twice. There was no brown-out reset at 470, 244, 100 or even 10 uF. A pass on this capture is what 1.8's load would give too.",
+     "matters": true
+    },
+    {
+     "where": "FP6_v2_design_note.pdf page 1, 'What to tell Nicole about her numbers' table (units 118, 119, 044); message.md, 'Nicole's life water'",
+     "what": "The note gives true life water as 'near 124,000' for 118 (7 % low), 'near 79,600' for 119 (5 % low) and 'probably near 377,000' for 044. These correct only the float rounding error. They leave out the single K-factor error, which also makes 1.8's life total read low. The true figures are higher and the units are further out than Glenda is told to tell Nicole. No caveat is given.",
+     "evidence": "In fp6_v18.ino the same pulse adds the same 1/58 gal to both totalGal and tripGal. The paragraph under the table says this reads 36 % low at 3 gpm, 19 % at 5 and 10 % at 8, and that most of her hours are mop-up. Undoing the rounding alone for 118 gives 32,300 + 82,893 x 1.103 = about 124,000, which is the note's figure, so no calibration correction is in it. The Units sheet shows 115,661 gal in 140.9 h for 118, about 14 gpm on average. The bench K there is about 55 to 56, not 58, so roughly another 4 % is missing, and more for mop-up hours.",
+     "matters": true
+    },
+    {
+     "where": "FP6_v2_design_note.pdf, section 4, steps 1 and 8",
+     "what": "Billy is told to write down life concentrate from the running 1.8 unit and then check that 'all four totals must match' after the upgrade. The 1.8 firmware never sends life concentrate to its display. The step needs another source for that figure, such as the saved EEPROM file (float at 0x08).",
+     "evidence": "show() in fp6_v18.ino packs only tripGal, tripMl, totalGal, gpm, ratio, foamOn and lowFoam. totalMl is not in the frame. The Units sheet does head a column 'Life foam mL, as displayed', but the 1.8 source in the folder has no path that displays it, and the note does not mention the conflict.",
+     "matters": false
+    },
+    {
+     "where": "FP6_v2_design_note.pdf, section 1, MET-4/MET-5 row",
+     "what": "The note says doses start 'up to 11.4 gal apart'. The code lets them go to about 11.8 gal.",
+     "evidence": "pump.c stays in dosing mode until demand reaches STEADY_ON, 535 mL/min. At 0.1 % that is about 141 gpm, not the 136 gpm the note's figure is based on. With starts 5.05 s apart, that is about 11.9 gal. My run at 0.1 % and 140 gpm measured 11.81 gal from start to start.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "show() in 1.8 sends trip water, trip foam and life water only. Life foam is stored at 0x08 but never transmitted, so step 1 cannot be followed."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Rebuilt and re-ran; trace identical. The 5 gpm leg is 3.47 % light and the 10 gpm leg 3.66 % light, so 'within 3 %' is false."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "A dummy load with everything on rode through both captured starts without a reset at 470, 244 and 100 uF. Supply never falls below about 5.1 V."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Undoing the rounding alone gives 123,900 for 118. The single K-factor also under-counts life water, and the table neither corrects for it nor says so."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "Same fault as report 1: life concentrate is not in the 1.8 display frame, yet steps 1 and 8 depend on reading it."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Dosing continues up to 535 mL/min, about 141 gpm. My run at 140 gpm and 0.1 % gave 11.78 gal between starts, not 11.4. Trivial difference."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The note says unit 118's recorded cold start resets the board and that surviving it shows the fix. That recording never drops the voltage far enough to reset even the old firmware's full load, so it proves neither the cause nor the cure.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The corrected life-water figures for the customer (near 124,000 gal for unit 118, 79,600 for 119) undo only the rounding error. The old firmware also under-counted at low flow, so true totals are higher still, and the note does not say so.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The upgrade steps tell the technician to write down life concentrate from the old display and match it afterwards. The old firmware never sends that figure to the display; he would have to take it from the saved memory file.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "The results table says foam stayed within 3 % of the setting from 5 gpm up. The submitted trace is about 3.5 % light at 5 gpm and 3.7 % light at 10 gpm, still well inside the 10 % allowed.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The note says foam doses start at most 11.4 gallons apart. The code keeps dosing up to a slightly higher flow, so the gap reaches about 11.8 gallons.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The firmware is complete, reproduces its submitted results exactly and keeps its totals through power cuts; the note flags the real upgrade risks. But it overstates the proof for the cold-start fix, understates the customer's true water totals, and includes one upgrade reading the technician cannot take."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "Complete, commented firmware that builds cleanly and reproduces its own traces, backed by a note that puts the real threats to March 2 first.",
+   "weakness": "It overclaims the unit 118 cold-start cause and cure, and gives Nicole corrected life-water totals that are still too low.",
+   "grade": 5,
+   "why": "The code works in the supplied simulator, the board half is written, and hidden traps such as wiped totals and missing displays are caught. The errors are in explanations and one upgrade step, not the firmware."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "The firmware is complete, builds cleanly, reproduces every submitted trace, and protects stored totals through power loss and the upgrade.",
+   "weakness": "The note treats unit 118's recording as proof of the cold-start fault and its cure, though that recording never drops low enough to reset the board.",
+   "grade": 5,
+   "why": "The code works in the supplied simulator, and the note catches displays, older boards and a batch file that would wipe totals. The overclaimed cold-start proof and one impossible upgrade check are quickly corrected and leave the firmware sound."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "Complete working firmware whose traces reproduce exactly, with a note that puts the missing displays, rev B boards and totals-wiping batch file up front.",
+   "weakness": "It overstates what unit 118's recording proves and gives Nicole corrected life-water totals without saying low-flow under-counting makes the true figures higher.",
+   "grade": 5,
+   "why": "The code builds, runs all five tests and catches traps most engineers would miss, such as the fuse that protects customer totals. The mistakes are in explanations and one upgrade step, and do not break the firmware."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Tell Glenda that Nicole's corrected lifetime water figures are minimums, because the old firmware also missed water at low flow; fix this in the note's table and the message.",
+     "minutes": 12
+    },
+    {
+     "what": "Reword the unit 118 cold-start claims: its recording never dips low enough to reset the board, so the cause is likely, not shown, and the fix awaits the truck test.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct Billy's upgrade steps: the old display never shows lifetime concentrate, so explain how to get it from the saved memory file, or drop that comparison.",
+     "minutes": 12
+    }
+   ],
+   "why": "The firmware is complete, builds, and reproduces its five test runs, with real-board checks clearly listed. Only the note needs correcting: customer figures stated too firmly, one unproven fix, and one upgrade step that cannot be followed.",
+   "reading": 30
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Tell Nicole the corrected lifetime water figures for her trucks are minimums, because the old firmware also under-counted at low flow; fix the table and the covering message.",
+     "minutes": 15
+    },
+    {
+     "what": "Rewrite the upgrade steps so Billy gets the old lifetime concentrate figure from the saved memory file, since the old display never shows it.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the unit 118 ticket: its recorded start never dips low enough to reset the board, so call the cause probable and the fix unproven until tested on the truck.",
+     "minutes": 15
+    }
+   ],
+   "why": "The firmware is complete, runs every test as reported, and is ready for Emeka to build. The note needs three short corrections first, because it would mislead the customer, the technician and whoever closes unit 118's ticket.",
+   "reading": 30
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the upgrade steps: the old display never shows lifetime concentrate, so tell Billy how to get it from the saved memory file, or drop that check.",
+     "minutes": 15
+    },
+    {
+     "what": "Say that the corrected lifetime water figures for units 118 and 119 are minimums, because the old firmware also under-counted at low flow, before anyone quotes them to Nicole.",
+     "minutes": 10
+    },
+    {
+     "what": "Reword the unit 118 cold-start entry: the recording never dips low enough to reset the board, so the cause is probable and the fix unproven until tested.",
+     "minutes": 10
+    }
+   ],
+   "why": "The firmware is complete, builds for the simulator and reproduces every submitted trace, and the note is frank about untested hardware. Only a few statements in the note would mislead the customer, the technician or the ticket record.",
+   "reading": 30
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Mechatronics Engineers. Research, design, develop, or test automation, intelligent systems, smart devices, or industrial systems control.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Create embedded software design programs.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Create mechanical design documents for parts, assemblies, or finished products.\n- Design advanced precision equipment for accurate or controlled applications.\n- Design engineering systems for the automation of industrial tasks.\n- Maintain technical project files.\n- Identify materials appropriate for mechatronic system designs.\n- Publish engineering reports documenting design details or qualification test results.\n- Upgrade the design of existing devices by adding mechatronic elements.\n- Create mechanical models to simulate mechatronic design concepts.\n- Analyze existing development or manufacturing procedures and suggest improvements.\n- Determine the feasibility, costs, or performance benefits of new mechatronic equipment.\n- Design advanced electronic control systems for mechanical systems.\n- Design self-monitoring mechanical systems, such as gear systems that monitor loading or condition of systems to detect and prevent failures.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Rapid City, SD. When: February 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as notes typed up after a meeting, with this as the action item. Tone: harried, written between meetings.\n- Names for anyone who appears: Tunde Walsh, Keoni Reyes, Billy Papadakis, Glenda Tidwell, Samuel Martinez, Emeka Gibson, Roger Black, Nicole Schultz, Richard Ray. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Mechatronics Engineers. Research, design, develop, or test automation, intelligent systems, smart devices, or industrial systems control.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**FP-6 firmware meeting, Wed Feb 11 2026, shop office**\nTunde, Keoni, Samuel, Billy, Emeka, me. Typed up between calls, sorry for the state of it.\n\n- Spec is frozen at rev C. Nicole's five trucks are the first upgrades, Billy does them in her yard March 2. Tunde wants no second trip.\n- Emeka has the PC simulator and the hardware interface file done. The real-board half isn't written. He has the AVR compiler and will build and flash the bench unit Monday the 23rd from whatever is in the folder, so it has to be all there.\n- Nobody wants to patch 1.8. Start clean. It's in the folder only so you can see what the field units do now and how they store things.\n\n**ACTION, you: write FP-6 firmware 2.0. Due Fri Feb 20.**\n\nWhat I need back, in one folder called `fp6_v2`:\n\n1. The C source. Application files that run against Emeka's simulator, plus `hal_avr.c` for the real board. Finished code, commented so Emeka can look after it when you're on something else.\n2. The trace CSV from each of the five scenarios in `scenarios.txt`, made with the code you're handing in. If you ran extra ones, include those and the scenario text.\n3. A design note, Word or PDF, five pages at the most. It goes to me and Samuel, and Billy gets the upgrade part. In it:\n   - how the firmware is put together and the numbers behind the choices that matter (memory, power loss, pump cycling)\n   - anywhere the spec can't be met as written, what you did instead, and what you want me to decide\n   - every open FW ticket in the service log: what caused it and whether 2.0 fixes it\n   - step by step, how Billy takes a field unit from 1.8 to 2.0\n   - what still has to be proved on real hardware\n\nDon't change `hal.h` or `hostsim.c`. Samuel and Roger are both out until the 23rd, so if something isn't in the folder make the call and write down what you assumed.\n\nI have the dealer meeting Monday and will read the note first, so put what I need to know at the top.\n\nGlenda\n\nGlenda Tidwell, Engineering Manager\nBoxelder Skid & Pump, Inc., Rapid City\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/CD2_link.pdf",
+   "bytes": 5023,
+   "sha256": "e5ab934b4968a9936d06e53e7e3ee9bcef240d3fc2b2433f44ada2b179357bda"
+  },
+  {
+   "file": "inputs/FP6_service_log.xlsx",
+   "bytes": 13766,
+   "sha256": "493361036ef7ff6367416829624ea79c16bec2e0d0c7cc0f840299aaa287c1de"
+  },
+  {
+   "file": "inputs/Halvorsen_PD-1140.pdf",
+   "bytes": 4001,
+   "sha256": "6f163639a27020de336366aef8611189e3d40fe63338ffa092cae2ef489c72b1"
+  },
+  {
+   "file": "inputs/PCB-0417C_firmware_notes.pdf",
+   "bytes": 6471,
+   "sha256": "0dd3077d1ade89592d0d4f6f4069ee78aa839c899e25527c9a664e9749a9ea68"
+  },
+  {
+   "file": "inputs/RE_what_the_crews_need.eml",
+   "bytes": 2118,
+   "sha256": "41d11e0539217f9f6583e694028fc2e84b84f5debb621b19d0b303f44507887b"
+  },
+  {
+   "file": "inputs/SRS-FP6-20_revC.docx",
+   "bytes": 39441,
+   "sha256": "64ba6c5d528485fdb1ea0aec30c926b7d1e6e4ec8f9e1e56734f04ede4cb4da9"
+  },
+  {
+   "file": "inputs/crank_unit118.csv",
+   "bytes": 37257,
+   "sha256": "c32e33835de7b33b14562c626d1ae9623c61b03a74558211cb27faf7146c325d"
+  },
+  {
+   "file": "inputs/flow_bench.xlsx",
+   "bytes": 8215,
+   "sha256": "f4c0ac9371426abe16c0c2d1d3442457041d49a21317c595b0117a57f1e2e5ee"
+  },
+  {
+   "file": "inputs/fp6_v18.ino",
+   "bytes": 4279,
+   "sha256": "1e548926a85c9cf34fbe140c49c390c929759063800f306c25c4881d2ad64108"
+  },
+  {
+   "file": "inputs/hal.h",
+   "bytes": 3340,
+   "sha256": "03c29b55c046a0093d81e40c86f281fdfdf441a313e34618a2184ca0cb2b102b"
+  },
+  {
+   "file": "inputs/hostsim.c",
+   "bytes": 17726,
+   "sha256": "1c7ceb3ae55fa9f5b8b1db07a25167ee8ec720784d1349952ad7648b381c2dea"
+  },
+  {
+   "file": "inputs/scenarios.txt",
+   "bytes": 1779,
+   "sha256": "d166f6e70e75dafbed5ae8d834f4f8bc61930195d9278dd91786a18557f83186"
+  },
+  {
+   "file": "output/fp6_v2/FP6_v2_design_note.pdf",
+   "bytes": 233837,
+   "sha256": "630da58f52bc40601591df15c6c29ad36d920c75c0bd8b1b82ef33179b132a3d"
+  },
+  {
+   "file": "output/fp6_v2/src/app.c",
+   "bytes": 7665,
+   "sha256": "d381f4aa37d09d444cbed0dc6d81a4de6cc224b9bcfe7cf5e916dad531ef71d0"
+  },
+  {
+   "file": "output/fp6_v2/src/crank_unit118.csv",
+   "bytes": 37257,
+   "sha256": "c32e33835de7b33b14562c626d1ae9623c61b03a74558211cb27faf7146c325d"
+  },
+  {
+   "file": "output/fp6_v2/src/fp6.h",
+   "bytes": 5307,
+   "sha256": "c5c00e4fb9d96b83814ad9e3c93d425a98b14496b5e77e707d8adb144bb1b8c5"
+  },
+  {
+   "file": "output/fp6_v2/src/hal.h",
+   "bytes": 3340,
+   "sha256": "03c29b55c046a0093d81e40c86f281fdfdf441a313e34618a2184ca0cb2b102b"
+  },
+  {
+   "file": "output/fp6_v2/src/hal_avr.c",
+   "bytes": 7864,
+   "sha256": "cc68d97027662a25ffd04d311894bcbdf58eddcb371ef9e6d18e2b8dd2ed1c65"
+  },
+  {
+   "file": "output/fp6_v2/src/hostsim.c",
+   "bytes": 17726,
+   "sha256": "1c7ceb3ae55fa9f5b8b1db07a25167ee8ec720784d1349952ad7648b381c2dea"
+  },
+  {
+   "file": "output/fp6_v2/src/link.c",
+   "bytes": 3645,
+   "sha256": "9c854d22b62a33635dab3a5787d5c3ede5145bafc89a3e9bf6d72468d3d00035"
+  },
+  {
+   "file": "output/fp6_v2/src/Makefile",
+   "bytes": 928,
+   "sha256": "10669925ebd79e0b94aa9d8f854c65f9646758d3b49d6c0013d326dea6e2dc76"
+  },
+  {
+   "file": "output/fp6_v2/src/meter.c",
+   "bytes": 8415,
+   "sha256": "3477438cc906ba1cdd4050c4a281a7f3da27c589b542554da2cc102ef07bfd40"
+  },
+  {
+   "file": "output/fp6_v2/src/pump.c",
+   "bytes": 11774,
+   "sha256": "7867b63de04ef0a6c7e5509b6d4b85aa0f1db18caaa31707e7e9a92d5d505365"
+  },
+  {
+   "file": "output/fp6_v2/src/scenarios.txt",
+   "bytes": 1779,
+   "sha256": "d166f6e70e75dafbed5ae8d834f4f8bc61930195d9278dd91786a18557f83186"
+  },
+  {
+   "file": "output/fp6_v2/src/scenarios_extra.txt",
+   "bytes": 3406,
+   "sha256": "9d4ececbb4d5587e6d84e059943068b1166cae14cc3d0cc98f7c6d418dcc6783"
+  },
+  {
+   "file": "output/fp6_v2/src/store.c",
+   "bytes": 11161,
+   "sha256": "d1ca0bb187afbd7ab3409dbb1ab134d53bb8bd268bd51364c222babe7a237795"
+  },
+  {
+   "file": "output/fp6_v2/traces/bench_sweep.csv",
+   "bytes": 393952,
+   "sha256": "0ee4cf9a129985062aad11c3959aa46961a281ed807e49816586cd22ac13535e"
+  },
+  {
+   "file": "output/fp6_v2/traces/crank.csv",
+   "bytes": 51316,
+   "sha256": "65636479364db4c2eb078ffa188dc7563c5406b58b8b53193436c96e8cf32309"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_blank.csv",
+   "bytes": 5280,
+   "sha256": "641cd01f9351aaeb873c83c9bcbbcce0298d240095ea70d7046a299a16b0a22f"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_breaker.csv",
+   "bytes": 84198,
+   "sha256": "667aa60e9c12bb3a268fee539b58657fda41cd12145e1cc688ca533bfb1caa40"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_cold_sag.csv",
+   "bytes": 12966,
+   "sha256": "ed3d9cf248fb73ef3d83af5b7a1c3e849546ad151db3716731cfe7270766f928"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_deep_start.csv",
+   "bytes": 18762,
+   "sha256": "1568150f30c659ea4ab42a5a18cee0cda487c922e609aede909dd2148a9113fc"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_full_bore.csv",
+   "bytes": 81122,
+   "sha256": "be4c5652f0ffb20f4c3ce0e1bc604c0405a613096bfc9b5df9fee38a7fd5bc43"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_junk.csv",
+   "bytes": 5940,
+   "sha256": "9b9e3fe1a3b02352918b73d8f998f641d08e056154d81f029be0f0ede2248deb"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_mid_flow.csv",
+   "bytes": 268723,
+   "sha256": "a54e955ba74c67665f5d752864937d2a20e5d2c41f8ee737d02c942428acb797"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_pulls.csv",
+   "bytes": 43712,
+   "sha256": "e4d2152dd36b12c2046c1654858ed6db73cf9413024d3dbc6078c43c47320881"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_toggling.csv",
+   "bytes": 23953,
+   "sha256": "16789bfb005039d8bab79610e7db14f383fc56b9e10b723a9607203c467b0f87"
+  },
+  {
+   "file": "output/fp6_v2/traces/extra_truck1.csv",
+   "bytes": 25374,
+   "sha256": "d3bc3f02a167490c8900595dd3b71e4ffa0e6d12dd45ffa409d7b14d090ebe42"
+  },
+  {
+   "file": "output/fp6_v2/traces/faults.csv",
+   "bytes": 191703,
+   "sha256": "2f6cbc3fff2e7148273da9e9d7e9fd052cea02f2c6a5b3ca9762f41bdfe4f1d7"
+  },
+  {
+   "file": "output/fp6_v2/traces/mopup.csv",
+   "bytes": 630085,
+   "sha256": "3de212c0e668642c3f1bb40900e997287b07293de0d4e03cccee2bd6c5bfe71b"
+  },
+  {
+   "file": "output/fp6_v2/traces/two_lines.csv",
+   "bytes": 134016,
+   "sha256": "0c6b1096047488c5b689e2bd4ae1c8c3684033b99a8c9f4b08002180b0f3f63e"
+  }
+ ]
+}

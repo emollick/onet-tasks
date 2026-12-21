@@ -1,0 +1,36 @@
+Gregory, the DS-6225 control plan is done on our form, both tabs, in one workbook. It has 65 lines covering all 20 balloons, and the approval box is blank for you. It prints on 11x17, and each station's sheets start on a new page.
+
+**Two characteristics aren't capable yet. Both are in the open items, due September 25.**
+
+| Characteristic | Index | Until it's fixed | Action | Owner |
+|---|---|---|---|---|
+| Runout, station B (SC) | 1.10 | Check 100% to a .0140 shop limit, plus chart | Straighten toward .008, not just under .015 | Hassan Taylor |
+| Paint thickness | 1.07 | Chart 5 in a row every 20 pieces | Re-aim the gun from 2.18 to 2.50 mil before the 31st; Ravi then issues interim chart limits | Ruben Estrada |
+
+I left subgroup 14 out of tube length and subgroup 19 out of paint thickness. Both were outside the first limits, and the run log shows the cause and the fix.
+
+**Where Ruth's terms changed the plan**
+- **Balance:** every shaft is checked and recorded by serial number. That triggers our shop limit of .50 oz-in.
+- **Phase:** never fewer than 10 shafts per shift.
+- **Welds:** our section frequency is already tighter than hers. I added her rules on sending results and keeping sections.
+
+**Before you sign**
+1. **The first delivery looks short.** QP-09 holds each shift's shafts at op 50 until the end-of-shift weld section passes. Friday's 40 can't move on until that shift ends, so about 160 of the 200 could ship on September 4. You'd need overtime, an earlier start, or a word with Ruth.
+2. **There are gage gaps.**
+   - Due August 28: the weld microscope has no R&R study, and the weight locating gage and press force readout aren't on the gage list.
+   - Due September 11: we have no undercut gage. Until we do, any visible undercut is a reject.
+3. **Overspray on the seal hit 2 of 125 trial shafts.** QP-09 only calls for the first piece and 1 in 20, so that's what the plan says. I'd check every shaft until the masks are fixed; that's your call.
+4. **Ruth will see the open items,** including the gage gaps.
+
+**Please confirm**
+- I set the open-item owners and dates, and nobody has agreed to them yet.
+- The plan has you making the 24-hour call to Ruth.
+- I used the print's general ±.010 tolerance for tube OD and wall.
+- I treated the two end welds as one joint design.
+- The print gives no tolerance for label location, so the plan lists 6 in as nominal.
+- Chidi is shown as preparer, so he should read it before you sign.
+
+I checked the page layout in LibreOffice, not Excel. Look at the print preview before you tape sheets up.
+
+Files are in /work/output:
+- CP-6225_control_plan_DS-6225_rev_C.xlsx

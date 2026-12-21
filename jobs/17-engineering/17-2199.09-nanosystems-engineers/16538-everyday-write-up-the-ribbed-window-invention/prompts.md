@@ -1,0 +1,127 @@
+# Prompts for: Write up the ribbed window invention disclosure
+
+[Back to the assignment](README.md) · [all prompts of the study](../../../../prompts/README.md)
+
+Two agents made what is in this folder, and each of them saw only its own prompt. The exact texts, without the changes that make them readable here, are in [record.json](record.json) under `prompts`.
+
+## 1. The AI that wrote the assignment
+
+System prompt:
+
+> You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.
+>
+> You work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.
+
+Prompt:
+
+> **The task**
+>
+> Occupation: Nanosystems Engineers. Design, develop, or supervise the production of materials, devices, or systems of unique molecular or macromolecular composition, applying principles of nanoscale physics and electrical, chemical, or biological engineering.
+>
+> Task statement, from the U.S. O\*NET occupational database:  
+> "Prepare nanotechnology-related invention disclosures or patent applications."
+>
+> Turn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.
+>
+> Other assignments already cover the rest of this job, so keep clear of these:
+> - Write proposals to secure external funding or to partner with other companies.
+> - Identify new applications for existing nanotechnologies.
+> - Design or engineer nanomaterials, nanodevices, nano-enabled products, or nanosystems, using three-dimensional computer-aided design (CAD) software.
+> - Design nano-enabled products with reduced toxicity, increased durability, or improved energy efficiency.
+> - Design nano-based manufacturing processes to minimize water, chemical, or energy use, as well as to reduce waste production.
+> - Design nanosystems with components such as nanocatalysts or nanofiltration devices to clean specific pollutants from hazardous waste sites.
+> - Design nanoparticle catalysts to detect or remove chemical or other pollutants from water, soil, or air.
+>
+> **Setting**
+>
+> These keep assignments different from one another. Use them, dropping any that make no sense for this job.
+> - Where: Boston, MA. When: April 2026.
+> - Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.
+> - The request arrives as an email from the person's boss. Tone: friendly and a little scattered.
+> - Names for anyone who appears: Kwame Nichols, Gabriel Rice, Caleb Martinez, Jason Li, Abebe Boudreaux, Wei Ward, Rachel Alvarado, Matthew Peterson, Pedro Knight. Email addresses use the employer's own invented domain.
+> - Invent organization names that sound like real ones in that trade and place.
+>
+> **What kind of work**
+>
+> Make it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.
+>
+> - **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.
+> - **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.
+> - **Skill.** It must call for the knowledge of this occupation, not generic office work.
+> - **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.
+> - **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.
+>
+> **What to build**
+>
+> **assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O\*NET.
+>
+> **assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.
+>
+> **key/card.json** is a private record of the assignment, in this shape:  
+> {  
+>   "title": "imperative title of 3 to 8 words, such as 'Reconcile the March operating account'",  
+>   "summary": "one sentence, under 30 words, telling a general reader what the worker was asked to do",  
+>   "employer": "the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'",  
+>   "deliverable": "what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'",  
+>   "expert_hours": 3.0,  
+>   "answers": ["each main answer that can be checked, with its value and how it follows from the files"]  
+> }  
+> expert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.
+>
+> Put scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.
+>
+> **Before you finish**
+>
+> Open each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done.
+
+## 2. The AI that did the work
+
+Claude Opus 5.6, effort "high". The request and its files were all it got.
+
+System prompt:
+
+> You work in this occupation: Nanosystems Engineers. Design, develop, or supervise the production of materials, devices, or systems of unique molecular or macromolecular composition, applying principles of nanoscale physics and electrical, chemical, or biological engineering.
+>
+> You are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.
+>
+> Your machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.
+>
+> Before you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.
+>
+> Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.
+
+Prompt:
+
+> **From:** Gabriel Rice <gabriel@neponsetmembranes.com>  
+> **To:** Abebe Boudreaux <abebe@neponsetmembranes.com>  
+> **Date:** Monday, April 13, 2026, 8:52 AM  
+> **Subject:** Invention disclosure for the ribbed windows
+>
+> Hi Abebe,
+>
+> Good morning! Hope the weekend was nice. We finally want to patent the ribbed liquid-cell windows, and Rachel Alvarado, our patent attorney, needs her invention disclosure form filled in before she can write the application. Would you do it? You write clearly and you weren't in the middle of it, so you'll explain things Kwame would skip.
+>
+> Her form is attached, a Word file. Please fill in all of it except the signatures and send me back that one Word file, with the drawings at the end the way she asks in section 12. Kwame's notebook sketches are only sketches, so the drawings need doing properly. The preferred version is the 4 µm deep, 5 µm pitch one.
+>
+> What else is attached:
+>
+> - the notebook export for job 2511
+> - the R5 traveler (that's the process as we run it now)
+> - Jason's R5 measurements. Nobody has averaged them yet, sorry
+> - an SEM picture of two ribs
+> - Pedro Knight's imaging report
+> - Rachel's search notes
+> - my email to Rachel with the dates, the quote, who did what and so on
+>
+> Rachel reads this cold. She's sharp but she isn't a fab person, and she'll be writing the application from your form without much else.
+>
+> I'd like it by end of day Wednesday so Kwame and Wei can read it Thursday. It goes to Rachel on Friday the 17th. Kwame's poster is coming up, so we can't let that slip.
+>
+> Oh, and the good coffee is back, top shelf, behind the filters.
+>
+> Thanks so much,  
+> Gabriel
+>
+>
+> ---
+> The files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note.

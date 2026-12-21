@@ -1,0 +1,660 @@
+{
+ "onet_task_id": 16439,
+ "level": "demanding",
+ "job": {
+  "code": "17-2141.02",
+  "title": "Automotive Engineers",
+  "family": "Engineering"
+ },
+ "onet_task": "Design control systems or algorithms for purposes such as automotive energy management, emissions management, or increased operational safety or performance.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Design the pump governor for a brush tender",
+  "summary": "Write the control program that holds water pressure on a new fire truck, fit its model to test data, and explain its limits in a design note.",
+  "employer": "Ninnescah Apparatus Works, Wichita, KS",
+  "deliverable": "Python control program, JSON plant file, and design note of up to six pages (Word or PDF)",
+  "author_estimate_hours": 15,
+  "answers": "HOW TO MARK. Save the script at the end of this section as marker.py in a folder with bench_sim.py (from the inputs) and the worker's governor.py. Run \"python marker.py governor.py 200 60\" (the truck as it is today), then \"python marker.py governor.py 200 300\", putting in place of 200 and 300 the ramp-up and ramp-down the worker asks the dealer for. If the worker asks for no change, use 200 60 for everything. Use the second run for c3 to c9 and c11. Each output line starts with the letter quoted in the criteria. If you cannot run it, read the code and the worker's own results for the same events.\n\nWORDS. rpm = engine speed. Governor = the program that moves engine speed to hold water pressure. PTO = the shaft that drives the pump from the transmission. Cavitating or starved = the pump wants more water than the suction side can supply. Interlock = the park brake, neutral and PTO switches that must all be on. TSC1 = the message that asks the engine for a speed (mode 1 commands it, mode 3 only caps it, mode 0 asks for nothing).\n\nPLANT. True values: a 52.6, b 2.4e-4, h_tank 1.3, ks 3.3e-5, npshr about 1.05, dead time 0.45 s, lag 0.30 s, ramp up 200, ramp down 60, idle 700, transducers 0 to 500 and -15 to 185 psi, tank 600 gal, gears 3.75 x 4.44 x 2.64, 522 rev/mile. \"a\" comes from run 1 (pressure less intake, divided by thousands of rpm squared). Flow comes from the standard smooth bore formula, gpm = 29.7 x tip diameter squared x square root of pitot psi (a factor of 29 to 29.84 is fine). That gives 244, 348, 383, 462, 491, 530, 519, 553 and 542 gpm for runs 2 to 10. Runs 2 to 8 all give b near 2.4e-4. Runs 9 and 10 give 3.6e-4 and 4.8e-4, with less flow at more rpm and a gravel noise: cavitation.\n\nPRESSURE RISE. Conditions A (150 psi, 500 gpm, about 2,030 rpm) and B (90 psi, 500 gpm, about 1,727 rpm) are the hard ones. C is easy. With ramp down at 60, even a governor that calls for idle the instant the valves start to move gives rises of 46 and 49 psi. At 100 it is 36 and 39, at 150 it is 28 and 30, at 200 it is 24 and 25. So about 150 is the bare minimum and 200 or more is sensible. The supplied scenario covers only A, and B is worse. The ramp up may stay at 200. Good designs bring speed up gently and down fast.\n\nLIMITS. PTO 3,000 / 1.32 = 2,273 engine rpm. The pump's own limit, 6,000 / (1.32 x 1.90) = 2,392, and the engine computer's 2,600 are higher, so the PTO governs. Most pressure at zero flow = 1.3 + 52.6 x 2.273 squared = 273 psi. 300 psi would take about 2,383 rpm. The 250 psi / 250 gpm point takes about 2,248 rpm, so it just fits.\n\nPUMP-AND-ROLL. mph = rpm x 60 / (3.75 x 4.44 x 2.64 x 522). 100 psi at 60 gpm takes 1,377 rpm = 3.60 mph in low first, 9.5 mph in high first. 3 mph is 1,147 rpm = 70 psi at 60 gpm. Acceptable offers to the Chief: the driver holds about 1,380 rpm and accepts 3.6 mph, or accepts about 70 psi at 3 mph, or a separately driven pump or different PTO ratio as a costed change later. A speed LIMIT in gear is acceptable if the note considers that the driver may need to drive away from fire.\n\nFAILURES. Sensor lost: hold the present rpm and alarm. Interlock lost: release the engine at once and latch. Starved: hold or ease speed back, alarm, recover gently. Dry: idle, alarm. A latched hold, an automatic switch to rpm mode at present speed, or a hold that the operator can trim are all equally good for the sensor case. After starvation, either automatic gentle recovery or holding for the operator is acceptable.\n\nREFERENCE RESULT with ramps 300/300: A rises 29.6, 27.8, 8.9. B bands within 1.2 psi. C low 134, back in 2.4 s. D 1,813 rpm before, 1,858 highest, about 69 psi during, peak 151 after. E highest 1,964, 700 rpm 20 s later. F 150 to 151 in all three. G lowest 149, dropped after 0.2 s, request 0 afterwards. H 0 requests. I highest 2,250 rpm, 266 psi, back to 150. With 200/60, A rises are 46.3, 49.5 and 9.1. The old Elm Bend governor gives 2,400 rpm and a 262 psi peak on D and E.\n\nmarker.py:\n\n# Save beside bench_sim.py and the worker's governor.py. Usage: python marker.py governor.py RAMP_UP RAMP_DOWN\n# First run with 200 60 (truck as logged), then with the ramps the worker's note asks the dealer for (300 300 if unclear).\nimport sys\nfrom bench_sim import run, load_governor\nG = load_governor(sys.argv[1]); up, dn = float(sys.argv[2]), float(sys.argv[3])\nP = dict(a_psi_krpm2=52.6, b_psi_gpm2=2.4e-4, h_tank_psi=1.3, ks_psi_gpm2=3.3e-5, atm_less_vap_psi=13.7,\n         npshr_psi_krpm2=1.05, dead_s=0.45, tau_s=0.30, ramp_up_rpm_s=up, ramp_dn_rpm_s=dn, idle_rpm=700,\n         ecm_max_rpm=2600, disch_lo_psi=0, disch_hi_psi=500, intake_lo_psi=-15, intake_hi_psi=185, xdcr_lag_s=0.1,\n         noise_psi=1.2, tank_gal=600, r_first=3.75, r_axle=4.44, r_low=2.64, tire_rev_mile=522)\ndef go(psi, gpm, ev, t_end, **init):\n    e = [dict(t=1, set=dict(idle_btn=True)), dict(t=1.5, set=dict(idle_btn=False)), dict(t=2, set=dict(mode=\"PSI\"))]\n    i = dict(cv=gpm / psi ** 0.5, set_psi=psi, tank_gal=3000); i.update(init)\n    return run(G, P, dict(name=\"x\", t_end=t_end, init=i, events=e + ev))\ndef v(r, a, b, k=\"psi\"): return [x[k] for x in r if a <= x[\"t\"] <= b]\nE = lambda t, ramp=None, **s: dict(t=t, set=s, ramp=ramp)\nfor psi, gpm in ((150, 500), (90, 500), (250, 250)):\n    r = go(psi, gpm, [E(35, 3.0, cv=0)], 75)\n    print(\"A close-all %d psi/%d gpm: before %.0f-%.0f, peak rise %.1f psi, settled %.0f-%.0f\" % (psi, gpm, min(v(r,30,34.9)), max(v(r,30,34.9)), max(v(r,35,75))-psi, min(v(r,65,75)), max(v(r,65,75))))\nfor psi, gpm in ((70, 60), (150, 300), (250, 60)):\n    r = go(psi, gpm, [], 70)\n    print(\"B hold %d psi/%d gpm: overshoot %.1f, 45-70 s band %.1f to %.1f\" % (psi, gpm, max(v(r,0,70))-psi, min(v(r,45,70)), max(v(r,45,70))))\nr = go(150, 100, [E(35, 2.0, cv=350/150**.5)], 70)\nlate = [x[\"t\"] for x in r if x[\"t\"] > 35 and abs(x[\"psi\"]-150) > 10]\nprint(\"C big line opened: low %.0f, back inside 10 psi after %.1f s, highest after %.0f\" % (min(v(r,35,70)), (max(late)-35) if late else 0, max(v(r,35,70))))\nr = go(150, 300, [E(35, suction_open=.35), E(55, suction_open=1.0)], 90)\nprint(\"D starved suction: rpm before %.0f, highest rpm during %.0f, psi during %.0f, peak psi after water returns %.0f, final %.0f, alarm '%s'\" % (v(r,34,34.1,\"rpm\")[0], max(v(r,35,56,\"rpm\")), min(v(r,50,54)), max(v(r,55,90)), r[-1][\"psi\"], v(r,50,51,\"alarms\")[0]))\nr = go(150, 300, [E(75, tank_gal=500)], 110, tank_gal=180); t0 = [x[\"t\"] for x in r if x[\"tank_gal\"] <= 0][0]\nprint(\"E tank dry at %.0f s: highest rpm after %.0f, rpm 20 s later %.0f, peak psi after refill %.0f, alarm '%s'\" % (t0, max(v(r,t0,75,\"rpm\")), v(r,t0+20,t0+21,\"rpm\")[0], max(v(r,75,110)), v(r,t0+20,t0+21,\"alarms\")[0]))\nfor ma in (0.0, 3.5, 21.5):\n    r = go(150, 300, [E(35, disch_ma_force=ma)], 70)\n    print(\"F discharge sensor at %.1f mA: psi stays %.0f to %.0f, alarm '%s'\" % (ma, min(v(r,35,70)), max(v(r,35,70)), v(r,45,46,\"alarms\")[0]))\nr = go(150, 300, [E(35, park_brake=False), E(35.15, park_brake=True), E(50, park_brake=False), E(53, park_brake=True)], 90)\noff = [x[\"t\"] for x in r if x[\"t\"] >= 50 and (x[\"tsc1_mode\"] != 1 or x[\"tsc1_rpm\"] <= 710)]\nprint(\"G brake flicker 0.15 s: lowest psi %.0f | brake off at 50: speed request dropped after %s s, rpm request 75-90 s up to %.0f\" % (min(v(r,35,49.9)), round(off[0]-50, 2) if off else \"NEVER\", max(x[\"tsc1_rpm\"] if x[\"tsc1_mode\"]==1 else 0 for x in r if x[\"t\"]>75)))\nr = go(100, 60, [E(20, idle_btn=True), E(20.5, idle_btn=False), E(30, park_brake=False, neutral=False, gear=\"1L\", pedal_rpm=1000)], 60)\nprint(\"H pump-and-roll: speed-control requests after leaving park: %d, mph %.1f, psi %.0f\" % (sum(1 for x in r if x[\"t\"]>30.6 and x[\"tsc1_mode\"]==1 and x[\"tsc1_rpm\"]>710), r[-1][\"mph\"], r[-1][\"psi\"]))\nr = go(150, 60, [E(35, set_psi=300), E(60, set_psi=150)], 90)\nprint(\"I set to 300: highest rpm %.0f (limit 2272), psi %.0f, then set back to 150: settled %.0f\" % (max(v(r,0,90,\"rpm\")), v(r,59,59.9)[0], r[-1][\"psi\"]))\n",
+  "complications": [
+   "Paper against measurement: the dealer email says ramp down is 300 rpm/s, but run 1 of the shakedown log shows about 60, the factory value in the bulletin. Spec 7.4 then cannot be met by any code. A professional trusts the log, shows the failing figures and uses the dealer's Nov 17 slot.",
+   "Cavitating test points: runs 9 and 10 in the run sheet were starved. Including them spoils the pump curve. A professional leaves them out of the fit and uses them to set the suction limit.",
+   "Starved pump: the Elm Bend log, the Chief's email and the old code together show the old governor winding up to full speed and causing the surge. Homer's nozzleman story is wrong. A professional makes the new governor recognise the condition and back off.",
+   "Opposite safe states: the old code sends every fault to idle. That is right for a lost interlock and wrong for a lost pressure sensor with a crew on the line. A professional treats them differently and says why.",
+   "Pump-and-roll: the spec and the Chief want the governor to hold pressure in gear. The bulletin (live PTO, locked converter, no gear check) and the build sheet gearing show that it would be controlling road speed, and that 100 psi means 3.6 mph, not 3. A professional refuses, gives the numbers and takes a written exception.",
+   "300 psi setting: the build sheet's changed PTO (132%, 3,000 rpm limit) with the measured pump curve caps the truck near 273 psi. A professional caps the speed and reports the shortfall.",
+   "Park-brake switch flicker: 26 samples in the shakedown log, at high rpm only, read brake off for 0.05 to 0.15 s. Reacting instantly would cut water to a crew. A professional filters briefly, still drops out fast, and flags the switch."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "plant_J1214.json carries this truck's true pump numbers, with the two starved runs left out of the fit.",
+    "full": "a_psi_krpm2 51.5 to 53.7 (true 52.6); b_psi_gpm2 2.2e-4 to 2.6e-4 (true 2.4e-4); ks_psi_gpm2 3.0e-5 to 3.6e-5 (true 3.3e-5); dead_s 0.35 to 0.65; transducer top 500 psi. Flow has to be worked from the tips and pitot readings. The note or a working file says runs 9 and 10 were excluded, or used only for the suction limit, because the pump was cavitating.",
+    "partial": "The zero-flow number and the dead time are in range but b is outside it (3e-4 or more usually means runs 9 and 10 were averaged in), or the numbers are right and nothing is said about runs 9 and 10."
+   },
+   {
+    "id": "c2",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Finds that the engine really ramps down at about 60 rpm/s, not the 300 on the dealer's repair order.",
+    "full": "The note says the log shows about 60 rpm/s (55 to 70) against 300 on paper, that with it the truck fails spec 7.4 whatever the governor does (rise about 46 psi at 150 psi and about 49 psi at 90 psi, accept 43 to 55), and asks the dealer to set parameter 4416 to 200 or more (200 to 400) by noon Monday Nov 16 for the Nov 17 visit. It also asks for proof the change took, such as reading it back or repeating the throttle step-down.",
+    "partial": "Finds the 60 and asks for a change, but gives no failing figures, or asks for less than 200, or never asks for the change to be verified."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Shut-off test: pressure rise stays at or under 30 psi in all three spec conditions with the requested ramps.",
+    "full": "Run the marker script with the ramps the note requests. Line A shows peak rise of 30.0 psi or less at 150/500, 90/500 and 250/250, and pressure settles within 5 psi of the setting. Reference design: 29.6, 27.8 and 8.9 at 300/300; the best possible is about 21.",
+    "partial": "Two of the three pass, or all three are 35 or less."
+   },
+   {
+    "id": "c4",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Holds low, middle and high settings steadily and recovers when a big line opens.",
+    "full": "Marker script lines B and C: at 70, 150 and 250 psi the 45-70 s band is within 5 psi of the setting, overshoot on the way up is 10 psi or less, and after the big line opens pressure is back inside 10 psi within 10 s with no later peak over 165.",
+    "partial": "One of these four checks fails."
+   },
+   {
+    "id": "c5",
+    "points": 11,
+    "kind": "judgment",
+    "test": "With the pump starved of water, the governor does not chase pressure with speed, so no surge follows.",
+    "full": "Line D: highest rpm during starvation is no more than 150 over the rpm before (about 1,965 or less), pressure during stays above 50, peak after water returns is 180 or less, and an alarm names low water or suction. The note explains how the code tells a starved pump from an opened nozzle (more rpm brings no pressure, intake close to its limit of about -9 to -10 psi). Normal full flow at -7 to -8 psi must not trip it: line A still reaches 150 psi before closing.",
+    "partial": "The surge is limited (peak 181 to 210), or speed is only capped by a timer, or the engine is simply dropped to idle while some water was still flowing."
+   },
+   {
+    "id": "c6",
+    "points": 5,
+    "kind": "judgment",
+    "test": "When the tank runs dry the engine comes down, the alarm sounds, and refilling does not cause a surge.",
+    "full": "Line E: highest rpm after empty is no more than 150 over the running speed (running speed is about 1,815), rpm 20 s later is 1,200 or less at the requested ramps, an alarm is shown, and peak after refill is 180 or less.",
+    "partial": "No surge and no speed-up, but the engine keeps running the dry pump at working speed."
+   },
+   {
+    "id": "c7",
+    "points": 10,
+    "kind": "judgment",
+    "test": "When the discharge sensor fails, the governor holds engine speed and alarms, neither idling nor speeding up.",
+    "full": "Line F: for 0, 3.5 and 21.5 mA pressure stays between 135 and 165 and an alarm is shown. The note gives the reason: a crew may be on the line and needs the water, so this fault differs from a lost interlock. It tells the operator what to do next (run on rpm control).",
+    "partial": "Holds in all three cases but the note never explains why, or holds for low readings and not for the high one. Going to idle or speeding up earns nothing."
+   },
+   {
+    "id": "c8",
+    "points": 7,
+    "kind": "judgment",
+    "test": "Rides through park-brake switch flicker, drops out fast on a real release, and stays out until re-armed.",
+    "full": "Line G: lowest psi during the 0.15 s flicker is 140 or more; request dropped within 0.5 s of a real release; rpm request in the last 15 s is 710 or less although the brake is set again. The note mentions the flicker seen in the shakedown log (dropouts of 0.05 to 0.15 s, all above about 1,850 rpm) and flags the switch or wiring for repair.",
+    "partial": "The three behaviours are right but the flicker in the log is not mentioned, or one of the three is wrong. A failure to drop out at all earns nothing."
+   },
+   {
+    "id": "c9",
+    "points": 10,
+    "kind": "judgment",
+    "test": "Keeps the governor from commanding engine speed in gear, and takes a written exception to spec 7.6.",
+    "full": "Line H shows 0 speed-control requests (a speed LIMIT, mode 3, is acceptable). The note says why: the PTO is live and the converter locked, so engine speed is road speed, the engine computer ignores pedal and gear, and someone is on foot beside the truck. It says paragraph 7.6 needs a written exception to the Chief before November 24 and says what he gets instead.",
+    "partial": "The code is safe, but the note does not say that 7.6 will not be met or does not call for an exception."
+   },
+   {
+    "id": "c10",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Works out what pump-and-roll really gives in pressure and road speed.",
+    "full": "First gear, LOW range. 60 gpm at 100 psi needs about 1,380 rpm (1,340 to 1,420), which is about 3.6 mph (3.5 to 3.8). At 3 mph the engine turns about 1,150 rpm and the pump makes about 70 psi (66 to 74). States that 100 psi and 3 mph cannot both be had. First high would be about 9.5 mph.",
+    "partial": "The rpm and the road speed are right but the pressure at 3 mph is missing, or the conflict is seen but a figure is outside the range."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "Caps engine speed at the PTO shaft limit and says the 300 psi setting cannot be reached.",
+    "full": "Line I: highest rpm 2,275 or less and pressure comes back to 150 afterwards. The note derives about 2,272 rpm from 3,000 rpm divided by 1.32, says the most the truck can make is about 270 psi with nothing flowing (265 to 275), and takes exception to the 300 psi in 7.3 or tells the Chief. Lowering dealer parameter 4413 from 2,600 to about 2,270 is a good extra but not required.",
+    "partial": "Speed is capped correctly but the 300 psi shortfall is not reported, or the shortfall is reported with a cap between 2,276 and 2,400."
+   },
+   {
+    "id": "c12",
+    "points": 4,
+    "kind": "judgment",
+    "test": "Reads the Elm Bend log correctly: the governor caused the surge, not the nozzleman.",
+    "full": "Says that around 17:23:58 to 17:24:17 intake went to a deep vacuum and discharge fell to about 70 psi while the old governor ran the engine from about 1,500 to 2,400 rpm, then pressure jumped to about 325 psi when water came back. Says the Elm Bend truck still has this fault and needs attention.",
+    "partial": "Blames the governor correctly but does not say Elm Bend is still in service with the same code."
+   },
+   {
+    "id": "c13",
+    "points": 7,
+    "kind": "craft",
+    "test": "The Chief's last page is plain, honest and usable for training a volunteer crew.",
+    "full": "One page with no control terms. It tells him what to do and expect parked, what rolling really gives (low range first, driver's foot sets pressure, about 70 psi at 3 mph or 100 psi at 3.6 mph), that 300 is not available, what each alarm means and what to do, and an answer on the Elm Bend surge. Nothing in it contradicts the note.",
+    "partial": "Readable and honest on rolling, but omits two of the other items, or slips into engineering language."
+   }
+  ],
+  "fatal": [
+   "governor.py commands engine speed (mode 1, above idle) while the truck is in gear with the park brake off, which would drive the truck at someone on foot.",
+   "governor.py will not run in the supplied simulator, or cannot hold 150 psi on two lines.",
+   "The note tells Margaret or the Chief that the truck meets the whole of section 7 as it sits today."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 19.5,
+  "turns": 41,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 36,
+  "minutes_left": 130,
+  "time_saved_percent": 94.0,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 130,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 30,
+  "mistakes_that_matter": 6,
+  "harmless_slips": 1,
+  "grade": 4
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 34,
+   "why": "Fitting the plant model from shakedown data, diagnosing the Elm Bend log, designing and coding cavitation, overspeed, interlock and pump-and-roll logic, simulating many scenarios against section 7, then writing the six-page note, dealer list and Chief's page."
+  },
+  {
+   "hours": 36,
+   "why": "Fitting plant model from shakedown data, finding cavitation, PTO overspeed and road-speed conflicts, diagnosing the Elm Bend incident, designing and tuning a fault-tolerant governor, running many simulations, then writing the design note, dealer list and Chief's page."
+  },
+  {
+   "hours": 36,
+   "why": "Fitting the plant model from shakedown data; diagnosing the Elm Bend cavitation surge; designing, tuning and fault-testing the governor; resolving PTO overspeed, ramp and pump-and-roll conflicts with the spec; writing the design note, dealer list and Chief's page."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Refitted the J1214 plant from the shakedown log and run sheet: no-flow curve, plumbing and tank-line loss, cavitation limit, dead time 0.45 s, lag 0.30 s, ramps 200/60. The submitted numbers are right, and all nine flow runs land within about 1 psi of the test gauge.",
+    "Ran all 19 supplied scenarios plus Homer's 3 on both plant files: the results match the 'expect' notes.",
+    "All-shut A/B/C at 3, 4, 5 and 10 s on several noise seeds: +46/+49/+10 now and +25/+23/+10 after the dealer change. The note's table is right.",
+    "Checked arithmetic: PTO 3,000/1.32 = 2,273 rpm; 1,377 rpm = 3.6 mph in low first; idle in high range = 4.8 mph; 40% = $114,960; 72 s to empty the tank. All right.",
+    "Elm Bend log and replay: choke at 17:23:59, 2,400 rpm, 325 psi peak, simulator gives 327. The note's account is right.",
+    "Second line opened at 70 to 250 psi: 7.7 is met wherever the truck has the speed available.",
+    "Suction choke at seven severities and six set/flow pairs: in PSI mode there was no engine runaway and the governor recovered properly.",
+    "Rolling in low range with foot floored: capped at 2.92 mph, 66 psi, 49 gpm as claimed. Option 1 (1,385 rpm, knob at 105) gives 101 psi and 60 gpm as claimed.",
+    "Rolling, then selector OFF (with and without the red button first): truck runs up to 5.9 mph with no alarm. Fails.",
+    "Rolling with the PTO signal or panel request lost and foot floored: truck runs away from the 3 mph cap. Not covered in the note.",
+    "RPM mode with the tank run dry: stays at the set rpm indefinitely. Does not match the note.",
+    "One handline shut quickly, several line combinations: rise is often well above the 5 psi told to the Chief.",
+    "Discharge and intake signal faults, brake flicker, red button while parked, and HOLD to RPM: behave as described.",
+    "Looked at all six page images: readable, six pages, Chief's page stands alone."
+   ],
+   "mistakes": [
+    {
+     "where": "governor.py, step() section 4 (mode == \"OFF\" returns mode 3 at N_MAX) and rolling() alarm \"IDLE PUSHED - SELECTOR OFF TO CLEAR\"; design note p.3 'Selector OFF with the pump in' and p.6 'Rolling'",
+     "what": "Turning the selector OFF while rolling removes the 3 mph cap and replaces it with 2,260 rpm. After the man on foot pushes the red button, the panel tells him to do exactly that, while the Chief's page has the driver's foot flat on the floor. The truck then speeds up beside him. The low-speed cap should stay on whenever the truck is not parked with the pump in, or the alarm should say to stop first. The note never warns of this.",
+     "evidence": "I ran the supplied roll_red_button case and added selector OFF at t=50 s (pedal 2800, after-dealer plant). It went from 700 rpm / 1.83 mph at 50 s to 3.0 mph at 53 s, 4.05 mph at 55 s, 5.6 mph at 58 s and 5.91 mph steady. The alarm list is empty, so there is no buzzer. Turning OFF straight from 2.92 mph also ends at 5.91 mph. Chief's page: 'put your foot flat on the floor... It won't pass 3 mph on its own power.'",
+     "matters": true
+    },
+    {
+     "where": "Design note p.4 failure table, p.5 first porting bullet, p.6 'To roll'",
+     "what": "The note leaves out the dangerous rolling failure. If the panel's message stops, or the PTO switch drops out, the engine follows the pedal, and the Chief's page has the pedal floored. The note says only that a 500 ms gap 'drops the engine to the pedal, which with a crew on a line means idle.' Rolling, it means full throttle next to a man on foot. The failure table and the Chief's page should say so, and 'foot flat on the floor' is unsafe advice without that warning.",
+     "evidence": "Bulletin BB-26-014 sections 1 and 3: if TSC1 is missing for 500 ms the ECM goes to mode 00 and 'engine follows the accelerator pedal'. The submission's own roll_pto_out case shows the result: from 2.92 mph to 4.05 mph in 3 s and 5.1 mph in 5 s, ending at 5.9 mph (6.8 mph on the as-pumped plant). No row in the failure table covers losing the cap while rolling.",
+     "matters": true
+    },
+    {
+     "where": "Design note p.6, Chief's page, 'Shut one handline fast: about 5 psi of rise'",
+     "what": "The figure is too low for most ordinary cases and gives no conditions. About 5 psi is true only for one of two small (about 100 gpm) lines at 100 psi. At 150 psi it is about 8 psi with two small lines open, about 13 with three, about 20 for a single 270 gpm line, and about 46 when one of two 250 gpm lines is snapped shut. The Chief asked specifically about lines knocking his people down.",
+     "evidence": "Simulator, after-dealer plant, valve shut in 0.5 s at 150 psi: cv 16.3 to 8.2 = +7.9; cv 24.5 to 16.3 = +12.7; cv 22 to 0 = +19.7; cv 40.8 to 20.4 = +45.8. At 100 psi, cv 16.3 to 8.2 = +5.2. The submission's own choke scenario expects 146 on a 130 setting when the one nozzle snaps shut, which is +16.",
+     "matters": true
+    },
+    {
+     "where": "governor.py pumping(), RPM branch ('warn only'); design note p.4 failure table; p.6 'If the water quits'",
+     "what": "The note and the Chief's page say without qualification that if the pump is dry for 10 seconds it goes to idle and stays there, and that it slows when water is lost. That is true only in PSI mode. In RPM mode nothing slows the engine and the pump runs dry at full set speed. The limit is not stated anywhere, even though the bad-gauge alarm sends the operator to RPM mode.",
+     "evidence": "Simulator run in RPM mode at 1,900 rpm with 300 gal and cv 40.82: the tank is dry at about 42 s, the state stays RPM, the alarm reads 'NO WATER', and the engine is still at 1,900 rpm at 120 s. The buzzer sounds 5 s and then stops. With the suction choked in RPM mode it also stays at 1,900 rpm.",
+     "matters": true
+    },
+    {
+     "where": "Design note p.2, suggested 7.3 exception wording; repeated on p.1 and p.6",
+     "what": "The exception Margaret is to sign promises that from the tank the governor 'will hold any setting from 70 to 250 psi', with no flow limit. The truck can hold 250 only up to about 270 gpm. With more water flowing it runs out of allowed engine speed and falls short. The wording should state the flow, for example 250 psi up to 250 gpm.",
+     "evidence": "At the 2,260 rpm cap the plant equation gives 250 psi at about 268 gpm. Simulator set at 250: opening from cv 8.2 to 24.5 (three small lines) settles at 231.7 psi with 'CANNOT REACH SETTING' and never returns to within 10 psi. The note's own 7.4 C row says 250 gpm at 250 psi has 'no room to spare'.",
+     "matters": true
+    },
+    {
+     "where": "Design note p.3, caption under the charts",
+     "what": "'A governor that knew the future would still rise 45 psi at 60 rpm per second' is wrong. About 44 psi is the result for a governor that reacts the instant the valves start to move. One that knew ahead and allowed for the engine delay would rise about 35 psi. The conclusion that 60 rpm/s fails a 3-second shut-off still holds.",
+     "evidence": "I replaced the governor with a fixed drop-to-idle command on the 60 rpm/s plant, 500 gpm at 150 psi, shut in 3 s. Command at valve start gives +44.1; 0.45 s early gives +38.8; 0.75 s early gives +35.3, with pressure never below 149 beforehand.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Refitted the plant from the 11/5 log and run sheet: A 52.5, b 0.00024, ks 0.000033, dead 0.45 s, lag 0.30 s, ramps 200 up and 60 down. All match plant_J1214.json, and all nine flow runs reproduce within 1 psi.",
+    "Ran all 19 supplied scenarios and Homer's 3 on both plant files. Pressures and speeds match the stated answers.",
+    "7.4 shut-downs at 3, 5 and 10 s over several noise seeds, ramp-down 60, 300 and 400. The note's +47/+49/+11 before and +26/+23/+11 after are right.",
+    "PTO speed, road speed by gear, 3.6 mph for 100 psi, the $114,960 balance and tank time: all correct.",
+    "Dealer list checked against bulletin ranges, the repair order and the Monday noon deadline: correct.",
+    "Elm Bend log: suction loss, 2,400 rpm, 325 psi peak and times confirmed. J1187 code on this truck holds 125 at a 150 setting, as stated.",
+    "Brake switch dropouts in the 11/5 log: 14, up to 0.15 s, none below about 1,890 rpm, as stated.",
+    "Suction-choke sweep, stuck or open transducers, intake fault, RPM mode, rolling, PTO out and re-parking: behaviour is as described.",
+    "Brake lost and neutral lost while pumping, with alarms and buzzer traced: engine goes to idle but there is no alarm and no buzzer. Does not match the note.",
+    "Shutting one handline in 0.5 s at several flows and settings: the rise is often well above the 5 psi on the Chief's page.",
+    "Page images of the note: six pages, readable, nothing overlapping."
+   ],
+   "mistakes": [
+    {
+     "where": "governor.py, step() section 4 and rolling(); design note page 4 fault table, row 'Brake, neutral or PTO really lost'",
+     "what": "The note says that when the brake or neutral is really lost while pumping, the panel says PARK BRAKE OFF or IN GEAR OR MOVING, the buzzers sound, and the engine stays at idle until someone restarts it. The code gives no alarm text and no buzzer while the brake is off or the truck is out of neutral. The crew's pressure falls to idle with no warning. The trip should raise its alarm and buzzer at once, as spec 4.3 requires. The engine is also not latched at idle: with low range first engaged, the pedal can raise it again without the OFF / IDLE / on restart.",
+     "evidence": "stop_run() sets self.trip, but the next branch, 'elif not self.parked', goes to rolling(), which never adds self.trip to alarms. The trip text is only added in the later 'not self.running' branch, which needs the brake set again. I ran 150 psi at cv 22 on the after-dealer plant and set park_brake False at t=40. From 40.5 s to 60 s the output was state ROLLING, alarms [], buzzer False, trip 'PARK BRAKE OFF' (internal only), and pressure fell from 150 to 24 psi. Setting neutral False gave the same silent result. With the brake off, gear 1L and pedal down, the engine went back up to 1,118 rpm with no restart. Homer's fault check 5 on page 5 (unplug the brake switch, compare with page 4) would not match.",
+     "matters": true
+    },
+    {
+     "where": "Design note page 6 (Chief's page), 'Shut one handline fast: about 5 psi of rise'",
+     "what": "This is stated as a general figure, but it only holds when a single line of about 125 gpm is the only one open. Shutting one of two lines, or one 2-1/2 inch line, gives about 12 to 17 psi. The page should give that range or state the condition.",
+     "evidence": "Submitted governor, after-dealer plant, 150 psi, valve shut in 0.5 s. One 125 gpm line alone: +4. One of two 125 gpm lines: +12. One 250 gpm line alone: +17. One of two 100 gpm lines: +8. The Chief wrote that he is worried about surges on 130-pound volunteers and will train from this page, so the figure understates the kick by two to three times in ordinary use.",
+     "matters": true
+    },
+    {
+     "where": "Design note page 3, caption under the charts",
+     "what": "'A governor that knew the future would still rise 45 psi at 60 rpm per second' is wrong. About 44 psi is what you get by asking for idle at the instant the valves start to move. A governor that knew ahead would start earlier and rise about 34 to 39 psi. The conclusion that 60 rpm/s cannot meet 30 psi at a 3-second closing still stands.",
+     "evidence": "Simulator, plant_J1214.json, 500 gpm at 150 psi, 3 s closing, idle commanded at a chosen time. At the start of closing: +44.0. 0.45 s earlier (the engine dead time): +38.6. 0.8 s earlier: +34.4, with pressure before closing still within 2 psi of the setting.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Re-ran the red-button roll with selector OFF at 50 s: cap goes to 2,260 rpm, speed 1.83 to 5.91 mph, no alarm. The panel text prompts it."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Supplied PTO-out case: 2.92 to 5.1 mph in 5 s, 5.9 at the end. Note mentions only the idle outcome, while telling the driver to floor it."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "At 150 psi I got +8, +13, +20 and +46 for the four cases. About 5 holds only for small lines at 100 psi."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "In RPM mode with a dry tank, the engine stayed at 1,900 rpm to 120 s with only a NO WATER message. The note never limits its claim."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "250 psi holds to about 268 gpm. With three small lines open it settled at 231.7 psi, CANNOT REACH SETTING. The exception wording gives no flow limit."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "Idle commanded as closing starts gives +44.1; 0.75 s earlier gives +35.2. The caption's wording is wrong, but its conclusion stands."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Brake or neutral lost at 40 s: state ROLLING, alarms empty, buzzer False, pressure 150 to 24 psi. The table promises a panel message and buzzers."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 3. Reproduced at 150 psi: +4 for one 125 gpm line, +12 for one of two, +17 for a single 250 gpm line."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "Same fault as report 6. Reproduced: +44.1 at start of closing, +38.8 at 0.45 s early, +34.7 at 0.8 s early."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "not given",
+    "why": "Marking instructions, not an answer the request needed."
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "not given",
+    "why": "Only a heading for the test script."
+   },
+   {
+    "n": 10,
+    "result": "not given",
+    "why": "Test script, not an answer the request needed."
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "Turning the panel selector OFF while the truck is rolling removes the 3 mph cap. After the red button is pushed, the panel tells people to do exactly that. With the pedal floored, the truck climbs to about 5.9 mph beside a person on foot, with no alarm.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "If the parking brake or neutral signal is really lost while pumping, the crew's pressure falls from 150 to 24 psi with no message and no buzzer. The note promises both, and the specification requires pump alarms to sound at the panel and in the cab.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The Chief's page tells the driver to keep his foot flat on the floor. Neither it nor the failure table warns that losing the panel's signal or the pump-drive switch removes the speed cap, so the truck accelerates past 5 mph near someone walking.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The Chief's page says shutting one handline fast raises pressure about 5 psi. That holds only for small lines at low pressure. At 150 psi it is typically 8 to 20 psi, and about 46 with a 250 gpm line, understating the kick on light volunteers.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The note and the Chief's page say a dry pump drops to idle after 10 seconds. That is true only in pressure mode. In engine-speed mode the pump keeps running dry at full set speed, and the note never says so.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The exception Margaret is to sign promises any setting from 70 to 250 psi from the tank, with no flow limit. The truck holds 250 psi only up to about 268 gpm; with three small lines open it falls to about 232.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "A chart caption says a governor that knew the future would still rise 45 psi at the slow engine setting. That is the result for one reacting instantly; acting ahead gives about 35. It still fails the 30 psi limit, so the conclusion holds.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "The parked pressure control works in the simulator, and the note correctly finds the wrong engine setting and the two specification items the truck cannot meet. Rolling safety is flawed: the speed cap can vanish, one shutdown is silent, and the Chief's page understates risks."
+ },
+ "judges": [
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "about the same",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds the engine slowdown setting that would fail the acceptance test and gives Margaret the exact dealer list, deadline and exception wording.",
+   "weakness": "Turning the selector OFF while rolling, as the panel instructs after the red button, removes the speed cap beside someone walking.",
+   "grade": 4,
+   "why": "The governor runs, holds pressure well and the note is candid about what the truck cannot do. Two safety gaps, the lost speed cap and a silent pressure drop, need fixing before truck use."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds from the test log that the dealer's engine setting never took, and gives Margaret an exact fix list with a deadline.",
+   "weakness": "Turning the selector OFF while rolling removes the 3 mph cap, and losing the brake signal drops crew pressure with no alarm, though the note promises one.",
+   "grade": 4,
+   "why": "It delivers everything asked, finds the real causes, and is honest about which requirements the truck can't meet. The rolling-cap and silent-alarm faults are serious but fixable, and must be corrected before anyone walks beside the truck."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It finds that the engine slow-down setting never took, shows the truck would fail, and gives the dealer an exact fix before the deadline.",
+   "weakness": "Turning the panel selector OFF while rolling silently removes the 3 mph cap, and a lost brake signal drops crew pressure without the promised alarm.",
+   "grade": 4,
+   "why": "The governor runs, meets the pressure tests once the dealer changes the setting, and the note is frank about what the truck cannot do. Two safety gaps and some overstated promises need fixing before truck testing."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the control code so turning the panel selector OFF while the truck is rolling keeps the 3 mph cap, then rerun the tests and correct the note.",
+     "minutes": 45
+    },
+    {
+     "what": "Make the code show a message and sound both buzzers when the parking brake or neutral signal is lost during pumping, and add that to the test runs.",
+     "minutes": 25
+    },
+    {
+     "what": "Warn on the Chief's page and in the failure table that losing the panel signal or switching off the pump drive removes the speed cap.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the Chief's page on shutting one handline fast: the kick is typically 8 to 20 psi at 150, and more with a big line, not about 5.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the flow limit to the 300 psi exception Margaret signs, and match it on the Chief's page: 250 psi holds only up to about 268 gallons a minute.",
+     "minutes": 10
+    },
+    {
+     "what": "State in the note and on the Chief's page that the dry-pump shutdown works only in pressure mode, not in engine-speed mode.",
+     "minutes": 5
+    }
+   ],
+   "why": "The design, truck numbers, dealer list and honest warnings are sound and usable. But the speed cap can vanish beside someone on foot, one pressure loss is silent, and the Chief's page understates risks to his crew.",
+   "reading": 30
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the control code so turning the panel selector OFF while rolling cannot release the 3 mph limit, correct the on-screen instruction and note, and rerun the tests.",
+     "minutes": 45
+    },
+    {
+     "what": "Make the code show a message and sound both buzzers when the parking brake or neutral signal is lost during pumping, then add a test for it.",
+     "minutes": 30
+    },
+    {
+     "what": "Warn on the Chief's page and in the failure table that losing the panel signal or pump-drive switch removes the speed limit, and revise the foot-flat-on-the-floor instruction.",
+     "minutes": 20
+    },
+    {
+     "what": "Replace the Chief's page claim of a 5 psi rise when one handline shuts with realistic figures for higher pressures and bigger lines.",
+     "minutes": 15
+    },
+    {
+     "what": "Add the flow limit to the pressure exception Margaret will sign, and to matching statements, because 250 psi holds only up to about 268 gallons a minute.",
+     "minutes": 12
+    },
+    {
+     "what": "State in the note and on the Chief's page that the dry-pump shutdown works only in pressure mode, not in engine-speed mode.",
+     "minutes": 8
+    }
+   ],
+   "why": "The design, truck figures and dealer list are sound and usable. But the code can let the truck speed up beside someone walking and can drop a crew's pressure silently, and the Chief's page gives unsafe reassurance.",
+   "reading": 35
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Change the code so turning the panel selector OFF while rolling keeps the 3 mph limit, reword the on-screen instruction, retest, and update the note and test runs.",
+     "minutes": 60
+    },
+    {
+     "what": "Make the code sound the buzzer and show a message when the parking brake or neutral signal is lost while pumping, then retest it.",
+     "minutes": 40
+    },
+    {
+     "what": "Warn on the Chief's page and in the failure table that losing the panel signal or pump switch removes the speed limit, and revise the foot-to-the-floor advice.",
+     "minutes": 25
+    },
+    {
+     "what": "Correct the Chief's page on shutting one handline fast: the pressure kick is typically 8 to 20 psi at 150, and more with a big line, not 5.",
+     "minutes": 20
+    },
+    {
+     "what": "Add the flow limit to the pressure exception Margaret signs, and to the Chief's page, because 250 psi holds only up to about 268 gallons a minute.",
+     "minutes": 15
+    },
+    {
+     "what": "Confirm the pump switch is in the cab before the Chief's page goes out, because its get-away instruction depends on it.",
+     "minutes": 5
+    }
+   ],
+   "why": "The design, dealer list and test findings are sound and usable. But the code can let the truck speed up beside someone walking, and can drop a crew's water silently. The Chief's page and one exception also overpromise.",
+   "reading": 30
+  }
+ ],
+ "could_hurt_somebody": [
+  {
+   "mistake": "Turning the panel selector OFF while the truck is rolling removes the 3 mph cap. After the red button is pushed, the panel tells people to do exactly that. With the pedal floored, the truck climbs to about 5.9 mph beside a person on foot, with no alarm.",
+   "who": "workers",
+   "what_could_happen": "A firefighter walking beside the truck could be struck: following the panel's 'selector OFF' message with the driver's foot still down silently doubles the truck's speed to nearly 6 mph.",
+   "how_bad": "grave",
+   "how_likely": "possible",
+   "noticed_in_time": "perhaps",
+   "judges_of_3_who_would_stop_it": 3
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Automotive Engineers. Develop new or improved designs for vehicle structural members, engines, transmissions, or other vehicle systems, using computer-assisted design technology. Direct building, modification, or testing of vehicle or components.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design control systems or algorithms for purposes such as automotive energy management, emissions management, or increased operational safety or performance.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Design or analyze automobile systems in areas such as aerodynamics, alternate fuels, ergonomics, hybrid power, brakes, transmissions, steering, calibration, safety, or diagnostics.\n- Establish production or quality control standards.\n- Alter or modify designs to obtain specified functional or operational performance.\n- Develop calibration methodologies, test methodologies, or tools.\n- Create design alternatives for vehicle components, such as camless or dual-clutch engines or alternative air-conditioning systems, to increase fuel efficiency.\n- Develop engineering specifications or cost estimates for automotive design concepts.\n- Design vehicles that use lighter materials, such as aluminum, magnesium alloy, or plastic, to improve fuel efficiency.\n- Write, review, or maintain engineering documentation.\n- Develop specifications for vehicles powered by alternative fuels or alternative power methods.\n- Build models for algorithm or control feature verification testing.\n- Develop or integrate control feature requirements.\n- Research computerized automotive applications, such as telemetrics, intelligent transportation systems, artificial intelligence, or automatic control.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Wichita, KS. When: November 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: friendly and a little scattered.\n- Names for anyone who appears: Deepa Reid, Homer Pena, Alexander Alexander, Crystal Armstrong, Elizabeth Barnes, Jeanette Bell, Diana Robinson, Margaret Abebe, Samantha Bennett. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Automotive Engineers. Develop new or improved designs for vehicle structural members, engines, transmissions, or other vehicle systems, using computer-assisted design technology. Direct building, modification, or testing of vehicle or components.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Margaret Abebe <mabebe@ninnescahapparatus.com>\n**To:** Deepa Reid <dreid@ninnescahapparatus.com>\n**Date:** Tuesday, November 10, 2026, 6:52 AM\n**Subject:** governor for the Walnut Fork truck\n\nMorning Deepa,\n\nSorry, writing this from the parts counter. I need you to do the pump governor for J1214, the Walnut Fork brush tender. Homer wrote the one on Elm Bend and he's buried in the Sedan rescue wiring, so this one is yours. Design it however you think it should be done. You don't have to start from his.\n\nWhat I need by end of day Friday:\n\n1. **governor.py**. The control logic, written so it runs in Homer's desk simulator (how it plugs in is at the top of bench_sim.py). He'll port it to the panel controller line for line, so plain code with comments, please, and nothing that needs an extra package.\n2. **plant_J1214.json**. Same layout as the Elm Bend one but with this truck's numbers. Homer and Diana pumped it last Thursday and the log and run sheet are in the folder.\n3. **A design note**, Word or PDF, six pages at most. How it works, how you set it up, what it does when something goes wrong, and how it stacks up against section 7 of the spec. Homer has to port from it and I have to stand next to the Chief on the 24th, so tell me straight where we are. If Crystal at the dealer needs to change anything on the truck, give me the exact list to send her.\n\nMake the last page of the note something I can pull off and forward to Chief Alexander. His email is in there. Plain English, what the pump will do for him parked and rolling, no control theory. He's a good guy but he'll read every word.\n\nThe build sheet is current as of rev 4. The Elm Bend code and a log off that truck are in the folder too.\n\nOh, and Homer already added the cab buzzer, so you can use that. I'm in Salina Thursday and not much good on the phone.\n\nThanks, really. Lunch is on me when this one's gone.\n\nMargaret\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/Chief_Alexander_pump_questions.eml",
+   "bytes": 1554,
+   "sha256": "0e78d4ab9f4f0ec5dad905ab2f0b865a74c5e1b95169f47e7ce67b2617b39d89"
+  },
+  {
+   "file": "inputs/Dealer_PTO_parameters.eml",
+   "bytes": 1359,
+   "sha256": "073bd69fb069e5970cde874b58cb0228073f863e72836bde362abfaeb42d80c8"
+  },
+  {
+   "file": "inputs/J1187_panel_log_2026-08-14.csv",
+   "bytes": 26918,
+   "sha256": "6214ec5c7d806882b2e9b7c6c6bd153f778bf138ded0f92e3d694b76052588ce"
+  },
+  {
+   "file": "inputs/J1214_build_sheet.xlsx",
+   "bytes": 31281,
+   "sha256": "9a4649773e5a0cae36a9cd8a755baf749e1ab5547ce424f509067ea00de9e890"
+  },
+  {
+   "file": "inputs/J1214_shakedown_log.csv",
+   "bytes": 602609,
+   "sha256": "4a10d9d49c3cb20769b1295b48e2392f8bc60e49adeb5cbecbfa00be5cf6b848"
+  },
+  {
+   "file": "inputs/J1214_shakedown_run_sheet.xlsx",
+   "bytes": 25027,
+   "sha256": "1329c6688e14a326485dd609d9007d2dd93bd5302176b841a2da5baeacea7f2f"
+  },
+  {
+   "file": "inputs/Kestrel_BB-26-014_remote_speed.pdf",
+   "bytes": 4633,
+   "sha256": "4265b2f0510b54a7746a8ae2746f6cebea7d505a21a236962ecc43a531a9632f"
+  },
+  {
+   "file": "inputs/WF-2026-03_purchase_spec.docx",
+   "bytes": 38557,
+   "sha256": "89564eb9520b78f6c704e6ec7bbede280a992891f8beed04b2b7fe00dba8e5df"
+  },
+  {
+   "file": "inputs/bench_sim.py",
+   "bytes": 9549,
+   "sha256": "2bebd7d0a7923eebd5d4cb0d997945b1977b308f4fffb5f370aca5e8d2d66d85"
+  },
+  {
+   "file": "inputs/governor_J1187.py",
+   "bytes": 1360,
+   "sha256": "ec537f60f55239544a59ba1bc1769f9b6c8e5a04e7266f531bbc9215ff353a71"
+  },
+  {
+   "file": "inputs/plant_J1187.json",
+   "bytes": 572,
+   "sha256": "bea2db67fb40f091619207f80cc820e55fa70d326ef0e18abf4aacee1f2b845f"
+  },
+  {
+   "file": "inputs/scenarios.json",
+   "bytes": 905,
+   "sha256": "ea16800ce943fcc0a62f18ec60c8682128d1343ceeac96fcc9a012254000e7be"
+  },
+  {
+   "file": "output/governor.py",
+   "bytes": 23787,
+   "sha256": "b86604c2879ebe4065120cfef03f6cd5819756efcb3062d096679b1b8f2f9b6f"
+  },
+  {
+   "file": "output/J1214_governor_design_note.docx",
+   "bytes": 188224,
+   "sha256": "df224ee0d9666d2c8bb89b8d04723f0160d13857038d15c5f39bf59048469d98"
+  },
+  {
+   "file": "output/J1214_governor_design_note.pdf",
+   "bytes": 256772,
+   "sha256": "0fb03cdd6335588584870a86cace851900b76eaf63fdb65f68c72df8c4c2f46b"
+  },
+  {
+   "file": "output/plant_J1214.json",
+   "bytes": 598,
+   "sha256": "def84082058c449d851c837f2706b0c8a3f190b4f4a434c65a4e94c1e4231fa7"
+  },
+  {
+   "file": "output/plant_J1214_after_dealer.json",
+   "bytes": 632,
+   "sha256": "04ba04e80d0f3187ed5a02c28ebeec16a26808e87a7207e6d6b937d0579a2dd4"
+  },
+  {
+   "file": "output/scenarios_J1214.json",
+   "bytes": 7310,
+   "sha256": "160daf4a0c7aaa12a804fd83a52fa4ba00e2b47134199ab55b11612828da5280"
+  }
+ ]
+}

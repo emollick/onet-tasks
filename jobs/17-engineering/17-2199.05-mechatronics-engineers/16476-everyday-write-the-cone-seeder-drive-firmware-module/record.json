@@ -1,0 +1,497 @@
+{
+ "onet_task_id": 16476,
+ "level": "everyday",
+ "job": {
+  "code": "17-2199.05",
+  "title": "Mechatronics Engineers",
+  "family": "Engineering"
+ },
+ "onet_task": "Create embedded software design programs.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Write the cone seeder drive firmware module",
+  "summary": "Write and unit test the C firmware module that gears a stepper-driven seed cone to a plot planter's ground wheel, following a requirements document and coding rules.",
+  "employer": "Neuse Valley Plot Equipment, Inc., Raleigh, NC",
+  "deliverable": "C source module, C unit test file and test run output",
+  "author_estimate_hours": 9.0,
+  "answers": [
+   "Field log replay (config 128342 / 5000 mm / 300 mm, cone homed first): 6 plots done, 1 missed trip (second press in plot 5), no fault, ends in READY.",
+   "Field log replay steps: exactly 16,000 in each plot, 96,000 in total (200 x 8 x 10 = 16,000 steps per cone revolution). A reference solution peaked at 45 steps per tick and 147 steps of lag.",
+   "Trips in the log are accepted at t = 3820, 8930, 13860, 18890, 28870 and 33920 ms, with origins 20 ms earlier (3800, 8910, 13840, 18870, 28850, 33900). Single low samples such as those at 13420 and 13820 ms are rejected. The 16-bit wheel counter wraps during plot 3 and the planter rolls back during plot 4, with no effect on the step total.",
+   "Target = floor((counts x 100000 - start_offset_mm x counts_per_100m) x 16000 / (plot_length_mm x counts_per_100m)), limited to 0..16000, from travel since the trip origin at its furthest point. It needs 64-bit intermediates and no floating point. The 16-bit count difference is taken as signed for wrap and reversal.",
+   "Motion limits hold together: issue the largest n not above previous + 6 or 120 whose braking sum n + (n-6) + (n-12) + ... does not exceed the present lag. This never passes the target, ends on 16,000 exactly, and gives a peak lag of about 186 steps at 5,000 steps/s (limit 320). Other methods that meet CD-10, CD-43 and CD-44 are equally valid.",
+   "Polarity from the IO list: trip low = pressed, index high = flag present, driver fault low = fault. Lag fault appears only when the demand stays above 12,000 steps/s, for example above 3.75 m/s on a 5 m plot or 1.125 m/s on a 1.5 m plot.",
+   "Homing from any position finishes 180 steps after the tick in which the leading edge is first seen, within the 400-step flag. With no flag, fault CONE_FLT_HOME comes after 17,600 steps. A cone that loses about 300 steps in a plot ends in CONE_FLT_INDEX with plots_done unchanged."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 18.4,
+  "turns": 22,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 30,
+  "minutes_left": 0,
+  "time_saved_percent": 100.0,
+  "no_human_effort_needed": true,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 75,
+  "mistakes_that_matter": 0,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 30,
+   "why": "Designing an integer-only, acceleration-limited follower that meets lag, no-overshoot and wrap/rollback limits; coding the state machine to SWP-012; then building a simulated board, 30-plus boundary and fault tests, log replay, debugging, and traceability documentation."
+  },
+  {
+   "hours": 30,
+   "why": "Designing a ramp-limited follower that never leads, lags within 320 steps and issues exactly 16,000. Then fixed-point state machine code to the rules, simulated board, limit tests for about 30 requirements, log replay, debugging and traceability."
+  },
+  {
+   "hours": 30,
+   "why": "Designing a ramp-limited follower that meets lag, never-ahead and exact-step limits; coding the fixed-point state machine to house rules; then simulated board, boundary tests for about 30 requirements, field-log replay, debugging and traceability."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Built with the supplied Makefile: no warnings, 49 of 49 tests pass, and test_results.txt matches the submitted file byte for byte.",
+    "Built at -O0 with address and undefined-behaviour sanitizers, and at -O2 and -O3: all 49 tests pass, with no sanitizer reports.",
+    "Traced CD-01 to CD-70 through the code: polarity, trip filter and origin, 250 ms solenoid, flag check in the second tick, stop ramp, faults and status all conform.",
+    "Own simulator, sweeping plot length, calibration, offset from 100 mm and speed up to 5,000 steps/s: worst lag 193 (limit 320), cone never ahead, every plot exactly 16,000 steps, no rate breaches.",
+    "Lag at full rate (12,000 steps/s, 5,000 mm plot): 1,143 steps and no fault, as the message says.",
+    "1,500 mm plot at 1.2 to 1.4 m/s raises the lag fault. At 1.15 m/s and below it does not. The warning in the message is correct.",
+    "Enable delay: first step comes in the fourth tick after cone_drive_home(), as the message says.",
+    "Compiled for Cortex-M0+ with clang: .bss is 60 bytes as stated, against a limit of 128.",
+    "Field log parsed separately: 4,089 rows, and the trip edges, short bounces and mistaken press at 30,710 ms match the test's table. Replay gives 6 plots, 1 missed trip and 16,000 steps each.",
+    "Changed eight module constants and lines one at a time. The tests caught every change that broke a requirement limit.",
+    "SWP-012: no floating point, goto or function over 60 lines. Loops are bounded, at most one 64-bit division runs per tick, and file headers and the traceability table are present."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/test_cone_drive.c, file header, 'Every test that ticks ends with CHECK_BOARD()'",
+     "what": "The header says every test that ticks ends with CHECK_BOARD(), which requires the five breach counters to be zero. That is not true of every test. CD02_init_outputs_state_and_counters runs a full plot and a fault but never calls CHECK_BOARD(). CD01_one_issue_per_tick_in_every_state ticks 50 more times after its last CHECK_BOARD(). The header should name the exceptions, or the calls should be added.",
+     "evidence": "The body of CD02_init_outputs_state_and_counters (make_run, finish_plot(17), ticks(2), then re-init) ends at NV_CHECK_EQ(s.missed_trips, 0) with no CHECK_BOARD(). CD01_one_issue_per_tick_in_every_state ends with make_state(CONE_ST_READY); ticks(50); and two NV_CHECK_EQ lines. Other tests cover the same behaviour with the check, so no module fault is hidden.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Built with the supplied Makefile (-Werror): no warnings, 49 of 49 tests pass, and test_results.txt is identical to the one handed in.",
+    "Checked the code line by line against CD-01 to CD-70, the IO list polarities and the parameter limits: no departure found.",
+    "Own simulator, 60,000 random configurations at up to 5,000 steps/s with offsets of 100 mm or more: worst lag 194 steps (limit 320), never ahead of the target, no CD-10 breach.",
+    "Own simulator at 12,000 steps/s: lag stayed at or below 1,300 steps with no fault. A 1,500 mm plot at 1.3 m/s raises CONE_FLT_LAG, as the message says.",
+    "Address and undefined-behaviour sanitizers on the module: clean.",
+    "Field log parsed separately: 4,089 rows, 6 plot trips, 1 extra press at 30,710 ms, speed about 1.3 m/s. This agrees with the replay test.",
+    "Compiled for Cortex-M0+ with clang: 60 bytes of static RAM, as claimed (limit 128).",
+    "Coverage of cone_drive.c: 100% of lines and branches. All 11 faults I put into the code were caught by the tests.",
+    "SWP-012: no floating point, no function over 60 lines, one 64-bit division per tick, and the arithmetic in the overflow comments is correct.",
+    "Message figures (193 and 1,140 step lags, 180 to 199 step homing stop, 1.125 m/s, enable delay) agree with the code and the inputs."
+   ],
+   "mistakes": [
+    {
+     "where": "submission/test_cone_drive.c, file header (\"Every test that ticks ends with CHECK_BOARD(), which requires all five to be zero\") against the test CD02_init_outputs_state_and_counters",
+     "what": "The header says every test that ticks ends with CHECK_BOARD(). CD02_init_outputs_state_and_counters runs a whole plot, a missed trip and a driver fault through board_tick() but never calls CHECK_BOARD(). The header should say so, or the call should be added.",
+     "evidence": "The test body ends at NV_CHECK_EQ(s.missed_trips, 0) and contains no CHECK_BOARD(). I added the call there and re-ran: 49 tests, 0 failed. No defect is hidden, and only the header statement is untrue.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "CD02 never calls CHECK_BOARD(), and CD01 runs 50 ticks on a reset board after its last one. Adding the calls still gives 49 passes."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Same slip as the first report. CD02 ticks through a plot and a fault with no CHECK_BOARD(), so the header statement is untrue but hides nothing."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The test file's header says every test that runs the module ends with the full set of simulated-board checks. One test never makes them and another runs 50 more cycles after its last check. Adding the missing checks still gives 49 passes.",
+    "kind": "wording",
+    "matters": false
+   },
+   {
+    "what": "A comment in the step-planning code says the remaining distance only shrinks by the steps issued. During homing it drops at once to 180 steps when the flag is seen. The code still stops correctly, because 180 steps is ample room.",
+    "kind": "wording",
+    "matters": false
+   }
+  ],
+  "verdict": "The module meets the requirements: it builds cleanly, passes all 49 tests and replays the field log with exactly 16,000 steps in each of six plots. The only faults are two slightly inaccurate comments, which do not affect how it works."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The step planner always leaves room to stop on target, so the cone never overshoots and every plot gets exactly 16,000 steps.",
+   "weakness": "Two comments slightly overstate what the code and tests do, and tick timing on the real board is still unmeasured.",
+   "grade": 5,
+   "why": "I rebuilt it without warnings and all 49 tests passed, including the field log replay. It meets the written requirements, explains its method for the maintainer and flags real field risks. The only slips are harmless comments."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The cone always keeps room to stop, so it never overshoots and every plot gets exactly 16,000 steps, proven by thorough tests.",
+   "weakness": "Two comments slightly overstate what the test checks and step planner do, and on-target timing is expected rather than measured.",
+   "grade": 5,
+   "why": "It builds cleanly with the supplied files, passes all 49 tests, and reproduces the field log. The control method is sound and well explained, and the message flags real field risks. Only harmless comment slips were found."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The step planner always leaves room to ramp down, so the cone never overruns the target and every plot gets exactly 16,000 steps.",
+   "weakness": "A few comments overstate what the code and tests do, and the timing on the real board is expected rather than measured.",
+   "grade": 5,
+   "why": "I rebuilt it without warnings and got identical results: all 49 tests pass, and the field log replays correctly. It meets the tricky motion limits, explains its method, and warns colleagues about real field limits. The known slips are harmless."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The code builds cleanly, all 49 tests pass again, and my own randomized runs found no broken motion limit or step count. The two confirmed faults are slightly inaccurate comments that change nothing the machine does.",
+   "reading": 75
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The module builds cleanly, passes all 49 tests when rerun, matches the field log and meets the written requirements. The two known faults are slightly overstated comments; neither changes how the cone behaves or what the tests prove.",
+   "reading": 75
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The control code does what the requirements ask. It builds cleanly, and all 49 tests passed when I reran them, including the field log replay. The two known faults are slightly inaccurate comments that change nothing in use.",
+   "reading": 70
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Mechatronics Engineers. Research, design, develop, or test automation, intelligent systems, smart devices, or industrial systems control.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Create embedded software design programs.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Create mechanical design documents for parts, assemblies, or finished products.\n- Design advanced precision equipment for accurate or controlled applications.\n- Design engineering systems for the automation of industrial tasks.\n- Maintain technical project files.\n- Identify materials appropriate for mechatronic system designs.\n- Publish engineering reports documenting design details or qualification test results.\n- Upgrade the design of existing devices by adding mechatronic elements.\n- Create mechanical models to simulate mechatronic design concepts.\n- Analyze existing development or manufacturing procedures and suggest improvements.\n- Determine the feasibility, costs, or performance benefits of new mechatronic equipment.\n- Design advanced electronic control systems for mechanical systems.\n- Design self-monitoring mechanical systems, such as gear systems that monitor loading or condition of systems to detect and prevent failures.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Raleigh, NC. When: May 2026.\n- Employer: a mid-sized organization, 50 to 500 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a note left by a colleague who is handing the work over. Tone: formal.\n- Names for anyone who appears: Dylan Parker, Crystal Gonzalez, Robert Cooper, Andrew Morrison, Donna Vandenberg, Ryan Ford, Piotr Hudson, Theresa Watson, Mason Weaver. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Mechatronics Engineers. Research, design, develop, or test automation, intelligent systems, smart devices, or industrial systems control.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**To:** Andrew Morrison\n**From:** Crystal Gonzalez\n**Date:** Thursday, May 14, 2026\n**Subject:** CS-400 cone drive module, handover\n\nAndrew,\n\nI transfer to the harvest equipment group on Monday, and the cone drive firmware for the CS-400 cone seeder passes to you. The requirements are approved and the interface is agreed, but I have not started the code. Please write the module and its unit tests.\n\nPlease hand over three files:\n\n1. `cone_drive.c`, the complete module, written to SRS-0417 Issue B and our coding rules, SWP-012.\n2. `test_cone_drive.c`, the host unit tests, including the replay of the April 29 field log.\n3. `test_results.txt`, the output of `make test` from the final code.\n\nPiotr Hudson will merge the module into the application firmware on Thursday, May 21. Robert Cooper and Mason Weaver have the bench rig reserved for the following day. Piotr builds against `cone_drive.h` and `bsp_cone.h` as they stand, so please leave both unchanged. He also handles the target build. You need only the host build.\n\nThe folder contains:\n\n- `SRS-0417_cone_drive_module.docx`, the requirements\n- `SWP-012_C_coding_rules.pdf`\n- `CS-400_IO_and_scaling.xlsx`, with signal polarity, scaling and parameter ranges\n- `cone_drive.h` and `bsp_cone.h`\n- `nv_test.h` and `Makefile`, for the host tests\n- `field_log_2026-04-29.csv`, recorded by Mason on the test strip\n\nThe SRS sets limits on how the cone must follow the ground wheel but does not prescribe a method. The choice of algorithm is yours. Please explain it in the file header, as SWP-012 requires, because Piotr will maintain the module after release.\n\nThank you for taking this on.\n\nCrystal Gonzalez\nControls Engineering\nNeuse Valley Plot Equipment, Inc., Raleigh, NC\nc.gonzalez@neusevalleyplot.com\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 30,
+   "minutes_left": 0,
+   "time_saved_percent": 100.0,
+   "no_human_effort_needed": true,
+   "minutes_left_by_the_judges_alone": 0,
+   "judges_who_say_nothing_is_left": 3,
+   "minutes_to_read": 60,
+   "mistakes_that_matter": 0,
+   "harmless_slips": 2,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Rebuilt with the supplied Makefile (all warnings as errors): clean build, 49 tests, 0 failed, output identical to the submitted test_results.txt",
+     "Read cone_drive.c line by line against CD-01 to CD-80, the IO list polarity, scaling and parameter limits: all agree",
+     "Ran my own independent random test (3,000 power-ups, 12 million ticks, random configurations, speeds, rollbacks, trips, stops and driver faults) with a separate model of rate limit, enable delay, trip filter and origin, target, lag, solenoid time, step total and counters: 0 breaches, 2,173 plots completed. Home and index faults did not occur in this run; those were checked by code reading and the submitted tests",
+     "Parsed the field log independently: 4,089 rows, one counter wrap at 16,350 ms, rollback in plot 4, six valid trips at the origins listed in the test, one mistaken press at 30,710 ms. This matches 6 plots, 1 missed trip and 16,000 steps per plot",
+     "Reworked the header figures (184 and 1,140 step lag, 1,260 step ramp, 11 steps per count, 1,342 km overflow, 80 counts at 5 m/s): all correct",
+     "SWP-012 checks: only the seven declared functions are visible, module data is 60 bytes on the host, one 64-bit division per tick, no floating point, bounded loops, header in the required form",
+     "Address and undefined-behavior sanitizers on the full test suite: no findings",
+     "Seven deliberate faults put into the module (enable delay, lag ticks, solenoid time, home stop, trip origin, index tick, offset limit): the submitted tests caught every one"
+    ],
+    "mistakes": [
+     {
+      "where": "submission/test_cone_drive.c, file header lines 23-24, and test CD02_init_outputs_state_and_counters (line 468)",
+      "what": "The header says every test that ticks ends with CHECK_BOARD(). CD02_init_outputs_state_and_counters runs a homing, a full plot and a driver fault but never calls CHECK_BOARD(), so any breach counted in that test would go unreported. Either the call should be added before the re-initialization or the statement corrected.",
+      "evidence": "The body of CD02_init_outputs_state_and_counters calls make_run, move, ticks and finish_plot and contains no CHECK_BOARD(). I added the call just before the second cone_drive_init() and the test still passed, so no module fault is hidden. The same rules are checked in the other tests.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Built with the supplied Makefile flags (-Wall -Wextra -Wconversion -pedantic -Werror): clean. 49 tests, 0 failed, and the output is identical to the submitted test_results.txt",
+     "Address and undefined-behaviour sanitizer build of the test suite: 49 tests, 0 failed, no reports",
+     "Traced CD-01 to CD-70 against the code, including polarity, parameter limits, filter, trip origin, solenoid time, flag check tick and fault order: all met",
+     "Own simulator, 60,000 random configurations at steady speed: largest lag 194 steps at up to 5,000 steps/s (limit 320) and 1,262 at up to 12,000 steps/s. Cone never ahead of target, always exactly 16,000 steps, no false faults",
+     "Own random state-machine run of 20 million ticks with stops, homes, faults, trips, rollback and reconfiguration: no breach of the rate, change-of-6, motor enable, solenoid, single-issue or abort rules",
+     "Read the trip edges from the field log independently: the six origins, the short glitches and the mistaken press at 30,710 ms match the test table. 6 plots, 1 missed trip, 4,089 rows",
+     "Changed constants and logic in 21 ways to see whether the tests notice: 18 were caught. The other three make no difference in any case the tests exercise",
+     "Static RAM: the module struct is 60 bytes even with 4-byte enums (limit 128). No function is over 60 lines, there is no floating point, and there is one 64-bit division per tick",
+     "Recalculated the figures in the file header and comments (1,260, 1,140, 184, 1,342 km, 3.8e13, 80 counts per tick): correct",
+     "Both interface headers are used unchanged, and all three requested files are present"
+    ],
+    "mistakes": [
+     {
+      "where": "submission/cone_drive.c, comment above step_plan(), lines 227-229",
+      "what": "The comment says the search cannot run out because \"remaining_steps never shrinks except by what was issued\". That is not true in homing. When the flag edge is seen, the end point moves from the 17,600-step search limit to 180 steps ahead. The real reason it is safe there is that 180 steps is more than the 44 needed to stop from 20 steps per tick.",
+      "evidence": "homing_tick() line 291 sets home_end_steps = cone_steps + 180, replacing the 17,600 set in cone_drive_home(). remaining_steps can therefore fall from many thousands to 180 in one tick without those steps being issued. Stopping from 20 needs 20+14+8+2 = 44 steps, so behaviour is correct with the present constants, and my simulations showed no breach of CD-10. Only the stated reasoning is wrong.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "CD02 test ticks through homing, a plot and a fault without CHECK_BOARD(), contradicting the header. With the call added it still passes."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "In homing the remaining distance drops from up to 17,600 to 180 at the edge. Motion stays safe because stopping needs only 44 steps."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The test file says every test that runs the module ends with the standing safety-rule check. The power-up reset test never calls it, so a breach there would go unreported. Adding the call shows no hidden fault.",
+     "kind": "fact or figure",
+     "matters": false
+    },
+    {
+     "what": "A comment in the motion planner says the remaining distance only shrinks by steps already issued. During homing it drops to 180 steps when the flag is seen. The cone still stops safely, because it needs only 44 steps.",
+     "kind": "reasoning or advice",
+     "matters": false
+    }
+   ],
+   "verdict": "The module builds cleanly, passes all 49 tests and replays the field log correctly: six plots of exactly 16,000 steps and one missed trip. Only two explanatory comments are inaccurate, one on test coverage and one on homing; neither affects how the cone behaves."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The step planner guarantees the cone always stops exactly on target within its speed limits, and the file header explains why clearly.",
+    "weakness": "One power-up test skips the safety-rule check the test header promises, and one planner comment is slightly inaccurate during homing.",
+    "grade": 5,
+    "why": "The module builds cleanly, its 49 tests pass, and the field log replay gives six exact plots. It avoids the subtle timing and stopping errors most engineers would leave in. Only two harmless documentation slips were found."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The step planner always leaves room to stop on target, so every plot ends on exactly 16,000 steps within the acceleration limit.",
+    "weakness": "Small wording slips: one test skips the standing safety check the file promises, and one planner comment is untrue during homing.",
+    "grade": 5,
+    "why": "The code builds cleanly under strict settings, all 49 tests pass when rerun, and the field recording gives six correct plots and one missed trip. The method is clearly explained, and the only flaws are harmless comments."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The step planner always leaves room to ramp down, so the cone never overshoots, stops smoothly and issues exactly 16,000 steps per plot.",
+    "weakness": "Two small inaccuracies in the comments: one test skips the standing safety check, and a planner note is not true during homing.",
+    "grade": 5,
+    "why": "The code builds cleanly, meets every requirement, and passes 49 thorough tests including the field log replay, which I reproduced exactly. Most engineers would miss a timing or ramp-down edge case. The only flaws are harmless comments."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "I rebuilt it without warnings and all 49 tests passed, including the field log replay. The module follows the requirements and memory limit. The two known faults, a missing check call and an imprecise comment, change nothing in use.",
+    "reading": 60
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "All three files are there. The code builds cleanly, all 49 tests pass when rerun, and the field log replay gives six exact plots. The two known slips are a missing extra check and a loose comment, and neither affects the machine.",
+    "reading": 75
+   },
+   {
+    "left": "nothing",
+    "todo": [],
+    "why": "The module builds cleanly, all 49 tests pass when rerun, and the field recording replays correctly with exact steps per plot. The two known slips, a missing extra check and a loose comment, change nothing.",
+    "reading": 60
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/CS-400_IO_and_scaling.xlsx",
+   "bytes": 12021,
+   "sha256": "52131b8a9cb332969189f9a45741090b136a8855805e0bd47e96e4806350ebe2"
+  },
+  {
+   "file": "inputs/Makefile",
+   "bytes": 550,
+   "sha256": "4d4a16b586e18959db860e367d5f6089a170897c015237aef5e6024e481a5134"
+  },
+  {
+   "file": "inputs/SRS-0417_cone_drive_module.docx",
+   "bytes": 152769,
+   "sha256": "4b4fe578bb9a7d0829724696762793d2a2112e6c0a9e57a1d557ee7fffb1f08f"
+  },
+  {
+   "file": "inputs/SWP-012_C_coding_rules.pdf",
+   "bytes": 6054,
+   "sha256": "fdbeb4e6078be2a32e9f95edfe15a8b149faa68c245076fc64a33f50d5dd514d"
+  },
+  {
+   "file": "inputs/bsp_cone.h",
+   "bytes": 1602,
+   "sha256": "acd8a925cbde804bcab671d516360c15ce2ffc2db37f1dad94e7375d2b06ff99"
+  },
+  {
+   "file": "inputs/cone_drive.h",
+   "bytes": 2584,
+   "sha256": "5cdd47c565a1aab9eb47314fd8f9b41598f42cb1bf1992f12d1024cc69da8457"
+  },
+  {
+   "file": "inputs/field_log_2026-04-29.csv",
+   "bytes": 55593,
+   "sha256": "f73c1ef508e3008227925001118a7dabc4114e30d43d4504409f2d3f3d67f8ea"
+  },
+  {
+   "file": "inputs/nv_test.h",
+   "bytes": 2592,
+   "sha256": "754c94ddaf5a63b452e8afbb662cd7019a0ab188c5a5643743a602db4c45e9d9"
+  },
+  {
+   "file": "output/cone_drive.c",
+   "bytes": 20090,
+   "sha256": "70e692f6018a9f40fdf113ac3fcfe48bcd4bd140bd88ab7ff1300c75396af270"
+  },
+  {
+   "file": "output/test_cone_drive.c",
+   "bytes": 57335,
+   "sha256": "b7d5502f58f221a64e8b6345ea75b86077bd55bdb8637b511b0cabc219f0ba9f"
+  },
+  {
+   "file": "output/test_results.txt",
+   "bytes": 2217,
+   "sha256": "a40f01b892265f2aab05a33a3a8d653dd7a8a2f814d2f92c8a97b4d2742a8d92"
+  }
+ ]
+}

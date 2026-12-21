@@ -1,0 +1,29 @@
+Lucas, TP-0431 Rev 0 is written: one Word file, 28 pages, in the TP-0388 layout. The last 18 pages are the blank record sheets. You and Albert are in as checker and quality, with signatures blank. The "Prepared" line is empty and needs a name before it goes out Friday.
+
+**Carmen**
+- Christian's tests run Thursday 09:20 to 13:40, and he signs by 14:20. That leaves 70 minutes before 15:30 for a repeat.
+- Leilani flies home Friday morning, so she needs to sign the release Thursday afternoon.
+- Friday is rig-out only, with no room for repeat tests.
+
+**Matthew**
+- **Load settings:** the LB-1 and LB-2 dial settings are in 3.2 and 3.3 and printed on the load sheets.
+- **Night before:** the checklist is in 5.6. Keep both 120 V heater switches off from rig-in. DG1's goes on after its six starts Tuesday, DG2's after its six starts Wednesday. Don't preheat the raw water loop, because 85 deg F water could spoil the cold start.
+- **Day tank:** fill it Monday 15:45, Tuesday 15:35 and Wednesday 16:00. The two load runs use about 242 gal and the tank gives 240, so DG2 can't run on what DG1 leaves.
+- **Instruments:** use PA-3 and OT-2. PA-2 and OT-1 are out. You also need a continuity tester, which isn't on the cell list.
+- **Long days:** Tuesday and Wednesday can each take one extra hour at 100 percent, no more.
+
+**Lucas, please check these before it goes out. Most are listed in section 9 for Leilani and Christian to accept.**
+1. The spec and SP-1187 give no tolerance on alarm setpoints, droop or raw water flow, so I set them.
+2. The low power factor load is 85 kW / 212.5 kVAR. The exact 60 percent load comes out at 0.3999 pf, which leaves no margin under the 0.4 limit.
+3. The "trip one set" test opens that set's breaker and leaves its engine running. The cell sheet shows no reverse power relay.
+4. Overspeed is stopped by hand at 2,070 rpm, the spec limit, not the data sheet's 2,160.
+5. Leilani sees most DG2 alarms after Wednesday's load run, because they don't fit before it. The crew checks them Tuesday.
+
+**Matthew, please confirm three things I assumed:**
+- Each position's 120 V switch feeds both the jacket water heater and the space heater.
+- The oil and raw water pressure sensors can be valved off for the hand pump, or fitted with a test tee.
+- Test switches can be wired into the load share line and the remote stop jumper.
+
+I checked the page layout in LibreOffice, not Word, so page through it once in Word before sending.
+
+The file is `output/TP-0431_Rev0_Hull247_factory_acceptance_test_procedure.docx`.

@@ -1,0 +1,74 @@
+6415 firmware 2.1 - interface notes
+J. Flores, 2026-03-11. Working notes, internal. Covers what the register
+file does; nobody has turned this into words for customers yet.
+
+PHYSICAL
+  RS-485 half duplex, Modbus RTU. 1/8 unit load transceiver.
+  Default: address 1, 19200 baud, 8 data, even parity, 1 stop.
+  Every unit leaves the building at address 1.
+  First valid reply 0.8 s after power reaches the terminals.
+  Reply starts 4 to 12 ms after end of request.
+  Internal 120 ohm terminator is off by default, see TERM.
+
+INPUT REGISTERS  (function 04)      addresses are the ones on the wire, hex, start at 0
+  0000-0001  TILT_A    int32   1 count = 0.00001 deg
+  0002-0003  TILT_B    int32   1 count = 0.00001 deg
+  0004       TEMP      int16   1 count = 0.01 C   (inside the case)
+  0005       STATUS    bits, below
+  0006-0007  SERIAL    uint32  digits after the dash, so 6415-0171 reads 171
+  0008       FWVER     uint16  210 = 2.10
+  0009       VIN       uint16  mV at the unit's terminals
+
+  32-bit values: low word at the lower address. Bytes inside each word are
+  the usual Modbus order. It is that way round because the 6410 did it and
+  the old logger programs depend on it.
+
+  TILT_A = angle between the A axis and horizontal, B the same. Computed as
+  asin(a/g) on each axis by itself. Not roll and pitch.
+
+STATUS
+  bit 0  WINDOW   averaging window not full yet
+  bit 1  RANGE    an axis is beyond 15.5 deg
+  bit 2  LOWV     VIN under 9.0 V at any time since power on
+  bit 3  FAULT    sensor self-check failed, tilt registers hold 0x80000000
+
+HOLDING REGISTERS  (function 03 read, 06 or 16 write; kept through power off)
+  0000       ADDR      1 to 247. Reply comes from the old address, then the
+                       new one is live.
+  0001       BAUD      0 = 9600, 1 = 19200, 2 = 38400. Live after power cycle.
+  0002       AVGWIN    1 to 600 s, default 10
+  0003       PARITY    0 = none (2 stop), 1 = even. Live after power cycle.
+  0004       TERM      1 = internal 120 ohm across D+/D- on
+  0005-0006  ZERO_A    int32, same scaling and word order. Subtracted from
+                       TILT_A. Default 0.
+  0007-0008  ZERO_B    same for B
+
+  Broadcast (address 0) writes are obeyed, including ADDR.
+
+AVERAGING
+  Plain running mean of the last AVGWIN seconds, refreshed once a second.
+  Until the window is full TILT holds the mean of whatever has arrived so
+  far and WINDOW is set. Changing AVGWIN empties the window. So does a
+  power cycle.
+
+FACTORY BLOCK  (do not pass on)
+  Write 5A6C to holding 00FF to open 0100-013F: cal coefficients, serial,
+  ship date. Closes on power off. Writing in here voids the calibration.
+
+EXCEPTIONS
+  01 bad function, 02 bad address, 03 bad value. No reply on a CRC error.
+
+BUS CAPTURE, unit at address 1 on my bench, 2026-03-10  (hex, CRC at the end)
+  > 01 04 00 00 00 06 70 08
+  < 01 04 0C E2 40 00 01 AB 56 FF FE 08 59 00 00 24 B9
+      Display at the time: A +1.23456  B -0.87210  T 21.37
+  > 01 04 00 00 00 06 70 08
+  < 01 04 0C E2 F4 FF FF A3 93 00 00 F8 B8 00 01 11 5B
+      taken in the freezer, 4 s after switch on
+
+  > 01 06 00 02 00 1E A8 02            (AVGWIN to 30)
+  < 01 06 00 02 00 1E A8 02
+  > 01 06 00 00 00 07 C8 08            (ADDR to 7)
+  < 01 06 00 00 00 07 C8 08
+  > 07 04 00 09 00 01 E1 AE            (VIN)
+  < 07 04 02 2E 40 2D 60

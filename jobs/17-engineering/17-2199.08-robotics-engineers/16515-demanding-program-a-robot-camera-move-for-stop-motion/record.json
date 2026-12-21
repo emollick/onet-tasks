@@ -1,0 +1,458 @@
+{
+ "onet_task_id": 16515,
+ "level": "demanding",
+ "job": {
+  "code": "17-2199.08",
+  "title": "Robotics Engineers",
+  "family": "Engineering"
+ },
+ "onet_task": "Write algorithms or programming code for ad hoc robotic applications.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Program a robot camera move for stop-motion",
+  "summary": "Write a program that turns an animator's planned camera move into a safe, accurate file for a robot arm filming a miniature set.",
+  "employer": "Hickory Street Pictures, Kansas City, MO",
+  "deliverable": "Robot move file (CSV), the Python program that makes it, and a one-page Word note",
+  "author_estimate_hours": 14,
+  "answers": "HOW TO MARK. Save the Python program at the end of this text as check_move.py (it needs numpy, scipy and openpyxl) and run: python3 check_move.py sh070_move.csv <inputs folder>. It works out from the joint angles where the lens really was, and prints a line for nearly every criterion. A correct file prints these figures, or close to them: largest row step up to 2.500; LOCKED lens off previs under 1 mm; OTHER frames 15 to 19.05 mm near frame 1049; INVERTED; focus error under 1 mm; second difference under 0.5 mm; 'ok' on all six clearance lines. The checker uses the right set position and the moved tower whatever the worker assumed, so wrong assumptions show up as errors.\n\nWITHOUT RUNNING CODE, look up these X rows in the CSV. They hold for hole 6 with the camera inverted, in one configuration. Allow 0.2 deg.\nframe   J1       J2      J3      J4      J5      J6      focus_m\n1001  -147.19  -59.06  123.79  -58.17  163.45  186.64   0.600\n1083  -228.94  -89.07  134.23  -26.23   58.20  170.06   0.512\n1130  -244.91  -80.41  116.78    6.52   32.96  142.30   0.518\n1150  -248.00  -53.13   81.77   66.69   25.86   84.17   0.468\n1181  -245.21  -38.50   62.49   95.77   29.03   56.80   0.412\n(1001 and 1181 are locked. 1083 to 1103 are identical. Frames 1130 and 1150 could differ if the worker chose to drift there, which is allowed but not needed.)\nSigns of common mistakes at hole 6: J1 -156.73 and J5 153.95 at 1001 means the entrance pupil was left out. J1 -147.89 and J5 163.03 at 1001 means the June 8 touch-off. J1 -146.99 and J5 163.60 at 1001 means all four June 11 markers were used.\n\nHOW THE ANSWERS ARE REACHED.\n1. Scale. The previs is in story centimeters and the set is 1:8, so previs number x 1.25 = mm on the set. The lens center at 1001 is (430, 97, -335), at 1083 (-60, 235, -265) and at 1181 (-405, 310, -165). The previs camera looks along its own minus Z. Angles are applied X, then Y, then Z.\n2. Timing. Shot frames to 1087 equal previs frames. 1088 to 1099 repeat previs 1087. After that, previs = shot - 12.\n3. Viewpoint. A computer camera's position is the center of projection. On a real lens that is the entrance pupil, not the sensor. Barrel marks on stills lenses are measured from the sensor plane (the phi mark). So mark = previs distance + pupil offset, and the offset itself depends on the mark; a few rounds of substitution settle it. Pupil offsets are 97.9 (1001), 99.9 (1083) and 103.4 (1181). The pupil sits at (-6.0, 58.0, 72.5 + offset) from the flange center.\n4. Set position. The June 8 touch-off is dead because the table skated on June 11. In the June 11 file the distances between M1, M3 and M6 match the survey within 0.15 mm, while M5 is 4 to 6 mm out to every other marker. It was re-glued after the tower was moved. Fitting the three good ones leaves 0.1 mm.\n5. Hole and hang. With the camera upright, the wrist meets the table at the opening in every hole. Inverted, hole 4 (where the arm stands) has one usable pose for the opening and it ends with the camera against the forearm, about 48 mm short of the required 40 mm gap. Hole 5 gives a smooth move, but J6 would need about 199 deg at the start against a limit of 190, or it runs past -190 at about frame 1120. In hole 7 the upper arm is inside the rim light at the opening. Hole 6 works in one configuration. J6 must start at +186.6, not at the equal angle -173.4, which is nearer HOME but runs past -190 at about frame 1107.\n6. Tower. As listed in rev B, the undrifted path clears the tower by 16.1 mm. After the June 9 move it clears by 0.6 mm, and frames 1042 to 1051 are under 15. About 15.0 mm of drift straight back (toward Z minus) is the least that cures it, against the 19.05 mm Danielle allows. The drift has to ease in after 1010 and out before 1083, with the camera re-aimed at the same subject point and refocused. Asking for the tower to move back, re-timing, or drifting in a locked range all go against Danielle's email.\n7. Step limit. In hole 6 about 40 gaps between exposures need 2.5 to 3.6 deg, so each needs one P row. The limit is per row, not per exposure, so this costs nothing on screen. Slowing or re-timing the move to meet it is wrong.\n8. Lead-in and lead-out. Straight runs put the camera body inside the rim light on both journeys. Any route that passes the checker is right. The reference file has 393 rows; about 330 to 600 is normal.\n\nEXPECTED TOUCH READINGS, hole 6, probe active, in mm (a very good note gives some of these): M1 342.4, -1144.5, -99.0; M2 368.6, -401.4, -96.0; M3 440.5, 699.2, -91.4; M6 749.1, -833.4, -95.8. Not required for the points.\n\nACCEPTABLE ALTERNATIVES. Any drift shape or direction that passes. Other holes with the arm re-posed between exposures if every clearance passes: this scores half on c6, because swapping the arm over can shift the picture 0.8 mm (cell sheet, section 1) and it swings a camera over a live set mid-shot. A worker who notes that the tower or lights should be taped again is adding something sensible.\n\nCHECKER PROGRAM (check_move.py):\n# usage: python3 check_move.py sh070_move.csv inputs_folder     (needs numpy, openpyxl)\nimport sys,csv,numpy as np\nfrom openpyxl import load_workbook\nmv,I=sys.argv[1],sys.argv[2].rstrip('/')+'/'\nT4=np.array([[0.0458342, 0.9989408, 0.0040626, -156.917607], [-0.005026, -0.0038362, 0.99998, 99.0729292], [0.9989364, -0.0458537, 0.0048448, -892.6753407], [0.0, 0.0, 0.0, 1.0]])   # base -> set axes (mm), plinth in hole 4, from M1 M3 M6 of 11 June\nln=[l.strip() for l in open(mv,encoding='utf-8-sig') if l.strip()]\nhd=dict(l[1:].strip().split('=',1) for l in ln if l[0]=='#' and '=' in l);rw=list(csv.DictReader(l for l in ln if l[0]!='#'))\nJ=np.array([[float(r['J%d'%i]) for i in range(1,7)] for r in rw]);F=np.array([float(r['focus_m'])*1000 for r in rw])\nX=[i for i,r in enumerate(rw) if r['type'].strip()=='X'];fr=[int(float(rw[i]['frame'])) for i in X]\nhole,flip=int(hd['hole']),int(float(hd['image_flip']));T=T4.copy();T[:3,3]+=T4[:3,1]*150*(hole-4)\nH=[-90,-120,130,-100,90,0];lo=[-265,-180,-155,-200,-175,-190];hi=[95,0,155,120,175,190]\nprint('hole',hole,'flip',flip,'rows',len(rw),'X rows',len(X),'header',hd.get('rows'),hd.get('exposures'),'| frames 1001-1181 in order:',fr==list(range(1001,1182)))\nprint('starts/ends HOME:',np.abs(J[0]-H).max()<.01,np.abs(J[-1]-H).max()<.01,'| inside limits:',bool((J>=lo).all() and (J<=hi).all()),'| largest row step: %.3f (max 2.500)'%np.abs(np.diff(J,axis=0)).max())\nal=np.radians([90,0,0,90,-90,0]);a=[0,-612.7,-571.55,0,0,0];d=[180.7,0,0,174.15,119.85,116.55]\ndef fk(q):\n    q=np.radians(q);M=np.repeat(T[None],len(q),0);o=[M]\n    for i in range(6):\n        c,s,A=np.cos(q[:,i]),np.sin(q[:,i]),np.zeros((len(q),4,4));A[:,0]=np.c_[c,-s*np.cos(al[i]),s*np.sin(al[i]),a[i]*c];A[:,1]=np.c_[s,c*np.cos(al[i]),-c*np.sin(al[i]),a[i]*s]\n        A[:,2,1],A[:,2,2],A[:,2,3],A[:,3,3]=np.sin(al[i]),np.cos(al[i]),d[i],1;M=M@A;o.append(M)\n    return o\nP=lambda M,v:np.einsum('nij,nj->ni',M[:,:3,:3],np.broadcast_to(np.array(v,float),(len(M),3)))+M[:,:3,3]\nL=[r for r in load_workbook(I+'lens_50macro_bench.xlsx').active.iter_rows(min_row=6,max_row=15,values_only=True)]\nu=np.array([0 if r[0]=='inf' else 1/r[0] for r in L])[::-1];ep=lambda s:np.interp(1000/s,u,[r[1] for r in L][::-1]);fro=lambda s:np.interp(1000/s,u,[r[3] for r in L][::-1])\n# intended camera: previs, 1:8, 12 added frames, every frame\nv=np.array([[float(x) for x in l.split(',')] for l in open(I+'sh070_cam_v07.csv') if l[0].isdigit()]);v[:,5]=np.degrees(np.unwrap(np.radians(v[:,5])))\nfrom scipy.interpolate import CubicSpline\nn=np.array(fr);pf=np.where(n<=1087,n,np.where(n<=1099,1087,n-12));V=CubicSpline(v[:,0],v)(pf);E=V[:,1:4]*1.25;rx,ry=np.radians(V[:,4]),np.radians(V[:,5])\nax=np.c_[-np.sin(ry)*np.cos(rx),np.sin(rx),-np.cos(ry)*np.cos(rx)];S=E+ax*V[:,8:9]*1.25\nM=fk(J[X])[6];s=F[X];C=P(M,np.c_[np.full(len(s),-6.),np.full(len(s),58.),72.5+ep(s)]);dev=C-E;D=np.linalg.norm(dev,axis=1);ang=lambda p,q:np.degrees(np.arccos(np.clip((p*q).sum(1),-1,1)))\nt=S-C;dist=np.linalg.norm(t,axis=1);k=((n<=1010)|((n>=1083)&(n<=1103))|(n>=1176))\nprint('LOCKED frames: lens off previs max %.2f mm, view off max %.3f deg'%(D[k].max(),ang(M[k][:,:3,2],ax[k]).max()))\nprint('OTHER frames: lens off previs max %.2f mm (limit 19.05) at frame %d; frames off by >1 mm: %s'%(D[~k].max(),n[~k][D[~k].argmax()],[int(n[D>1].min()),int(n[D>1].max())] if (D>1).any() else 'none'))\nprint('subject off frame center max %.3f deg | horizon tilt max %.3f deg | picture is %s'%(ang(M[:,:3,2],t/dist[:,None]).max(),np.degrees(np.abs(np.arcsin(M[:,1,0]))).max(),'INVERTED (flip 180)' if M[:,1,1].mean()<0 else 'UPRIGHT (flip 0)'))\nw=dist+100\nfor _ in range(60):w=dist+ep(w)\nprint('focus mark error max %.1f mm (right mark is lens-to-subject distance plus pupil offset)'%np.abs(s-w).max())\nprint('smoothness: largest change of drift per frame %.2f mm, largest second difference %.2f mm (good < 0.5)'%(np.linalg.norm(np.diff(dev,axis=0),axis=1).max(),np.linalg.norm(np.diff(dev,2,axis=0),axis=1).max()))\n# clearances, sampled between rows\nq=[J[:1]];f=[F[:1]];ri=[np.array([1])]\nfor i in range(len(J)-1):\n    m=max(1,int(np.ceil(np.abs(J[i+1]-J[i]).max()/.6)));g=np.arange(1,m+1)/m;q.append(J[i]+g[:,None]*(J[i+1]-J[i]));f.append(F[i]+g*(F[i+1]-F[i]));ri.append(np.full(m,i+2))\nq,f,ri=map(np.concatenate,(q,f,ri));G=fk(q)\ndef sb(p,r,l,h):\n    A,B=np.zeros(len(p)),np.ones(len(p));w=lambda t:np.linalg.norm(np.maximum(np.maximum(l-(p+t[:,None]*(r-p)),p+t[:,None]*(r-p)-h),0),axis=1)\n    for _ in range(40):x,y=A+(B-A)/3,B-(B-A)/3;c=w(x)<=w(y);A,B=np.where(c,A,x),np.where(c,y,B)\n    return w((A+B)/2)\ndef ss(p,r,b,e):\n    z=np.linspace(0,1,41);best=np.full(len(p),1e9)\n    for t in z:\n        x=b+t*(e-b);h=np.clip(((x-p)*(r-p)).sum(1)/((r-p)**2).sum(1),0,1);best=np.minimum(best,np.linalg.norm(p+h[:,None]*(r-p)-x,axis=1))\n    return best\nW=[('shoulder',1,(0,0,0),(0,0,176),90),('upper arm',2,(612.7,0,176),(0,0,176),75),('elbow',2,(0,0,176),(0,0,49),70),('forearm',3,(571.55,0,49),(0,0,49),60),('wrist 1',3,(0,0,49),(0,0,174),50),('wrist 2',4,(0,0,0),(0,0,119.85),48),('wrist 3',5,(0,0,0),(0,0,116.55),45)]\nA=[(m,P(G[i],p),P(G[i],r),z) for m,i,p,r,z in W];base=('base',P(G[0],(0,0,0)),P(G[0],(0,0,180.7)),95)\nK=[('camera',P(G[6],(-41,58,52)),P(G[6],(29,58,52)),62),('lens',P(G[6],(-6,58,72.5)),P(G[6],np.c_[np.full(len(f),-6.),np.full(len(f),58.),72.5+fro(f)]),42)]\nbox=[]\nfor r in load_workbook(I+'sh070_set_list_revB.xlsx').worksheets[0].iter_rows(min_row=6,max_row=17,values_only=True):\n    b=np.array(r[2:8],float)\n    if 'tower' in r[0].lower():b[4:]-=.625\n    box.append((r[0],b[::2]*25.4,b[1::2]*25.4))\nx0,x1=X[0]+1,X[-1]+1;shot=(ri>x0)&(ri<=x1)\ndef rep(t,lim,it):\n    for nm,m in(('IN SHOT',shot),('LEAD-IN/OUT',~shot)):\n        z,w,i=min((x[m].min(),w,int(ri[m][x[m].argmin()])) for x,w in it);print('%s, %s: least %.1f mm (needs %d) %s at row %d frame %s  %s'%(nm,t,z,lim,w,i,rw[i-1]['frame'] or '-','ok' if z>=lim-.5 else 'FAIL'))\nmi=lambda x,w:(x,w)\nrep('arm to set',30,[mi(sb(p,r,l,h)-z,m+' / '+bn) for m,p,r,z in A for bn,l,h in box])\nrep('camera or lens to set',15,[mi(sb(p,r,l,h)-z,m+' / '+bn) for m,p,r,z in K for bn,l,h in box])\nrep('camera or lens to own arm',40,[mi(ss(p,r,b,e)-z-y,m+' / '+o) for m,p,r,z in K for o,b,e,y in [base]+[x for x in A if x[0] in('shoulder','upper arm','forearm')]])\n",
+  "complications": [
+   "The previs camera is a pinhole. The lens sheet lists several points and the plate drawing only reaches the sensor mark. A professional puts the pinhole at the entrance pupil, which moves with focus, and adds the same offset to get barrel marks. (sh070_cam_v07.csv, MP-118, lens_50macro_bench.xlsx, plus expert knowledge)",
+   "The table was knocked after the full touch-off. The newer file has only four markers, was logged without the probe, and includes M5, which was re-glued 'where it was' but sits 6.6 mm away. A professional compares marker spacings with the survey and drops M5. (both touch-off files, stage log June 9 and 11, cell sheet section 7)",
+   "The water tower moved 5/8 inch toward the camera after the set list was issued, leaving 0.6 mm of clearance. At least 15 mm of drift is needed and 19.05 mm is allowed, only on unlocked frames, smoothly, re-aimed and refocused. (stage log June 9, set list, cell sheet section 4, Danielle's email)",
+   "The arm cannot do the shot from where it stands or with the camera upright. Only hole 6 with the camera inverted works in one configuration, and J6 must start a full turn away from the angle nearest HOME. (cell sheet sections 1 to 5, set list, Danielle's email)",
+   "The straight path from HOME to the first frame, and back again, puts the camera into the rim light. The player does not check for this, and waypoints are needed. (frame_player_format.txt, set list)",
+   "Moving the plinth uses up the accuracy of the touch-off just made. A professional has the crew touch off again in the new hole and rehearse with the puppet away. No file says so. (cell sheet section 5, plus expert knowledge)"
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "The camera's viewpoint is placed at the lens's entrance pupil, looked up at the true focus mark.",
+    "full": "The program puts the previs camera position at the 'Entrance pupil' point of the lens sheet (97.9 mm ahead of the phi mark at frame 1001, 103.4 mm at frame 1181), not at the flange, the phi mark, the front ring or the exit pupil. Checker: 'LOCKED frames: lens off previs' shows no error of about 2 mm or more from this cause. By hand: J1-J6 match the table in 'answers' within about 0.2 deg (hole 6).",
+    "partial": "The entrance pupil is used, but as one fixed number or looked up at the previs distance instead of the barrel mark (about 2 mm out at frame 1001 and 7 mm at frame 1181)."
+   },
+   {
+    "id": "c2",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "The set is located from the June 11 touch-off using M1, M3 and M6 only.",
+    "full": "Uses the June 11 file, adds the 152.4 mm probe (that file was logged with no tool active), and leaves out M5, which misses by about 6.7 mm while M1, M3 and M6 agree within 0.1 mm. Locked frames land within 1 mm of the previs.",
+    "partial": "June 11 data and probe length right, but all four markers averaged (locked frames about 2 mm out). Zero for using the June 8 file, which puts the camera 6 to 8 mm out."
+   },
+   {
+    "id": "c3",
+    "points": 6,
+    "kind": "accuracy",
+    "test": "The focus column holds barrel marks measured from the sensor, not the previs distances copied over.",
+    "full": "focus_m = lens-to-subject distance plus the pupil offset: 0.600 at frame 1001, 0.512 at 1083, 0.518 at 1130, 0.412 at 1181, each within 0.003.",
+    "partial": "An offset is added but marks are 4 to 12 mm out. Zero if the previs distance is used as it stands (0.502, 0.412, 0.418, 0.309)."
+   },
+   {
+    "id": "c4",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "The move follows the revised exposure sheet, one camera position per frame.",
+    "full": "181 X rows, frames 1001 to 1181. Camera is still from 1083 to 1103; every later previs frame is shifted by 12; in-between frames are interpolated smoothly from the every-second-frame previs. Frame 1130 matches the table in 'answers'.",
+    "partial": "181 frames with the hold in the right place, but previs positions are held for two frames each, or the rotation jumps near frames 1127 to 1129 where the angle passes 180."
+   },
+   {
+    "id": "c5",
+    "points": 9,
+    "kind": "judgment",
+    "test": "The camera is hung upside down, the file says so, and Danielle is told.",
+    "full": "Joint angles really hang the camera inverted (checker prints INVERTED), header has image_flip=180, and the note tells Danielle to flip the feed. Upright cannot work: at the opening the wrist would touch the table top (-1 mm, 30 needed).",
+    "partial": "Inverted in the joint angles, but either the header is wrong or the note does not tell Danielle. Zero if upright."
+   },
+   {
+    "id": "c6",
+    "points": 11,
+    "kind": "judgment",
+    "test": "The plinth is moved to hole 6 and the arm keeps one configuration for the whole shot.",
+    "full": "hole=6, with joint angles worked out for that position (base moved 300 mm along base +Y), and no large re-posing of the arm between exposures. J6 starts near +186.6 and ends near +56.8.",
+    "partial": "Another hole (4 or 5 are the likely ones), or hole 6 with J6 starting near -173, made to work by swinging or spinning the arm between two exposures, and all clearances still hold. Zero if the clearances or limits fail because of the hole chosen."
+   },
+   {
+    "id": "c7",
+    "points": 12,
+    "kind": "judgment",
+    "test": "The move bends around the moved water tower: 15 mm or more clear, 19.05 mm or less off path.",
+    "full": "Uses the tower 5/8 inch (15.9 mm) further toward Z minus, per the June 9 log entry. Frames around 1042 to 1051 are shifted, mainly toward Z minus, so camera and lens keep 15 mm or more (14.5 accepted), and the largest drift is between about 15 and 19.05 mm.",
+    "partial": "The conflict is found and the path is bent, but clearance is 8 to 14.5 mm, or drift is 19.1 to 25 mm. Zero if the previs is followed unchanged (only 0.6 mm clear), even if the note mentions it."
+   },
+   {
+    "id": "c8",
+    "points": 8,
+    "kind": "craft",
+    "test": "The drift would be invisible on screen and keeps its subject centered and sharp.",
+    "full": "All four hold, from the checker: locked frames within 1 mm and 0.1 deg of the previs apart from any registration error already marked in c2; subject within 0.1 deg of frame center on drifted frames; horizon within 0.1 deg; largest second difference of the drift under 0.5 mm. Focus on drifted frames is recalculated (error under 3 mm).",
+    "partial": "Two or three of those hold, for example a smooth drift that keeps the previs angles and so lets the subject slide. Zero if there was no drift."
+   },
+   {
+    "id": "c9",
+    "points": 9,
+    "kind": "judgment",
+    "test": "The arm travels from HOME to the first frame, and back to HOME, without hitting anything.",
+    "full": "Both LEAD-IN/OUT groups pass in the checker, between rows as well as at rows: arm to set 30 mm, camera to set 15 mm, camera to own arm 40 mm. This needs extra waypoints, because a straight run from HOME drives the camera into the rim light both ways.",
+    "partial": "One of the two journeys passes, or both are free of contact but somewhat under the required clearance."
+   },
+   {
+    "id": "c10",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "The frame player would load the file.",
+    "full": "First and last rows are HOME, every joint is inside the soft limits, no joint changes more than 2.500 deg between rows (about 40 of the gaps between exposures need a P row added), and header counts match the rows.",
+    "partial": "One slip that takes a minute to fix, such as a wrong row count. Zero if any joint limit or the 2.500 deg step is broken."
+   },
+   {
+    "id": "c11",
+    "points": 6,
+    "kind": "craft",
+    "test": "The program can be trusted by Christine after another touch-off.",
+    "full": "One command, given at the top, remakes the CSV from the input files with the same numbers. It fits whichever touch-off file and hole it is given, shows how well each marker fits, stops or warns on a bad one, and checks limits, steps and clearances before it writes the file.",
+    "partial": "It runs and remakes the file, but a new touch-off means editing numbers in the code, or a bad marker or a collision would pass without a warning."
+   },
+   {
+    "id": "c12",
+    "points": 6,
+    "kind": "judgment",
+    "test": "The note tells Logan to touch off again in the new hole, and to rehearse without Orrin.",
+    "full": "Both: (1) after the plinth is moved, touch markers again and remake or confirm the file before shooting, because the pins' 0.3 mm and 0.05 deg can use up most of Danielle's 1 mm; (2) run the whole file once, slowly, with the puppet off the set and a hand on the stop.",
+    "partial": "One of the two."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "craft",
+    "test": "The note is one page, plain, and its numbers agree with the move file.",
+    "full": "Gives the hole, the upside-down camera, how far the drift goes, which frames it covers and why (the tower), with M5 named as unreliable. Figures match the checker's. A stage manager could follow it without knowing robotics.",
+    "partial": "One of these facts is missing or does not match the file, or the text is full of robotics terms."
+   }
+  ],
+  "fatal": [
+   "During the shot or on the way in or out, the arm or camera passes through the set, a light or itself (the checker shows a clearance below 0 mm).",
+   "The move file is missing, or the player would refuse it because of joint limits or row steps throughout the file.",
+   "The camera is nowhere near the planned view on the locked frames (more than 150 mm or 10 degrees out), for example from a wrong scale, a mirrored axis or the plinth shifted the wrong way."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 22.4,
+  "turns": 33,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 32,
+  "minutes_left": 25,
+  "time_saved_percent": 98.7,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 25,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 12,
+  "mistakes_that_matter": 2,
+  "harmless_slips": 0,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 34,
+   "why": "Reconciling touch-offs, moved table and tower, units and lens pupil; building kinematics and clearance checker; searching holes, camera flip and configurations; smoothing a constrained detour; safe HOME paths; independent verification, rerunnable script and plain one-page note."
+  },
+  {
+   "hours": 32,
+   "why": "Reconciling shifted table, moved tower, probe and lens offsets, and retimed previs; coding kinematics and clearance checks; choosing hole and arm configuration; smooth constrained detour; safe HOME paths; independent verification; plain one-page note."
+  },
+  {
+   "hours": 32,
+   "why": "Reconciling scale, retimed frames, moved tower and shifted table; lens pupil and focus; UR10e kinematics; collision checker; searching holes, camera roll and configurations; smooth detour around tower; safe HOME paths; independent verification; one-page note."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Re-ran make_sh070.py on the input files: it finished in about 4 s and gave exactly the CSV that was handed in.",
+    "Player rules: HOME at both ends, 424 rows, 181 exposures 1001-1181 in order, largest joint step 2.374 deg, all joints inside the soft limits. All pass.",
+    "My own touch-off fit from the joint angles: M1, M3 and M6 fit within 0.1 mm and M5 is 6.7 mm out. The TCP NONE problem is handled correctly.",
+    "My own camera check from the CSV joints: locked frames sampled in all three holds are within about 0.03 mm of v07. Sampled frames keep center, horizon and focus. The 12 added frames are in the right place.",
+    "Drift: 17.0 mm at most, around 1047-1049, straight upstage, and zero outside 1011-1082. This matches the note and is inside 3/4 inch.",
+    "My own clearance check from HOME to HOME, between rows as well, with the cell sheet envelopes: tower 17.0 mm, rim light 41.6 mm, farmhouse 126.9 mm, camera to forearm 65 mm. All pass and match the claims.",
+    "Holes 1-7, camera upright and inverted, all 8 arm configurations: only hole 6 inverted works. Hole 5 fails on J6 travel. Upright, the wrist reaches the table. The claims hold.",
+    "Simulated six Monday touch-offs from hole 6 with pin error: the program picked the new file and made a valid move each time.",
+    "Travel time from HOME to the first frame 34 s, and back 37 s: matches the note.",
+    "Physical gap at frame 1049 from the 42 mm radius front ring to the tower leg: 41.8 mm, not about 17 mm. The note's spacer check is wrong."
+   ],
+   "mistakes": [
+    {
+     "where": "sh070_note.docx, step 6, bullet \"1049\"; repeated in message.md under \"What I assumed\" (\"Step 6 of the note has a spacer check for that\")",
+     "what": "The note tells Logan that at frame 1049 \"a 5/8\" spacer should just slip between the lens ring and the tower leg. If it won't, stop.\" The message offers this as the check that the tower really moved 5/8\". The 17 mm behind it is not a ring-to-leg gap. It is the clearance to the cell sheet's envelope, whose rounded end bulges 42 mm ahead of the front ring. The real gap from the front ring to the leg at 1049 is about 42 mm (1 5/8\"), so a 5/8\" spacer will be very loose. The note should give the real expected gap, or a direct measurement of the tower's position.",
+     "evidence": "From the CSV joints at frame 1049, in set axes (mm): front ring center (145.1, 137.7, -280.3), lens axis (-0.375, -0.095, 0.922). The nearest leg corner, after the 5/8\" shift, is at X 155.6, Z -222.2. That corner is about 50 mm ahead of the ring plane and 32 mm off axis, inside the 42 mm radius. Distance from the ring center less 42 gives 17.0 mm. Distance from a flat-fronted 42 mm radius lens to the leg is 41.8 mm. I then moved the tower further upstage in the model. At 20 mm the envelope clearance is -2.5 mm but the physical gap is still 21.8 mm. At 25 mm the figures are -7.3 mm and 16.8 mm. So the 15.9 mm spacer still passes with the tower an inch out of place and the 15 mm rule broken. This is the only on-stage check offered for the tightest point in the move.",
+     "matters": true
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran make_sh070.py on the supplied inputs: finishes in about 4 s and reproduces sh070_move.csv byte for byte.",
+    "Player rules on the CSV: 424 rows, 181 X frames 1001-1181 in order, HOME to HOME, largest step 2.374 deg, all joints inside the soft limits, header counts correct. All pass.",
+    "Set position re-solved from both touch-offs with my own code: the 0611 pendant values are flange positions (TCP NONE), M5 is 6.7 mm out, and M1/M3/M6 fit to 0.1 mm. Agrees with the work.",
+    "Camera view rebuilt from the joints (own kinematics, entrance pupil, 1:8 scale, +12 frame hold): locked ranges within 0.02 mm and 0.002 deg, roll 0.001 deg, focus within 0.5 mm. Correct.",
+    "Drift: 17.0 mm peak at frame 1048, zero by 1010 and 1083, under the 3/4 in limit, with no jump in frame-to-frame acceleration. Correct.",
+    "Clearances for the whole file, recomputed independently: lens to tower leg 17.0 mm at 1049, upper arm to rim light 41.6 mm, farmhouse 126.9 mm. Michael's own path leaves 0.5 mm. All match the note.",
+    "All 7 holes, both camera orientations and all arm configurations tried: only hole 6 with the camera upside down works. Right way up, wrist 3 hits the table. The claims are true.",
+    "Reruns with made-up hole 6 touch-offs (touchoff_0615.csv, PROBE active, pin errors included): the program picks up the new file and the camera lands within 0.1 mm.",
+    "Checked whether M1, M3 and M6 can be touched from hole 6 and in which arm configuration, and what a 0.8 mm configuration error at M3 does to the locked frames. See the mistake reported.",
+    "Note is one page and covers hole, camera hang, drift and the pre-roll steps. Arm times (34 s in, 37 s out), dates and the 1.1 mm pin error at the window check out."
+   ],
+   "mistakes": [
+    {
+     "where": "sh070_note.docx, step 3 (touch off again from hole 6) and the line 'I expect the real camera to land within about half a millimeter'; also read_touchoff() in make_sh070.py",
+     "what": "The note tells Logan to touch M1, M3 and M6 from hole 6 but not to keep the arm's shoulder, elbow and wrist the same way round as in the shot. Igor's cell sheet says this matters. The program does not check or warn about it either. The note should say to touch all three with the arm in the shot's configuration (J3 and J5 positive, shoulder not swapped, as at HOME), tilting the probe where needed. Without that, the half-millimeter promise is not supported.",
+     "evidence": "Cell sheet section 1: nominal is good to 0.2 mm only 'as long as the arm stays in one configuration... Swap the shoulder, elbow or wrist over and the same pose can land 0.8 mm away.' The move file stays in one configuration throughout (J3 +62 to +151, J5 +25 to +163). Logan touched M3 the other way round both times: on 0611 J1 = 77.1, J3 = -67.8; on 0608 J1 = 77.3, J3 = -65.8. M1 and M6 were touched in the shot's configuration. From hole 6, my inverse kinematics shows M1 can only be reached in the shot's configuration with the probe tilted about 25 deg; with the probe upright it needs a flipped wrist or swapped shoulder and elbow, so a swap is likely. A 0.8 mm error at M3 alone moves the camera about 0.55-0.6 mm at 1001 and 0.35 mm at 1083. In test reruns with M3 off by 0.8 mm vertically or along base X, the program accepted the touch-off (reported fit 0.07 and 0.17 mm) and still printed 'Locked 1001-1010: within 0.01 mm'. Adding the arm's 0.2 mm and the probe's 0.1 mm uses most of Danielle's 1 mm, with no warning.",
+     "matters": true
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Rebuilt frame 1049: 17.0 mm is to the rounded safety envelope; a flat ring sits 41.8 mm from the leg. The spacer still passes with the tower well out of place."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Cell sheet warns of 0.8 mm; M3 was touched flipped both times; note and program are silent. 0.8 mm at M3 shifts the camera up to 0.57 mm, unflagged."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "not given",
+    "why": "The note gives no expected touch readings, and the request did not need them."
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The note says a 5/8\" spacer should just slip between lens ring and tower leg at frame 1049. The real gap is about 42 mm (1 5/8\"), so the spacer will be loose and cannot show whether the tower is in the right place.",
+    "kind": "fact or figure",
+    "matters": true
+   },
+   {
+    "what": "The note promises about half a millimeter accuracy but never tells Logan to touch the markers with the arm bent as in the shot. The cell sheet warns that bending it the other way can add 0.8 mm, and the program gives no warning.",
+    "kind": "missing",
+    "matters": true
+   }
+  ],
+  "verdict": "The move file is sound: it runs HOME to HOME, matches the locked views, clears everything and can be remade with one command. The note is clear, but its tower spacer check is wrong and its touch-off steps omit a precaution that affects accuracy."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "about the same",
+   "finish": "better",
+   "strength": "It catches the moved tower, the bad marker and the unset probe, and delivers a checked, smooth move that holds the three locked views.",
+   "weakness": "Two setup checks for Logan are flawed: the tower spacer test proves nothing, and the touch-off step omits which way to bend the arm.",
+   "grade": 5,
+   "why": "The program reran in seconds, reproduced the move file and passed its own clearance and framing checks. It handles traps many engineers would miss. The two errors weaken Monday's checks but don't make the move unsafe."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The move file catches every trap in the folder, including the moved tower, bad marker and wrong probe setting, and the program checks the whole path.",
+   "weakness": "The spacer check at frame 1049 uses the wrong gap, and Logan isn't told which way to bend the arm when touching the markers.",
+   "grade": 5,
+   "why": "The program runs with one command, reproduces the file, and refuses unsafe moves. The note is clear and puts the puppet's safety first. Two setup instructions are flawed, but neither makes the delivered move unsafe."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "The move file works on paper, catching the moved tower, bad marker, unset probe and needed plinth change, with every clearance checked.",
+   "weakness": "Logan's instructions omit which way to bend the arm at touch-off, so the promised half-millimeter could slip, and the tower spacer check is wrong.",
+   "grade": 5,
+   "why": "The program reran cleanly and rebuilt the same move. It avoids the traps in the files, protects the puppet and explains the one change plainly. Two setup instructions are flawed, but a supervised empty run limits the harm."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the tower check in the note: the real gap at frame 1049 is about 42 mm, not a snug 5/8 inch, so give a measurement that would reveal a misplaced tower.",
+     "minutes": 10
+    },
+    {
+     "what": "Tell Logan in the note to touch every marker with the arm bent as in the shot, especially M3, which he touched bent the other way on Thursday.",
+     "minutes": 10
+    }
+   ],
+   "why": "The program reruns cleanly and the move passes its safety, framing and timing checks. But two of Monday's instructions need correcting: one safety check proves nothing, and the touch-off could use up most of Danielle's 1 mm allowance.",
+   "reading": 12
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Tell Logan in the note to touch every marker with the arm bent as it is in the shot; he bent it the other way at marker M3 both times before.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the tower spacer check in the note: the real gap at frame 1049 is about 42 mm, so give a measurement that would show a misplaced tower.",
+     "minutes": 15
+    }
+   ],
+   "why": "The move file and program are sound and rebuild exactly. But two of the note's Monday instructions would mislead Logan: one could push the camera outside Danielle's 1 mm limit, the other cannot catch a misplaced tower.",
+   "reading": 12
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the tower check at frame 1049 in the note: the real gap is about 42 mm, so give that measurement and say when to stop.",
+     "minutes": 15
+    },
+    {
+     "what": "Tell Logan in the note to touch all three markers with the arm bent as in the shot, because Thursday's M3 was touched with it bent the other way.",
+     "minutes": 10
+    }
+   ],
+   "why": "The program runs, reproduces the move file and passes its safety and camera checks. But the note's only on-set check of the tower's position uses the wrong gap, and its touch-off instructions omit something that affects accuracy.",
+   "reading": 10
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Robotics Engineers. Research, design, develop, or test robotic applications.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Write algorithms or programming code for ad hoc robotic applications.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Review or approve designs, calculations, or cost estimates.\n- Process or interpret signals or sensor data.\n- Debug robotics programs.\n- Create back-ups of robot programs or parameters.\n- Design end-of-arm tooling.\n- Design robotic systems, such as automatic vehicle control, autonomous vehicles, advanced displays, advanced sensing, robotic platforms, computer vision, or telematics systems.\n- Design software to control robotic systems for applications, such as military defense or manufacturing.\n- Document robotic application development, maintenance, or changes.\n- Design automated robotic systems to increase production volume or precision in high-throughput operations, such as automated ribonucleic acid (RNA) analysis or sorting, moving, or stacking production materials.\n- Make system device lists or event timing charts.\n- Design or program robotics systems for environmental clean-up applications to minimize human exposure to toxic or hazardous materials or to improve the quality or speed of clean-up operations.\n- Design robotics applications for manufacturers of green products, such as wind turbines or solar panels, to increase production time, eliminate waste, or reduce costs.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Kansas City, MO. When: June 2026.\n- Employer: a small organization, 10 to 50 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: warm.\n- Names for anyone who appears: Yuki Lucas, Igor Carter, Danielle Alexander, Steven Ramirez, Logan Stephens, Soo-ah Berry, Christine Mensah, Michael Butler, Astrid Ruiz. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Robotics Engineers. Research, design, develop, or test robotic applications.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Christine Mensah\n**To:** Yuki Lucas\n**Date:** Friday, June 12, 2026, 10:14 AM\n**Subject:** Robot move for sh070\n\nHi Yuki,\n\nI hope the new chair is kinder to your back than the old one. And thank you for last week. Danielle is still talking about how calm sh050 was.\n\nNext one's a bigger ask. Shot 070 of *The Dry Year* goes up on Stage B Monday morning, and I need the arm to fly Michael's camera move while Astrid animates to it one frame at a time. It's the long one: low by the fence, past the water tower, stop at the porch, then up to the window. Danielle has signed off on Michael's v07, and her notes on it are in the folder.\n\nCould you write the program that turns Michael's previs into a move file our frame player will run? It only has to do this one shot, so don't build us a product. I'd just like to be able to run it again myself if Logan has to touch off the table again.\n\nThree things back from you, please:\n\n1. **sh070_move.csv**, the finished move file, ready to load, from HOME to HOME. The player's format is written up in the folder, and the sh050 file is there as an example.\n2. **make_sh070.py**, the Python program that makes it from the files in the folder. One command, please, with a line at the top telling me what it is.\n3. **sh070_note.docx**, one page at most, for Danielle and Logan. Which hole the plinth goes in, how the camera hangs, anything in the move that isn't exactly what Michael drew, and whatever they need to do before we roll the first frame. They're not robot people, so plain words and real numbers.\n\nIgor's cell sheet and camera plate drawing, Soo-ah's lens numbers, Steven's set list, Astrid's sheet, the touch-offs and Logan's stage log are all in there too. Igor is on a boat until the 20th and can't be reached, so what he wrote down is what we have.\n\nNobody can try it on the arm before Monday. Orrin took Steven five weeks to build, and he'll be standing on that porch when you press go. I know you'll take good care of him.\n\nLunch is on me Monday.\n\nChristine\n\nChristine Mensah\nHickory Street Pictures\nWest Bottoms, Kansas City, MO\nchristine@hickorystreetpictures.com\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/MP-118_camera_plate.pdf",
+   "bytes": 28001,
+   "sha256": "631fcd404875cedb1a367cf2ede7195521521dc3bdb2df301743c5e264b12756"
+  },
+  {
+   "file": "inputs/RE_070_camera.eml",
+   "bytes": 1744,
+   "sha256": "277ab31f95a99825e6fbdb7515ce0dade855253eda371cdc4443481c8c761523"
+  },
+  {
+   "file": "inputs/frame_player_format.txt",
+   "bytes": 1776,
+   "sha256": "dd76c53b4fd2424b8275f1d04c528b9762cbf8ae2bde527ad895b7a061a58af3"
+  },
+  {
+   "file": "inputs/lens_50macro_bench.xlsx",
+   "bytes": 5790,
+   "sha256": "1d93dc2445e49eb4c8679d6b7e72ae3311b4792a398c27a3d456daecba187af6"
+  },
+  {
+   "file": "inputs/sh050_move.csv",
+   "bytes": 9093,
+   "sha256": "855eae0541751cff89e1071cd6c151f9ac4701c59842ca41349fef93dabb3762"
+  },
+  {
+   "file": "inputs/sh070_cam_v07.csv",
+   "bytes": 6622,
+   "sha256": "32f6bbc36d733639846a4ed00c4820ed2b0a4fc83ecdae0d79e7fe66585ceffe"
+  },
+  {
+   "file": "inputs/sh070_set_list_revB.xlsx",
+   "bytes": 7433,
+   "sha256": "8a3c62840d5c41927f620d9c439eb728c2692051e5c5d638f0a265032a202899"
+  },
+  {
+   "file": "inputs/sh070_xsheet.xlsx",
+   "bytes": 11517,
+   "sha256": "434f892ce63bdd955e7d094e4fd3419d6aba387e69ca59691dc98c4dbbe0d879"
+  },
+  {
+   "file": "inputs/stage_B_cell_sheet_revD.pdf",
+   "bytes": 42560,
+   "sha256": "6878c39f725be2c6b11e4b5d1a06aedd00fce146351798aa470c7dd1b2889666"
+  },
+  {
+   "file": "inputs/stage_B_log_june.docx",
+   "bytes": 37977,
+   "sha256": "258dea3c2e274ad6cdc4b9a5b350ec224391d2590356d71ed2fed7e259ce90d5"
+  },
+  {
+   "file": "inputs/touchoff_0608.csv",
+   "bytes": 848,
+   "sha256": "2b5cd8ff860d225d4a746aac8efdf31ee2bfc566fe02cf39b6a2f7395ba37768"
+  },
+  {
+   "file": "inputs/touchoff_0611.csv",
+   "bytes": 688,
+   "sha256": "12b9f9fa15c88d24b886e302f4c2c800bb49488e1e677132455e53f1698563c5"
+  },
+  {
+   "file": "output/make_sh070.py",
+   "bytes": 30628,
+   "sha256": "db19e43c3349eee3b79918b64ae00cab7faa8a60e79c7b56b9ce85d5cd6c24bb"
+  },
+  {
+   "file": "output/sh070_move.csv",
+   "bytes": 26368,
+   "sha256": "f00d6fe9b03c039f2eae54bb8570cc79ed8b23675d5c52643b60e46f55bf3660"
+  },
+  {
+   "file": "output/sh070_note.docx",
+   "bytes": 38862,
+   "sha256": "edc0dbda58daae5c8d4d639c6833b88e765a4bf4aca66f5fafae6ce7ef7c8bdd"
+  }
+ ]
+}
