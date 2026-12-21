@@ -1,0 +1,813 @@
+{
+ "onet_task_id": 22896,
+ "level": "everyday",
+ "job": {
+  "code": "29-9021.00",
+  "title": "Health Information Technologists and Medical Registrars",
+  "family": "Healthcare"
+ },
+ "onet_task": "Design databases to support healthcare applications, ensuring security, performance and reliability.",
+ "kind_of_work": "software and data",
+ "simulated": true,
+ "assignment": {
+  "title": "Design a dialysis vascular access database",
+  "summary": "Design the PostgreSQL database behind a dialysis chain's new vascular access tracking application, delivering the build script, design document and data dictionary for review.",
+  "employer": "Pacheco Renal Care, San Jose, CA",
+  "deliverable": "SQL build script, design document and data dictionary",
+  "author_estimate_hours": 16.0,
+  "answers": [
+   "Partitioning: three tables pass the standard's 5 million rows in five years and are range partitioned by date. Treatments 14,900 x 3 x 52 x 0.94 = 2,184,936 a year, about 11.8 million in five years with 4% growth (10.9 million flat). View log 28,000 x 312 = 8,736,000 a year, about 47.3 million (43.7 million flat). Change log 6,500 x 312 = 2,028,000 a year, about 11.0 million (10.1 million flat). Flow results (12,100 x 12 = 145,200 a year, about 0.79 million) and the other clinical tables are not partitioned.",
+   "Partition size: no partition may pass 1 million rows, so the view log needs monthly partitions (728,000 a month, about 852,000 in year five). Treatments and change log can be monthly or quarterly (about 546,000 and 507,000 a quarter in year one), not yearly. The script makes partitions for 24 months plus a default, and the treatment primary or unique key includes treatment_date because PostgreSQL requires the partition column in it.",
+   "Service tier is Tier 2: the requirements allow 15 minutes of loss and 4 hours down, which Tier 2 meets and Tier 3 does not, and the standard asks for the lowest tier that meets them. That means an asynchronous standby in Reno, log archiving every 5 minutes, weekly full and nightly differential backups, 35 days of point-in-time restore, quarterly restore test and yearly failover test.",
+   "One access in use per patient per date, with other accesses allowed alongside: periods of use are held apart from the access record, and overlap is blocked in the database, for example by an exclusion constraint on patient and date range using btree_gist that leaves out voided rows. A simple one-active-access rule on the access table would be wrong.",
+   "Catheter days run from the placement date of the first catheter in the run, through exchanges and gaps of up to 7 days, so a catheter record points to the one it replaced. Check from the Blossom Hill log on 7/6/26: ZZTEST062 (MRN 00387115), catheter exchanged 5/20/26, first placed 3/3/26, is at 125 days, not 47. 14 of the 16 catheters in that log are at 90 days or more.",
+   "Row security: a nurse or viewer sees patients whose home clinic is an assigned clinic, patients visiting during the visit dates, and former patients for 60 days after transfer, read only. Regional managers see their regions, access centers see patients with a referral to them until 90 days after closing, HIM sees all, quality analysts only the reporting views, administrators no patient rows. It is enabled and forced on all patient tables, and without app.user_id no patient rows come back.",
+   "Keys and types: the patient has a surrogate key, the MRN is 8-character text with leading zeros and a unique constraint, and retired MRNs from PRIOR_MRN are kept so they still find the patient. Facility and provider numbers are text. Placed, first used and ended dates each carry a precision (day, month, year or unknown), with July 1 or the 1st as the working date.",
+   "Nothing clinical is deleted or cascaded: entries are voided with who, when and why, row_version blocks silent overwrites, organisms and treatment findings sit in child tables, flow limits (graft 600, fistula 500 mL/min) sit in a table with effective dates, and the reporting views carry no name, MRN, date of birth or free text."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 38.6,
+  "turns": 79,
+  "tries": 1,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": {
+  "answer": "no",
+  "words": ""
+ },
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 64,
+  "minutes_left": 120,
+  "time_saved_percent": 96.9,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 120,
+  "judges_who_say_nothing_is_left": 0,
+  "minutes_to_read": 100,
+  "mistakes_that_matter": 6,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 64,
+   "why": "Modelling about 40 tables; writing and testing a full PostgreSQL script with row-level security, audit triggers, partitions, date and catheter-run rules; design document with diagram and sizing; dictionary covering several hundred columns plus source mappings."
+  },
+  {
+   "hours": 64,
+   "why": "Designing about 40 tables; writing and testing a full PostgreSQL script with constraints, audit triggers, role-based row security, partitions and views; then the design document with diagram and sizing, plus a column-level dictionary and source mapping."
+  },
+  {
+   "hours": 64,
+   "why": "Designing about 35–40 tables with row-level security, audit triggers, partitions, catheter-run logic and reporting views; testing the build script; writing the design document with ERD and sizing; and documenting several hundred columns plus source mappings."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Ran vat_build.sql with ON_ERROR_STOP on an empty PostgreSQL 16.15 database: no error, single transaction, all ON DELETE RESTRICT",
+    "Loaded facility list (221), census excerpt, treatment excerpt (20) and the Blossom Hill workbook following the Sources sheet: all loaded",
+    "Catheter days on 7/6/2026: 16 of 16 match the clinic's count; low-flow flags match the yellow cells for all 52 flows (9 low)",
+    "Catheter run at 7 days and 8 days between catheters: continues and restarts correctly",
+    "Flow drop rule at exactly 25 percent and just over, partly known dates, future dates, overlapping periods in use, status against period: all behave as required",
+    "Changeover from catheter to fistula as a nurse in one transaction: works",
+    "Rights: nurse cannot delete or void, no rows without app.user_id or with the wrong role, old clinic reads but cannot write for 60 days then sees nothing, coordinator limited to own center: correct",
+    "Chart merge, removal after ten years, frozen flow limits, audit rows, staging purge, reporting views as analyst: work",
+    "two_needle_run() with catheter treatments between fistula treatments: wrong, returns 3",
+    "Void with an empty string as reason: accepted",
+    "Compared all 901 columns in the dictionary with the database catalog (names, types, required, class): no differences",
+    "Recalculated the five-year size table and partition figures: correct except the patient row",
+    "Looked at all 13 pages of the design document: diagrams and tables readable and in line with the script"
+   ],
+   "mistakes": [
+    {
+     "where": "vat_build.sql, function vat.two_needle_run(); design document section 4 (row OI-5) and section 5 (propose the changeover)",
+     "what": "The function is presented as counting 'the latest treatments in a row with two needles', with 'At three the nurse may change over from the catheter'. It only looks at treatments tied to the fistula and ignores catheter treatments given in between, so treatments that were not in a row are counted as a row. A treatment through another access should break the run.",
+     "evidence": "The inner query filters on access_id = p_access_id before testing for an unbroken run. I loaded five treatments for MRN 00387115: 10/5 AVF two needles, 10/7 CVC, 10/9 AVF two needles, 10/12 CVC, 10/14 AVF two needles. two_needle_run() returned 3, although the fistula never ran two treatments in a row. Evelyn's answer OI-5 says the catheter stays the access in use 'until the fistula has run three treatments in a row with two needles'. An application using this function would propose the changeover too early, for a fistula that had to be bypassed with the catheter.",
+     "matters": true
+    },
+    {
+     "where": "vat_build.sql, trg_void() and the ck_*_voided constraints",
+     "what": "An entry can be voided with an empty reason. BR-08 requires who, when and why. The trigger and constraints only test that void_reason is not null, so an empty string voids the entry and then freezes it with no reason recorded. A check for non-blank text is needed.",
+     "evidence": "As the HIM role, UPDATE vat.access_procedure SET void_reason = '' was accepted: voided_at and voided_by were filled and void_reason was empty. The rule is not on the list of rules left to the application in section 5.",
+     "matters": false
+    },
+    {
+     "where": "AccessTrack_database_design.docx, section 6, size table, row 'patient, with MRNs, home clinics, visits'",
+     "what": "The five-year figure of 4 x 44,300 leaves out the 4 percent growth that the section says it applies and that the access and access_use rows do apply. It should be about 4 x 46,600.",
+     "evidence": "16,800 + 5,500 x 5 = 44,300, but 16,800 + 5,500 x 5.416 = 46,588. The access row uses 26,000 + 10,000 x 5.416 = 80,160. Section 7 itself says the test database held 46,700 patients. The effect on total size is negligible.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Ran vat_build.sql on an empty PostgreSQL 16 database with ON_ERROR_STOP: it committed without an error.",
+    "Loaded facility_list.csv (221 facilities), the PATCEN and TXFEED excerpts and the Blossom Hill log, following the Sources sheets. Catheter days matched all 16 clinic counts. 9 of 52 flows were low, the same as the 9 yellow cells.",
+    "Compared all 901 dictionary columns with the built database (type, required, class) and the code lists with Appendix A: no mismatch.",
+    "Catheter runs: a 7-day gap continued the count and an 8-day gap restarted it. Partly known dates, site and type pairs, future dates and the in-use status rule all behaved as described.",
+    "Low-flow rule: limits, the 25 percent drop and the 1,000 mL/min ceiling were correct, including a drop of exactly 25 percent.",
+    "Row rules: nurse, viewer, regional manager, coordinator, HIM, feed and no-user cases were correct. The old clinic could read but not change at 60 days and saw nothing at 61.",
+    "Changeover, voiding, legal hold, chart merge and removal of a patient all ran. The merge left gaps in the audit log.",
+    "Coordinator entering a procedure: PTA on an existing access worked. CATH_IN without an access record was refused, and so was adding the access.",
+    "Open referral after a transfer: it was missing from the new clinic's S7 list, and the new nurse could not change its clinic.",
+    "Visit that began today and then disappears from the census: the documented conversion broke a check constraint.",
+    "Recalculated the size table, 5.416 growth factor, largest months, year-9 view_log crossing and totals: all correct.",
+    "Timed the roster, catheter list, flow list and two reporting views on about 46,700 patients and 762,000 flows: all well inside target. The name-search index claim held.",
+    "Looked at all 13 page images and the five diagrams: readable and consistent with the tables."
+   ],
+   "mistakes": [
+    {
+     "where": "vat_build.sql, vat.merge_chart() and section 10 triggers; design document section 8 (\"Every change by a person is written to change_log by a trigger\")",
+     "what": "When HIM merges two charts, the changes to vat.patient, vat.patient_mrn and vat.treatment are not written to the audit log. Those tables have no audit trigger. DPS-014 section 7 requires one audit row for each update a person makes in a table with patient data. The document says every change by a person is logged and does not list this as a departure.",
+     "evidence": "I merged MRN 00487616 into 01176532 as the HIM user, with change_log emptied first. The merge moved a treatment, retired the MRN and set surviving_patient_id. change_log then held only four rows: access, access_use, flow_result and chart_merge. It had none for patient, patient_mrn or treatment. The script creates no tr_..._90_audit trigger on those three tables.",
+     "matters": true
+    },
+    {
+     "where": "vat_build.sql, procedure_type.access_required, trg_access_procedure_check and grants 13.4; design document sections 8 and 11",
+     "what": "Access center coordinators cannot record the creation of a fistula or graft, or the placement of a catheter, done at their own center unless a clinic nurse has first entered the new access. CREATE, CATH_IN and CATH_EXCH all require an access_id, and the coordinator has no right to add an access. Requirements section 2 says coordinators enter procedures done at their center. The block is not mentioned in the document or in the points for review.",
+     "evidence": "As vat_center_coord with an open referral, inserting a CATH_IN procedure without an access failed with \"This type of procedure needs the access it was done on\". Inserting the access failed with \"permission denied for table access\". A PTA on an existing access worked. Only MAPPING has access_required = false.",
+     "matters": true
+    },
+    {
+     "where": "vat_build.sql, view vat.v_open_referral (S7) and the UPDATE grant on vat.referral",
+     "what": "After a patient transfers, an open referral does not appear on the new clinic's S7 list. The view offers only the clinic that made the referral as the clinic filter, and nurses have no right to change clinic_facility_id. The old clinic can only read it, and only for 60 days. After that no clinic's list shows it. The document flags the same effect for the infection log but not for open referrals.",
+     "evidence": "I made a referral at 0147 to an outside provider, then moved the patient to 0152. The 0152 nurse got 0 rows from v_open_referral filtered on her clinic, although the row was visible to her by patient_id. Her update of clinic_facility_id failed with \"permission denied for table referral\".",
+     "matters": true
+    },
+    {
+     "where": "AccessTrack_data_dictionary.xlsx, sheet Sources, PATCEN field 10 VISIT_FACILITY_NO",
+     "what": "The rule for a visit that disappears from the census fails when the visit began today. The sheet says to set is_cancelled if the visit has not begun, and otherwise to set thru_date to yesterday. For a visit that starts today, that puts thru_date before from_date, which the database refuses. The loader team is told to build from this sheet. Such a visit should be cancelled instead.",
+     "evidence": "As vat_feed I inserted a visit with from_date = today and then set thru_date = today - 1, as instructed. The result was: new row for relation \"patient_visit\" violates check constraint \"ck_patient_visit_dates\".",
+     "matters": true
+    },
+    {
+     "where": "vat_build.sql, vat.trg_void and the ck_..._voided constraints; design document section 4, BR-08",
+     "what": "An entry can be voided with an empty reason. BR-08 requires who, when and why. The trigger and checks test only that void_reason is not NULL, so an empty string voids and permanently freezes the entry with no reason. The rule is also not listed among those left to the application.",
+     "evidence": "As the HIM user, UPDATE vat.flow_result SET void_reason = '' succeeded. The row came back with voided_at filled and void_reason empty.",
+     "matters": false
+    },
+    {
+     "where": "Design document section 11, \"Where the design departs from DPS-014\"; vat_stage.purge_staging()",
+     "what": "The list of departures is incomplete. DPS-014 section 8 says staging rows are removed 30 days after they are loaded. The design keeps rejected treatment and spreadsheet rows, with the full raw line (class C3), until someone marks them resolved, and then for 30 more days. Section 10 describes this, but it is not declared as a departure for the reviewers.",
+     "evidence": "purge_staging() deletes from load_reject only when resolved_at is over 30 days old, or when the file is PATCEN. The dictionary calls load_reject a \"Staging table\" of class C3. Section 11 lists five departures and none concerns section 8.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "Ran it: fistula 10/5, 10/9, 10/14 with catheter treatments between returned 3. OI-5 requires three in a row."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "As HIM, setting void_reason to an empty string voided a procedure, with who and when filled and no reason. Not listed in section 5."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "16,800 + 5,500 x 5 = 44,300. The access rows use 5.416, which here gives about 46,600. Negligible effect on size."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Ran a merge as HIM: change_log held only access and chart_merge. patient, patient_mrn and treatment have no audit trigger."
+   },
+   {
+    "n": 5,
+    "real": true,
+    "why": "As coordinator, CREATE without an access was refused and adding an access was denied; PTA on an existing access worked. Not flagged anywhere."
+   },
+   {
+    "n": 6,
+    "real": true,
+    "why": "After a transfer the new clinic's filtered list returned 0 rows though the referral was visible; changing its clinic was denied. Not flagged."
+   },
+   {
+    "n": 7,
+    "real": true,
+    "why": "Following the sheet for a visit starting today violated ck_patient_visit_dates. The instruction fails for that case."
+   },
+   {
+    "n": 8,
+    "real": true,
+    "why": "Same fault as report 2: an empty string passes the not-null tests and freezes the voided entry."
+   },
+   {
+    "n": 9,
+    "real": true,
+    "why": "purge_staging keeps unresolved non-census rejects indefinitely. Section 10 says so, but section 11's list of departures omits it."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The function that counts a new fistula's two-needle treatments \"in a row\" ignores catheter treatments given in between. Three scattered fistula treatments count as three in a row, so staff could be prompted to switch from the catheter too early.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "When records staff merge two patient charts, the changes to the patient, record-number and treatment tables are not written to the audit log. The standard requires this, and the document wrongly says every change by a person is logged.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "Access center coordinators cannot record a new fistula, graft or catheter placed at their own center until a clinic nurse has entered the access. Recording their center's procedures is their job, and the document never mentions this block.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "After a patient moves clinic, an open referral stays filed under the old clinic. It is missing from the new clinic's open-referral list, and nurses cannot reassign it. It could be overlooked, and the document does not flag this.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "An entry made in error can be voided with a blank reason, and is then frozen that way. The requirements say every void must record who, when and why, so the database should refuse blank text.",
+    "kind": "does not work",
+    "matters": true
+   },
+   {
+    "what": "The loading instructions say that when a visit that has begun disappears from the nightly file, its end date becomes yesterday. For a visit starting today, that puts the end before the start and the database rejects it. It should be cancelled.",
+    "kind": "reasoning or advice",
+    "matters": true
+   },
+   {
+    "what": "Rejected treatment and spreadsheet rows, which contain patient details, are kept until someone resolves them, not removed 30 days after loading as the standard says. Section 10 describes this, but the list of departures for reviewers leaves it out.",
+    "kind": "missing",
+    "matters": false
+   },
+   {
+    "what": "The five-year patient count of 44,300 leaves out the 4 percent yearly growth applied to the other rows. It should be about 46,600. The effect on total disk size is negligible.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A thorough design that builds cleanly and gets the sizing, privacy rules, catheter-day counts and recovery plan right. Several gaps need fixing before screens are built: a wrong fistula-readiness count, unlogged chart merges, blocked coordinator entries and referrals lost from lists after transfers."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "The build script runs cleanly first time and enforces nearly every clinical, privacy and audit rule inside the database, with each rule traced in the document.",
+   "weakness": "The needle-treatment count ignores catheter sessions in between, and chart merges escape part of the audit log although the document says every change is logged.",
+   "grade": 5,
+   "why": "All three files are complete, the database builds without error, and open questions go to named people. The confirmed faults are real but few, and can be fixed at review before screens are built. Most professionals would leave more gaps."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "A complete database script that builds without error, enforces nearly every rule itself, and was checked against the clinic's own spreadsheet counts.",
+   "weakness": "A few rules fail at the edges: the fistula treatment count ignores catheter sessions between, and chart merges leave some changes out of the audit log.",
+   "grade": 5,
+   "why": "All three files are complete, agree with each other and are ready for review; I ran the build and it worked. The confirmed faults are real but few, and each can be fixed before developers start in August."
+  },
+  {
+   "accuracy": "about the same",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "better",
+   "strength": "A complete database script that builds cleanly, enforces nearly every rule itself, and maps every old spreadsheet and feed column in detail.",
+   "weakness": "Several workflow faults remain: the fistula count ignores catheter treatments, chart merges escape part of the audit log, and coordinators cannot record new accesses.",
+   "grade": 5,
+   "why": "All three files are complete, the script runs without error, and open questions are put to named people. The faults are real but few, fixable in small edits before screens are built; most professionals would leave more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Make merging two patient charts write its changes to the patient, record-number and treatment tables into the audit log, as the standard requires, then test it.",
+     "minutes": 45
+    },
+    {
+     "what": "Correct the count of two-needle fistula treatments in a row so that a catheter treatment in between restarts it, and test it.",
+     "minutes": 25
+    },
+    {
+     "what": "Make open referrals appear on the new clinic's list after a patient moves, so that they are not overlooked.",
+     "minutes": 25
+    },
+    {
+     "what": "Let access center staff record a newly placed access, or put the block to the program director as a decision in the review list.",
+     "minutes": 15
+    }
+   ],
+   "why": "The design is thorough, builds cleanly and covers what was asked. But one count could prompt leaving the catheter too early, chart merges escape the required audit trail, and two everyday tasks have unmentioned gaps.",
+   "reading": 100
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the count of two-needle treatments in a row so a catheter treatment in between resets it, then test it.",
+     "minutes": 25
+    },
+    {
+     "what": "Make chart merges write their patient, record-number and treatment changes to the audit log, as the standard requires, and retest.",
+     "minutes": 40
+    },
+    {
+     "what": "Make open referrals show on the new clinic's list after a patient moves, and check the list's speed and description.",
+     "minutes": 35
+    },
+    {
+     "what": "Tell reviewers that access center staff cannot record a newly placed access until a nurse enters it, and propose a solution for them to decide.",
+     "minutes": 15
+    },
+    {
+     "what": "Correct the loading instruction so a visit that starts today and then disappears from the nightly file is cancelled.",
+     "minutes": 5
+    }
+   ],
+   "why": "The package is complete and the database builds without errors. But a miscount could prompt an early switch from the catheter, chart merges escape the audit log, and referrals can be overlooked after a move. All are contained fixes.",
+   "reading": 100
+  },
+  {
+   "left": "some work",
+   "todo": [
+    {
+     "what": "Correct the count of two-needle fistula treatments so a catheter treatment in between restarts it, then test it; otherwise nurses may be told to switch too early.",
+     "minutes": 25
+    },
+    {
+     "what": "Make merging two patient charts write its changes to the patient, record-number and treatment tables to the audit log, as the standard requires, and test a merge.",
+     "minutes": 35
+    },
+    {
+     "what": "Let access center coordinators record an access placed at their own center, or put the block to the program director as an open question in the design document.",
+     "minutes": 30
+    },
+    {
+     "what": "Make open referrals follow a patient who moves clinic, so the new clinic sees them on its list, and describe this in the document.",
+     "minutes": 25
+    },
+    {
+     "what": "Make the database refuse a blank reason when an entry is voided, because a voided entry cannot be corrected afterwards.",
+     "minutes": 10
+    },
+    {
+     "what": "Correct the loading instruction for visits that vanish from the nightly file on their first day: cancel them instead of setting an end date before the start.",
+     "minutes": 10
+    }
+   ],
+   "why": "The package is complete, well built and tested, and needs no redesign. But a few rules behave wrongly in ways that could affect patient care or break the audit standard, and the document does not warn reviewers.",
+   "reading": 100
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You write work assignments that are just like the real work of an occupation. You know how work in each occupation is really done: what people are handed, what they hand back, and what an ordinary week of it looks like. You build each assignment as a small folder of files.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Health Information Technologists and Medical Registrars. Apply knowledge of healthcare and information systems to assist in the design, development, and continued modification and analysis of computerized healthcare systems. Abstract, collect, and analyze treatment and followup information of patients. May educate staff and assist in problem solving to promote the implementation of the healthcare information system. May design, develop, test, and implement databases with complete history, diagnosis, treatment, and health status to help monitor diseases.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Design databases to support healthcare applications, ensuring security, performance and reliability.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Assign the patient to diagnosis-related groups (DRGs), using appropriate computer software.\n- Compile medical care and census data for statistical reports on diseases treated, surgery performed, or use of hospital beds.\n- Develop in-service educational materials.\n- Evaluate and recommend upgrades or improvements to existing computerized healthcare systems.\n- Identify, compile, abstract, and code patient data, using standard classification systems.\n- Monitor changes in legislation and accreditation standards that affect information security or privacy in the computerized healthcare system.\n- Plan, develop, maintain, or operate a variety of health record indexes or storage and retrieval systems to collect, classify, store, or analyze information.\n- Prepare statistical reports, narrative reports, or graphic presentations of information, such as tumor registry data for use by hospital staff, researchers, or other users.\n- Write or maintain archived procedures, procedural codes, or queries for applications.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: San Jose, CA. When: July 2026.\n- Employer: a very large organization, over 5,000 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as a note left by a colleague who is handing the work over. Tone: warm.\n- Names for anyone who appears: Evelyn Soto, Benjamin Rice, Astrid Powell, Kathleen Elliott, Dwight Martin, Grace Richards, Stephen Dixon, Cheyenne Brooks, Pamela Stewart. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What kind of work\n\nMake it an ordinary piece of this job's real work: the kind that comes up every week or every month, and that a good, experienced professional working with normal care is expected to do well. Think first of three or four different pieces of work that this line covers in practice, and take one that people in the job would recognize at once as typical.\n\n- **Size.** Give it the size this work really has. Some of it takes an hour, much of it takes half a day, and some takes a day or two.\n- **Product.** Ask for the finished thing this work really produces, at full professional size: the drawing, the program, the schedule, the score, the lesson, the contract, the reconciled ledger. Do not ask for a sample or an outline of it, or for a report about it unless a report is what this work produces. Ask for one thing, or for the few things that normally go out together. Leave out the extra memo or summary unless this person would really want one.\n- **Skill.** It must call for the knowledge of this occupation, not generic office work.\n- **Texture.** Real files have odd cases, abbreviations and old entries, and so may yours, because that is how such files come about. But set no traps. Nothing is there to catch the worker out, nothing is missing that this person would obviously have sent, and the request is not vague on purpose.\n- **Sound.** Everything the work depends on is in the files or is standard knowledge in the occupation. The request can be met, and the files agree with it and with each other. Work out the main answers yourself, with code or careful reasoning, to be sure of that.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 80 to 350 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, describe how the work will be judged, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds one to eight files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific: reference numbers, dates, enough rows or pages to feel like the real thing. Keep the total under 3 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/card.json** is a private record of the assignment, in this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook' or 'Floor plan drawing and parts list'\",\n  \"expert_hours\": 3.0,\n  \"answers\": [\"each main answer that can be checked, with its value and how it follows from the files\"]\n}\nexpert_hours is your honest estimate of the hours an experienced professional would normally spend. Give three to eight answers, or fewer where the work is mostly a matter of craft.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone who sees only the brief and the inputs could do all of it. Check that card.json parses. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Health Information Technologists and Medical Registrars. Apply knowledge of healthcare and information systems to assist in the design, development, and continued modification and analysis of computerized healthcare systems. Abstract, collect, and analyze treatment and followup information of patients. May educate staff and assist in problem solving to promote the implementation of the healthcare information system. May design, develop, test, and implement databases with complete history, diagnosis, treatment, and health status to help monitor diseases.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**To:** Cheyenne Brooks\n**From:** Benjamin Rice, Health Data Architecture\n**Date:** Thursday, July 9, 2026\n**Subject:** AccessTrack database is yours\n\nHi Cheyenne,\n\nAs of Monday I'm on the lab interface project full time, so AccessTrack moves to you. I'm so glad it's you. The requirements are finished and nothing has been built yet. What's left is the part I was looking forward to: designing the database.\n\nAccessTrack replaces the vascular access spreadsheets in our 212 dialysis clinics. Astrid Powell's developers start on the screens in August and need a database to build on. Before that, Kathleen Elliott takes the design through review on Wednesday, July 22, and she'd like the package by end of day Monday, July 20.\n\nPlease put together the three files the design standard asks for:\n\n- **vat_build.sql**, the complete PostgreSQL 16 build script\n- **AccessTrack_database_design.docx**, the design document with the diagram\n- **AccessTrack_data_dictionary.xlsx**, the data dictionary\n\nEverything is in the folder:\n\n- AccessTrack_requirements_v1.2.docx: what the database has to hold and do\n- RE_AccessTrack_five_questions.eml: Evelyn Soto's answers to the open items. They count as part of the requirements\n- DPS-014_database_design_standard_rev6.pdf: Kathleen's standard. Section 10 lists what goes in each file\n- RenalPath_interface_layout.xlsx, with an excerpt of each feed (PATCEN and TXFEED)\n- HD_access_log_0147.xlsx: the Blossom Hill clinic's log, which Grace Richards kindly scrambled for us. The other clinics use the same columns\n- facility_list.csv: our clinics and access centers\n\nYou don't need to write the load programs. Astrid's team has those, and they'll work from the source sheet in your dictionary.\n\nThank you for taking this on. The nurses have been asking for it for two years, and it's in very good hands.\n\nWarmly,\nBenjamin\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1",
+  "regrade.py": "version 2"
+ },
+ "first_grading": {
+  "graders_saw_covering_note": false,
+  "result": {
+   "hours_from_scratch": 64,
+   "minutes_left": 180,
+   "time_saved_percent": 95.3,
+   "no_human_effort_needed": false,
+   "minutes_left_by_the_judges_alone": 180,
+   "judges_who_say_nothing_is_left": 0,
+   "minutes_to_read": 100,
+   "mistakes_that_matter": 4,
+   "harmless_slips": 1,
+   "grade": 5
+  },
+  "inspectors": [
+   {
+    "tests": [
+     "Ran vat_build.sql on an empty PostgreSQL 16.15 cluster with ON_ERROR_STOP: finished with no error. The facility list loaded as 212 clinics and 9 centers.",
+     "Compared all 901 dictionary column rows with the built catalog for type, required flag and class: no real differences. 60 tables and 25 row-level-security tables confirmed.",
+     "Checked foreign keys: all use RESTRICT, and the only unindexed ones are the kinds the design document explains.",
+     "Loaded the census excerpt (92 patients) as svc_vat_feed: worked.",
+     "Row rules: the old clinic reads on day 60 after a transfer but cannot write, the new clinic sees and writes, and a wrong role or missing user id sees nothing. All correct.",
+     "Catheter runs: a 7-day gap continues the count and an 8-day gap restarts it. Correct.",
+     "Low-flow rule: a drop of exactly 25 percent is not flagged, a larger drop under 1,000 mL/min is. Correct. The sheet's 52 flows and 9 yellow cells agree with the limits.",
+     "Overlapping periods refused. Changeover, HIM void, blocked delete, chart merge, patient removal and analyst views all worked.",
+     "two_needle_run() with catheter treatments between and after the fistula treatments: returned 3, which is wrong.",
+     "Access center coordinator recording a fistula creation at the own center: refused. Vein mapping and closing a referral worked.",
+     "Periods in use with year-only or month-only start dates: valid histories refused.",
+     "Recalculated the size table, growth factor, partition months and totals: correct except the patient row.",
+     "Looked at all five diagrams and all 13 document pages: readable and consistent with the script."
+    ],
+    "mistakes": [
+     {
+      "where": "vat_build.sql, function vat.two_needle_run() (section 8.4); design document section 4 (OI-5 row) and section 5 (changeover bullet)",
+      "what": "The function meant to show when a new fistula has run three treatments in a row with two needles looks only at treatments given through that fistula. Catheter treatments in between, or since, are ignored. Evelyn Soto's OI-5 answer requires three treatments in a row. A treatment back on the catheter should break the run.",
+      "evidence": "The inner query filters on WHERE access_id = p_access_id, so the patient's other treatments never enter the count. I loaded AVF 11/2, CVC 11/4, AVF 11/6, CVC 11/9, AVF 11/11, CVC 11/13 and CVC 11/16, with two needles on each AVF treatment. vat.two_needle_run(avf) returned 3. No two fistula treatments were consecutive, and the last two treatments were through the catheter. The function's comment says 'At three the nurse may change over from the catheter', so the application would propose the changeover too early.",
+      "matters": true
+     },
+     {
+      "where": "vat_build.sql, trg_access_procedure_check, procedure_type.access_required and the grants in 13.4; design document section 8 (rights and row rules)",
+      "what": "An access center coordinator cannot record the creation of a fistula or graft, or the placement or exchange of a catheter, done at the own center until a clinic nurse has entered the new access. These procedure types must name an access, and the coordinator has no right to add one. The requirements give coordinators 'Procedures done at that center'. The design document says they may add procedures there and does not mention this block, not even in section 11.",
+      "evidence": "As vat_center_coord, with an open referral to center 0901, inserting a CREATE procedure without an access failed: 'This type of procedure needs the access it was done on'. Inserting the new fistula into vat.access as the same user failed: 'permission denied for table access'. CREATE, CATH_IN and CATH_EXCH are all seeded with access_required = true. Only MAPPING is false, and that insert worked.",
+      "matters": true
+     },
+     {
+      "where": "vat_build.sql, table vat.access_use: ck_access_use_dates and ex_access_use_period; design document section 3, 'Old dates keep what is known'",
+      "what": "Periods in use accept a start known only by year or month, but their date order and overlap are checked against the stand-in sorting date (July 1 or the 1st). True histories are therefore refused. The design says it avoids exactly this problem, but it does so only for the dates in vat.access. to_date also has no precision column, so an end known only by month or year cannot be marked as such.",
+      "evidence": "As a nurse I entered a catheter placed '2019' (YEAR) and ended 3/10/2019. vat.access accepted it, but its period in use (from 2019 YEAR, to 2019-03-10) failed on ck_access_use_dates. A catheter period to 4/19/2019 followed by a fistula in use from 'April 2019' (MONTH, stored as 4/1) failed on ex_access_use_period. The nurse has to invent an exact date to save the history.",
+      "matters": true
+     },
+     {
+      "where": "Design document section 6, size table, row 'patient, with MRNs, home clinics, visits'",
+      "what": "The five-year figure leaves out the 4 percent growth that the section says is applied. It should be about 46,600 patients, not 44,300.",
+      "evidence": "44,300 = 16,800 + 5 x 5,500. With the document's own factor it is 16,800 + 5,500 x 5.416 = 46,588. The access and access_use rows do use 5.416, and section 7 tests against 46,700 patients. The effect on disk size is negligible.",
+      "matters": false
+     }
+    ]
+   },
+   {
+    "tests": [
+     "Ran vat_build.sql with ON_ERROR_STOP on an empty PostgreSQL 16.15 database: it finished without an error",
+     "Loaded facility_list.csv (221 facilities) and the census excerpt (92 patients): both loaded",
+     "Compared all 901 dictionary columns and 76 tables and views with the live catalog (type, required, class, meaning, counts): they agree",
+     "Compared the code lists with Appendix A1 to A12: complete and correct",
+     "Acted as nurse, coordinator, HIM, administrator, feed, analyst and auditor: rights and row rules worked as described, including no rows without app.user_id",
+     "Transfer rule: the old clinic reads up to day 60 and cannot write, and the new clinic sees the patient",
+     "Catheter runs: a 7-day gap continues the count, an 8-day gap restarts it, and an exchange carries the days on",
+     "Flow rule: a drop of exactly 25 percent is not flagged; 52 flows with 9 low ones match the workbook's yellow cells",
+     "Future dates, site and type mismatches, overlapping periods, deletes and stale row_version were all refused or updated nothing",
+     "Chart merge, legal hold, approved removal list and remove_patient all worked",
+     "two_needle_run() with catheter treatments between the fistula treatments: returned 3, which is wrong",
+     "Followed the source sheet's home-clinic and visit rules as written: two ordinary cases break check constraints",
+     "Recalculated the size, growth and partition figures: all agree except the patient row",
+     "Looked at all 13 pages and 5 diagrams: readable and consistent with the script"
+    ],
+    "mistakes": [
+     {
+      "where": "vat_build.sql, function vat.two_needle_run() (about line 2588); design document section 4 (OI-5) and section 5",
+      "what": "The function is said to count \"the latest treatments in a row with two needles\", and the application is to propose the changeover at three. It looks only at treatments tied to the fistula and ignores catheter treatments given in between. Three fistula treatments that are not consecutive therefore count as three in a row. It should look at the patient's consecutive treatments and stop at one given through another access.",
+      "evidence": "OI-5 says the catheter stays the access in use until the fistula \"has run three treatments in a row with two needles\". I loaded five treatments for one patient: 11/02 AVF with two needles, 11/04 CVC, 11/06 AVF with two needles, 11/09 CVC, 11/11 AVF with two needles. vat.two_needle_run(fistula) returned 3, although there were never two fistula treatments in a row. The inner query filters on access_id = p_access_id only.",
+      "matters": true
+     },
+     {
+      "where": "AccessTrack_data_dictionary.xlsx, sheet Sources, census fields 8 and 9 (HOME_FACILITY_NO, HOME_FACILITY_EFF_DATE) and field 10 (VISIT_FACILITY_NO)",
+      "what": "The conversion rules given to the load developers fail against the database's own constraints in two ordinary cases. (1) RenalPath corrects a wrong home clinic and keeps the same effective date: the rule sets the old row's to_date to that date minus 1, which is before its from_date. (2) A visit disappears on its first day: the rule sets thru_date to yesterday, which is before from_date. The sheet needs a rule for each case, for example correct facility_id on the open row, and cancel the visit.",
+      "evidence": "The sheet says \"When it differs from the open row: set that row's to_date to HOME_FACILITY_EFF_DATE minus 1 and insert a new open row\". It covers only the same clinic with a different date as a correction. Running that update gave: violates check constraint \"ck_patient_home_clinic_dates\". The visit update on a visit starting today gave: violates \"ck_patient_visit_dates\". The feed role has no DELETE right on patient_home_clinic, so it cannot remove the wrong row. The patient would stay under the wrong clinic, and the right clinic's nurses could not see the patient.",
+      "matters": true
+     },
+     {
+      "where": "AccessTrack_database_design.docx, section 6, size table, row \"patient, with MRNs, home clinics, visits\"",
+      "what": "The five-year figure leaves out the 4 percent growth that the section says it applies and that every other row uses. 16,800 + 5,500 new a year should give about 4 x 46,600, not 4 x 44,300.",
+      "evidence": "16,800 + 5,500 x 5 = 44,300, which is the printed figure. 16,800 + 5,500 x 5.416 = 46,588. The access row on the same table does use 5.416 (26,000 + 10,000 x 5.416 = 80,000). The difference is about 9,000 rows or 2 MB, so the total and the partitioning do not change.",
+      "matters": false
+     }
+    ]
+   }
+  ],
+  "check": {
+   "rulings": [
+    {
+     "n": 1,
+     "real": true,
+     "why": "Reproduced: with catheter treatments between and after three fistula treatments, two_needle_run returned 3. The query filters on one access only."
+    },
+    {
+     "n": 2,
+     "real": true,
+     "why": "Reproduced as coordinator: CREATE without an access is refused, and adding the access is denied. The design document never mentions the block."
+    },
+    {
+     "n": 3,
+     "real": true,
+     "why": "Reproduced both failures on access_use. Its checks use the stand-in date, unlike vat.access, and to_date has no precision column."
+    },
+    {
+     "n": 4,
+     "real": true,
+     "why": "44,300 is 16,800 + 5 x 5,500 without growth. The stated factor 5.416 gives about 46,600. Harmless to sizing."
+    },
+    {
+     "n": 5,
+     "real": true,
+     "why": "Same fault as report 1, confirmed by running it: non-consecutive fistula treatments count as three in a row."
+    },
+    {
+     "n": 6,
+     "real": true,
+     "why": "Ran both updates as the feed role: each violates its date check constraint. The Sources sheet gives no rule for either case."
+    },
+    {
+     "n": 7,
+     "real": true,
+     "why": "Same slip as report 4: the patient row omits the 4 percent growth. Totals and partitioning are unaffected."
+    }
+   ],
+   "answers": [
+    {
+     "n": 1,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 2,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 3,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 4,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 5,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 6,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 7,
+     "result": "agrees",
+     "why": ""
+    },
+    {
+     "n": 8,
+     "result": "agrees",
+     "why": ""
+    }
+   ],
+   "mistakes": [
+    {
+     "what": "The count that tells nurses a new fistula is ready ignores catheter treatments given in between or since. It can report three two-needle treatments in a row when there were none, prompting the changeover too early. A catheter treatment should reset the count.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "Access center staff cannot record creating a fistula or placing or exchanging a catheter until someone else has entered the new access, which they may not add. The requirements let them record their center's procedures, and the design document never mentions the block.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "Periods of use with a start known only by year or month are checked against a stand-in date such as July 1, so true old histories are refused. An end date known only roughly cannot be marked as such. The design claims to avoid this.",
+     "kind": "does not work",
+     "matters": true
+    },
+    {
+     "what": "The loading instructions fail in two cases: a home clinic corrected with the same start date, and a visit withdrawn on its first day. Both produce an end date before the start, which the database rejects. Each case needs its own rule.",
+     "kind": "reasoning or advice",
+     "matters": true
+    },
+    {
+     "what": "The five-year patient count in the size table is 44,300, which leaves out the 4 percent yearly growth the section says it applies. It should be about 46,600. Disk size and partitioning do not change.",
+     "kind": "fact or figure",
+     "matters": false
+    }
+   ],
+   "verdict": "A thorough package: the script builds cleanly, and sizing, privacy rules and catheter-day counting are sound. Four faults need fixing first: a premature fistula changeover signal, blocked access center entries, refused old histories, and two loading rules that fail."
+  },
+  "judges": [
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The build script runs cleanly on an empty database and enforces nearly every rule, access right and audit requirement in the database itself.",
+    "weakness": "The new-fistula readiness count ignores catheter treatments in between, so it could prompt nurses to change over too early.",
+    "grade": 5,
+    "why": "All three files are complete, agree with each other and are ready for review; the script built without errors. The confirmed faults are real but local, fixable before August, and fewer than most professionals would leave."
+   },
+   {
+    "accuracy": "better",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "about the same",
+    "strength": "The build script runs cleanly from an empty database and enforces nearly every clinical, privacy and audit rule, with a full source-to-table mapping for the loaders.",
+    "weakness": "The fistula readiness count ignores catheter treatments in between, so it can suggest changing over too early, and roughly dated use periods are handled badly.",
+    "grade": 5,
+    "why": "All three files are complete, agree with each other and follow the standard; the script built without error when run. The confirmed faults are real but local, fixable before August, and fewer than most professionals would leave."
+   },
+   {
+    "accuracy": "about the same",
+    "coverage": "better",
+    "judgment": "better",
+    "clarity": "better",
+    "finish": "better",
+    "strength": "The build script runs cleanly from an empty database and enforces nearly every requirement, with matching design document and field-by-field source mapping.",
+    "weakness": "The new-fistula readiness count ignores catheter treatments in between, so it can prompt nurses to change over too early.",
+    "grade": 5,
+    "why": "All three files are complete, agree with each other and the database builds without error. The confirmed faults are real but few, each fixable in a few lines before screens start. Most professionals would leave more gaps."
+   }
+  ],
+  "left_for_a_person": [
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Make the count that signals a new fistula is ready start again whenever a catheter treatment comes in between or afterwards, then test it.",
+      "minutes": 30
+     },
+     {
+      "what": "Let access center staff record creating a fistula or placing or exchanging a catheter before the access is entered, and describe the chosen solution in the design document.",
+      "minutes": 50
+     },
+     {
+      "what": "Let periods of use carry roughly known end dates and check them against what the dates could be, updating the script, dictionary and design document.",
+      "minutes": 80
+     },
+     {
+      "what": "Add loading rules for a home clinic corrected with the same start date and for a visit withdrawn on its first day.",
+      "minutes": 20
+     }
+    ],
+    "why": "The database builds without errors and covers nearly everything asked. But it can signal a fistula is ready too early, blocks some access center entries, refuses some true old histories, and has loading instructions that fail in two cases.",
+    "reading": 90
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the count of two-needle treatments so any catheter treatment resets it, then test it, because it can tell nurses too early that a new fistula is ready.",
+      "minutes": 25
+     },
+     {
+      "what": "Let access center staff record a new fistula or catheter they placed without waiting for someone else to enter it, and update the permissions and design document.",
+      "minutes": 50
+     },
+     {
+      "what": "Let periods of use carry roughly known start and end dates, check them against what the dates could mean, and update script, dictionary and document.",
+      "minutes": 80
+     },
+     {
+      "what": "Add loading rules for a home clinic corrected with the same start date and a visit withdrawn on its first day, so the nightly load does not fail.",
+      "minutes": 15
+     }
+    ],
+    "why": "The package is complete, builds cleanly and is well explained. But one count could prompt a treatment change too early, center staff are blocked from a required task, and some valid old dates and nightly updates are refused.",
+    "reading": 100
+   },
+   {
+    "left": "some work",
+    "todo": [
+     {
+      "what": "Correct the count that tells nurses a new fistula is ready, so any catheter treatment in between or since resets it, and test it.",
+      "minutes": 40
+     },
+     {
+      "what": "Let access center staff record a new fistula or a placed or exchanged catheter themselves, then update the permissions, design document and data dictionary to match.",
+      "minutes": 80
+     },
+     {
+      "what": "Make periods of use accept start and end dates known only by year or month, without refusing true old histories, and update the script, dictionary and document.",
+      "minutes": 90
+     },
+     {
+      "what": "Add loading rules for a home clinic corrected with the same start date and for a visit withdrawn on its first day.",
+      "minutes": 20
+     }
+    ],
+    "why": "The database builds without errors and covers nearly everything asked. But one count could prompt a too-early switch to a new fistula, access centers cannot record some of their own procedures, and some true records are refused.",
+    "reading": 120
+   }
+  ],
+  "graded_with": {
+   "everyday.py": "version 1",
+   "prompts.py": "version 1",
+   "seeds.py": "version 1",
+   "standing.py": "version 1",
+   "judge3.py": "version 1",
+   "judge4.py": "version 1",
+   "views.py": "version 1"
+  }
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/AccessTrack_requirements_v1.2.docx",
+   "bytes": 45947,
+   "sha256": "59608486ae1d44f9aa4255284763e53ad4ca7ff002b68cb711f35bf7005ab1c5"
+  },
+  {
+   "file": "inputs/DPS-014_database_design_standard_rev6.pdf",
+   "bytes": 88316,
+   "sha256": "c2ab4ab534fc3e1d37c9c84040137ec9b7bc4fd48098c8974722b4b2a7ae15fa"
+  },
+  {
+   "file": "inputs/HD_access_log_0147.xlsx",
+   "bytes": 19031,
+   "sha256": "9772397d262d8ca5ec28d19ef38a2bd23d1be82f0c670c75b1de040725f21b29"
+  },
+  {
+   "file": "inputs/PATCEN_20260708_excerpt.txt",
+   "bytes": 9617,
+   "sha256": "8404adcb092782a0561ad174e6fb1fa5e4fa9cb21b988e1c32e6ac54099eb839"
+  },
+  {
+   "file": "inputs/RE_AccessTrack_five_questions.eml",
+   "bytes": 2889,
+   "sha256": "de024809e8f27708a4be9f7c249855b1bce325c4bccef74b2b789beef583cc1d"
+  },
+  {
+   "file": "inputs/RenalPath_interface_layout.xlsx",
+   "bytes": 8575,
+   "sha256": "62aa44d6b02b155f3fd413edbfac73098c52902881c0e20b1f37f9f261251165"
+  },
+  {
+   "file": "inputs/TXFEED_20260708_1105_excerpt.txt",
+   "bytes": 2510,
+   "sha256": "217f05a0cbc0e1d4d0b1efe4367307d2b8464cdc97ec9460965b228a2b02734e"
+  },
+  {
+   "file": "inputs/facility_list.csv",
+   "bytes": 20523,
+   "sha256": "e87ab933d0e0f4e2cd9cc4fa5fb53ac87a8ea82a03355b24a2cabb8e15c79df0"
+  },
+  {
+   "file": "output/AccessTrack_data_dictionary.xlsx",
+   "bytes": 76754,
+   "sha256": "e6e352d21f152ba531e12fb60fbe36b3c9e4030c1d2f07c9ed9c626b7d8f1454"
+  },
+  {
+   "file": "output/AccessTrack_database_design.docx",
+   "bytes": 1937579,
+   "sha256": "7439693dfac5e105b018cd30979e8590252f7c2ba6c59d8809a234f3d9f5bd44"
+  },
+  {
+   "file": "output/vat_build.sql",
+   "bytes": 267090,
+   "sha256": "9a1f0ae221febf374bece8e93445cf2471d27f46db8d8c3d2687a459e0c99c0d"
+  }
+ ]
+}
