@@ -1,0 +1,711 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## 40-2230\_X1.pdf
+
+[Open the file](output/40-2230_X1.pdf) · PDF, 761 KB
+
+```
+--- page 1 of 5 ---
+8
+8
+7
+7
+6
+6
+5
+5
+4
+4
+3
+3
+2
+2
+1
+1
+A
+A
+B
+B
+C
+C
+D
+D
+WALNUT CREEK
+PATIENT CARE FURNITURE CO.  ERIE, PA
+DIMENSIONS IN MILLIMETERS
+UNLESS STATED: CUT ±0.5, MACHINED ±0.25,
+WELDED ±1.5, METAL ANGLES ±0.5°
+MOLDED: AS STATED ON THE DRAWING
+THIRD-ANGLE
+PROJECTION
+TITLE
+LC-4 ASSIST RAIL, RAISED ON THE BED
+MATERIAL / FINISH
+SEE SHEETS 3 AND 4
+SIZE
+B
+DRAWN
+CHECKED
+USED ON
+LC-4 (36 IN DECK)
+03/20/26
+DRAWING NO.
+40-2230
+REV
+X1
+SCALE
+NONE
+SHEET
+1 OF 5
+
+--- page 2 of 5 ---
+8
+8
+7
+7
+6
+6
+5
+5
+4
+4
+3
+3
+2
+2
+1
+1
+A
+A
+B
+B
+C
+C
+D
+D
+WALNUT CREEK
+PATIENT CARE FURNITURE CO.  ERIE, PA
+DIMENSIONS IN MILLIMETERS
+UNLESS STATED: CUT ±0.5, MACHINED ±0.25,
+WELDED ±1.5, METAL ANGLES ±0.5°
+MOLDED: AS STATED ON THE DRAWING
+THIRD-ANGLE
+PROJECTION
+TITLE
+LC-4 ASSIST RAIL, GENERAL ARRANGEMENT
+MATERIAL / FINISH
+SEE SHEETS 3 AND 4
+SIZE
+B
+DRAWN
+CHECKED
+USED ON
+LC-4 (36 IN DECK)
+03/20/26
+DRAWING NO.
+40-2230
+REV
+X1
+SCALE
+1:10, 1:8
+SHEET
+2 OF 5
+REV
+DESCRIPTION
+DATE
+BY
+X1
+FIRST ISSUE FOR QUOTE AND REVIEW
+03/20/26
+RAISED AND LATCHED, ARMS 75° UP   SCALE 1:8
+S 323.5 (318 MIN)
+R3
+620 (610 MIN)
+S 221.9 (220 MIN)
+R4
+S 110 (120 MAX)
+ZONE 1
+S 58.1 (60 MAX)
+ZONE 4
+S 63° (60° MIN)
+(58.1)
+ZONE 2
+AIR-80, NOBODY ON IT, Z 203.2
+WCF-55 LOADED EDGE, Z 99
+DECK TOP = Z 0
+S 37.1 (25 MIN)
+R8
+RAISED
+SWINGING TOWARD THE FOOT, PANEL STAYS LEVEL   SCALE 1:10
+81.6 (R6: 60 MAX)
+DOES NOT MEET, NOTE 1
+S 42.6 (40 MIN)
+R7
+38 FALL MAT
+STOWED AND LATCHED, ARMS 60° DOWN   SCALE 1:10
+1062 (R10: 1080 MAX) OVER BOLT HEADS
+(976) BETWEEN PANELS
+S 99.7 (120 MAX)
+ZONE 3
+34.5 IN MATTRESS PUSHED TO ONE SIDE (876)
+(914) FRAME
+ARM
+SECTION THROUGH PIVOTS, RAISED, LOOKING TOWARD HEAD   SCALE 1:8
+MATTRESS TOP, NOBODY ON IT R4: RAIL ABOVE TOP (220 MIN) LOWEST LOADED EDGE ZONES 2, 4 GAP (60 MAX) ZONE 3 GAP (120 MAX)
+WCF-60
+152.4
+272.7
+112
+45.1
+99.7
+WCF-55
+139.7
+285.4
+99
+58.1
+74.3
+PRS-60
+152.4
+272.7
+109
+48.1
+74.3
+PRS-70
+177.8
+247.3
+126
+31.1
+74.3
+GEL-65
+165.1
+260.0
+121
+36.1
+99.7
+AIR-80
+203.2
+221.9
+137
+20.1
+74.3
+EVERY MATTRESS APPROVED FOR THE LC-4 (LIST 2026-02, EDGE TESTS FEBRUARY 9 TO 12, 2026). WORST TWO SHADED
+REQ.
+CHECK
+LIMIT
+AS DRAWN
+WORST CASE
+R5
+ZONE 1: OPENING IN THE RAIL
+UNDER 120
+S 110
+111.5
+R5
+ZONE 2: UNDER THE RAIL, BETWEEN ARMS UNDER 120
+S 58.1
+59.8
+R5
+ZONE 3: RAIL TO MATTRESS
+UNDER 120
+S 99.7
+100.7
+R5
+ZONE 4: UNDER THE RAIL AT ITS ENDS
+UNDER 60
+S 58.1
+59.8
+R5
+ZONE 4: END ANGLE, HEAD / FOOT
+OVER 60°
+S 63° / 90°
+62° / 89°
+R3
+HEAD END TO HEADBOARD
+OVER 318
+S 323.5
+319.4
+R4
+TOP EDGE ABOVE THICKEST MATTRESS
+220 MIN
+S 221.9
+220.2
+R6
+STOWED TOP ABOVE DECK (NOTE 1)
+60 MAX
+81.6
+83.9
+R7
+STOWED BOTTOM TO FLOOR, DECK LOW
+40 MIN
+S 42.6
+40.4
+R8
+PANEL TO LEG PIVOT CAP IN THE SWING
+25 MIN (NOTE 3)
+S 37.1
+34.9
+R8
+PANEL TO PEDAL ENVELOPE, DECK LOW
+25 MIN (NOTE 3)
+S 53.7
+49.6
+R8
+PANEL FACE TO MODULE PLATE
+25 MIN (NOTE 3)
+S 25.0
+25.0
+R9
+OVERALL PANEL LENGTH
+610 MIN
+620
+616
+R10
+OVER BOTH RAILS, BOLT HEADS INCLUDED 1080 MAX
+1062
+1063
+GAP AND CLEARANCE CHECKS, MM
+NOTES
+1. R6 IS NOT MET. R4, R7 AND ZONE 4 TOGETHER NEED 75.2 OR MORE, PERFECT PARTS. 85 MAX REQUESTED.
+2. WORST CASE = ALL PART TOLERANCES, ±0.5° LATCH PLAY AND BOLT END PLAY STACKED THE WRONG WAY.
+3. FINGER RULE USED FOR R8: GAP UNDER 8 OR OVER 25. ARM TO FRAME FACE IS 13.5, SET BY MODULE 40-1186.
+4. ZONES PER FDA GUIDANCE, MARCH 2006. CALCULATED. CONFIRM WITH THE FDA TOOL ON FIRST ARTICLES.
+PIVOT POSITIONS
+(FROM 40-2217 DATUMS)
+HEAD-END PANEL PIVOT:
+RAISED X 568.5, Z 187.1
+STOWED X 613.8, Z -156.4
+FOOT-END PIVOT: X +240
+PATIENT-RIGHT SIDE IN
+ALL ELEVATIONS. PATIENT-
+LEFT IS THE MIRROR IMAGE.
+RAIL TOP IS FLAT FOR 525
+ OF ITS 620 LENGTH.
+MATTRESS NOT SHOWN
+SWINGING OR STOWED.
+
+--- page 3 of 5 ---
+8
+8
+7
+7
+6
+6
+5
+5
+4
+4
+3
+3
+2
+2
+1
+1
+A
+A
+B
+B
+C
+C
+D
+D
+WALNUT CREEK
+PATIENT CARE FURNITURE CO.  ERIE, PA
+DIMENSIONS IN MILLIMETERS
+UNLESS STATED: CUT ±0.5, MACHINED ±0.25,
+WELDED ±1.5, METAL ANGLES ±0.5°
+MOLDED: AS STATED ON THE DRAWING
+THIRD-ANGLE
+PROJECTION
+TITLE
+PANEL, ASSIST RAIL
+MATERIAL / FINISH
+HMW-HDPE, WC-TEAL 3, TEXTURE MT-11010
+SIZE
+B
+DRAWN
+CHECKED
+USED ON
+LC-4 ASSIST RAIL
+03/20/26
+DRAWING NO.
+40-2231
+REV
+X1
+SCALE
+1:2.5
+SHEET
+3 OF 5
+REV
+DESCRIPTION
+DATE
+BY
+X1
+FIRST ISSUE FOR QUOTE AND REVIEW
+03/20/26
+S 265 ±2.0 (267 MAX)
+240 ±0.3
+S 115 ±2.0 (117 MAX)
+(620)
+S 30 ±1.0 (29 MIN)
+S 238 ±1.0 (237 MIN)
+36 ±1.0
+S 110 ±1.5 (120 MAX)
+31 ±2.0
+(417)
+40 ±1.5
+S 63° ±1° (60° MIN)
+R40
+R55
+R25 (2 PLACES)
+R30
+R40
+R35 (2 PLACES)
+2X DIA 17.8 ±0.1 DRILLED THRU,
+FOR SLEEVE 40-2236-38 (NOTE 10)
+A
+A
+B
+B
+VIEW FROM OUTBOARD, PATIENT-RIGHT SIDE. HEAD END AT LEFT   SCALE 1:2.5
+SECTION A-A
+SCALE 1:2
+SECTION B-B
+SCALE 1:2
+PARTING LINE
+ON MID-PLANE,
+ALL ROUND
+WALL 3.0 AVG
+(NOTE 3)
+C
+38 +0/-1.0
+R16, ALL EDGES, BOTH FACES
+OUTSIDE GIRTH (121). NO FLASH LINE
+TO FEEL ANYWHERE ON THE GRIP.
+DETAIL C
+TOP RAIL
+SCALE 1:1
+NOTES
+1. EXTRUSION BLOW MOLDED. ONE TOOL, ONE CAVITY, ONE PART NUMBER,
+    14,000 A YEAR. 2 PANELS PER BED, SAME PART LEFT AND RIGHT.
+2. SIZES ARE THE FINISHED PART AT 23°C, 24 H AFTER MOLDING.
+    MOLDER ADDS THE SHRINK. NONE HAS BEEN ADDED HERE OR IN THE DXF.
+3. WALL 3.0 AVERAGE. 2.0 MIN ANYWHERE, 2.5 MIN WITHIN 25 OF THE
+    PIVOT HOLES AND ALONG THE TOP RAIL.
+4. PARTING LINE ON THE MID-PLANE, OUTSIDE AND IN THE OPENING.
+    PROFILE SHOWN, AND THE DXF, ARE AT THE PARTING LINE.
+5. DRAFT 3° MIN EACH HALF, PARTING LINE TO THE R16.
+6. TRIM FLASH AND OPENING IN ONE FIXTURE. FLASH LEFT 0.5 MAX, NO SHARP
+    EDGE. TOP RAIL AND OPENING: SCRAPE FLUSH, SMOOTH TO THE HAND.
+7. BLOW NEEDLE ENTERS INSIDE A PIVOT HOLE SO DRILLING REMOVES THE
+    MARK. NO OTHER HOLE INTO THE PART. IT MUST NOT HOLD FLUID.
+8. TEXTURE MT-11010, 0.025 DEEP, ALL OUTSIDE FACES.
+9. BOTH FACES ARE THE SAME. NO POCKET, LOGO, TEXT OR RECESS ON
+    EITHER FACE. MOLD MARKS ON THE BOTTOM EDGE ONLY.
+10. DRILL PIVOT HOLES AFTER COOLING, LOCATED FROM THE TOP EDGE AND
+    HEAD END. PIVOT LINE PARALLEL TO TOP EDGE WITHIN 0.5. PRESS IN 2
+    SLEEVES 40-2236-38, LEVEL WITH THE FACE OR UP TO 0.5 PROUD.
+11. TOLERANCES NOT SHOWN: SIZES AND RADII ±2.0, ANGLES ±1°.
+    BOW 3.0 MAX OVER THE LENGTH.
+12. TRIMMED WEIGHT 0.81 KG (REF) AT 3.0 WALL.
+13. S IN A TRIANGLE = SAFETY CHARACTERISTIC. CHECK ON FIRST
+    ARTICLES AND EVERY RUN.
+14. PROFILE ALSO SUPPLIED AS 40-2231_X1.DXF. THIS DRAWING GOVERNS.
+15. WITH THE QUOTE, MOLDER TO CONFIRM NOTES 3, 5 AND 10 AND THE
+    TOLERANCES, AND STATE SHRINK, REGRIND AND SHOT WEIGHT.
+
+--- page 4 of 5 ---
+8
+8
+7
+7
+6
+6
+5
+5
+4
+4
+3
+3
+2
+2
+1
+1
+A
+A
+B
+B
+C
+C
+D
+D
+WALNUT CREEK
+PATIENT CARE FURNITURE CO.  ERIE, PA
+DIMENSIONS IN MILLIMETERS
+UNLESS STATED: CUT ±0.5, MACHINED ±0.25,
+WELDED ±1.5, METAL ANGLES ±0.5°
+MOLDED: AS STATED ON THE DRAWING
+THIRD-ANGLE
+PROJECTION
+TITLE
+ARM, ASSIST RAIL, LC-4
+MATERIAL / FINISH
+ASTM A1011 SS GR 50, 10 THICK. POWDER COAT WC-GRAY 60-80 UM
+SIZE
+B
+DRAWN
+CHECKED
+USED ON
+LC-4 ASSIST RAIL
+03/20/26
+DRAWING NO.
+40-2232
+REV
+X1
+SCALE
+1:1
+SHEET
+4 OF 5
+REV
+DESCRIPTION
+DATE
+BY
+X1
+FIRST ISSUE FOR QUOTE AND REVIEW
+03/20/26
+S 187.5 ±0.2 (187.3 MIN, 187.7 MAX)
+(217.5)
+30
+R15 BOTH ENDS
+M10 X 1.5 THRU
+S DOUBLE-D HOLE: DIA 18.1 +0.1/0, 14.1 +0.1/0 ACROSS FLATS.
+FLATS PARALLEL TO ARM CENTERLINE WITHIN 0.15° (0.15° MAX)
+40-2232
+MARK, NOTE 3
+SECTION ON ARM CENTERLINE
+10
+NOTES
+1. LASER CUT FOR THE FIRST YEAR. NO BURRS. BREAK ALL EDGES 1.0.
+2. MASK THREAD AND DOUBLE-D BEFORE COATING.
+3. ETCH OR STAMP 40-2232 WHERE SHOWN, 5 HIGH, READABLE AFTER COATING.
+    DO NOT MIX WITH LC-3 ARM 40-1180. THAT ARM IS 27.5 SHORTER AND LOOKS THE SAME.
+    ON AN LC-4 IT WOULD SET THE RAISED RAIL 27 TOO LOW.
+4. SPINDLE END FITS PIVOT MODULE 40-1186. FLATS SET THE LATCH ANGLE.
+5. 2 PER RAIL, 4 PER BED. SAME PART LEFT AND RIGHT.
+6. SAME SECTION, HOLES AND THREAD AS 40-1180 REV C. ONLY THE CENTERS, THE FLATS
+    TOLERANCE AND THE MARK ARE NEW. BLANKING DIE 8814 DOES NOT MAKE THIS PART.
+7. S IN A TRIANGLE = SAFETY CHARACTERISTIC.
+8. WEIGHT 0.47 KG (REF), BEFORE COATING.
+
+--- page 5 of 5 ---
+8
+8
+7
+7
+6
+6
+5
+5
+4
+4
+3
+3
+2
+2
+1
+1
+A
+A
+B
+B
+C
+C
+D
+D
+WALNUT CREEK
+PATIENT CARE FURNITURE CO.  ERIE, PA
+DIMENSIONS IN MILLIMETERS
+UNLESS STATED: CUT ±0.5, MACHINED ±0.25,
+WELDED ±1.5, METAL ANGLES ±0.5°
+MOLDED: AS STATED ON THE DRAWING
+THIRD-ANGLE
+PROJECTION
+TITLE
+ASSIST RAIL ASSEMBLY, LC-4, EXPLODED
+MATERIAL / FINISH
+SEE PARTS LIST
+SIZE
+B
+DRAWN
+CHECKED
+USED ON
+LC-4 (36 IN DECK)
+03/20/26
+DRAWING NO.
+40-2230
+REV
+X1
+SCALE
+1:4
+SHEET
+5 OF 5
+REV
+DESCRIPTION
+DATE
+BY
+X1
+FIRST ISSUE FOR QUOTE AND REVIEW
+03/20/26
+1
+2
+3
+5
+6
+7
+8
+9
+12
+11
+10
+LC-4 SIDE TUBE (REF)
+PATIENT-RIGHT RAIL SHOWN. PATIENT-LEFT RAIL USES THE SAME PARTS TURNED AROUND, WITH MODULE 40-1186-L (ITEM 4).
+ITEM
+QTY PART NO.
+DESCRIPTION
+MATERIAL
+1
+2
+40-2231
+PANEL, ASSIST RAIL
+HMW-HDPE, WC-TEAL 3
+2
+4
+40-2232
+ARM, ASSIST RAIL, LC-4
+STEEL, A1011 SS GR 50
+3
+1
+40-1186-R
+PIVOT MODULE, TWO-POSITION LATCH, PATIENT RIGHT
+PURCHASED ASSEMBLY
+4
+1
+40-1186-L
+PIVOT MODULE, TWO-POSITION LATCH, PATIENT LEFT (NOT SHOWN) PURCHASED ASSEMBLY
+5
+8
+40-0713
+SCREW, MODULE TO FRAME, M10 X 1.5 X 20 BUTTON HEAD
+STEEL, CLASS 10.9
+6
+4
+40-2238
+SCREW, LOW HEAD, SPINDLE, WITH PATCH, M8 X 1.25 X 12
+PURCHASED
+7
+4
+40-2239-75
+SPACER WASHER, 7.5 THICK
+ACETAL
+8
+4
+40-2236-38
+SLEEVE, PANEL PIVOT, FLUSH ENDS, 38 LONG
+ACETAL
+9
+4
+40-2237-46
+SHOULDER BOLT, TAMPER-RESISTANT, DIA 12 X 46, M10
+PURCHASED, ZINC-NICKEL
+10
+2
+40-1188
+RELEASE HANDLE AND CABLE, RAIL LATCH, CABLE 780
+PURCHASED ASSEMBLY
+11
+4
+70-3316
+LABEL, RAIL WARNING, 2 LANGUAGES, BOTH FACES OF EACH PANEL PURCHASED
+12
+AR
+88-0442
+THREADLOCKER, MEDIUM, 10 ML, ON THREADS OF ITEM 9
+PURCHASED
+PARTS LIST. QUANTITIES ARE FOR ONE BED (ONE PAIR OF RAILS)
+LABEL CENTER: 282 FOOTWARD OF AND 42 ABOVE THE HEAD PIVOT. PENDANT 40-1655 HANGS OVER THE TOP EDGE ABOVE IT (38 THICK, HOOK TAKES 42).
+74
+38 (HOOK 42 MAX)
+31
+7
+9
+8
+1
+2
+6
+3
+TUBE
+PANEL PASSES 3.0 CLEAR OF
+SPINDLE SCREW AND 25.0
+CLEAR OF MODULE PLATE.
+ENDPLAY ON BOLT 0.5.
+PIVOT JOINT, SECTION   SCALE 1:1
+```
+
+## 40-2230\_X1\_cover\_note.docx
+
+[Open the file](output/40-2230_X1_cover_note.docx) · Word document, 38 KB
+
+#### LC-4 assist rail drawings, 40-2230 X1
+
+**To:** Joan Howard **Copy:** Jessica Tidwell, Kai Nelson **From:** Industrial Design **Date:** March 20, 2026
+
+Joan, the drawing set for Alexis’s Concept C is ready for Roy to quote from and for Jessica’s file. It keeps the three things you picked it for: the head end that leans toward the headboard, the one long opening, and the unbroken top grip. **One requirement is not met, and it needs a yes before Roy cuts steel.**
+
+##### Decision needed: how high the rail sits when stowed
+
+Stowed, the top edge is 82 mm above the deck. Requirement R6 allows 60. No panel on this pivot can meet R6 and everything else at once: the air mattress (AIR-80) sets how high the raised rail must reach, the value foam (WCF-55) sets how low its bottom edge must be so a neck cannot get under it, and the 40 mm floor clearance limits how far it can drop. Together they need at least 75 with perfect parts. I drew 82 to leave room for tolerances.
+
+I let R6 go because it is the one about comfort. The others protect residents or keep the rail off the fall mat. **Please have Keoni change R6 to 85 maximum.** The practical alternative is dropping the air mattress, about a third of LC-4 orders. I would also have someone sit on a mock-up at 82 first.
+
+##### Main sizes, in mm
+
+|                          | **Sketch** | **Drawn** | **Why**                                                                                    |
+|--------------------------|------------|-----------|--------------------------------------------------------------------------------------------|
+| **Length**               | 680        | 620       | Over 318 from the headboard, and clears the leg pivot cap on the way down. Minimum is 610. |
+| **Height**               | 295        | 268       | All that fits between the raised and stowed limits.                                        |
+| **Thickness**            | 55         | 38        | Bed is 1062 wide over both rails (1080 allowed), and the pendant hook fits.                |
+| **Opening**              | 430 x 132  | 417 x 110 | Must be under 120 so a head cannot pass.                                                   |
+| **Head end angle**       | 52°        | 63°       | Must be over 60° so a neck cannot wedge.                                                   |
+| **Top grip**             | 36 high    | 36 x 38   | As Alexis drew it. Nearly round, for a weak grasp.                                         |
+| **Arm, between centers** | 160 (LC-3) | 187.5     | See below.                                                                                 |
+
+##### Two other changes from the sketch
+
+- **New arm.** The LC-3 arm is too short. Set high enough for the air mattress, the rail would stow 130 above the deck. The new arm, 40-2232, is laser cut for the first year and marked so the two do not get mixed up.
+
+- **No pendant pocket.** One panel serves both sides of the bed, so a pocket on the patient face of one rail would be on the outside of the other. It would also hold fluid. The pendant hooks over the top edge at the foot end instead.
+
+##### Before it goes out
+
+- **Jessica:** the gap numbers are on sheet 2, calculated from the February edge tests. The tightest is zone 4, 58.1 against a limit of 60, or 59.8 with every tolerance against us. I left out the one voided test (ET-434, 93). It all needs checking with the FDA tool on first articles. For finger traps I used gaps under 8 or over 25. The arm passes the frame at 13.5, which the pivot module fixes. Please confirm you accept both.
+
+- **Kai:** the drawings still need your check. The sleeve (40-2236-38), shoulder bolt (40-2237-46) and 7.5 spacer (40-2239-75) are on order with none in stock.
+
+- **Roy:** he can quote now. The zone 4 margin depends on him holding ±1.0 from the pivots to the top and bottom edges, so the drawing asks him to confirm that, and the wall thickness, with his quote.
+
+- **Dealer council:** sheet 1 is the picture. The teal is matched by eye to Alexis’s sketch, not to a WC-Teal 3 chip.
+
+## 40-2231\_X1.dxf
+
+[Open the file](output/40-2231_X1.dxf) · CAD drawing (DXF), 38 KB
+
+```
+Drawing with 13 objects on the layers 0, Defpoints, PROFILE, HOLES, CENTER, NOTES
+Text in the drawing:
+PART 40-2231  PANEL, ASSIST RAIL
+REVISION X1
+MATERIAL HMW-HDPE, WC-TEAL 3, TEXTURE MT-11010
+PROFILE AT PARTING LINE, FINISHED PART SIZE, NO SHRINK ADDED
+MILLIMETERS, FULL SIZE. VIEW FROM OUTBOARD, PATIENT-RIGHT SIDE
+DRAWING 40-2230 X1 SHEET 3 (PART 40-2231) GOVERNS
+```

@@ -1,0 +1,1 @@
+That notice was only the background image render closing. I had already stopped it on purpose, because the first pass was clean enough for sheet 1. Nothing in output/ has changed, and the three files and my covering note above still stand.

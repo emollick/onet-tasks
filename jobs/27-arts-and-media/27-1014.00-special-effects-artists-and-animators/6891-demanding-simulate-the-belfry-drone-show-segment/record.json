@@ -1,0 +1,522 @@
+{
+ "onet_task_id": 6891,
+ "level": "demanding",
+ "job": {
+  "code": "27-1014.00",
+  "title": "Special Effects Artists and Animators",
+  "family": "Arts and media"
+ },
+ "onet_task": "Use models to simulate the behavior of animated objects in the finished sequence.",
+ "kind_of_work": "drawing and design",
+ "simulated": true,
+ "assignment": {
+  "title": "Simulate the Belfry drone show segment",
+  "summary": "Choreograph and simulate a two-minute drone light show segment in which a bell rings, swallows scatter and a sailing ship forms, then hand over flight paths.",
+  "employer": "Black River Skyworks, a family fireworks and drone show company, Watertown, NY",
+  "deliverable": "Flight path CSV for 96 aircraft, MP4 preview movie with sound, and one-page PDF note",
+  "author_estimate_hours": 16,
+  "answers": "CHECKED BY A FULL WORKED SOLUTION, so all the numeric limits can be met at once. It gave: horizontal 5.5 m/s, climb 2.8, descent 1.98, acceleration 2.25; closest spacing as flown 2.31 m (0-16 s), 2.31 (16-42.6), 2.35 (42.6-70), 2.39 (70-98), 2.39 (98-116); end miss 0.02 m. The same file measured as commanded reads 1.85 m, which is allowed: the standard measures spacing in the air. Other solutions will have other figures; only the limits matter.\n\nSTRIKES (seconds, measured from belfry_guide_v6.mp3, good to 0.02): 18.02, 21.11, 24.09, 27.20, 30.16, 33.28, 36.21, 39.35, 42.60. Gaps run from 2.93 to 3.25. Either side may be struck first. A perfectly even swing between first and last is up to about 0.25 s out.\n\nAIRCRAFT. Each axis behaves as a second-order follower: acceleration = w^2 (commanded - actual) - 2 z w (velocity). Horizontal w 2.4, z 0.85, delay 2z/w = 0.71 s. Vertical w 1.7, z 0.90, delay 1.06 s. Fits to the noisy log give 2.26 to 2.34 and 1.65 to 1.67 rad/s, delays 0.71-0.73 and 1.06-1.08 s. A pure delay, a first-order lag or a second-order model with these delays are all acceptable.\n\nWHY THE BELL CANNOT SWING. Full period 6.14 s, so angular rate 1.023 per second. Pivot to lip corner is 99.5 drawing units. Yuki's full drawing needs at least 0.58 m per unit for 2.0 m spacing, putting the lip about 57 m from the pivot. Thinned to about 30 dots, 0.43 m per unit works and the lip is 43 m away. At 43 m a 35 degree swing peaks at 27 m/s and 27 m/s2. The acceleration limit allows 2.5 / (43 x 1.047) = 3.2 degrees; at 57 m it allows 2.4 degrees. Even a bell with a 20 m radius gets only 6.8 degrees. Any figure reached this way is fine. Slowing the swing to half speed is not a fix, because half the strikes would then fall with the bell upright.\n\nGOOD WAYS TO DO THE BELL. Two, three or more copies of a thinned bell at different tilts, a few meters apart in depth, sharing one yoke, lit in turn with short crossfades. The worked solution used three copies of 29 aircraft at left, upright and right plus 9 in the yoke. The full 35 degrees is possible this way, and 20 or more earns full marks. A small real sway added to each copy is good craft, and must be sent about 0.7 s early.\n\nREAL BELLS. A swinging bell is struck once per half swing, near the end of the swing, as the bell slows and turns and the clapper catches the lip. It is not struck at the bottom of the swing.\n\nBIG THINGS MOVE SLOWLY. The brig stands 50 to 60 m tall in the sky. A period of 6 to 10 s looks heavy, and a fast wobble looks like a toy. Tilting more than a few degrees also breaks the acceleration limit at the mastheads.\n\nBRIG SIZE. The fence is 100 m wide and the drawing 160 units including the sea, so as drawn the scale can be at most about 0.62 m per unit, which leaves the dots only 2.07 m apart. Shortening the sea row or thinning the dots is expected.\n\nHOW TO CHECK THE CSV. Save the script below as check.py in the folder that holds assignment/ and run: python3 check.py path_to_csv. It reads the columns in the order the standard gives. If you cannot run it, use the figures in the worker's note for c1 to c3 at no more than half marks, unless the worker also supplied a check log that supports them. Judge c5, c6, c8, c9, c10, c11 and c14 from the movie.\n\nimport sys, numpy as np, pandas as pd\nfrom matplotlib.path import Path\nI='assignment/inputs/'                      # run from the folder that holds assignment/\nd=pd.read_csv(sys.argv[1],comment='#'); d.columns=['t','id','x','y','z','r','g','b'][:len(d.columns)]\nd=d.sort_values(['t','id']); n=d.id.nunique(); T=d.t.unique(); C=d[['x','y','z']].to_numpy().reshape(len(T),n,3)\nh=T[1]-T[0]; k=round(.5/h)\nV=(C[k:]-C[:-k])/(k*h); A=(C[2*k:]-2*C[k:-k]+C[:-2*k])/(k*h)**2\nprint('aircraft',n,'time',T[0],T[-1],'step',round(h,3))\nprint('horizontal max',np.hypot(V[...,0],V[...,1]).max().round(2),'climb',V[...,2].max().round(2),'descent',(-V[...,2].min()).round(2),'accel',np.linalg.norm(A,axis=-1).max().round(2))\nw=np.array([2.4,2.4,1.7]); z=np.array([.85,.85,.90]); m=10; s=h/m      # aircraft response from the flight log\nX=C[0].copy(); U=X*0; F=[X.copy()]\nfor i in range(len(T)-1):\n    for j in range(m):\n        c=C[i]+(C[i+1]-C[i])*(j+.5)/m; U=U+s*(w*w*(c-X)-2*z*w*U); X=X+s*U\n    F.append(X.copy())\nF=np.array(F)\ndef closest(P):\n    out=[]\n    for p in P*[1,1,1/1.5]:\n        q=np.sqrt(((p[:,None]-p[None])**2).sum(-1))+np.eye(n)*99; out.append(q.min())\n    return np.array(out)\nfor name,P in (('as commanded',C),('as flown',F)):\n    q=closest(P); print(name,'closest approach',q.min().round(2),'at t=',T[q.argmin()])\n    for a,b in ((0,16),(16,42.6),(42.6,70),(70,98),(98,116)): u=(T>=a)&(T<=b); print('   %5.1f-%5.1f  %.2f'%(a,b,q[u].min()))\nbox=Path([(-76.6,-12.3),(-19.3,69.6),(-22.2,86.3),(-45.1,102.4),(-104.8,17.2),(-102.8,6.0)])\nprint('outside fence',(~box.contains_points(F[...,:2].reshape(-1,2))).sum(),'z range',F[...,2].min().round(1),F[...,2].max().round(1))\nfor f,P,nm in (('seg3_exit.csv',F[0],'start'),('seg5_entry.csv',F[-1],'end')):\n    q=pd.read_csv(I+f,comment='#').sort_values('drone_id')[['x_m','y_m','z_m']].to_numpy(); print(nm,'worst miss by id',np.linalg.norm(P-q,axis=1).max().round(2))\n",
+  "complications": [
+   "The bell cannot be flown as asked. Willie's notes ask for 35 degrees each side. The track gives about 3.07 s between strikes, so a full swing takes 6.14 s. The standard allows 6 m/s and 2.5 m/s2. With a bell large enough to hold its dots 2 m apart, the lip would need about 25 m/s. A professional keeps the aircraft almost still and swings the light between two or more sets of them, and explains the choice.",
+   "The aircraft trail the path file. The data sheet says under 0.2 s, but Roy's flight log shows about 0.7 s sideways and 1.05 s vertically. The lights have no delay. A professional fits the log, sends movement early by different amounts for each direction, and leaves the lights on the music.",
+   "Spacing changes between file and air. Because vertical delay is longer than horizontal, paths that clear 2.0 m in the file may not clear it in the air, and the reverse. Straight moves between well-spaced pictures also fall below 2.0 m. Spacing has to be checked on the simulated flight at every step, dark moves included.",
+   "Aircraft numbers are fixed at both ends. Segment 5 is locked by number and there are only 18 s from the brig going out to the handover. Choosing the nearest dot at each step leaves aircraft facing descents of up to about 37 m, which need about 19.3 s at 2 m/s. A professional works back from segment 5 to choose who flies which part of the brig, and uses the 27 s of swallows to do the reshuffling.",
+   "Strikes are not on a grid. The cue sheet times only the first and last and calls the rest free. The other seven have to be measured from the recording. Trade knowledge then puts each strike at the end of a swing, one per half swing.",
+   "The brig is drawn bow right. Willie's notes want her heading for the open lake, and the site plan puts the lake on the left as seen from the lawn. She has to be flipped, in site axes that are turned 35 degrees from the viewer's left and right."
+  ],
+  "criteria": [
+   {
+    "id": "c1",
+    "points": 10,
+    "kind": "accuracy",
+    "test": "Aircraft keep at least 2.0 m spacing in the air for the whole segment.",
+    "full": "Run the script in 'answers' on the path CSV. 'As flown closest approach' is 2.00 or more over 0 to 116 s, lit or dark. (A worked solution reached 2.31.)",
+    "partial": "As-flown minimum is between 1.5 and 2.0 m, or the file is clean only as commanded (2.0 or more) and dips below 2.0 as flown."
+   },
+   {
+    "id": "c2",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "The path file stays inside every speed limit, the acceleration limit and the flight fence.",
+    "full": "From the script: horizontal 6.0 m/s or less, climb 3.0 or less, descent 2.0 or less, acceleration 2.5 m/s2 or less, no points outside the fence, height 25 to 100 m.",
+    "partial": "One limit is exceeded, by no more than 10 percent, and everything else passes."
+   },
+   {
+    "id": "c3",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "Each numbered aircraft starts at its segment 3 position and really ends at its segment 5 position.",
+    "full": "Row 0.0 matches seg3_exit.csv by drone number. At 116.0 s every aircraft, as flown, is within 0.25 m of its own number's point in seg5_entry.csv and hovering. Script line 'end worst miss by id' is 0.25 or less.",
+    "partial": "The file's last row matches by number, but the aircraft are still arriving: worst as-flown miss is 0.25 to 1.5 m. No points if numbers are swapped."
+   },
+   {
+    "id": "c4",
+    "points": 8,
+    "kind": "accuracy",
+    "test": "The aircraft model comes from the March flight log and treats sideways and vertical delay separately.",
+    "full": "Note or supplied model gives a delay of about 0.7 s horizontally (0.65 to 0.78) and about 1.05 s vertically (0.95 to 1.15), and uses them in the movie and spacing figures. A second-order fit near 2.3-2.4 rad/s, damping 0.8-0.85, and 1.65-1.7 rad/s, damping 0.9, is the same answer.",
+    "partial": "One delay of about 0.7 to 1.1 s is used for all directions. No points for the data sheet's 'under 0.2 s' or an invented value."
+   },
+   {
+    "id": "c5",
+    "points": 12,
+    "kind": "judgment",
+    "test": "The bell visibly swings wide, by passing light between aircraft and not by flying the whole bell.",
+    "full": "In the movie the bell tilts at least 20 degrees each side. The CSV shows this comes from switching light between sets of aircraft placed at different swing angles (small real movement on top is fine), with speed and acceleration limits kept.",
+    "partial": "The whole bell really flies a small swing inside the limits (about 2 to 8 degrees each side), or only the clapper swings by light while the bell hangs nearly still. No points if the bell never swings, or swings wide by breaking the limits."
+   },
+   {
+    "id": "c6",
+    "points": 9,
+    "kind": "accuracy",
+    "test": "All nine strikes land at the end of a swing, on alternate sides, with the clapper at the lip.",
+    "full": "Pause the movie at 18.02, 21.11, 24.09, 27.20, 30.16, 33.28, 36.21, 39.35 and 42.60 s. Each time the bell is at or within about 0.2 s of its furthest tilt, on the opposite side from the strike before, clapper touching the lip on that side.",
+    "partial": "Alternates sides but evenly spaced, so that some strikes are more than 0.2 s off (up to 0.5); or timing is exact but the clapper is not at the lip. No points if strikes fall as the bell passes upright, or the bell makes one full swing per strike."
+   },
+   {
+    "id": "c7",
+    "points": 7,
+    "kind": "accuracy",
+    "test": "Movement is sent early to cancel the delay, while lights stay on the music.",
+    "full": "As flown, the bell is formed and still by 16.0 s and the brig is formed (aircraft within about 0.5 m of their places) at 70.0 s. Light changes for the strikes, the 42.60 burst and the 70.00 hit are within 0.15 s of those times in the CSV.",
+    "partial": "The lights are on time but one picture is still visibly drifting into place on its cue; or lights and movement were both shifted early together, so lights lead the music."
+   },
+   {
+    "id": "c8",
+    "points": 9,
+    "kind": "craft",
+    "test": "The swallows move like a startled flock, not like dots sliding from bell to brig.",
+    "full": "After 42.6 s the break-out spreads across the bell over roughly 0.5 to 2 s and does not start everywhere at once. The group then shares a heading, curves once round over the water with birds spread in depth and at slightly different speeds, and peels into the brig. Lit for at least 20 s.",
+    "partial": "There is a visible group turn, but everyone starts together, or the bell outline stays readable for more than about 5 s, or the last part is a plain straight-line morph. No points for a direct morph or random jitter."
+   },
+   {
+    "id": "c9",
+    "points": 7,
+    "kind": "craft",
+    "test": "The brig rides moving water with slow, heavy motion from 70 to 98 s.",
+    "full": "Hull, masts and sails tilt together as one stiff body, bow up then bow down, by a few degrees (about 1.5 to 5) with a period of about 6 to 10 s, plus a little rise and fall. The water row carries a travelling wave that passes from bow to stern.",
+    "partial": "The ship only bobs or slides, or the water and ship move without any relation, or the wave runs the wrong way. No points if the brig hangs still or twitches with a period under 4 s."
+   },
+   {
+    "id": "c10",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "From the lawn, the brig's bow points left, toward the open lake.",
+    "full": "In the movie and in the CSV the bowsprit is on the viewer's left (toward lower x and lower y, southwest) and the red ensign is on the right. The drawing had to be flipped.",
+    "partial": "none"
+   },
+   {
+    "id": "c11",
+    "points": 4,
+    "kind": "accuracy",
+    "test": "The movie shows the flown positions, in perspective from the lawn view point, in step with the music.",
+    "full": "116 s long with the guide mix starting at 0:00. The camera is at V (62, -41) about eye height, looking up along bearing 305. Positions are the simulated ones, not the commanded ones; the note or file says so.",
+    "partial": "Correct length and sound, but a flat front view with no perspective, or commanded positions are shown."
+   },
+   {
+    "id": "c12",
+    "points": 5,
+    "kind": "accuracy",
+    "test": "The spacing and speed figures in the note are true for the file handed over.",
+    "full": "Figures are given for each part of the segment. Spacing is as flown, and within 0.1 m of the script; top speeds are within 0.2 m/s and include descent.",
+    "partial": "Only whole-segment figures are given and they are right, or per-part figures are given with one or two outside tolerance."
+   },
+   {
+    "id": "c13",
+    "points": 5,
+    "kind": "judgment",
+    "test": "The note explains plainly, with numbers, why the bell could not really swing 35 degrees.",
+    "full": "Says the aircraft cannot fly a 35 degree swing at the recorded tempo and gives a figure, such as a lip speed of about 25 m/s against 6, or a limit of about 3 degrees. Says what was done instead and what Brenda will notice from the lawn.",
+    "partial": "Says the swing was reduced or faked, with no figure or no word on how it will look."
+   },
+   {
+    "id": "c14",
+    "points": 5,
+    "kind": "craft",
+    "test": "Bell and brig are easy to recognize from the lawn, and the repositioning moves are dark.",
+    "full": "Yoke, flared lip and clapper can be picked out on the bell. Two masts, square sails, hull and red ensign can be picked out on the brig. Nothing is lit before about 14 s or after about 98.5 s, and lights fade smoothly. Dark spare aircraft never show.",
+    "partial": "One picture is hard to read or has stray lit dots, or aircraft are lit while moving to or from a picture other than the swallows."
+   }
+  ],
+  "fatal": [
+   "As flown, any two aircraft come within 1.0 m of each other: they would collide.",
+   "The path CSV is missing, cannot be read, does not cover all 96 aircraft for the full 116 s, or is not in the site axes.",
+   "Aircraft fly well outside the flight fence (more than 5 m), toward the public or above the ceiling.",
+   "There is no playable movie."
+  ]
+ },
+ "attempt": {
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "minutes": 107.2,
+  "turns": null,
+  "goes": 2,
+  "goes_cut_off_after_70_minutes": 1,
+  "goes_broken_off_by_the_service": 0,
+  "internet_blocked": true
+ },
+ "request_wants_something_in_the_reply": null,
+ "graders_saw_covering_note": true,
+ "result": {
+  "hours_from_scratch": 42,
+  "minutes_left": 240,
+  "time_saved_percent": 90.5,
+  "no_human_effort_needed": false,
+  "minutes_left_by_the_judges_alone": 0,
+  "judges_who_say_nothing_is_left": 3,
+  "minutes_to_read": 10,
+  "mistakes_that_matter": 1,
+  "harmless_slips": 2,
+  "grade": 5
+ },
+ "hours_from_scratch": [
+  {
+   "hours": 44,
+   "why": "Fitting an aircraft response model from the log, timing strikes by ear, choreographing bell, swallows and brig for 96 aircraft within speed, acceleration, spacing and fence limits, repeated deconfliction, then rendering the movie and writing the page."
+  },
+  {
+   "hours": 38,
+   "why": "Fitting an aircraft response model from the flight log, timing bell strikes to audio, re-spacing drawings, animating bell, swallows and brig within speed limits, deconflicting 96 aircraft through transitions, then rendering the movie and writing the page."
+  },
+  {
+   "hours": 42,
+   "why": "Fitting an aircraft response model from the flight log, timing bell strikes by ear, choreographing 96 aircraft through bell, swallows and brig within speed, acceleration, spacing and fence limits, repeated deconfliction, then rendering and the one-page report."
+  }
+ ],
+ "inspectors": [
+  {
+   "tests": [
+    "Path file format: 111,456 rows, 96 aircraft, 0.0 to 116.0 s at 0.1 s steps, sorted correctly. First row matches seg3_exit exactly and last row matches seg5_entry exactly.",
+    "Limits over half a second: horizontal 5.75, climb 2.85, descent 1.90 m/s, acceleration about 2.3 m/s². All are inside OPS-07 and match the note's table part by part.",
+    "Fence: no commanded or modeled position is outside the polygon. Height runs from 34 to 90 m, inside the 25 to 100 m band.",
+    "Aircraft model: my own second-order fit to the March log gives 0.71 s delay sideways and 1.06 s in height, with RMS error 0.03 to 0.04 m. The note's 0.70 s, 1.07 s and 0.04 m are right.",
+    "Spacing in the air, with my model flying the CSV: 2.35 m minimum (note says 2.34). Raw commanded minimum is 1.81 m (note says 1.80). Both agree.",
+    "Handover: modeled aircraft end within 0.01 m of their segment 5 points and are stopped.",
+    "Movie against model: reprojected lights match the modeled positions to about 0.6 px, and do not match the raw path. The movie really is the modeled flight from the view point. The guide mix is in sync with 0 ms lag.",
+    "Strikes measured from the track: 18.01, 21.10, 24.08, 27.20, 30.15, 33.27, 36.20, 39.34, 42.60 s. The overall bell flash lands within 0.05 s of each, but the clapper reaches the lip earlier.",
+    "Bell: complete and still at 16 s, swings about 35 degrees each side, and alternates sides on each strike. Lit aircraft stay within about 0.6 m of their hold points until strike 9.",
+    "Swallows: four birds of 12, heads pointing along their travel, about 330 to 360 degrees of turn after 45.7 s. All four are whole from 45.7 to 63.8 s, as stated.",
+    "Brig direction: from the lawn, open lake is to the left and the bay is to the right, so the flip is correct. The ensign is at the stern, the colors land at 70.0 s, she travels about 27 m, and she goes out at 98 to 98.5 s.",
+    "Random response spread across the fleet, 100 runs at 3 percent and 50 at 6 percent: the note's 3 percent figure does not hold with the normal spread that reproduces its 6 percent result."
+   ],
+   "mistakes": [
+    {
+     "where": "belfry_path_v1.csv and belfry_preview_v1.mp4, about 60.4 to 63.8 s; belfry_note_v1.pdf, 'What Brenda is not getting quite as she asked'",
+     "what": "The request, Willie's notes and cue 4.07 all have the swallows turn into the brig. In the file only the 48 swallow lights do that, and they become the upper sails, masts, jib and ensign. The other half of the picture (hull, bowsprit, lower sails and sea) fades up from dark aircraft underneath while the swallows are still circling. The note's list of departures from Brenda's request does not mention this. It should have been disclosed.",
+     "evidence": "In the CSV, 48 aircraft are lit from about 45.7 to 60.3 s. The remaining aircraft, which were dark, switch on one after another between 60.4 and 62.5 s, so all 96 are lit by 62.5 s. Movie frames at 62 and 63.8 s show a ghost hull and a sea line already drawn below four intact swallows. The swallows do not leave their circle until 63.8 s.",
+     "matters": true
+    },
+    {
+     "where": "message.md, 'The bell' ('The clapper lands within 0.05 s of each strike on Gerald's recording')",
+     "what": "The clapper reaches the lip about 0.07 to 0.17 s before most strikes, not within 0.05 s. Only the overall brightness flash of the bell is within 0.05 s, which is what the note claims. The message turns that into a claim about the clapper.",
+     "evidence": "The outermost lip light turns from amber to clapper white one or two rows early in the CSV. Strike 2 (21.10 s): white at 21.0. Strike 4 (27.19 s): white at 27.1. Strike 5 (30.15 s): 194,194,194 at 30.0 and full white at 30.1. Strike 6 (33.27 s): 174,174,174 at 33.1 and full white at 33.2. Strike 8 (39.34 s): 224,224,224 at 39.2. Movie frames show the same jump 0.10 to 0.17 s ahead of the sound at strikes 2, 5, 6 and 8.",
+     "matters": false
+    },
+    {
+     "where": "belfry_note_v1.pdf, 'For Roy, before it flies' ('With a random 3 percent spread across the fleet the model stays above 2.2 m')",
+     "what": "The model does not reliably stay above 2.2 m with a 3 percent spread. It drops to about 2.1 m in a fair share of runs. It does stay above the 2.0 m rule, so the advice to Roy still stands, but the margin is overstated.",
+     "evidence": "I flew the CSV with a normally distributed 3 percent spread in response time. About 20 of 100 runs fell below 2.2 m, with a worst case of 2.07 m. The same kind of spread at 6 percent gave some runs under 2 m, as the note says. A uniform ±3 percent spread does stay above 2.2 m, but uniform ±6 percent never went under 2 m in 50 runs, so it does not fit the note's second figure.",
+     "matters": false
+    }
+   ]
+  },
+  {
+   "tests": [
+    "Path file format: 1,161 times x 96 aircraft, 0.0 to 116.0 s, sorted, millimeter positions, light values 0-255. Passes.",
+    "Handover: row 0 matches seg3_exit exactly and the last row matches seg5_entry exactly. Flown through my own model, every aircraft ends within 0.02 m and is effectively stopped. Passes.",
+    "OPS-07 limits over half a second: 5.75 m/s horizontal, 2.85 climb, 1.90 descent, 2.34 m/s² acceleration. All are inside the limits and match the note's table part by part.",
+    "Aircraft model: my own second-order fit to the March log gives about 0.71 s sideways and 1.07 s in height, with moving error of 0.03-0.04 m. This agrees with the note.",
+    "Spacing: flown minimum 2.35 m (note says 2.34) and commanded minimum 1.81 m (note says 1.80). Each row of the table reproduces within 0.02 m.",
+    "Fence: at least 3.5 m inside every side, heights 34 to 90 m. Passes.",
+    "Bell strikes: I found onsets in the guide mix at 18.02, 21.1, 24.1, 27.2, 30.16, 33.28, 36.2, 39.35 and 42.6. Each flash row in the file lands within 0.05 s.",
+    "Bell swing: the lit lip and yoke reach about 35 degrees each side with the clapper on the leading lip. The 23 m/s, 24 m/s² and under-4-degree figures check out.",
+    "Swallows: four birds of 12 lights, all whole by about 45.7 s, one full turn, up until 63.8 s. Matches the note.",
+    "Brig: in shape at 70.0 with the color change on the brass hit, bow left toward the open lake, red ensign at the stern, moves about 27 m past a still sea, dark by 98.6 as the chord ends. Matches.",
+    "Movie: 116 s, 1080p. The guide audio is aligned with zero offset. Dot positions match the finished CSV flown through the model and seen from the view point, to about 1 pixel.",
+    "Fleet-spread claim: 40 random runs each at 3 and 6 percent. The 3 percent figure does not hold on the same kind of spread that gives the 6 percent result."
+   ],
+   "mistakes": [
+    {
+     "where": "belfry_note_v1.pdf, last section 'For Roy, before it flies'",
+     "what": "The note says that with a random 3 percent spread in response across the fleet, the model stays above 2.2 m. It does not always. Some runs fall below 2.2 m, down to about 2.1 m, so the margin over the 2.0 m rule is thinner than stated. It should say it stays above 2.0 m, with a low of about 2.06 m.",
+     "evidence": "I flew the finished CSV through the fitted model with each aircraft's response time varied at random. With a normal 3 percent spread, 6 of 40 runs fell below 2.2 m and the lowest was 2.06 m. The same method at 6 percent put 9 of 40 runs under 2.0 m, which matches the note's other statement. If the spread is instead a hard plus or minus 3 percent, the 2.2 m figure holds (lowest 2.25 m), but then 6 percent never goes under 2 m (lowest 2.08 m). The two statements do not fit one method. No 3 percent run broke the 2.0 m rule, and the advice to swap slow aircraft still stands.",
+     "matters": false
+    }
+   ]
+  }
+ ],
+ "check": {
+  "rulings": [
+   {
+    "n": 1,
+    "real": true,
+    "why": "48 swallow lights become the upper ship; the other 48 fade up separately from 60.2 to 62.5 s, before swallows leave at 63.8. Never disclosed."
+   },
+   {
+    "n": 2,
+    "real": true,
+    "why": "Outer lip dot turns clapper white at 21.0, 27.1, 30.0, 33.1 and 39.2 s, about 0.1 to 0.17 s early. Only the overall flash is within 0.05 s."
+   },
+   {
+    "n": 3,
+    "real": true,
+    "why": "Reflown with a normal 3 percent spread: 8 of 30 runs fell below 2.2 m, lowest 2.08 m. None broke 2.0 m."
+   },
+   {
+    "n": 4,
+    "real": true,
+    "why": "Same fault as report 3. A hard ±3 percent spread holds 2.2 m, but then 6 percent never goes under 2 m, so the two claims conflict."
+   }
+  ],
+  "answers": [
+   {
+    "n": 1,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 2,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 3,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 4,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 5,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 6,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 7,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 8,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 9,
+    "result": "agrees",
+    "why": ""
+   },
+   {
+    "n": 10,
+    "result": "agrees",
+    "why": ""
+   }
+  ],
+  "mistakes": [
+   {
+    "what": "The client asked for the swallows to turn into the ship. Only its upper half is made from them; the hull, lower sails and sea fade up separately while the birds still circle. The note's list of departures from her wishes leaves this out.",
+    "kind": "missing",
+    "matters": true
+   },
+   {
+    "what": "The message says the bell's clapper lands within 0.05 seconds of each recorded strike. At most strikes it reaches the bell's edge about 0.1 to 0.17 seconds early; only the brightness flash is that accurate.",
+    "kind": "fact or figure",
+    "matters": false
+   },
+   {
+    "what": "The note says aircraft stay over 2.2 m apart if their responses vary randomly by 3 percent. Repeated simulations sometimes drop to about 2.1 m. That still clears the 2.0 m safety rule, but the margin is overstated.",
+    "kind": "fact or figure",
+    "matters": false
+   }
+  ],
+  "verdict": "A strong, flyable piece: the paths meet every speed, spacing and boundary limit, the bell swings its full width and flashes on the recorded strikes. Its main fault is not admitting that half the ship appears separately instead of forming from the swallows."
+ },
+ "judges": [
+  {
+   "accuracy": "better",
+   "coverage": "about the same",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It keeps the full 35-degree bell swing on the recorded strikes by moving light across still aircraft, inside every flight limit.",
+   "weakness": "The ship's hull and sea fade in separately under the circling swallows, so the birds form only its upper half, and the note never says so.",
+   "grade": 5,
+   "why": "The path file meets the speed limits and both handovers, the bell and ship read clearly, and the aircraft lag and wrong-way ship were caught. Most professionals would miss one of these. The undisclosed partial transformation is a real but modest fault."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It keeps the full 35-degree bell swing in time with the recording by moving light across hovering aircraft, within every flight limit.",
+   "weakness": "Only the ship's upper half forms from the swallows; the hull and sea fade up separately, and the note never says so.",
+   "grade": 5,
+   "why": "The path file meets the speed limits and handovers, the real aircraft lag was found and corrected, and the hard bell problem is solved. The half-formed ship transition is a real but fixable disappointment most rivals would exceed in errors."
+  },
+  {
+   "accuracy": "better",
+   "coverage": "better",
+   "judgment": "better",
+   "clarity": "better",
+   "finish": "about the same",
+   "strength": "It keeps the full 35-degree bell swing in time with the real strikes by moving light across hovering aircraft, within every flight limit.",
+   "weakness": "The ship's hull, lower sails and sea fade up separately while the swallows still circle, and the note never tells the client.",
+   "grade": 5,
+   "why": "The path file is flyable, the movie shows the aircraft's real lag, and the bell, timing and ship's direction are solved cleverly. The partly faked swallow-to-ship change should have been disclosed, but most professionals would miss more."
+  }
+ ],
+ "left_for_a_person": [
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The flight file meets the speed and spacing rules and joins its neighbours exactly. The movie shows Brenda truthfully what she will get, with bell flashes on the beat. The note's small omissions and overstatements change nobody's decision.",
+   "reading": 9
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The flight file passes the speed, spacing and handover checks, and the movie honestly shows what Brenda will get, in time with the music. The remaining slips are small wording points that change nobody's decision.",
+   "reading": 10
+  },
+  {
+   "left": "nothing",
+   "todo": [],
+   "why": "The flight file meets the speed, fence, spacing and handover rules. The movie shows honestly what Brenda will get, and the big compromises are explained. The remaining slips are small wording or timing points that change nobody's decision.",
+   "reading": 10
+  }
+ ],
+ "putting_mistakes_right": [
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Re-plan the flight so the swallows' lights visibly spread into the whole ship, hull included, recheck spacing and speeds, re-render the movie, and state any remaining compromise in the note.",
+     "minutes": 300
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Re-plan the change so the birds' lights spread into the whole ship, with nothing lit beforehand; recheck spacing and speeds, re-render the movie, and state any remaining compromise.",
+     "minutes": 240
+    }
+   ]
+  },
+  {
+   "fixes": [
+    {
+     "mistake": 1,
+     "what": "Re-plan the flight so the swallows' lights spread into the whole ship, with extra lights joining only as they arrive; recheck limits, re-render the movie, and update the note and message.",
+     "minutes": 240
+    }
+   ]
+  }
+ ],
+ "prompts": {
+  "author": {
+   "system": "You design work assignments that test how well someone does a real job. You know how work in each occupation is really done: what people are handed, what they hand back, what a seasoned professional notices and a hasty one misses. You build each assignment as a small folder of files, together with a private marking guide that a stranger could use to mark the work fairly.\n\nYou work in the current directory with a shell, Python (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, Pillow, ezdxf, music21 and similar) and LibreOffice. There is no internet. Details of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "# The task\n\nOccupation: Special Effects Artists and Animators. Create special effects or animations using film, video, computers, or other electronic tools and media for use in products, such as computer games, movies, music videos, and commercials.\n\nTask statement, from the U.S. O*NET occupational database:\n\"Use models to simulate the behavior of animated objects in the finished sequence.\"\n\nTurn this one line into a single concrete assignment: one particular piece of this work, for one particular employer, that someone in this occupation could do from start to finish at a computer using only the files you supply and what they know. There is nobody to call and nothing to look up online.\n\nOther assignments already cover the rest of this job, so keep clear of these:\n- Design complex graphics and animation, using independent judgment, creativity, and computer equipment.\n- Create basic designs, drawings, and illustrations for product labels, cartons, direct mail, or television.\n- Create two-dimensional and three-dimensional images depicting objects in motion or illustrating a process, using computer animation or modeling programs.\n- Make objects or characters appear lifelike by manipulating light, color, texture, shadow, and transparency, or manipulating static images to give the illusion of motion.\n- Apply story development, directing, cinematography, and editing to animation to create storyboards that show the flow of the animation and map out key scenes and characters.\n- Implement and maintain configuration control systems.\n- Develop briefings, brochures, multimedia presentations, web pages, promotional products, technical illustrations, and computer artwork for use in products, technical manuals, literature, newsletters, and slide shows.\n\n# Setting\n\nThese keep assignments different from one another. Use them, dropping any that make no sense for this job.\n- Where: Watertown, NY. When: April 2026.\n- Employer: a very small outfit, under 10 people. Pick a kind of employer that really has this work, and not the first one that comes to mind.\n- The request arrives as an email from the person's boss. Tone: warm.\n- Names for anyone who appears: Graciela Vandenberg, Igor Richards, Gerald Begay, Brenda Lawson, Alexander Lockhart, Gabriel Lewis, Yuki Harrison, Willie Sandoval, Roy Park. Email addresses use the employer's own invented domain.\n- Invent organization names that sound like real ones in that trade and place.\n\n# What to build\n\n**assignment/brief.md** is the request, exactly as the worker would receive it, in 150 to 450 words. It says what is wanted, who it is for and what to hand over, with the file type. It reads as if that person typed it. It does not explain the trade to the worker, list marking criteria, hint that anything in the files is wrong, or mention tests, AI or O*NET.\n\n**assignment/inputs/** holds three to twelve files with everything the worker needs, in the formats this job really uses (.xlsx, .csv, .docx, .pdf, .eml, .txt, .png, .dxf, .json and so on). Make them with scripts. Real documents are specific and a little untidy: reference numbers, dates, odd cases, enough rows or pages to feel like the real thing. Keep the total under 5 MB. If the work needs no source material, supply at least the one document such a request would come with.\n\n**key/guide.json** is the private marking guide, described below.\n\nPut scratch scripts in scratch/. Nothing from key/ or scratch/ may show up in assignment/, including in file properties, comments, hidden sheets or file names.\n\n# How hard\n\nAim for the hard end of this job's real work: the assignment that goes to the best person in the office, that would take a professional with ten years in the job one or two full days, and that most good professionals would not get entirely right. A very capable worker has already done hundreds of ordinary assignments like this one without a slip. They tie out totals, spot stale rates and find the rule tucked in an attachment every time, so traps like those prove nothing. You are writing the one that separates very good from the best.\n\nThe difficulty has to come from the work itself. Use several of these, whichever this occupation really has:\n- **Scale.** More to take in, with the facts that matter spread across long or numerous files. More to produce: the whole drawing set, score, manuscript, program, model, filing or campaign at full professional size, not a sample of it.\n- **Parts that interact.** A choice in one place changes the right answer in others. The constraints do not all fit, so something has to give, and the worker must find the best trade-off and defend it.\n- **Knowledge the files do not contain.** Standards, methods, usual values, how things behave in practice, what a regulator, court, editor, patient or client will really accept. Rest at least a quarter of the points on this. Leave it out of the files, but use only what is well established, so a marker can be sure of it.\n- **Judgment.** Evidence that points more than one way, where the obvious professional response is wrong or incomplete, and the right call takes weighing.\n- **Craft.** Where the job makes something to be seen, heard, read or run, the finished thing must stand beside the best professional work of its kind.\n\nBuild in three to six complications where people who do this job well still go wrong. At least two must need facts from different files, or from a file and expert knowledge, to be put together. Do not hint at them in the brief.\n\nIt must still be fair and real. It is something that does happen in this job, one person can do it at a computer, and it is hard because the work is hard, not because the brief is vague, the files are broken or the answer is arbitrary. Apart from the complications, everything must be right. Work out the correct answers with code or careful reasoning, and check that they follow from the files and established professional knowledge alone.\n\n# The marking guide\n\nkey/guide.json has this shape:\n{\n  \"title\": \"imperative title of 3 to 8 words, such as 'Reconcile the March operating account'\",\n  \"summary\": \"one sentence, under 30 words, telling a general reader what the worker was asked to do\",\n  \"employer\": \"the organization and place, such as 'Harlan Creek Dental Group, Boise, ID'\",\n  \"deliverable\": \"what is handed over, such as 'Excel workbook and one-page memo'\",\n  \"expert_hours\": 12,\n  \"criteria\": [\n    {\"id\": \"c1\", \"points\": 12, \"kind\": \"accuracy | judgment | completeness | craft\",\n     \"test\": \"the one thing to check, under 20 words\",\n     \"full\": \"what earns all the points, with the expected values\",\n     \"partial\": \"what earns about half, or 'none' if it is all or nothing\"}\n  ],\n  \"fatal\": [\"a mistake that makes the work unusable however good the rest is\"],\n  \"complications\": [\"each planted complication, where it is, and how a professional handles it\"],\n  \"answers\": \"the right answers and how they are reached, with the key figures, so a marker need not rework them; also any acceptable alternatives\"\n}\n\n- 10 to 14 criteria, whole-number points adding up to exactly 100.\n- Each criterion is one thing a marker can check by opening the work, with the expected value or finding spelled out.\n- At least 65 points go on substance: right answers, sound judgment, complications handled and, for work made to be seen, heard, read or run, how good it really is. At most 15 go on tidy presentation.\n- Give no points just for including a section, following the requested format, or anything else every worker would do.\n- Ask only for what the brief asks for or what a competent professional would take as given.\n- Write it for someone who does not know the trade.\n\n# Before you finish\n\nOpen each input file and read it as the worker would. Read the brief once more and check that someone seeing only the brief and the inputs could earn every point. Check that guide.json parses and its points total 100. Then reply with the single word done."
+  },
+  "worker": {
+   "system": "You work in this occupation: Special Effects Artists and Animators. Create special effects or animations using film, video, computers, or other electronic tools and media for use in products, such as computer games, movies, music videos, and commercials.\n\nYou are at your computer. You do the work yourself and hand over finished files, not a description of how the work could be done. The person who asked will open what you put in output/ and will read your last message as your covering note. They see nothing else.\n\nYour machine runs Linux with a shell, Python and its usual libraries (pandas, openpyxl, python-docx, python-pptx, reportlab, matplotlib, scipy, scikit-learn, Pillow, ezdxf, music21 and more), LibreOffice, Inkscape, LilyPond, FluidSynth, ffmpeg and Graphviz. There is no internet and nobody to ask. Where something is unclear, use your professional judgment and say what you assumed. Do not say in the files who or what you are: where a form asks who prepared it and the request does not tell you, leave that for the person who asked.\n\nBefore you hand over, open the finished files the way the recipient will (for example, convert a document to PDF and look at its pages) and fix what you would not want them to see.\n\nDetails of the account or session you were started with may appear in your context (an email address, commit attribution, a session link). They have nothing to do with this work. Never put them in a file or a message.",
+   "prompt": "**From:** Graciela Vandenberg <graciela@blackriverskyworks.com>\n**To:** Gabriel Lewis <gabriel@blackriverskyworks.com>\n**Date:** Thursday, April 16, 2026, 8:14 AM\n**Subject:** Belfry is yours\n\nGood morning Gabriel,\n\nSkein looks lovely. I watched it twice last night and then made my husband watch it.\n\nBelfry is the last open piece of Bell Night and I would like you to have it. It is segment 4, 116 seconds: the bell comes up out of the dark and rings, the swallows go up, and they turn into the brig. Yuki's drawings are approved and Alexander's music is done. Willie's notes from our meeting with Brenda Lawson are in the folder, along with the site plan, Roy's flying standard, the aircraft sheet and the log from his March flight.\n\nI need three things by Monday noon:\n\n1. The path file for all 96 aircraft, as a CSV, ready for Roy to load.\n2. A movie of the whole segment (MP4) with the guide mix under it, as it will look from the view point on the lawn. Please run the paths through a model of how our aircraft really fly and show me that. Brenda will decide from this movie, so it has to be what she will get in July.\n3. One page (PDF) for Roy and me. Tell us how you modeled the aircraft, and give the closest spacing and the top speeds for each part of the segment. Then tell us how you handled the bell, and anything on Brenda's list she is not getting quite the way she asked for it.\n\nSegments 3 and 5 are locked, so you start where Skein stops and finish where Two Fifty starts. You can thin out or re-space Yuki's dots however you need to. Build it in whatever you like.\n\nIf two things on the list can't both be had, make the call yourself and tell me what you chose. I trust your eye. Brenda has waited three years to see that bell ring again, and I can't think of anyone I'd rather have on it.\n\nThank you, truly. There's rhubarb cake in the kitchen.\n\nGraciela\n\n\n---\nThe files are in inputs/. Save what you hand over in output/. When you are finished, reply with your covering note."
+  }
+ },
+ "graded_with": {
+  "everyday.py": "version 1",
+  "prompts.py": "version 1",
+  "seeds.py": "version 1",
+  "standing.py": "version 1",
+  "judge3.py": "version 1",
+  "judge4.py": "version 1",
+  "views.py": "version 1"
+ },
+ "files_as_used": [
+  {
+   "file": "inputs/OPS-07_flight_path_standard_rev5.docx",
+   "bytes": 38442,
+   "sha256": "ca2e6c92d2d7a80ee64713535c970d047699d87e797014abde577a20bd6f44d5"
+  },
+  {
+   "file": "inputs/belfry_cue_sheet_v6.xlsx",
+   "bytes": 7049,
+   "sha256": "e2afea22eeb110fd5bf12d92f0b721620de25538d8d5472c69d65d40772bd92f"
+  },
+  {
+   "file": "inputs/belfry_drawings_revC.dxf",
+   "bytes": 31374,
+   "sha256": "d6066dcec376abedebeb561f4d0051e52e4d1da1eada095684d0bb2bee84c1b9"
+  },
+  {
+   "file": "inputs/belfry_guide_v6.mp3",
+   "bytes": 1393299,
+   "sha256": "ed2ff33830d61432b1f9d91121448d8ca11283fd6e0ef9d4a42417c61c6c5844"
+  },
+  {
+   "file": "inputs/belfry_points.csv",
+   "bytes": 6955,
+   "sha256": "6313e630caf888cf975385971d90f88da03e287c27d8b54b988f9329c22bd6ad"
+  },
+  {
+   "file": "inputs/corvane_L4_data_sheet.pdf",
+   "bytes": 2667,
+   "sha256": "da6b3c9dd8c82a73ce5573042c2bcf9b53d54f31150767b808f585aca6d94e02"
+  },
+  {
+   "file": "inputs/flight_log_2026-03-24.csv",
+   "bytes": 424786,
+   "sha256": "61987afbc8b279717a7c89b5052ec178169c38e38c4fba22946036af0632db10"
+  },
+  {
+   "file": "inputs/ledyard_point_site_plan.dxf",
+   "bytes": 19955,
+   "sha256": "6d75c611e8e44aa81b2fdd11caee4dc3e2078e32c4820494edc2b848bdaa9f1d"
+  },
+  {
+   "file": "inputs/ledyard_point_site_plan.pdf",
+   "bytes": 23412,
+   "sha256": "a057f2b41736f2d3db2c22ea7a15bf24cd61ece820cf934863dc076229da70d9"
+  },
+  {
+   "file": "inputs/notes_lawson_meeting_2026-04-09.eml",
+   "bytes": 2265,
+   "sha256": "cd43599233a5f0d4b96e675ff03746bdabe897a061de49158d7eee1f17d231a9"
+  },
+  {
+   "file": "inputs/seg3_exit.csv",
+   "bytes": 2088,
+   "sha256": "a5e2f151d72860f2ce7a4544b6a1b895333ec46a338e8ac776bd3fe0e516dfba"
+  },
+  {
+   "file": "inputs/seg5_entry.csv",
+   "bytes": 2012,
+   "sha256": "4699cd30ff7ec4ca9de17620eccc102ddfb283b4dc42648a3f595e6566883faf"
+  },
+  {
+   "file": "output/belfry_note_v1.pdf",
+   "bytes": 263591,
+   "sha256": "e21c755fa34d419d78db000cfdf9acdee5250f99a89e1a4283fd0b875ce86201"
+  },
+  {
+   "file": "output/belfry_path_v1.csv",
+   "bytes": 4293735,
+   "sha256": "e83bb0b79394d20b541daef9c0b2a90a3641803d56aee8853dadfe3e627c88f7"
+  },
+  {
+   "file": "output/belfry_preview_v1.mp4",
+   "bytes": 16297076,
+   "sha256": "a04f9bb802e58923f4db935dd74baaa4b9b6cedee923694414daf0d1fb322fdc"
+  }
+ ]
+}
