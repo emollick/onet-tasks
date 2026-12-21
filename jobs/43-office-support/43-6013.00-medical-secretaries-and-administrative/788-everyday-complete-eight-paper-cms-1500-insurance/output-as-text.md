@@ -1,0 +1,2829 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## Paper\_Claim\_Log\_March\_2026.xlsx
+
+[Open the file](output/Paper_Claim_Log_March_2026.xlsx) · Excel workbook, 7 KB
+
+**Sheet: March 2026**
+
+| Paper claim log, March 2026 |   |   |   |   |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Central Billing Office. Account numbers only, no patient names. |   |   |   |   |   |   |   |   |   |   |   |
+| Log no. | Account | Date of service | Payer | Type | Clinic | Billed | Paid to date | Attachments | Mailed | Follow-up | Payer response |
+| P26-061 | 4460218 | 2026-01-20 | Hocking Valley Mutual Insurance Co | New | 12 | 344 | 0 | None | 2026-03-03 | 2026-04-02 | Paid 344.00 on 03/16 |
+| P26-062 | 4455907 | 2026-01-27 | Three Rivers Comp MCO | New | 07 | 346 | 0 | None | 2026-03-03 | 2026-04-02 | Paid 251.18 on 03/17 |
+| P26-063 | 4455907 | 2026-02-05 | Three Rivers Comp MCO | New | 07 | 96 | 0 | None | 2026-03-03 | 2026-04-02 | Paid 58.40 on 03/17 |
+| P26-064 | 3877140 | 2026-01-22 | Corbin Benefit Administrators | Secondary | 15 | 342 | 118.62 | Medicare remit | 2026-03-03 | 2026-04-02 |   |
+| P26-065 | 4461833 | 2026-02-02 | Central Ohio Millwrights Health Fund | New | 12 | 206 | 30 | None | 2026-03-03 | 2026-04-02 |   |
+| P26-066 | 4448719 | 2025-12-11 | Keystone Scholastic Accident | Secondary | 01 | 350 | 92.1 | EOB, school form | 2026-03-06 | 2026-04-05 |   |
+| P26-067 | 4462290 | 2026-02-04 | Hocking Valley Mutual Insurance Co | New | 21 | 568 | 0 | None | 2026-03-06 | 2026-04-05 | Asked for notes 03/13, sent to Med Records |
+| P26-068 | 4402561 | 2026-01-13 | Central Ohio Millwrights Health Fund | Corrected | 12 | 326 | 30 | Denial notice | 2026-03-06 | 2026-04-05 |   |
+| P26-069 | 4463105 | 2026-02-09 | Three Rivers Comp MCO | New | 03 | 674 | 0 | None | 2026-03-10 | 2026-04-09 |   |
+| P26-070 | 4463105 | 2026-02-16 | Three Rivers Comp MCO | New | 03 | 158 | 0 | None | 2026-03-10 | 2026-04-09 |   |
+| P26-071 | 3901188 | 2026-01-30 | Corbin Benefit Administrators | Secondary | 26 | 342 | 141.07 | Medicare remit | 2026-03-10 | 2026-04-09 |   |
+| P26-072 | 4465512 | 2026-01-29 | Keystone Scholastic Accident | Secondary | 09 | 486 | 166.35 | EOB, school form | 2026-03-13 | 2026-04-12 |   |
+| P26-073 | 4466047 | 2026-02-19 | Hocking Valley Mutual Insurance Co | New | 18 | 282 | 0 | None | 2026-03-13 | 2026-04-12 |   |
+| P26-074 | 4466391 | 2026-02-24 | Three Rivers Comp MCO | New | 07 | 544 | 0 | None | 2026-03-13 | 2026-04-12 |   |
+| P26-075 | 4471093 | 2026-03-02 | Three Rivers Comp MCO | New | 07 | 626 | 0 | None | 2026-03-20 | 2026-04-19 |   |
+| P26-076 | 4471093 | 2026-03-12 | Three Rivers Comp MCO | New | 07 | 134 | 0 | None | 2026-03-20 | 2026-04-19 |   |
+| P26-077 | 4471320 | 2026-03-04 | Hocking Valley Mutual Insurance Co | New | 04 | 442 | 0 | None | 2026-03-20 | 2026-04-19 |   |
+| P26-078 | 4471320 | 2026-03-13 | Hocking Valley Mutual Insurance Co | New | 12 | 274 | 0 | None | 2026-03-20 | 2026-04-19 |   |
+| P26-079 | 4468857 | 2026-02-10 | Keystone Scholastic Accident | Secondary | 04 | 510 | 151.4 | EOB, school form | 2026-03-20 | 2026-04-19 |   |
+| P26-080 | 3920416 | 2026-02-17 | Corbin Benefit Administrators | Secondary | 04 | 529 | 156.43 | Medicare remit | 2026-03-20 | 2026-04-19 |   |
+| P26-081 | 4102775 | 2026-01-28 | Central Ohio Millwrights Health Fund | Corrected | 12 | 572 | 30 | Denial notice | 2026-03-20 | 2026-04-19 |   |
+| P26-082 | 4102775 | 2026-03-10 | Central Ohio Millwrights Health Fund | New | 12 | 443 | 30 | None | 2026-03-20 | 2026-04-19 |   |
+
+## Paper\_Claims\_P26-075\_to\_082.pdf
+
+[Open the file](output/Paper_Claims_P26-075_to_082.pdf) · PDF, 86 KB
+
+```
+--- page 1 of 12 ---
+HEALTH INSURANCE CLAIM FORM
+APPROVED BY NATIONAL UNIFORM CLAIM COMMITTEE (NUCC) 02/12
+PICA
+PICA
+1.
+MEDICARE
+(Medicare #)
+MEDICAID
+(Medicaid #)
+TRICARE
+(ID#/DoD#)
+CHAMPVA
+(Member ID#)
+GROUP HEALTH PLAN
+(ID#)
+FECA BLK LUNG
+(ID#)
+OTHER
+(ID#)
+1a. INSURED'S I.D. NUMBER
+(For Program in Item 1)
+2. PATIENT'S NAME (Last Name, First Name, Middle Initial)
+3. PATIENT'S BIRTH DATE
+MM        DD          YY
+SEX
+M
+F
+4. INSURED'S NAME (Last Name, First Name, Middle Initial)
+5. PATIENT'S ADDRESS (No., Street)
+6. PATIENT RELATIONSHIP TO INSURED
+Self
+Spouse
+Child
+Other
+7. INSURED'S ADDRESS (No., Street)
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+8. RESERVED FOR NUCC USE
+9. OTHER INSURED'S NAME (Last Name, First Name, Middle Initial)
+a. OTHER INSURED'S POLICY OR GROUP NUMBER
+b. RESERVED FOR NUCC USE
+c. RESERVED FOR NUCC USE
+d. INSURANCE PLAN NAME OR PROGRAM NAME
+10. IS PATIENT'S CONDITION RELATED TO:
+a. EMPLOYMENT? (Current or Previous)
+YES
+NO
+b. AUTO ACCIDENT?
+YES
+NO
+c. OTHER ACCIDENT?
+YES
+NO
+PLACE (State)
+10d. CLAIM CODES (Designated by NUCC)
+11. INSURED'S POLICY GROUP OR FECA NUMBER
+a. INSURED'S DATE OF BIRTH
+MM        DD          YY
+SEX
+M
+F
+b. OTHER CLAIM ID (Designated by NUCC)
+c. INSURANCE PLAN NAME OR PROGRAM NAME
+d. IS THERE ANOTHER HEALTH BENEFIT PLAN?
+YES
+NO
+If yes, complete items 9, 9a, and 9d.
+READ BACK OF FORM BEFORE COMPLETING & SIGNING THIS FORM.
+12. PATIENT'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize the release of any medical or other information necessary
+to process this claim. I also request payment of government benefits either to myself or to the party who accepts assignment below.
+SIGNED
+DATE
+13. INSURED'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize payment of medical
+benefits to the undersigned physician or supplier for services described below.
+SIGNED
+14. DATE OF CURRENT: ILLNESS, INJURY, or PREGNANCY (LMP)
+MM        DD          YY
+QUAL.
+15. OTHER DATE
+QUAL.
+MM        DD          YY
+16. DATES PATIENT UNABLE TO WORK IN CURRENT OCCUPATION
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+17. NAME OF REFERRING PROVIDER OR OTHER SOURCE
+17a.
+17b.
+NPI
+18. HOSPITALIZATION DATES RELATED TO CURRENT SERVICES
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+19. ADDITIONAL CLAIM INFORMATION (Designated by NUCC)
+20. OUTSIDE LAB?
+$ CHARGES
+YES
+NO
+21. DIAGNOSIS OR NATURE OF ILLNESS OR INJURY   Relate A-L to service line below (24E)
+ICD Ind.
+A.
+B.
+C.
+D.
+E.
+F.
+G.
+H.
+I.
+J.
+K.
+L.
+22. RESUBMISSION
+CODE
+ORIGINAL REF. NO.
+23. PRIOR AUTHORIZATION NUMBER
+24. A.        DATE(S) OF SERVICE
+From
+To
+MM
+DD
+YY
+MM
+DD
+YY
+B.
+PLACE OF
+SERVICE
+C.
+EMG
+E.
+DIAGNOSIS
+POINTER
+F.
+$ CHARGES
+G.
+DAYS OR
+UNITS
+H.
+EPSDT
+Fam Plan
+I.
+ID.
+QUAL.
+J.
+RENDERING
+PROVIDER ID. #
+D. PROCEDURES, SERVICES, OR SUPPLIES
+(Explain Unusual Circumstances)
+CPT/HCPCS
+MODIFIER
+1
+NPI
+2
+NPI
+3
+NPI
+4
+NPI
+5
+NPI
+6
+NPI
+25. FEDERAL TAX I.D. NUMBER
+SSN   EIN
+26. PATIENT'S ACCOUNT NO.
+27. ACCEPT ASSIGNMENT?
+YES
+NO
+28. TOTAL CHARGE
+$
+29. AMOUNT PAID
+$
+30. Rsvd for NUCC Use
+31. SIGNATURE OF PHYSICIAN OR SUPPLIER
+INCLUDING DEGREES OR CREDENTIALS
+(I certify that the statements on the reverse
+apply to this bill and are made a part thereof.)
+SIGNED
+DATE
+32. SERVICE FACILITY LOCATION INFORMATION
+33. BILLING PROVIDER INFO & PH. #
+(          )
+a.
+b.
+a.
+b.
+NUCC Instruction Manual available at: www.nucc.org
+PLEASE PRINT OR TYPE
+APPROVED OMB-0938-1197 FORM 1500 (02-12)
+CARRIER
+PATIENT AND INSURED INFORMATION
+PHYSICIAN OR SUPPLIER INFORMATION
+THREE RIVERS COMP MCO
+MEDICAL BILLS
+PO BOX 3160
+DUBLIN OH 43017
+X
+26-118304
+SANTOS, DUANE, R
+05
+14
+1988
+X
+HUBER RIDGE PRODUCE CO
+1467 GENESSEE AVE
+X
+3925 WESTERVILLE RD
+COLUMBUS
+OH
+43211
+614
+5550142
+COLUMBUS
+OH
+43224
+614
+5550118
+X
+X
+X
+Y4
+26-118304
+OHIO BWC
+SIGNATURE ON FILE
+SIGNATURE ON FILE
+03
+02
+26
+431
+03
+03
+26
+03
+08
+26
+X
+0
+S61211A
+Z23
+W260XXA
+Y990
+03
+02
+26
+03
+02
+26
+20
+99203
+25
+A
+228 00
+1
+1001574916
+03
+02
+26
+03
+02
+26
+20
+12001
+F1
+A
+268 00
+1
+1001574916
+N458160084211 ML0.5
+03
+02
+26
+03
+02
+26
+20
+90715
+B
+84 00
+1
+1001574916
+03
+02
+26
+03
+02
+26
+20
+90471
+B
+46 00
+1
+1001574916
+294417068
+X
+4471093
+X
+626 00
+0
+00
+RUBEN HUNTER PA-C
+03/20/2026
+614
+5550100
+WHETSTONE URGENT CARE NORTHLAND
+WHETSTONE URGENT CARE PHYSICIANS LLC
+1725 MORSE RD
+5200 CROSSWIND DR STE 210
+COLUMBUS OH 43229-6612
+COLUMBUS OH 43228-3300
+1000909964
+1001260185
+G200418827300
+
+--- page 2 of 12 ---
+HEALTH INSURANCE CLAIM FORM
+APPROVED BY NATIONAL UNIFORM CLAIM COMMITTEE (NUCC) 02/12
+PICA
+PICA
+1.
+MEDICARE
+(Medicare #)
+MEDICAID
+(Medicaid #)
+TRICARE
+(ID#/DoD#)
+CHAMPVA
+(Member ID#)
+GROUP HEALTH PLAN
+(ID#)
+FECA BLK LUNG
+(ID#)
+OTHER
+(ID#)
+1a. INSURED'S I.D. NUMBER
+(For Program in Item 1)
+2. PATIENT'S NAME (Last Name, First Name, Middle Initial)
+3. PATIENT'S BIRTH DATE
+MM        DD          YY
+SEX
+M
+F
+4. INSURED'S NAME (Last Name, First Name, Middle Initial)
+5. PATIENT'S ADDRESS (No., Street)
+6. PATIENT RELATIONSHIP TO INSURED
+Self
+Spouse
+Child
+Other
+7. INSURED'S ADDRESS (No., Street)
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+8. RESERVED FOR NUCC USE
+9. OTHER INSURED'S NAME (Last Name, First Name, Middle Initial)
+a. OTHER INSURED'S POLICY OR GROUP NUMBER
+b. RESERVED FOR NUCC USE
+c. RESERVED FOR NUCC USE
+d. INSURANCE PLAN NAME OR PROGRAM NAME
+10. IS PATIENT'S CONDITION RELATED TO:
+a. EMPLOYMENT? (Current or Previous)
+YES
+NO
+b. AUTO ACCIDENT?
+YES
+NO
+c. OTHER ACCIDENT?
+YES
+NO
+PLACE (State)
+10d. CLAIM CODES (Designated by NUCC)
+11. INSURED'S POLICY GROUP OR FECA NUMBER
+a. INSURED'S DATE OF BIRTH
+MM        DD          YY
+SEX
+M
+F
+b. OTHER CLAIM ID (Designated by NUCC)
+c. INSURANCE PLAN NAME OR PROGRAM NAME
+d. IS THERE ANOTHER HEALTH BENEFIT PLAN?
+YES
+NO
+If yes, complete items 9, 9a, and 9d.
+READ BACK OF FORM BEFORE COMPLETING & SIGNING THIS FORM.
+12. PATIENT'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize the release of any medical or other information necessary
+to process this claim. I also request payment of government benefits either to myself or to the party who accepts assignment below.
+SIGNED
+DATE
+13. INSURED'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize payment of medical
+benefits to the undersigned physician or supplier for services described below.
+SIGNED
+14. DATE OF CURRENT: ILLNESS, INJURY, or PREGNANCY (LMP)
+MM        DD          YY
+QUAL.
+15. OTHER DATE
+QUAL.
+MM        DD          YY
+16. DATES PATIENT UNABLE TO WORK IN CURRENT OCCUPATION
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+17. NAME OF REFERRING PROVIDER OR OTHER SOURCE
+17a.
+17b.
+NPI
+18. HOSPITALIZATION DATES RELATED TO CURRENT SERVICES
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+19. ADDITIONAL CLAIM INFORMATION (Designated by NUCC)
+20. OUTSIDE LAB?
+$ CHARGES
+YES
+NO
+21. DIAGNOSIS OR NATURE OF ILLNESS OR INJURY   Relate A-L to service line below (24E)
+ICD Ind.
+A.
+B.
+C.
+D.
+E.
+F.
+G.
+H.
+I.
+J.
+K.
+L.
+22. RESUBMISSION
+CODE
+ORIGINAL REF. NO.
+23. PRIOR AUTHORIZATION NUMBER
+24. A.        DATE(S) OF SERVICE
+From
+To
+MM
+DD
+YY
+MM
+DD
+YY
+B.
+PLACE OF
+SERVICE
+C.
+EMG
+E.
+DIAGNOSIS
+POINTER
+F.
+$ CHARGES
+G.
+DAYS OR
+UNITS
+H.
+EPSDT
+Fam Plan
+I.
+ID.
+QUAL.
+J.
+RENDERING
+PROVIDER ID. #
+D. PROCEDURES, SERVICES, OR SUPPLIES
+(Explain Unusual Circumstances)
+CPT/HCPCS
+MODIFIER
+1
+NPI
+2
+NPI
+3
+NPI
+4
+NPI
+5
+NPI
+6
+NPI
+25. FEDERAL TAX I.D. NUMBER
+SSN   EIN
+26. PATIENT'S ACCOUNT NO.
+27. ACCEPT ASSIGNMENT?
+YES
+NO
+28. TOTAL CHARGE
+$
+29. AMOUNT PAID
+$
+30. Rsvd for NUCC Use
+31. SIGNATURE OF PHYSICIAN OR SUPPLIER
+INCLUDING DEGREES OR CREDENTIALS
+(I certify that the statements on the reverse
+apply to this bill and are made a part thereof.)
+SIGNED
+DATE
+32. SERVICE FACILITY LOCATION INFORMATION
+33. BILLING PROVIDER INFO & PH. #
+(          )
+a.
+b.
+a.
+b.
+NUCC Instruction Manual available at: www.nucc.org
+PLEASE PRINT OR TYPE
+APPROVED OMB-0938-1197 FORM 1500 (02-12)
+CARRIER
+PATIENT AND INSURED INFORMATION
+PHYSICIAN OR SUPPLIER INFORMATION
+THREE RIVERS COMP MCO
+MEDICAL BILLS
+PO BOX 3160
+DUBLIN OH 43017
+X
+26-118304
+SANTOS, DUANE, R
+05
+14
+1988
+X
+HUBER RIDGE PRODUCE CO
+1467 GENESSEE AVE
+X
+3925 WESTERVILLE RD
+COLUMBUS
+OH
+43211
+614
+5550142
+COLUMBUS
+OH
+43224
+614
+5550118
+X
+X
+X
+Y4
+26-118304
+OHIO BWC
+SIGNATURE ON FILE
+SIGNATURE ON FILE
+03
+02
+26
+431
+03
+03
+26
+03
+08
+26
+X
+0
+S61211D
+W260XXD
+03
+12
+26
+03
+12
+26
+20
+99212
+A
+96 00
+1
+1001574916
+03
+12
+26
+03
+12
+26
+20
+15853
+A
+38 00
+1
+1001574916
+294417068
+X
+4471093
+X
+134 00
+0
+00
+RUBEN HUNTER PA-C
+03/20/2026
+614
+5550100
+WHETSTONE URGENT CARE NORTHLAND
+WHETSTONE URGENT CARE PHYSICIANS LLC
+1725 MORSE RD
+5200 CROSSWIND DR STE 210
+COLUMBUS OH 43229-6612
+COLUMBUS OH 43228-3300
+1000909964
+1001260185
+G200418827300
+
+--- page 3 of 12 ---
+HEALTH INSURANCE CLAIM FORM
+APPROVED BY NATIONAL UNIFORM CLAIM COMMITTEE (NUCC) 02/12
+PICA
+PICA
+1.
+MEDICARE
+(Medicare #)
+MEDICAID
+(Medicaid #)
+TRICARE
+(ID#/DoD#)
+CHAMPVA
+(Member ID#)
+GROUP HEALTH PLAN
+(ID#)
+FECA BLK LUNG
+(ID#)
+OTHER
+(ID#)
+1a. INSURED'S I.D. NUMBER
+(For Program in Item 1)
+2. PATIENT'S NAME (Last Name, First Name, Middle Initial)
+3. PATIENT'S BIRTH DATE
+MM        DD          YY
+SEX
+M
+F
+4. INSURED'S NAME (Last Name, First Name, Middle Initial)
+5. PATIENT'S ADDRESS (No., Street)
+6. PATIENT RELATIONSHIP TO INSURED
+Self
+Spouse
+Child
+Other
+7. INSURED'S ADDRESS (No., Street)
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+8. RESERVED FOR NUCC USE
+9. OTHER INSURED'S NAME (Last Name, First Name, Middle Initial)
+a. OTHER INSURED'S POLICY OR GROUP NUMBER
+b. RESERVED FOR NUCC USE
+c. RESERVED FOR NUCC USE
+d. INSURANCE PLAN NAME OR PROGRAM NAME
+10. IS PATIENT'S CONDITION RELATED TO:
+a. EMPLOYMENT? (Current or Previous)
+YES
+NO
+b. AUTO ACCIDENT?
+YES
+NO
+c. OTHER ACCIDENT?
+YES
+NO
+PLACE (State)
+10d. CLAIM CODES (Designated by NUCC)
+11. INSURED'S POLICY GROUP OR FECA NUMBER
+a. INSURED'S DATE OF BIRTH
+MM        DD          YY
+SEX
+M
+F
+b. OTHER CLAIM ID (Designated by NUCC)
+c. INSURANCE PLAN NAME OR PROGRAM NAME
+d. IS THERE ANOTHER HEALTH BENEFIT PLAN?
+YES
+NO
+If yes, complete items 9, 9a, and 9d.
+READ BACK OF FORM BEFORE COMPLETING & SIGNING THIS FORM.
+12. PATIENT'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize the release of any medical or other information necessary
+to process this claim. I also request payment of government benefits either to myself or to the party who accepts assignment below.
+SIGNED
+DATE
+13. INSURED'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize payment of medical
+benefits to the undersigned physician or supplier for services described below.
+SIGNED
+14. DATE OF CURRENT: ILLNESS, INJURY, or PREGNANCY (LMP)
+MM        DD          YY
+QUAL.
+15. OTHER DATE
+QUAL.
+MM        DD          YY
+16. DATES PATIENT UNABLE TO WORK IN CURRENT OCCUPATION
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+17. NAME OF REFERRING PROVIDER OR OTHER SOURCE
+17a.
+17b.
+NPI
+18. HOSPITALIZATION DATES RELATED TO CURRENT SERVICES
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+19. ADDITIONAL CLAIM INFORMATION (Designated by NUCC)
+20. OUTSIDE LAB?
+$ CHARGES
+YES
+NO
+21. DIAGNOSIS OR NATURE OF ILLNESS OR INJURY   Relate A-L to service line below (24E)
+ICD Ind.
+A.
+B.
+C.
+D.
+E.
+F.
+G.
+H.
+I.
+J.
+K.
+L.
+22. RESUBMISSION
+CODE
+ORIGINAL REF. NO.
+23. PRIOR AUTHORIZATION NUMBER
+24. A.        DATE(S) OF SERVICE
+From
+To
+MM
+DD
+YY
+MM
+DD
+YY
+B.
+PLACE OF
+SERVICE
+C.
+EMG
+E.
+DIAGNOSIS
+POINTER
+F.
+$ CHARGES
+G.
+DAYS OR
+UNITS
+H.
+EPSDT
+Fam Plan
+I.
+ID.
+QUAL.
+J.
+RENDERING
+PROVIDER ID. #
+D. PROCEDURES, SERVICES, OR SUPPLIES
+(Explain Unusual Circumstances)
+CPT/HCPCS
+MODIFIER
+1
+NPI
+2
+NPI
+3
+NPI
+4
+NPI
+5
+NPI
+6
+NPI
+25. FEDERAL TAX I.D. NUMBER
+SSN   EIN
+26. PATIENT'S ACCOUNT NO.
+27. ACCEPT ASSIGNMENT?
+YES
+NO
+28. TOTAL CHARGE
+$
+29. AMOUNT PAID
+$
+30. Rsvd for NUCC Use
+31. SIGNATURE OF PHYSICIAN OR SUPPLIER
+INCLUDING DEGREES OR CREDENTIALS
+(I certify that the statements on the reverse
+apply to this bill and are made a part thereof.)
+SIGNED
+DATE
+32. SERVICE FACILITY LOCATION INFORMATION
+33. BILLING PROVIDER INFO & PH. #
+(          )
+a.
+b.
+a.
+b.
+NUCC Instruction Manual available at: www.nucc.org
+PLEASE PRINT OR TYPE
+APPROVED OMB-0938-1197 FORM 1500 (02-12)
+CARRIER
+PATIENT AND INSURED INFORMATION
+PHYSICIAN OR SUPPLIER INFORMATION
+HOCKING VALLEY MUTUAL INSURANCE CO
+AUTO MEDICAL PAYMENTS
+PO BOX 918
+LANCASTER OH 43130
+X
+PAP330741822
+WEAVER, SVEN, A
+11
+02
+1979
+X
+WEAVER, SVEN, A
+88 E TULANE RD
+X
+88 E TULANE RD
+COLUMBUS
+OH
+43202
+614
+5550167
+COLUMBUS
+OH
+43202
+614
+5550167
+X
+X
+X
+OH
+11
+02
+1979
+X
+Y4
+HV-26-0048817
+HOCKING VALLEY MUTUAL INSURANCE CO
+SIGNATURE ON FILE
+SIGNATURE ON FILE
+03
+03
+26
+431
+X
+0
+S161XXA
+S39012A
+V4352XA
+03
+04
+26
+03
+04
+26
+20
+99203
+25
+AB
+228 00
+1
+1000319487
+03
+04
+26
+03
+04
+26
+20
+72040
+A
+112 00
+1
+1000319487
+03
+04
+26
+03
+04
+26
+20
+96372
+AB
+54 00
+1
+1000319487
+N400409379601 ML2
+03
+04
+26
+03
+04
+26
+20
+J1885
+AB
+48 00
+4
+1000319487
+294417068
+X
+4471320
+X
+442 00
+0
+00
+DENNIS SANCHEZ MD
+03/20/2026
+614
+5550100
+WHETSTONE URGENT CARE CLINTONVILLE
+WHETSTONE URGENT CARE PHYSICIANS LLC
+3291 N HIGH ST STE B
+5200 CROSSWIND DR STE 210
+COLUMBUS OH 43202-1119
+COLUMBUS OH 43228-3300
+1000860910
+1001260185
+ZZ261QU0200X
+
+--- page 4 of 12 ---
+HEALTH INSURANCE CLAIM FORM
+APPROVED BY NATIONAL UNIFORM CLAIM COMMITTEE (NUCC) 02/12
+PICA
+PICA
+1.
+MEDICARE
+(Medicare #)
+MEDICAID
+(Medicaid #)
+TRICARE
+(ID#/DoD#)
+CHAMPVA
+(Member ID#)
+GROUP HEALTH PLAN
+(ID#)
+FECA BLK LUNG
+(ID#)
+OTHER
+(ID#)
+1a. INSURED'S I.D. NUMBER
+(For Program in Item 1)
+2. PATIENT'S NAME (Last Name, First Name, Middle Initial)
+3. PATIENT'S BIRTH DATE
+MM        DD          YY
+SEX
+M
+F
+4. INSURED'S NAME (Last Name, First Name, Middle Initial)
+5. PATIENT'S ADDRESS (No., Street)
+6. PATIENT RELATIONSHIP TO INSURED
+Self
+Spouse
+Child
+Other
+7. INSURED'S ADDRESS (No., Street)
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+8. RESERVED FOR NUCC USE
+9. OTHER INSURED'S NAME (Last Name, First Name, Middle Initial)
+a. OTHER INSURED'S POLICY OR GROUP NUMBER
+b. RESERVED FOR NUCC USE
+c. RESERVED FOR NUCC USE
+d. INSURANCE PLAN NAME OR PROGRAM NAME
+10. IS PATIENT'S CONDITION RELATED TO:
+a. EMPLOYMENT? (Current or Previous)
+YES
+NO
+b. AUTO ACCIDENT?
+YES
+NO
+c. OTHER ACCIDENT?
+YES
+NO
+PLACE (State)
+10d. CLAIM CODES (Designated by NUCC)
+11. INSURED'S POLICY GROUP OR FECA NUMBER
+a. INSURED'S DATE OF BIRTH
+MM        DD          YY
+SEX
+M
+F
+b. OTHER CLAIM ID (Designated by NUCC)
+c. INSURANCE PLAN NAME OR PROGRAM NAME
+d. IS THERE ANOTHER HEALTH BENEFIT PLAN?
+YES
+NO
+If yes, complete items 9, 9a, and 9d.
+READ BACK OF FORM BEFORE COMPLETING & SIGNING THIS FORM.
+12. PATIENT'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize the release of any medical or other information necessary
+to process this claim. I also request payment of government benefits either to myself or to the party who accepts assignment below.
+SIGNED
+DATE
+13. INSURED'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize payment of medical
+benefits to the undersigned physician or supplier for services described below.
+SIGNED
+14. DATE OF CURRENT: ILLNESS, INJURY, or PREGNANCY (LMP)
+MM        DD          YY
+QUAL.
+15. OTHER DATE
+QUAL.
+MM        DD          YY
+16. DATES PATIENT UNABLE TO WORK IN CURRENT OCCUPATION
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+17. NAME OF REFERRING PROVIDER OR OTHER SOURCE
+17a.
+17b.
+NPI
+18. HOSPITALIZATION DATES RELATED TO CURRENT SERVICES
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+19. ADDITIONAL CLAIM INFORMATION (Designated by NUCC)
+20. OUTSIDE LAB?
+$ CHARGES
+YES
+NO
+21. DIAGNOSIS OR NATURE OF ILLNESS OR INJURY   Relate A-L to service line below (24E)
+ICD Ind.
+A.
+B.
+C.
+D.
+E.
+F.
+G.
+H.
+I.
+J.
+K.
+L.
+22. RESUBMISSION
+CODE
+ORIGINAL REF. NO.
+23. PRIOR AUTHORIZATION NUMBER
+24. A.        DATE(S) OF SERVICE
+From
+To
+MM
+DD
+YY
+MM
+DD
+YY
+B.
+PLACE OF
+SERVICE
+C.
+EMG
+E.
+DIAGNOSIS
+POINTER
+F.
+$ CHARGES
+G.
+DAYS OR
+UNITS
+H.
+EPSDT
+Fam Plan
+I.
+ID.
+QUAL.
+J.
+RENDERING
+PROVIDER ID. #
+D. PROCEDURES, SERVICES, OR SUPPLIES
+(Explain Unusual Circumstances)
+CPT/HCPCS
+MODIFIER
+1
+NPI
+2
+NPI
+3
+NPI
+4
+NPI
+5
+NPI
+6
+NPI
+25. FEDERAL TAX I.D. NUMBER
+SSN   EIN
+26. PATIENT'S ACCOUNT NO.
+27. ACCEPT ASSIGNMENT?
+YES
+NO
+28. TOTAL CHARGE
+$
+29. AMOUNT PAID
+$
+30. Rsvd for NUCC Use
+31. SIGNATURE OF PHYSICIAN OR SUPPLIER
+INCLUDING DEGREES OR CREDENTIALS
+(I certify that the statements on the reverse
+apply to this bill and are made a part thereof.)
+SIGNED
+DATE
+32. SERVICE FACILITY LOCATION INFORMATION
+33. BILLING PROVIDER INFO & PH. #
+(          )
+a.
+b.
+a.
+b.
+NUCC Instruction Manual available at: www.nucc.org
+PLEASE PRINT OR TYPE
+APPROVED OMB-0938-1197 FORM 1500 (02-12)
+CARRIER
+PATIENT AND INSURED INFORMATION
+PHYSICIAN OR SUPPLIER INFORMATION
+HOCKING VALLEY MUTUAL INSURANCE CO
+AUTO MEDICAL PAYMENTS
+PO BOX 918
+LANCASTER OH 43130
+X
+PAP330741822
+WEAVER, SVEN, A
+11
+02
+1979
+X
+WEAVER, SVEN, A
+88 E TULANE RD
+X
+88 E TULANE RD
+COLUMBUS
+OH
+43202
+614
+5550167
+COLUMBUS
+OH
+43202
+614
+5550167
+X
+X
+X
+OH
+11
+02
+1979
+X
+Y4
+HV-26-0048817
+HOCKING VALLEY MUTUAL INSURANCE CO
+SIGNATURE ON FILE
+SIGNATURE ON FILE
+03
+03
+26
+431
+X
+0
+S39012D
+S161XXD
+V4352XD
+03
+13
+26
+03
+13
+26
+20
+99213
+AB
+158 00
+1
+1001574916
+03
+13
+26
+03
+13
+26
+20
+72100
+A
+116 00
+1
+1001574916
+294417068
+X
+4471320
+X
+274 00
+0
+00
+RUBEN HUNTER PA-C
+03/20/2026
+614
+5550100
+WHETSTONE URGENT CARE SOUTH HIGH
+WHETSTONE URGENT CARE PHYSICIANS LLC
+2710 S HIGH ST
+5200 CROSSWIND DR STE 210
+COLUMBUS OH 43207-3647
+COLUMBUS OH 43228-3300
+1001281942
+1001260185
+ZZ261QU0200X
+
+--- page 5 of 12 ---
+HEALTH INSURANCE CLAIM FORM
+APPROVED BY NATIONAL UNIFORM CLAIM COMMITTEE (NUCC) 02/12
+PICA
+PICA
+1.
+MEDICARE
+(Medicare #)
+MEDICAID
+(Medicaid #)
+TRICARE
+(ID#/DoD#)
+CHAMPVA
+(Member ID#)
+GROUP HEALTH PLAN
+(ID#)
+FECA BLK LUNG
+(ID#)
+OTHER
+(ID#)
+1a. INSURED'S I.D. NUMBER
+(For Program in Item 1)
+2. PATIENT'S NAME (Last Name, First Name, Middle Initial)
+3. PATIENT'S BIRTH DATE
+MM        DD          YY
+SEX
+M
+F
+4. INSURED'S NAME (Last Name, First Name, Middle Initial)
+5. PATIENT'S ADDRESS (No., Street)
+6. PATIENT RELATIONSHIP TO INSURED
+Self
+Spouse
+Child
+Other
+7. INSURED'S ADDRESS (No., Street)
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+8. RESERVED FOR NUCC USE
+9. OTHER INSURED'S NAME (Last Name, First Name, Middle Initial)
+a. OTHER INSURED'S POLICY OR GROUP NUMBER
+b. RESERVED FOR NUCC USE
+c. RESERVED FOR NUCC USE
+d. INSURANCE PLAN NAME OR PROGRAM NAME
+10. IS PATIENT'S CONDITION RELATED TO:
+a. EMPLOYMENT? (Current or Previous)
+YES
+NO
+b. AUTO ACCIDENT?
+YES
+NO
+c. OTHER ACCIDENT?
+YES
+NO
+PLACE (State)
+10d. CLAIM CODES (Designated by NUCC)
+11. INSURED'S POLICY GROUP OR FECA NUMBER
+a. INSURED'S DATE OF BIRTH
+MM        DD          YY
+SEX
+M
+F
+b. OTHER CLAIM ID (Designated by NUCC)
+c. INSURANCE PLAN NAME OR PROGRAM NAME
+d. IS THERE ANOTHER HEALTH BENEFIT PLAN?
+YES
+NO
+If yes, complete items 9, 9a, and 9d.
+READ BACK OF FORM BEFORE COMPLETING & SIGNING THIS FORM.
+12. PATIENT'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize the release of any medical or other information necessary
+to process this claim. I also request payment of government benefits either to myself or to the party who accepts assignment below.
+SIGNED
+DATE
+13. INSURED'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize payment of medical
+benefits to the undersigned physician or supplier for services described below.
+SIGNED
+14. DATE OF CURRENT: ILLNESS, INJURY, or PREGNANCY (LMP)
+MM        DD          YY
+QUAL.
+15. OTHER DATE
+QUAL.
+MM        DD          YY
+16. DATES PATIENT UNABLE TO WORK IN CURRENT OCCUPATION
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+17. NAME OF REFERRING PROVIDER OR OTHER SOURCE
+17a.
+17b.
+NPI
+18. HOSPITALIZATION DATES RELATED TO CURRENT SERVICES
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+19. ADDITIONAL CLAIM INFORMATION (Designated by NUCC)
+20. OUTSIDE LAB?
+$ CHARGES
+YES
+NO
+21. DIAGNOSIS OR NATURE OF ILLNESS OR INJURY   Relate A-L to service line below (24E)
+ICD Ind.
+A.
+B.
+C.
+D.
+E.
+F.
+G.
+H.
+I.
+J.
+K.
+L.
+22. RESUBMISSION
+CODE
+ORIGINAL REF. NO.
+23. PRIOR AUTHORIZATION NUMBER
+24. A.        DATE(S) OF SERVICE
+From
+To
+MM
+DD
+YY
+MM
+DD
+YY
+B.
+PLACE OF
+SERVICE
+C.
+EMG
+E.
+DIAGNOSIS
+POINTER
+F.
+$ CHARGES
+G.
+DAYS OR
+UNITS
+H.
+EPSDT
+Fam Plan
+I.
+ID.
+QUAL.
+J.
+RENDERING
+PROVIDER ID. #
+D. PROCEDURES, SERVICES, OR SUPPLIES
+(Explain Unusual Circumstances)
+CPT/HCPCS
+MODIFIER
+1
+NPI
+2
+NPI
+3
+NPI
+4
+NPI
+5
+NPI
+6
+NPI
+25. FEDERAL TAX I.D. NUMBER
+SSN   EIN
+26. PATIENT'S ACCOUNT NO.
+27. ACCEPT ASSIGNMENT?
+YES
+NO
+28. TOTAL CHARGE
+$
+29. AMOUNT PAID
+$
+30. Rsvd for NUCC Use
+31. SIGNATURE OF PHYSICIAN OR SUPPLIER
+INCLUDING DEGREES OR CREDENTIALS
+(I certify that the statements on the reverse
+apply to this bill and are made a part thereof.)
+SIGNED
+DATE
+32. SERVICE FACILITY LOCATION INFORMATION
+33. BILLING PROVIDER INFO & PH. #
+(          )
+a.
+b.
+a.
+b.
+NUCC Instruction Manual available at: www.nucc.org
+PLEASE PRINT OR TYPE
+APPROVED OMB-0938-1197 FORM 1500 (02-12)
+CARRIER
+PATIENT AND INSURED INFORMATION
+PHYSICIAN OR SUPPLIER INFORMATION
+KEYSTONE SCHOLASTIC ACCIDENT
+STUDENT CLAIMS
+PO BOX 22470
+HARRISBURG PA 17105
+X
+KS55201187
+NGUYEN, ISABELLA, M
+08
+21
+2010
+X
+NGUYEN, ISABELLA, M
+612 OVERBROOK DR
+X
+612 OVERBROOK DR
+COLUMBUS
+OH
+43214
+614
+5550183
+COLUMBUS
+OH
+43214
+614
+5550183
+YOUNG, TUAN
+70455
+ERIE SHORES HEALTH PLAN PPO
+X
+X
+X
+KSAOH260731
+08
+21
+2010
+X
+KEYSTONE SCHOLASTIC ACCIDENT
+X
+SIGNATURE ON FILE
+SIGNATURE ON FILE
+02
+10
+26
+431
+X
+0
+S93401A
+Y9367
+Y92310
+02
+10
+26
+02
+10
+26
+20
+99203
+A
+228 00
+1
+1000319487
+02
+10
+26
+02
+10
+26
+20
+73610
+RT
+A
+128 00
+1
+1000319487
+02
+10
+26
+02
+10
+26
+20
+L4350
+RT
+A
+96 00
+1
+1000319487
+02
+10
+26
+02
+10
+26
+20
+E0114
+NU
+A
+58 00
+1
+1000319487
+294417068
+X
+4468857
+X
+510 00
+151
+40
+DENNIS SANCHEZ MD
+03/20/2026
+614
+5550100
+WHETSTONE URGENT CARE CLINTONVILLE
+WHETSTONE URGENT CARE PHYSICIANS LLC
+3291 N HIGH ST STE B
+5200 CROSSWIND DR STE 210
+COLUMBUS OH 43202-1119
+COLUMBUS OH 43228-3300
+1000860910
+1001260185
+ZZ261QU0200X
+
+--- page 6 of 12 ---
+Erie Shores Health Plan
+PO Box 60910, Cleveland OH 44101
+Provider services 216-555-0149
+EXPLANATION OF BENEFITS - PROVIDER COPY
+Claim number
+26049-77130
+Processed
+03/03/2026
+Payment
+EFT 00719338, 03/05/2026
+Provider
+Whetstone Urgent Care Physicians LLC
+Subscriber
+Tuan Young, ESH 880417236
+Group
+70455
+Patient
+Isabella M Nguyen (dependent 02)
+Patient account
+4468857
+Date of service
+02/10/2026
+Service
+Billed
+Allowed
+Provider
+discount
+Deductible
+Copay
+Coinsurance
+Plan paid
+99203
+228.00
+118.40
+109.60
+0.00
+50.00
+0.00
+68.40
+73610 RT
+128.00
+41.25
+86.75
+0.00
+0.00
+8.25
+33.00
+L4350 RT
+96.00
+62.00
+34.00
+62.00
+0.00
+0.00
+0.00
+E0114 NU
+58.00
+34.00
+24.00
+34.00
+0.00
+0.00
+0.00
+Total
+510.00
+255.65
+254.35
+96.00
+50.00
+8.25
+101.40
+Member responsibility: $154.25
+Notes: Copay applies to the visit charge. Supplies and equipment are subject to the calendar-year deductible. X-ray is paid at 80 percent of the allowed
+amount.
+Paper claim batch, scanned 03/19/2026
+Page 12 of 19
+
+--- page 7 of 12 ---
+Keystone Scholastic Accident
+Excess student accident coverage
+Student Claims, PO Box 22470, Harrisburg PA 17105
+717-555-0190
+STUDENT ACCIDENT CLAIM FORM
+PART A - TO BE COMPLETED BY THE SCHOOL
+School (policyholder)
+Walhalla Preparatory Academy
+Policy number
+KSA-OH-260731
+Policy period
+08/01/2025 to 07/31/2026
+Student
+Isabella M Nguyen
+Date of birth
+08/21/2010
+Grade
+9
+Student certificate no.
+KS55201187
+Date and time of accident
+02/10/2026, 4:15 pm
+Place
+School gymnasium
+Activity
+Girls JV basketball practice, supervised
+How it happened
+Came down on another player's foot after a rebound and turned right ankle.
+School official
+signed, Athletic Office
+Date
+02/12/2026
+PART B - TO BE COMPLETED BY PARENT OR GUARDIAN
+Parent / guardian
+Tuan Young
+Relationship
+Stepfather
+Address
+612 Overbrook Dr, Columbus OH 43214
+Other health coverage
+Yes. Erie Shores Health Plan PPO, group 70455
+Policyholder
+Tuan Young, DOB 04/09/1977
+Authorization to pay provider and release records
+Tuan Young
+Date
+02/12/2026
+HOW TO FILE
+1. This policy pays after any family health plan. File with the family plan first.
+2. Have the provider send an itemized CMS-1500, the other plan's explanation of benefits, and this form to the address above.
+3. Bills must reach us within 52 weeks of the accident.
+Paper claim batch, scanned 03/19/2026
+Page 10 of 19
+
+--- page 8 of 12 ---
+HEALTH INSURANCE CLAIM FORM
+APPROVED BY NATIONAL UNIFORM CLAIM COMMITTEE (NUCC) 02/12
+PICA
+PICA
+1.
+MEDICARE
+(Medicare #)
+MEDICAID
+(Medicaid #)
+TRICARE
+(ID#/DoD#)
+CHAMPVA
+(Member ID#)
+GROUP HEALTH PLAN
+(ID#)
+FECA BLK LUNG
+(ID#)
+OTHER
+(ID#)
+1a. INSURED'S I.D. NUMBER
+(For Program in Item 1)
+2. PATIENT'S NAME (Last Name, First Name, Middle Initial)
+3. PATIENT'S BIRTH DATE
+MM        DD          YY
+SEX
+M
+F
+4. INSURED'S NAME (Last Name, First Name, Middle Initial)
+5. PATIENT'S ADDRESS (No., Street)
+6. PATIENT RELATIONSHIP TO INSURED
+Self
+Spouse
+Child
+Other
+7. INSURED'S ADDRESS (No., Street)
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+8. RESERVED FOR NUCC USE
+9. OTHER INSURED'S NAME (Last Name, First Name, Middle Initial)
+a. OTHER INSURED'S POLICY OR GROUP NUMBER
+b. RESERVED FOR NUCC USE
+c. RESERVED FOR NUCC USE
+d. INSURANCE PLAN NAME OR PROGRAM NAME
+10. IS PATIENT'S CONDITION RELATED TO:
+a. EMPLOYMENT? (Current or Previous)
+YES
+NO
+b. AUTO ACCIDENT?
+YES
+NO
+c. OTHER ACCIDENT?
+YES
+NO
+PLACE (State)
+10d. CLAIM CODES (Designated by NUCC)
+11. INSURED'S POLICY GROUP OR FECA NUMBER
+a. INSURED'S DATE OF BIRTH
+MM        DD          YY
+SEX
+M
+F
+b. OTHER CLAIM ID (Designated by NUCC)
+c. INSURANCE PLAN NAME OR PROGRAM NAME
+d. IS THERE ANOTHER HEALTH BENEFIT PLAN?
+YES
+NO
+If yes, complete items 9, 9a, and 9d.
+READ BACK OF FORM BEFORE COMPLETING & SIGNING THIS FORM.
+12. PATIENT'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize the release of any medical or other information necessary
+to process this claim. I also request payment of government benefits either to myself or to the party who accepts assignment below.
+SIGNED
+DATE
+13. INSURED'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize payment of medical
+benefits to the undersigned physician or supplier for services described below.
+SIGNED
+14. DATE OF CURRENT: ILLNESS, INJURY, or PREGNANCY (LMP)
+MM        DD          YY
+QUAL.
+15. OTHER DATE
+QUAL.
+MM        DD          YY
+16. DATES PATIENT UNABLE TO WORK IN CURRENT OCCUPATION
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+17. NAME OF REFERRING PROVIDER OR OTHER SOURCE
+17a.
+17b.
+NPI
+18. HOSPITALIZATION DATES RELATED TO CURRENT SERVICES
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+19. ADDITIONAL CLAIM INFORMATION (Designated by NUCC)
+20. OUTSIDE LAB?
+$ CHARGES
+YES
+NO
+21. DIAGNOSIS OR NATURE OF ILLNESS OR INJURY   Relate A-L to service line below (24E)
+ICD Ind.
+A.
+B.
+C.
+D.
+E.
+F.
+G.
+H.
+I.
+J.
+K.
+L.
+22. RESUBMISSION
+CODE
+ORIGINAL REF. NO.
+23. PRIOR AUTHORIZATION NUMBER
+24. A.        DATE(S) OF SERVICE
+From
+To
+MM
+DD
+YY
+MM
+DD
+YY
+B.
+PLACE OF
+SERVICE
+C.
+EMG
+E.
+DIAGNOSIS
+POINTER
+F.
+$ CHARGES
+G.
+DAYS OR
+UNITS
+H.
+EPSDT
+Fam Plan
+I.
+ID.
+QUAL.
+J.
+RENDERING
+PROVIDER ID. #
+D. PROCEDURES, SERVICES, OR SUPPLIES
+(Explain Unusual Circumstances)
+CPT/HCPCS
+MODIFIER
+1
+NPI
+2
+NPI
+3
+NPI
+4
+NPI
+5
+NPI
+6
+NPI
+25. FEDERAL TAX I.D. NUMBER
+SSN   EIN
+26. PATIENT'S ACCOUNT NO.
+27. ACCEPT ASSIGNMENT?
+YES
+NO
+28. TOTAL CHARGE
+$
+29. AMOUNT PAID
+$
+30. Rsvd for NUCC Use
+31. SIGNATURE OF PHYSICIAN OR SUPPLIER
+INCLUDING DEGREES OR CREDENTIALS
+(I certify that the statements on the reverse
+apply to this bill and are made a part thereof.)
+SIGNED
+DATE
+32. SERVICE FACILITY LOCATION INFORMATION
+33. BILLING PROVIDER INFO & PH. #
+(          )
+a.
+b.
+a.
+b.
+NUCC Instruction Manual available at: www.nucc.org
+PLEASE PRINT OR TYPE
+APPROVED OMB-0938-1197 FORM 1500 (02-12)
+CARRIER
+PATIENT AND INSURED INFORMATION
+PHYSICIAN OR SUPPLIER INFORMATION
+CORBIN BENEFIT ADMINISTRATORS
+RETIREE MEDICAL CLAIMS
+PO BOX 7715
+DAYTON OH 45401
+X
+CBA30664128
+JOHNSTON, AGNIESZKA
+06
+27
+1954
+X
+JOHNSTON, AGNIESZKA
+241 FALLIS RD
+X
+241 FALLIS RD
+COLUMBUS
+OH
+43214
+614
+5550129
+COLUMBUS
+OH
+43214
+614
+5550129
+JOHNSTON, AGNIESZKA
+5RH7WC2PN48
+MEDICARE PART B
+X
+X
+X
+81120R
+06
+27
+1954
+X
+OHIO VALLEY TOOL AND DIE RETIREE PLAN
+X
+SIGNATURE ON FILE
+SIGNATURE ON FILE
+02
+14
+26
+431
+X
+0
+J101
+J441
+Z87891
+36D2990417
+02
+17
+26
+02
+17
+26
+20
+99214
+25
+ABC
+224 00
+1
+1000319487
+02
+17
+26
+02
+17
+26
+20
+94640
+B
+62 00
+1
+1000319487
+02
+17
+26
+02
+17
+26
+20
+71046
+AB
+118 00
+1
+1000319487
+02
+17
+26
+02
+17
+26
+20
+87428
+QW
+A
+125 00
+1
+1000319487
+294417068
+X
+3920416
+X
+529 00
+156
+43
+DENNIS SANCHEZ MD
+03/20/2026
+614
+5550100
+WHETSTONE URGENT CARE CLINTONVILLE
+WHETSTONE URGENT CARE PHYSICIANS LLC
+3291 N HIGH ST STE B
+5200 CROSSWIND DR STE 210
+COLUMBUS OH 43202-1119
+COLUMBUS OH 43228-3300
+1000860910
+1001260185
+ZZ261QU0200X
+
+--- page 9 of 12 ---
+MEDICARE PART B, JURISDICTION 15 - OHIO
+MEDICARE REMITTANCE NOTICE (single claim print)
+Provider
+Whetstone Urgent Care
+Physicians LLC
+NPI
+1001260185
+Check / EFT no.
+EFT 884120573
+Date
+03/06/2026
+Patient
+JOHNSTON, AGNIESZKA
+MBI
+5RH7WC2PN48
+Account
+3920416
+ICN
+0226051334870
+Assigned
+Y
+Claim status
+Processed as primary
+Rendering NPI
+1000319487
+Serv date
+POS
+NOS
+Proc / mod
+Billed
+Allowed
+Deduct
+PR-1
+Coins
+PR-2
+CO-45
+CO-253
+Prov paid
+02/17/26
+20
+1
+99214 25
+224.00
+127.84
+48.20
+15.93
+96.16
+1.27
+62.44
+02/17/26
+20
+1
+94640
+62.00
+8.92
+0.00
+1.78
+53.08
+0.14
+7.00
+02/17/26
+20
+1
+71046
+118.00
+31.46
+0.00
+6.29
+86.54
+0.50
+24.67
+02/17/26
+20
+1
+87428 QW
+125.00
+63.59
+0.00
+0.00
+61.41
+1.27
+62.32
+Totals
+529.00
+231.81
+48.20
+24.00
+297.19
+3.18
+156.43
+PATIENT RESPONSIBILITY 72.20
+CLAIM NOT FORWARDED TO SUPPLEMENTAL INSURER
+PR-1 Deductible amount. PR-2 Coinsurance amount. CO-45 Charge exceeds fee schedule or maximum allowable. CO-253 Sequestration, reduction in
+federal payment.
+MA01 You may appeal this decision if you do not agree with it.
+Paper claim batch, scanned 03/19/2026
+Page 15 of 19
+
+--- page 10 of 12 ---
+HEALTH INSURANCE CLAIM FORM
+APPROVED BY NATIONAL UNIFORM CLAIM COMMITTEE (NUCC) 02/12
+PICA
+PICA
+1.
+MEDICARE
+(Medicare #)
+MEDICAID
+(Medicaid #)
+TRICARE
+(ID#/DoD#)
+CHAMPVA
+(Member ID#)
+GROUP HEALTH PLAN
+(ID#)
+FECA BLK LUNG
+(ID#)
+OTHER
+(ID#)
+1a. INSURED'S I.D. NUMBER
+(For Program in Item 1)
+2. PATIENT'S NAME (Last Name, First Name, Middle Initial)
+3. PATIENT'S BIRTH DATE
+MM        DD          YY
+SEX
+M
+F
+4. INSURED'S NAME (Last Name, First Name, Middle Initial)
+5. PATIENT'S ADDRESS (No., Street)
+6. PATIENT RELATIONSHIP TO INSURED
+Self
+Spouse
+Child
+Other
+7. INSURED'S ADDRESS (No., Street)
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+8. RESERVED FOR NUCC USE
+9. OTHER INSURED'S NAME (Last Name, First Name, Middle Initial)
+a. OTHER INSURED'S POLICY OR GROUP NUMBER
+b. RESERVED FOR NUCC USE
+c. RESERVED FOR NUCC USE
+d. INSURANCE PLAN NAME OR PROGRAM NAME
+10. IS PATIENT'S CONDITION RELATED TO:
+a. EMPLOYMENT? (Current or Previous)
+YES
+NO
+b. AUTO ACCIDENT?
+YES
+NO
+c. OTHER ACCIDENT?
+YES
+NO
+PLACE (State)
+10d. CLAIM CODES (Designated by NUCC)
+11. INSURED'S POLICY GROUP OR FECA NUMBER
+a. INSURED'S DATE OF BIRTH
+MM        DD          YY
+SEX
+M
+F
+b. OTHER CLAIM ID (Designated by NUCC)
+c. INSURANCE PLAN NAME OR PROGRAM NAME
+d. IS THERE ANOTHER HEALTH BENEFIT PLAN?
+YES
+NO
+If yes, complete items 9, 9a, and 9d.
+READ BACK OF FORM BEFORE COMPLETING & SIGNING THIS FORM.
+12. PATIENT'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize the release of any medical or other information necessary
+to process this claim. I also request payment of government benefits either to myself or to the party who accepts assignment below.
+SIGNED
+DATE
+13. INSURED'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize payment of medical
+benefits to the undersigned physician or supplier for services described below.
+SIGNED
+14. DATE OF CURRENT: ILLNESS, INJURY, or PREGNANCY (LMP)
+MM        DD          YY
+QUAL.
+15. OTHER DATE
+QUAL.
+MM        DD          YY
+16. DATES PATIENT UNABLE TO WORK IN CURRENT OCCUPATION
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+17. NAME OF REFERRING PROVIDER OR OTHER SOURCE
+17a.
+17b.
+NPI
+18. HOSPITALIZATION DATES RELATED TO CURRENT SERVICES
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+19. ADDITIONAL CLAIM INFORMATION (Designated by NUCC)
+20. OUTSIDE LAB?
+$ CHARGES
+YES
+NO
+21. DIAGNOSIS OR NATURE OF ILLNESS OR INJURY   Relate A-L to service line below (24E)
+ICD Ind.
+A.
+B.
+C.
+D.
+E.
+F.
+G.
+H.
+I.
+J.
+K.
+L.
+22. RESUBMISSION
+CODE
+ORIGINAL REF. NO.
+23. PRIOR AUTHORIZATION NUMBER
+24. A.        DATE(S) OF SERVICE
+From
+To
+MM
+DD
+YY
+MM
+DD
+YY
+B.
+PLACE OF
+SERVICE
+C.
+EMG
+E.
+DIAGNOSIS
+POINTER
+F.
+$ CHARGES
+G.
+DAYS OR
+UNITS
+H.
+EPSDT
+Fam Plan
+I.
+ID.
+QUAL.
+J.
+RENDERING
+PROVIDER ID. #
+D. PROCEDURES, SERVICES, OR SUPPLIES
+(Explain Unusual Circumstances)
+CPT/HCPCS
+MODIFIER
+1
+NPI
+2
+NPI
+3
+NPI
+4
+NPI
+5
+NPI
+6
+NPI
+25. FEDERAL TAX I.D. NUMBER
+SSN   EIN
+26. PATIENT'S ACCOUNT NO.
+27. ACCEPT ASSIGNMENT?
+YES
+NO
+28. TOTAL CHARGE
+$
+29. AMOUNT PAID
+$
+30. Rsvd for NUCC Use
+31. SIGNATURE OF PHYSICIAN OR SUPPLIER
+INCLUDING DEGREES OR CREDENTIALS
+(I certify that the statements on the reverse
+apply to this bill and are made a part thereof.)
+SIGNED
+DATE
+32. SERVICE FACILITY LOCATION INFORMATION
+33. BILLING PROVIDER INFO & PH. #
+(          )
+a.
+b.
+a.
+b.
+NUCC Instruction Manual available at: www.nucc.org
+PLEASE PRINT OR TYPE
+APPROVED OMB-0938-1197 FORM 1500 (02-12)
+CARRIER
+PATIENT AND INSURED INFORMATION
+PHYSICIAN OR SUPPLIER INFORMATION
+CENTRAL OHIO MILLWRIGHTS HEALTH FUND
+CLAIMS OFFICE
+2280 REFUGEE RD STE 110
+COLUMBUS OH 43207
+X
+MR4471820
+OWENS, KYLE, J
+09
+30
+1987
+X
+OWENS, KYLE, J
+2054 LOCKBOURNE RD
+X
+2054 LOCKBOURNE RD
+COLUMBUS
+OH
+43207
+614
+5550176
+COLUMBUS
+OH
+43207
+614
+5550176
+X
+X
+X
+LU0316
+09
+30
+1987
+X
+CENTRAL OHIO MILLWRIGHTS HEALTH FUND
+X
+SIGNATURE ON FILE
+SIGNATURE ON FILE
+01
+26
+26
+431
+X
+0
+J020
+7
+260209-00457
+36D2990438
+01
+28
+26
+01
+28
+26
+20
+99213
+25
+A
+158 00
+1
+1001574916
+01
+28
+26
+01
+28
+26
+20
+87880
+QW
+A
+48 00
+1
+1001574916
+01
+28
+26
+01
+28
+26
+20
+96372
+A
+54 00
+1
+1001574916
+N460793070110 ML2
+01
+28
+26
+01
+28
+26
+20
+J0561
+A
+312 00
+12
+1001574916
+294417068
+X
+4102775
+X
+572 00
+30
+00
+RUBEN HUNTER PA-C
+03/20/2026
+614
+5550100
+WHETSTONE URGENT CARE SOUTH HIGH
+WHETSTONE URGENT CARE PHYSICIANS LLC
+2710 S HIGH ST
+5200 CROSSWIND DR STE 210
+COLUMBUS OH 43207-3647
+COLUMBUS OH 43228-3300
+1001281942
+1001260185
+ZZ261QU0200X
+
+--- page 11 of 12 ---
+Central Ohio Millwrights Health Fund
+Claims Office
+2280 Refugee Rd Ste 110, Columbus OH 43207
+614-555-0185
+NOTICE OF CLAIM DENIAL - PROVIDER COPY
+March 9, 2026
+Fund claim number
+260209-00457
+Received
+02/09/2026
+Date of service
+01/28/2026
+Participant
+Kyle J Owens, MR4471820
+Patient account
+4102775
+Provider
+Whetstone Urgent Care Physicians LLC
+Service
+Billed
+Paid
+Reason
+99213 25
+158.00
+0.00
+Z9
+87880
+48.00
+0.00
+B7, Z9
+96372
+54.00
+0.00
+Z9
+J0561 x 12
+312.00
+0.00
+Z9
+Total
+572.00
+0.00
+B7 Laboratory test billed without the waived-test modifier and without the performing location's CLIA certificate number.
+Z9 Claim cannot be split. All lines are held until a corrected claim is received.
+Send a corrected CMS-1500 listing all services, marked as a replacement of the claim number above. Corrected claims must
+reach the Claims Office within 90 days of this notice. No benefits have been paid.
+Paper claim batch, scanned 03/19/2026
+Page 18 of 19
+
+--- page 12 of 12 ---
+HEALTH INSURANCE CLAIM FORM
+APPROVED BY NATIONAL UNIFORM CLAIM COMMITTEE (NUCC) 02/12
+PICA
+PICA
+1.
+MEDICARE
+(Medicare #)
+MEDICAID
+(Medicaid #)
+TRICARE
+(ID#/DoD#)
+CHAMPVA
+(Member ID#)
+GROUP HEALTH PLAN
+(ID#)
+FECA BLK LUNG
+(ID#)
+OTHER
+(ID#)
+1a. INSURED'S I.D. NUMBER
+(For Program in Item 1)
+2. PATIENT'S NAME (Last Name, First Name, Middle Initial)
+3. PATIENT'S BIRTH DATE
+MM        DD          YY
+SEX
+M
+F
+4. INSURED'S NAME (Last Name, First Name, Middle Initial)
+5. PATIENT'S ADDRESS (No., Street)
+6. PATIENT RELATIONSHIP TO INSURED
+Self
+Spouse
+Child
+Other
+7. INSURED'S ADDRESS (No., Street)
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+CITY
+STATE
+ZIP CODE
+TELEPHONE (Include Area Code)
+(          )
+8. RESERVED FOR NUCC USE
+9. OTHER INSURED'S NAME (Last Name, First Name, Middle Initial)
+a. OTHER INSURED'S POLICY OR GROUP NUMBER
+b. RESERVED FOR NUCC USE
+c. RESERVED FOR NUCC USE
+d. INSURANCE PLAN NAME OR PROGRAM NAME
+10. IS PATIENT'S CONDITION RELATED TO:
+a. EMPLOYMENT? (Current or Previous)
+YES
+NO
+b. AUTO ACCIDENT?
+YES
+NO
+c. OTHER ACCIDENT?
+YES
+NO
+PLACE (State)
+10d. CLAIM CODES (Designated by NUCC)
+11. INSURED'S POLICY GROUP OR FECA NUMBER
+a. INSURED'S DATE OF BIRTH
+MM        DD          YY
+SEX
+M
+F
+b. OTHER CLAIM ID (Designated by NUCC)
+c. INSURANCE PLAN NAME OR PROGRAM NAME
+d. IS THERE ANOTHER HEALTH BENEFIT PLAN?
+YES
+NO
+If yes, complete items 9, 9a, and 9d.
+READ BACK OF FORM BEFORE COMPLETING & SIGNING THIS FORM.
+12. PATIENT'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize the release of any medical or other information necessary
+to process this claim. I also request payment of government benefits either to myself or to the party who accepts assignment below.
+SIGNED
+DATE
+13. INSURED'S OR AUTHORIZED PERSON'S SIGNATURE  I authorize payment of medical
+benefits to the undersigned physician or supplier for services described below.
+SIGNED
+14. DATE OF CURRENT: ILLNESS, INJURY, or PREGNANCY (LMP)
+MM        DD          YY
+QUAL.
+15. OTHER DATE
+QUAL.
+MM        DD          YY
+16. DATES PATIENT UNABLE TO WORK IN CURRENT OCCUPATION
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+17. NAME OF REFERRING PROVIDER OR OTHER SOURCE
+17a.
+17b.
+NPI
+18. HOSPITALIZATION DATES RELATED TO CURRENT SERVICES
+FROM
+TO
+MM        DD          YY
+MM        DD          YY
+19. ADDITIONAL CLAIM INFORMATION (Designated by NUCC)
+20. OUTSIDE LAB?
+$ CHARGES
+YES
+NO
+21. DIAGNOSIS OR NATURE OF ILLNESS OR INJURY   Relate A-L to service line below (24E)
+ICD Ind.
+A.
+B.
+C.
+D.
+E.
+F.
+G.
+H.
+I.
+J.
+K.
+L.
+22. RESUBMISSION
+CODE
+ORIGINAL REF. NO.
+23. PRIOR AUTHORIZATION NUMBER
+24. A.        DATE(S) OF SERVICE
+From
+To
+MM
+DD
+YY
+MM
+DD
+YY
+B.
+PLACE OF
+SERVICE
+C.
+EMG
+E.
+DIAGNOSIS
+POINTER
+F.
+$ CHARGES
+G.
+DAYS OR
+UNITS
+H.
+EPSDT
+Fam Plan
+I.
+ID.
+QUAL.
+J.
+RENDERING
+PROVIDER ID. #
+D. PROCEDURES, SERVICES, OR SUPPLIES
+(Explain Unusual Circumstances)
+CPT/HCPCS
+MODIFIER
+1
+NPI
+2
+NPI
+3
+NPI
+4
+NPI
+5
+NPI
+6
+NPI
+25. FEDERAL TAX I.D. NUMBER
+SSN   EIN
+26. PATIENT'S ACCOUNT NO.
+27. ACCEPT ASSIGNMENT?
+YES
+NO
+28. TOTAL CHARGE
+$
+29. AMOUNT PAID
+$
+30. Rsvd for NUCC Use
+31. SIGNATURE OF PHYSICIAN OR SUPPLIER
+INCLUDING DEGREES OR CREDENTIALS
+(I certify that the statements on the reverse
+apply to this bill and are made a part thereof.)
+SIGNED
+DATE
+32. SERVICE FACILITY LOCATION INFORMATION
+33. BILLING PROVIDER INFO & PH. #
+(          )
+a.
+b.
+a.
+b.
+NUCC Instruction Manual available at: www.nucc.org
+PLEASE PRINT OR TYPE
+APPROVED OMB-0938-1197 FORM 1500 (02-12)
+CARRIER
+PATIENT AND INSURED INFORMATION
+PHYSICIAN OR SUPPLIER INFORMATION
+CENTRAL OHIO MILLWRIGHTS HEALTH FUND
+CLAIMS OFFICE
+2280 REFUGEE RD STE 110
+COLUMBUS OH 43207
+X
+MR4471820
+OWENS, KYLE, J
+09
+30
+1987
+X
+OWENS, KYLE, J
+2054 LOCKBOURNE RD
+X
+2054 LOCKBOURNE RD
+COLUMBUS
+OH
+43207
+614
+5550176
+COLUMBUS
+OH
+43207
+614
+5550176
+X
+X
+X
+LU0316
+09
+30
+1987
+X
+CENTRAL OHIO MILLWRIGHTS HEALTH FUND
+X
+SIGNATURE ON FILE
+SIGNATURE ON FILE
+03
+07
+26
+431
+X
+0
+L02411
+03
+10
+26
+03
+10
+26
+20
+99213
+25
+A
+158 00
+1
+1000319487
+03
+10
+26
+03
+10
+26
+20
+10060
+A
+285 00
+1
+1000319487
+294417068
+X
+4102775
+X
+443 00
+30
+00
+DENNIS SANCHEZ MD
+03/20/2026
+614
+5550100
+WHETSTONE URGENT CARE SOUTH HIGH
+WHETSTONE URGENT CARE PHYSICIANS LLC
+2710 S HIGH ST
+5200 CROSSWIND DR STE 210
+COLUMBUS OH 43207-3647
+COLUMBUS OH 43228-3300
+1001281942
+1001260185
+ZZ261QU0200X
+```

@@ -1,0 +1,910 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## 1\_Ocean\_Bill\_of\_Lading\_Master\_NYC6041877.pdf
+
+[Open the file](output/1_Ocean_Bill_of_Lading_Master_NYC6041877.pdf) · PDF, 44 KB
+
+```
+NORRHAVN LINE
+Carrier: NORRHAVN LINE A/S   SCAC: NRHV
+OCEAN BILL OF LADING
+Negotiable | Long form
+SHIPPER
+VANDERLYN CROFT ENGINEERING GROUP, INC.
+ONE WHITEHALL COURT, 22ND FLOOR
+NEW YORK, NY 10004, USA
+TEL 212-555-0119
+BOOKING NO.
+NYC6041877
+BILL OF LADING NO.
+ 
+EXPORT REFERENCES
+INVOICE NO. VCE-26-0318 DATED MARCH 12, 2026
+FORWARDER REF. VCL-26-0412
+AES ITN X20260312047316
+CONSIGNEE
+TO THE ORDER OF PADMA UNION COMMERCIAL BANK PLC, MOTIJHEEL
+CORPORATE BRANCH, DHAKA
+FORWARDING AGENT
+VANDERLYN CROFT LOGISTICS, LLC, FMC LIC. NO. 029914F
+ONE WHITEHALL COURT, 22ND FLOOR, NEW YORK, NY 10004
+NOTIFY PARTY (APPLICANT)
+MEGHNAPARA WATER SUPPLY AND SEWERAGE AUTHORITY
+WASA BHABAN, 14 STATION ROAD
+MEGHNAPARA, NARAYANGANJ 1400, BANGLADESH
+TEL +880 2 5550 0164
+BIN 002849173-0304
+CARRIER'S DELIVERY AGENT IN BANGLADESH
+NORRHAVN LINE BANGLADESH LTD.
+6TH FLOOR, KARIM CHAMBER, 41 AGRABAD COMMERCIAL AREA
+CHATTOGRAM 4100, BANGLADESH
+TEL +880 31 555 0142
+import.ctg@norrhavn-bd.com
+ALSO NOTIFY
+KARNAPHULI CLEARING AND FORWARDING LTD.
+88 STRAND ROAD, CHATTOGRAM 4000, BANGLADESH
+TEL 880 31 555 0178
+FREE TIME AT DESTINATION
+14 DAYS FREE TIME FOR CONTAINER DETENTION AT PORT OF
+DISCHARGE
+(CARRIER'S REF. FT-26-0881)
+OCEAN VESSEL / VOYAGE
+NORRHAVN CELESTE / 611E
+PORT OF LOADING
+NEW YORK, NY, USA
+PORT OF DISCHARGE
+CHATTOGRAM SEA PORT, BANGLADESH
+TRANSHIPMENT PORT
+COLOMBO, SRI LANKA
+TYPE OF MOVEMENT
+CY / CY (FCL/FCL)
+NO. OF ORIGINAL BILLS OF LADING
+THREE (3)
+DOCUMENTARY CREDIT
+L/C NO. 084725020316
+DATED OCTOBER 8, 2025
+CONTRACT
+NO. MWASA/ICB/G-07/2024-25
+DATED AUGUST 18, 2025
+LCAF NO.
+318842
+APPLICANT'S BIN
+002849173-0304
+PARTICULARS FURNISHED BY SHIPPER
+CONTAINER AND SEAL NOS.
+MARKS AND NUMBERS
+NO. AND KIND
+OF PACKAGES
+DESCRIPTION OF GOODS
+GROSS
+WEIGHT KGS
+MEASURE-
+MENT CBM
+SHIPPING MARKS:
+MWASA
+CONTRACT NO. MWASA/ICB/G-07/2024-25
+L/C NO. 084725020316
+CHATTOGRAM, BANGLADESH
+CASE NO. 13 TO 42
+30 WOODEN
+CASES IN 3
+CONTAINERS
+PUMPING, VALVE AND CONTROL EQUIPMENT FOR
+HIGH LIFT PUMPING STATION, PACKAGE G-07
+IN EXPORT STANDARD SEAWORTHY PACKING
+NRHU7182045
+40' HIGH CUBE
+CARRIER SEAL NL 5582041
+9 CASES
+NOS. 13 TO 21
+3 SETS VERTICAL TURBINE PUMP, 1000 M3/H AT 50 M
+TDH, COMPLETE WITH COLUMN, LINESHAFT AND
+DISCHARGE HEAD. H.S. CODE 8413.70
+14,249
+38.346
+NRHU7183653
+40' HIGH CUBE
+CARRIER SEAL NL 5582042
+12 CASES
+NOS. 31 TO 42
+6 NOS DUAL PLATE CHECK VALVE DN600 PN16.
+H.S. CODE 8481.30
+2 NOS MOTOR CONTROL CENTRE PANEL, 415 V,
+WITH SOFT STARTERS. H.S. CODE 8537.10
+3 NOS ELECTROMAGNETIC FLOW METER DN600
+PN16 WITH REMOTE TRANSMITTER.
+H.S. CODE 9026.10
+1 LOT SPARE PARTS FOR VERTICAL TURBINE
+PUMPS. H.S. CODE 8413.91
+8,020
+35.428
+NRHU2409178
+20' DRY
+CARRIER SEAL NL 5582057
+9 CASES
+NOS. 22 TO 30
+3 NOS VERTICAL HOLLOW SHAFT INDUCTION
+MOTOR, 200 KW, 415 V, 3 PHASE, 50 HZ.
+H.S. CODE 8501.53
+12 NOS DOUBLE FLANGED BUTTERFLY VALVE DN600
+PN16 WITH GEAR OPERATOR. H.S. CODE 8481.80
+8,743
+21.033
+TOTAL: 3 CONTAINERS
+30 CASES
+THREE (3) CONTAINERS, THIRTY (30) WOODEN
+CASES ONLY
+31,012
+94.807
+FREIGHT PREPAID
+SHIPPER'S LOAD, STOW AND COUNT
+PREPAID AT NEW YORK
+SHIPPED on board the ocean vessel named above at the port of loading, in apparent good order and
+condition unless otherwise stated herein, the containers and packages described above, for carriage to
+the port of discharge and delivery to the order of the consignee, subject to the Carrier's long form terms
+and conditions of carriage on this bill of lading. In witness whereof the number of original bills of lading
+stated above has been signed, all of this tenor and date, one of which being accomplished, the others to
+stand void.
+SHIPPED ON BOARD
+VESSEL / VOYAGE: NORRHAVN CELESTE / 611E
+PORT OF LOADING: NEW YORK, NY, USA
+ON BOARD DATE: ___________________________
+PLACE OF ISSUE: NEW YORK, NY
+DATE OF ISSUE: ___________________________
+SIGNED FOR THE CARRIER, NORRHAVN LINE A/S
+__________________________________________________
+BY NORRHAVN LINE (USA) INC.
+AS AGENT FOR THE CARRIER, NORRHAVN LINE A/S
+75 HARBORSIDE PLAZA, SUITE 1400, JERSEY CITY, NJ 07311
+```
+
+## 2\_Packing\_List\_VCE-26-0318.pdf
+
+[Open the file](output/2_Packing_List_VCE-26-0318.pdf) · PDF, 51 KB
+
+```
+--- page 1 of 3 ---
+Vanderlyn Croft Engineering Group, Inc. | Packing List dated March 13, 2026 | Invoice VCE-26-0318 | L/C No. 084725020316 dated October 8, 2025
+VANDERLYN CROFT ENGINEERING GROUP, INC.
+One Whitehall Court, 22nd Floor, New York, NY 10004, USA | Tel 212-555-0119 | exports@vanderlyncroft.com
+PACKING LIST
+CONSIGNEE / APPLICANT
+MEGHNAPARA WATER SUPPLY AND SEWERAGE AUTHORITY
+WASA BHABAN, 14 STATION ROAD
+MEGHNAPARA, NARAYANGANJ 1400, BANGLADESH
+TEL +880 2 5550 0164
+INVOICE
+NO. VCE-26-0318
+DATED MARCH 12, 2026
+LOT 2 (FINAL)
+SHIPMENT
+OCEAN VESSEL: NORRHAVN CELESTE / 611E
+FROM: NEW YORK, NY, USA
+TO: CHATTOGRAM SEA PORT, BANGLADESH
+CFR CHATTOGRAM, BANGLADESH, INCOTERMS 2020
+DATE
+MARCH 13, 2026
+DOCUMENTARY CREDIT
+L/C NO. 084725020316
+DATED OCTOBER 8, 2025
+CONTRACT
+NO. MWASA/ICB/G-07/2024-25
+DATED AUGUST 18, 2025
+LCAF NO.
+318842
+APPLICANT'S BIN
+002849173-0304
+SHIPPING MARKS
+MWASA
+CONTRACT NO. MWASA/ICB/G-07/2024-25
+L/C NO. 084725020316
+CHATTOGRAM, BANGLADESH
+CASE NO. 13 TO 42
+GOODS AND PACKING
+PUMPING, VALVE AND CONTROL EQUIPMENT FOR HIGH LIFT PUMPING STATION, PACKAGE G-07.
+30 WOODEN CASES, NOS. 13 TO 42, IN 3 CONTAINERS.
+CASES 1 TO 12 WERE SHIPPED WITH LOT 1 (INVOICE VCE-25-1207).
+TOTAL: NET 26,538 KGS | GROSS 31,012 KGS | 94.807 CBM
+SUMMARY BY ITEM
+L/C
+ITEM
+DESCRIPTION OF GOODS
+H.S. CODE
+ORIGIN
+QTY
+CASE NOS.
+CASES
+NET KGS
+GROSS KGS
+CBM
+1
+VERTICAL TURBINE PUMP, 1000 M3/H AT 50 M TDH, COMPLETE WITH
+COLUMN, LINESHAFT AND DISCHARGE HEAD
+8413.70
+USA
+3 SETS
+13 TO 21
+9
+12,297
+14,249
+38.346
+2
+VERTICAL HOLLOW SHAFT INDUCTION MOTOR, 200 KW, 415 V, 3
+PHASE, 50 HZ
+8501.53
+MEXICO
+3 NOS
+22 TO 24
+3
+3,825
+4,271
+9.045
+3
+DOUBLE FLANGED BUTTERFLY VALVE DN600 PN16 WITH GEAR
+OPERATOR
+8481.80
+GERMANY
+12 NOS
+25 TO 30
+6
+3,778
+4,472
+11.988
+4
+DUAL PLATE CHECK VALVE DN600 PN16
+8481.30
+USA
+6 NOS
+31 TO 33
+3
+1,381
+1,648
+4.461
+5
+MOTOR CONTROL CENTRE PANEL, 415 V, WITH SOFT STARTERS
+8537.10
+USA
+2 NOS
+34 TO 37
+4
+3,734
+4,514
+25.092
+6
+ELECTROMAGNETIC FLOW METER DN600 PN16 WITH REMOTE
+TRANSMITTER
+9026.10
+GERMANY
+3 NOS
+38 TO 40
+3
+764
+958
+3.609
+7
+SPARE PARTS FOR VERTICAL TURBINE PUMPS
+8413.91
+USA
+1 LOT
+41 TO 42
+2
+759
+900
+2.266
+TOTAL
+30
+26,538
+31,012
+94.807
+SUMMARY BY CONTAINER
+CONTAINER NO.
+TYPE
+CARRIER SEAL NO.
+CASE NOS.
+CASES
+NET KGS
+GROSS KGS
+CBM
+NRHU7182045
+40' HIGH CUBE
+NL 5582041
+13 TO 21
+9
+12,297
+14,249
+38.346
+NRHU7183653
+40' HIGH CUBE
+NL 5582042
+31 TO 42
+12
+6,638
+8,020
+35.428
+NRHU2409178
+20' DRY
+NL 5582057
+22 TO 30
+9
+7,603
+8,743
+21.033
+TOTAL: 3 CONTAINERS
+30
+26,538
+31,012
+94.807
+Page 1 of 3
+
+--- page 2 of 3 ---
+Vanderlyn Croft Engineering Group, Inc. | Packing List dated March 13, 2026 | Invoice VCE-26-0318 | L/C No. 084725020316 dated October 8, 2025
+DETAIL BY CASE
+CASE
+NO.
+CONTAINER
+NO.
+L/C
+ITEM
+H.S. CODE
+CONTENTS
+QUANTITY
+NET
+KGS
+GROSS
+KGS
+DIMENSIONS CMS
+L x W x H
+CBM
+CASE MARKED
+13
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: bowl assembly with strainer, tag P-204,
+S/N DV-25-1187
+Part 1 of 3 of set P-204
+1,726
+1,989
+530.9 x 101.6 x 109.2
+5.891
+MADE IN USA
+14
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: bowl assembly with strainer, tag P-205,
+S/N DV-25-1188
+Part 1 of 3 of set P-205
+1,729
+1,991
+530.9 x 101.6 x 109.2
+5.891
+MADE IN USA
+15
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: bowl assembly with strainer, tag P-206,
+S/N DV-25-1189
+Part 1 of 3 of set P-206
+1,723
+1,987
+530.9 x 101.6 x 109.2
+5.891
+MADE IN USA
+16
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: column pipe (3 lengths), lineshaft,
+sleeves and couplings, tag P-204
+Part 2 of 3 of set P-204
+1,107
+1,302
+330.2 x 106.7 x 106.7
+3.758
+MADE IN USA
+17
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: column pipe (3 lengths), lineshaft,
+sleeves and couplings, tag P-205
+Part 2 of 3 of set P-205
+1,105
+1,300
+330.2 x 106.7 x 106.7
+3.758
+MADE IN USA
+18
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: column pipe (3 lengths), lineshaft,
+sleeves and couplings, tag P-206
+Part 2 of 3 of set P-206
+1,109
+1,304
+330.2 x 106.7 x 106.7
+3.758
+MADE IN USA
+19
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: discharge head DN500, stuffing box,
+sole plate and hardware box, tag P-204
+Part 3 of 3 of set P-204
+1,266
+1,458
+144.8 x 109.2 x 198.1
+3.133
+MADE IN USA
+20
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: discharge head DN500, stuffing box,
+sole plate and hardware box, tag P-205
+Part 3 of 3 of set P-205
+1,268
+1,461
+144.8 x 109.2 x 198.1
+3.133
+MADE IN USA
+21
+NRHU7182045
+1
+8413.70
+Vertical turbine pump: discharge head DN500, stuffing box,
+sole plate and hardware box, tag P-206
+Part 3 of 3 of set P-206
+1,264
+1,457
+144.8 x 109.2 x 198.1
+3.133
+MADE IN USA
+22
+NRHU2409178
+2
+8501.53
+Vertical hollow shaft induction motor, 200 kW, 415 V, 3 phase,
+50 Hz, tag PM-204, S/N MC440718
+1 no.
+1,275
+1,424
+129.5 x 111.8 x 208.3
+3.015
+MADE IN MEXICO
+23
+NRHU2409178
+2
+8501.53
+Vertical hollow shaft induction motor, 200 kW, 415 V, 3 phase,
+50 Hz, tag PM-205, S/N MC440719
+1 no.
+1,274
+1,422
+129.5 x 111.8 x 208.3
+3.015
+MADE IN MEXICO
+24
+NRHU2409178
+2
+8501.53
+Vertical hollow shaft induction motor, 200 kW, 415 V, 3 phase,
+50 Hz, tag PM-206, S/N MC440720
+1 no.
+1,276
+1,425
+129.5 x 111.8 x 208.3
+3.015
+MADE IN MEXICO
+25
+NRHU2409178
+3
+8481.80
+Double flanged butterfly valve DN600 PN16 with gear
+operator, tags BV-201, BV-202
+2 nos.
+630
+746
+160.0 x 114.3 x 109.2
+1.998
+MADE IN GERMANY
+26
+NRHU2409178
+3
+8481.80
+Double flanged butterfly valve DN600 PN16 with gear
+operator, tags BV-203, BV-204
+2 nos.
+629
+744
+160.0 x 114.3 x 109.2
+1.998
+MADE IN GERMANY
+27
+NRHU2409178
+3
+8481.80
+Double flanged butterfly valve DN600 PN16 with gear
+operator, tags BV-205, BV-206
+2 nos.
+631
+748
+160.0 x 114.3 x 109.2
+1.998
+MADE IN GERMANY
+28
+NRHU2409178
+3
+8481.80
+Double flanged butterfly valve DN600 PN16 with gear
+operator, tags BV-207, BV-208
+2 nos.
+630
+745
+160.0 x 114.3 x 109.2
+1.998
+MADE IN GERMANY
+29
+NRHU2409178
+3
+8481.80
+Double flanged butterfly valve DN600 PN16 with gear
+operator, tags BV-209, BV-210
+2 nos.
+630
+746
+160.0 x 114.3 x 109.2
+1.998
+MADE IN GERMANY
+30
+NRHU2409178
+3
+8481.80
+Double flanged butterfly valve DN600 PN16 with gear
+operator, tags BV-211, BV-212
+2 nos.
+628
+743
+160.0 x 114.3 x 109.2
+1.998
+MADE IN GERMANY
+31
+NRHU7183653
+4
+8481.30
+Dual plate check valve DN600 PN16, tags CV-201, CV-202
+2 nos.
+460
+549
+152.4 x 91.4 x 106.7
+1.487
+MADE IN USA
+32
+NRHU7183653
+4
+8481.30
+Dual plate check valve DN600 PN16, tags CV-203, CV-204
+2 nos.
+462
+551
+152.4 x 91.4 x 106.7
+1.487
+MADE IN USA
+33
+NRHU7183653
+4
+8481.30
+Dual plate check valve DN600 PN16, tags CV-205, CV-206
+2 nos.
+459
+548
+152.4 x 91.4 x 106.7
+1.487
+MADE IN USA
+34
+NRHU7183653
+5
+8537.10
+Motor control centre panel, 415 V, with soft starters, tag
+MCC-201, sections 1-2, S/N TE-61350
+Part 1 of 2 of panel
+MCC-201
+921
+1,116
+248.9 x 106.7 x 236.2
+6.273
+MADE IN USA
+Page 2 of 3
+
+--- page 3 of 3 ---
+Vanderlyn Croft Engineering Group, Inc. | Packing List dated March 13, 2026 | Invoice VCE-26-0318 | L/C No. 084725020316 dated October 8, 2025
+CASE
+NO.
+CONTAINER
+NO.
+L/C
+ITEM
+H.S. CODE
+CONTENTS
+QUANTITY
+NET
+KGS
+GROSS
+KGS
+DIMENSIONS CMS
+L x W x H
+CBM
+CASE MARKED
+35
+NRHU7183653
+5
+8537.10
+Motor control centre panel, 415 V, with soft starters, tag
+MCC-201, sections 3-4, S/N TE-61350; includes loose busbar
+splice kit
+Part 2 of 2 of panel
+MCC-201
+946
+1,141
+248.9 x 106.7 x 236.2
+6.273
+MADE IN USA
+36
+NRHU7183653
+5
+8537.10
+Motor control centre panel, 415 V, with soft starters, tag
+MCC-202, sections 1-2, S/N TE-61351
+Part 1 of 2 of panel
+MCC-202
+919
+1,114
+248.9 x 106.7 x 236.2
+6.273
+MADE IN USA
+37
+NRHU7183653
+5
+8537.10
+Motor control centre panel, 415 V, with soft starters, tag
+MCC-202, sections 3-4, S/N TE-61351; includes loose busbar
+splice kit
+Part 2 of 2 of panel
+MCC-202
+948
+1,143
+248.9 x 106.7 x 236.2
+6.273
+MADE IN USA
+38
+NRHU7183653
+6
+9026.10
+Electromagnetic flow meter DN600 PN16 with remote
+transmitter, tag FE-201, S/N W9031442
+1 no.
+255
+320
+106.7 x 96.5 x 116.8
+1.203
+MADE IN GERMANY
+39
+NRHU7183653
+6
+9026.10
+Electromagnetic flow meter DN600 PN16 with remote
+transmitter, tag FE-202, S/N W9031443
+1 no.
+254
+318
+106.7 x 96.5 x 116.8
+1.203
+MADE IN GERMANY
+40
+NRHU7183653
+6
+9026.10
+Electromagnetic flow meter DN600 PN16 with remote
+transmitter, tag FE-203, S/N W9031444
+1 no.
+255
+320
+106.7 x 96.5 x 116.8
+1.203
+MADE IN GERMANY
+41
+NRHU7183653
+7
+8413.91
+Spare parts for vertical turbine pumps: 3 impellers; 6 bowl
+wear rings; 3 stuffing box bushings
+Part 1 of 2 of lot
+438
+508
+121.9 x 101.6 x 91.4
+1.133
+MADE IN USA
+42
+NRHU7183653
+7
+8413.91
+Spare parts for vertical turbine pumps: 24 lineshaft bearings;
+6 shaft sleeves; 12 sets gland packing; 3 headshafts with
+adjusting nut
+Part 2 of 2 of lot
+321
+392
+121.9 x 101.6 x 91.4
+1.133
+MADE IN USA
+TOTAL: 30 CASES
+26,538
+31,012
+94.807
+CERTIFICATION. We certify that the goods are packed in export standard seaworthy packing, in new closed and skidded wooden cases, and that all wood packing has been heat treated to ISPM 15.
+Heat treatment stamp US-4471 appears on two faces of each case. We further certify that the shipping marks shown on page 1 and the country of origin are clearly marked on each case.
+Dimensions are outside case dimensions. Net and gross weights are rounded to the nearest kilogram for each case.
+Ms. Vasquez
+Director of Export Operations
+for Vanderlyn Croft Engineering Group, Inc.
+Page 3 of 3
+```
+
+## 3\_Certificate\_of\_Origin\_VCE-26-0318.pdf
+
+[Open the file](output/3_Certificate_of_Origin_VCE-26-0318.pdf) · PDF, 44 KB
+
+```
+VANDERLYN CROFT ENGINEERING GROUP, INC.
+One Whitehall Court, 22nd Floor, New York, NY 10004, USA | Tel 212-555-0119 | exports@vanderlyncroft.com
+CERTIFICATE OF ORIGIN
+EXPORTER
+VANDERLYN CROFT ENGINEERING GROUP, INC.
+ONE WHITEHALL COURT, 22ND FLOOR
+NEW YORK, NY 10004, USA
+TEL 212-555-0119
+CONSIGNEE / APPLICANT
+MEGHNAPARA WATER SUPPLY AND SEWERAGE AUTHORITY
+WASA BHABAN, 14 STATION ROAD
+MEGHNAPARA, NARAYANGANJ 1400, BANGLADESH
+TEL +880 2 5550 0164
+TRANSPORT
+BY SEA, OCEAN VESSEL NORRHAVN CELESTE / 611E
+FROM: NEW YORK, NY, USA
+TO: CHATTOGRAM SEA PORT, BANGLADESH
+INVOICE
+NO. VCE-26-0318 DATED MARCH 12, 2026
+PACKAGE G-07, LOT 2 (FINAL)
+DOCUMENTARY CREDIT
+L/C NO. 084725020316
+DATED OCTOBER 8, 2025
+CONTRACT
+NO. MWASA/ICB/G-07/2024-25
+DATED AUGUST 18, 2025
+LCAF NO.
+318842
+APPLICANT'S BIN
+002849173-0304
+SHIPPING MARKS
+MWASA
+CONTRACT NO. MWASA/ICB/G-07/2024-25
+L/C NO. 084725020316
+CHATTOGRAM, BANGLADESH
+CASE NO. 13 TO 42
+GOODS AND PACKAGES
+PUMPING, VALVE AND CONTROL EQUIPMENT FOR HIGH LIFT
+PUMPING STATION, PACKAGE G-07.
+30 WOODEN CASES, NOS. 13 TO 42
+GROSS WEIGHT 31,012 KGS | NET WEIGHT 26,538 KGS
+L/C
+ITEM
+DESCRIPTION OF GOODS
+H.S.
+CODE
+QTY
+CASE
+NOS.
+GROSS
+KGS
+COUNTRY OF
+ORIGIN
+NAME AND ADDRESS OF MANUFACTURER
+1
+VERTICAL TURBINE PUMP, 1000 M3/H
+AT 50 M TDH, COMPLETE WITH
+COLUMN, LINESHAFT AND DISCHARGE
+HEAD
+8413.70
+3 SETS
+13 TO 21
+14,249
+USA
+Delavan Deepwell Pump Co.
+1600 Foundry Street, Batavia, IL 60510, USA
+2
+VERTICAL HOLLOW SHAFT INDUCTION
+MOTOR, 200 KW, 415 V, 3 PHASE, 50 HZ
+8501.53
+3 NOS
+22 TO 24
+4,271
+MEXICO
+Motores Cumbre, S.A. de C.V.
+Av. Industrial 2250, Apodaca, N.L. 66600,
+Mexico
+3
+DOUBLE FLANGED BUTTERFLY VALVE
+DN600 PN16 WITH GEAR OPERATOR
+8481.80
+12 NOS
+25 TO 30
+4,472
+GERMANY
+Rheinfeld Armaturen GmbH
+Industriestrasse 38, 47053 Duisburg, Germany
+4
+DUAL PLATE CHECK VALVE DN600
+PN16
+8481.30
+6 NOS
+31 TO 33
+1,648
+USA
+Tri-County Check Valve Corp.
+90 Furnace Road, Phillipsburg, NJ 08865, USA
+5
+MOTOR CONTROL CENTRE PANEL, 415
+V, WITH SOFT STARTERS
+8537.10
+2 NOS
+34 TO 37
+4,514
+USA
+Tallmadge Electric Controls, LLC
+4410 Seneca Pike, Utica, NY 13502, USA
+6
+ELECTROMAGNETIC FLOW METER
+DN600 PN16 WITH REMOTE
+TRANSMITTER
+9026.10
+3 NOS
+38 TO 40
+958
+GERMANY
+Wessling Messtechnik GmbH
+Am Stichkanal 12, 30419 Hannover, Germany
+7
+SPARE PARTS FOR VERTICAL
+TURBINE PUMPS
+8413.91
+1 LOT
+41 TO 42
+900
+USA
+Delavan Deepwell Pump Co.
+1600 Foundry Street, Batavia, IL 60510, USA
+TOTAL
+30 CASES
+31,012
+DECLARATION BY THE EXPORTER. The undersigned, for Vanderlyn Croft Engineering Group, Inc., declares that the goods described above were
+produced by the manufacturers named and originate in the countries shown against each item, as supported by the manufacturers' signed origin
+declarations.
+Place and date: New York, NY, USA, March 13, 2026
+Ms. Vasquez
+Director of Export Operations
+for Vanderlyn Croft Engineering Group, Inc.
+CERTIFICATION BY THE CHAMBER OF COMMERCE
+The Harbor and Manhattan Chamber of Commerce has examined the manufacturers' origin declarations
+and the exporter's declaration concerning the origin of the goods described above and, to the best of its
+knowledge and belief, finds that the goods originate in the countries shown against each item.
+Authorized signature
+Name and title
+Date
+Chamber seal
+```

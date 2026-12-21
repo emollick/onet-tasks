@@ -1,0 +1,395 @@
+# What the AI handed in, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## labels\_R0716.pdf
+
+[Open the file](output/labels_R0716.pdf) · PDF, 25 KB
+
+```
+--- page 1 of 3 ---
+R0716-76   1-01
+STUDENT ACCOUNTS
+MSC 1180  CAZ 110
+BATON ROUGE LA 70829-1180
+R0716-54   1-02
+HUMAN RESOURCES
+MSC 1205  THB 110
+BATON ROUGE LA 70829-1205
+R0716-77   1-02
+DANIELLE M FRUGE
+HUMAN RESOURCES
+MSC 1205  THB 110
+BATON ROUGE LA 70829-1205
+R0716-51   1-02   ACCT
+RESEARCH ADMIN
+MSC 1220  THB 206
+BATON ROUGE LA 70829-1220
+R0716-07   1-02
+GRADUATE SCHOOL
+MSC 1225  THB 300
+BATON ROUGE LA 70829-1225
+R0716-50   1-03
+REGISTRAR
+MSC 1305  SSC 112
+BATON ROUGE LA 70829-1305
+R0716-75   1-03
+SIMONE T BATISTE
+REGISTRAR
+MSC 1305  SSC 112
+BATON ROUGE LA 70829-1305
+R0716-65   1-03
+FINANCIAL AID
+MSC 1310  SSC 140
+BATON ROUGE LA 70829-1310
+R0716-85   1-03
+FINANCIAL AID
+MSC 1310  SSC 140
+BATON ROUGE LA 70829-1310
+R0716-45   1-03
+CAREER SERVICES
+MSC 1325  SSC 158
+BATON ROUGE LA 70829-1325
+R0716-72   1-03
+VETERAN SERVICES
+MSC 1340  SSC 166
+BATON ROUGE LA 70829-1340
+R0716-66   1-03
+TRIO PROGRAMS
+MSC 1345  SSC 245
+BATON ROUGE LA 70829-1345
+R0716-15   1-03
+INTERNATIONAL SVCS
+MSC 1360  SSC 180
+BATON ROUGE LA 70829-1360
+R0716-24   2-01
+LENA MARQUETTE
+ENGLISH
+MSC 1405  DGL 260
+BATON ROUGE LA 70829-1405
+R0716-19   2-01
+PHILOSOPHY & REL
+MSC 1415  DGL 106
+BATON ROUGE LA 70829-1415
+R0716-53   2-02
+HISTORY
+MSC 1505  HOL 224
+BATON ROUGE LA 70829-1505
+R0716-71   2-03
+OWEN B TRAHAN
+SCHOOL OF MUSIC
+MSC 1605  RMB 102
+BATON ROUGE LA 70829-1605
+R0716-33   2-04
+LIBRARIES
+MSC 1705  LIB 101
+BATON ROUGE LA 70829-1705
+R0716-73   2-04
+VIVIAN G DUFRENE
+SPECIAL COLLECTIONS
+MSC 1710  LIB B20
+BATON ROUGE LA 70829-1710
+R0716-48   3-01
+PRIYA S RAGHUNATHAN
+CHEMISTRY
+MSC 1910  BSC 232
+BATON ROUGE LA 70829-1910
+R0716-09   3-04
+THADDEUS J ROUSSEL
+DATA SCIENCE INST
+MSC 2215  NEL 210
+BATON ROUGE LA 70829-2215
+R0716-83   4-02
+WILLIAM C AUTHEMENT
+CIVIL & ENVIR ENGR
+MSC 2430  DRA 220
+BATON ROUGE LA 70829-2430
+R0716-61   4-03
+NADIA V KOWALCZYK
+PLANT & SOIL SCI
+MSC 2505  HAB 104
+BATON ROUGE LA 70829-2505
+R0716-21   4-04
+GORDON E PITRE
+EARTH & COASTAL SCI
+MSC 2605  CSB 101
+BATON ROUGE LA 70829-2605
+R0716-11   5-01
+TESTING CENTER
+MSC 2730  PEL 51
+BATON ROUGE LA 70829-2730
+R0716-10   5-01
+ONLINE & CONT ED
+MSC 2735  PEL 301
+BATON ROUGE LA 70829-2735
+R0716-30   5-02
+MBA PROGRAM
+MSC 2810  FUS 2110
+BATON ROUGE LA 70829-2810
+R0716-49   5-03
+JULIA F HEBERT
+SCHOOL OF NURSING
+MSC 2905  HSB 210
+BATON ROUGE LA 70829-2905
+R0716-78   5-03
+REBEKAH L SCHEXNAYDER
+SCHOOL OF NURSING
+MSC 2905  HSB 210
+BATON ROUGE LA 70829-2905
+R0716-70   5-03
+COMM DISORDERS
+MSC 2910  HSB 63
+BATON ROUGE LA 70829-2910
+
+--- page 2 of 3 ---
+R0716-35   5-04
+STUDENT HEALTH CTR
+MSC 3005  SHC 100
+BATON ROUGE LA 70829-3005
+R0716-58   6-01
+FACILITY SERVICES
+MSC 3105  FSC 100
+BATON ROUGE LA 70829-3105
+R0716-05   6-01
+PRINTING SERVICES
+MSC 3120  FSC 175
+BATON ROUGE LA 70829-3120
+R0716-46   6-02
+ATHLETICS
+MSC 3205  ATH 200
+BATON ROUGE LA 70829-3205
+R0716-81   6-03
+ACCOUNTS PAYABLE
+MSC 3355  RRA 140
+BATON ROUGE LA 70829-3355
+R0716-02   6-03
+PROCUREMENT SVCS
+MSC 3360  RRA 150
+BATON ROUGE LA 70829-3360
+R0716-17   6-03
+PROCUREMENT SVCS
+MSC 3360  RRA 150
+BATON ROUGE LA 70829-3360
+R0716-79   6-04   ACCT
+UNIVERSITY POLICE
+MSC 3405  PSB 100
+BATON ROUGE LA 70829-3405
+R0716-20   6-05
+BEAU STUTES
+CONFERENCE SVCS
+MSC 3510  UNU 310
+BATON ROUGE LA 70829-3510
+R0716-55   6-05
+ADDISON CHERAMIE
+CONFERENCE SVCS
+MSC 3510  UNU 310
+BATON ROUGE LA 70829-3510
+R0716-08   6-05
+STUDENT MEDIA
+MSC 3515  UNU B34
+BATON ROUGE LA 70829-3515
+R0716-36   SB
+BROOKE E THIBODEAUX
+BOX 5266
+BATON ROUGE LA 70829-5266
+R0716-88   SB
+KAITLYN M ROBICHEAUX
+BOX 5418
+BATON ROUGE LA 70829-5418
+R0716-14   SB
+SAMUEL W OKAFOR
+BOX 5631
+BATON ROUGE LA 70829-5631
+R0716-25   SB
+HARPER J LEDOUX
+BOX 5972
+BATON ROUGE LA 70829-5972
+R0716-22   SB
+DEVONTE L GILMORE
+BOX 6233
+BATON ROUGE LA 70829-6233
+R0716-52   SB
+MARCUS D WHITFIELD
+BOX 6618
+BATON ROUGE LA 70829-6618
+R0716-87   SB
+JORDAN P MAYEUX
+BOX 6902
+BATON ROUGE LA 70829-6902
+R0716-34   SB
+MINH T PHAN
+BOX 7046
+BATON ROUGE LA 70829-7046
+R0716-86   SB
+CHLOE N BOURQUE
+BOX 7589
+BATON ROUGE LA 70829-7589
+R0716-39   SB
+ANH T NGUYEN
+BOX 7712
+BATON ROUGE LA 70829-7712
+R0716-80   SB
+TAYLOR R MENARD
+BOX 7933
+BATON ROUGE LA 70829-7933
+R0716-57   SB
+ISAIAH Q FONTAINE
+BOX 8015
+BATON ROUGE LA 70829-8015
+R0716-23   SB
+GRACE L QUEBEDEAUX
+BOX 8377
+BATON ROUGE LA 70829-8377
+R0716-18   SB
+LANDON T GUILLORY
+BOX 8612
+BATON ROUGE LA 70829-8612
+R0716-56   SB
+ZOE A PELLERIN
+BOX 8654
+BATON ROUGE LA 70829-8654
+R0716-28   OUT
+JASMINE K DORSEY
+1188 HUFF STATION RD NW UNIT 407
+ATLANTA GA 30318
+R0716-43   OUT
+TYRESE J COLEMAN
+5530 RIDGEWOOD PL UNIT 12
+JACKSON MS 39211
+R0716-62   OUT
+ALYSSA D FORTENBERRY
+508 N 31ST AVE APT C
+HATTIESBURG MS 39401
+R0716-01   OUT
+DAMIEN R PREJEAN
+4812 TRANSCONTINENTAL PL
+METAIRIE LA 70006
+
+--- page 3 of 3 ---
+R0716-67   OUT
+COLE M BREAUX
+2219 GENERAL TAYLOR ST
+NEW ORLEANS LA 70115
+R0716-84   OUT
+BROOKE E THIBODEAUX
+318 BAYOU DULARGE CT
+HOUMA LA 70363
+R0716-82   OUT
+OLIVIA R GUIDROZ
+77 MAGNOLIA TRACE DR
+MANDEVILLE LA 70448
+R0716-64   OUT
+EMMA C LANDRENEAU
+946 PRAIRIE RONDE HWY
+OPELOUSAS LA 70570
+R0716-06   OUT
+NATALIE G BROUSSARD
+41150 BLACK BAYOU RD
+GONZALES LA 70737
+R0716-12   OUT   ACCT
+HANNAH S KIMBALL
+4 PINNACLE PT
+LITTLE ROCK AR 72205
+R0716-41   OUT
+NATHANIEL B ARABIE
+6040 BIRCHBROOK DR APT 219
+DALLAS TX 75206
+R0716-59   OUT
+VICTOR A MONTALVO
+9434 KIRKGLEN FOREST DR
+HOUSTON TX 77089
+R0716-32   OUT
+MARCUS D WHITFIELD
+21907 CINCO MEADOW LN
+KATY TX 77450
+```
+
+## redirect\_log\_R0716.xlsx
+
+[Open the file](output/redirect_log_R0716.xlsx) · Excel workbook, 18 KB
+
+**Sheet: Log**
+
+| REDIRECT LOG |   |   |   |   |   |   |   |   |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Tray R0716 |   | Dispatch: Friday 7/17/2026 |   |   |   | Worked by: |   |   | Date: |   |   |   |   |   |
+| Piece no. | Pulled | Shape | Addressed to (as shown) | Class | Endorse- ment | Code | Name or dept for label | Dept (if a person) | New address (MSC and room, box, or street) | City ST ZIP | Rt-Stop | Found in | Return reason | Remarks |
+| R0716-01 | 2026-07-13 | Letter | DAMIEN PREJEAN, BOX 5533 | MKT | ASR | FW | DAMIEN R PREJEAN |   | 4812 TRANSCONTINENTAL PL | METAIRIE LA 70006 | OUT | FWD FO26-0600 |   |   |
+| R0716-02 | 2026-07-13 | Flat | Purchasing Dept - Bid Enclosed, Bid No. ISU-2607-118, 120 Cazayoux | FCM |   | CR | PROCUREMENT SVCS |   | MSC 3360  RRA 150 | BATON ROUGE LA 70829-3360 | 6-03 | MSL |   | BID - RUSH. Dept moved 7/6 |
+| R0716-03 | 2026-07-13 | Flat | ETHAN COMEAUX, BOX 7864 | PER |   | DW |   |   |   |   |   | FWD FO26-0018 |   | 3579. Order started 5/9, past 60 days |
+| R0716-04 | 2026-07-13 | Letter | Mr. &amp; Mrs. Keith Domingue, 10829 Greenwell Springs Rd, 70814 | FCM |   | MS |   |   |   |   |   |   |   | Not a campus address |
+| R0716-05 | 2026-07-13 | Flat | Duplicating Dept | MKT |   | CR | PRINTING SERVICES |   | MSC 3120  FSC 175 | BATON ROUGE LA 70829-3120 | 6-01 | MSL |   |   |
+| R0716-06 | 2026-07-13 | Letter | Natalie Broussard, Box 6729 | FCM |   | FW | NATALIE G BROUSSARD |   | 41150 BLACK BAYOU RD | GONZALES LA 70737 | OUT | FWD FO26-0010 |   |   |
+| R0716-07 | 2026-07-13 | Flat | Graduate Admissions | FCM |   | CR | GRADUATE SCHOOL |   | MSC 1225  THB 300 | BATON ROUGE LA 70829-1225 | 1-02 | MSL |   |   |
+| R0716-08 | 2026-07-13 | Letter | Letters to the Editor, The Lantern | FCM |   | CR | STUDENT MEDIA |   | MSC 3515  UNU B34 | BATON ROUGE LA 70829-3515 | 6-05 | MSL |   |   |
+| R0716-09 | 2026-07-13 | Letter | Dr. Thaddeus Roussel, Department of Mathematics, 303 Nelder Hall | FCM |   | CR | THADDEUS J ROUSSEL | DATA SCIENCE INST | MSC 2215  NEL 210 | BATON ROUGE LA 70829-2215 | 3-04 | EMP |   | Now at Data Science, not Math |
+| R0716-10 | 2026-07-13 | Letter | Correspondence Study | FCM |   | CR | ONLINE &amp; CONT ED |   | MSC 2735  PEL 301 | BATON ROUGE LA 70829-2735 | 5-01 | MSL |   |   |
+| R0716-11 | 2026-07-13 | Parcel | Testing Center, Student Services Center | GA |   | CR | TESTING CENTER |   | MSC 2730  PEL 51 | BATON ROUGE LA 70829-2730 | 5-01 | MSL |   | Still at Peltier until 8/3 |
+| R0716-12 | 2026-07-13 | Letter | Hannah S Kimball, Box 6491 | FCM |   | FW | HANNAH S KIMBALL |   | 4 PINNACLE PT | LITTLE ROCK AR 72205 | OUT | FWD FO26-0857 |   | ACCT 9589 0710 5270 2301 8829 06 |
+| R0716-13 | 2026-07-13 | Letter | Darlene Pourciau, 4127 Perkins Rd Apt 6, 70808 | FCM |   | MS |   |   |   |   |   |   |   | Not a campus address |
+| R0716-14 | 2026-07-13 | Letter | Samuel Okafor, Box 5361 | MKT |   | CR | SAMUEL W OKAFOR |   | BOX 5631 | BATON ROUGE LA 70829-5631 | SB | ROSTER |   | Box digits switched on piece |
+| R0716-15 | 2026-07-13 | Flat | International Student Office, 101 Thibaut Hall | PM |   | CR | INTERNATIONAL SVCS |   | MSC 1360  SSC 180 | BATON ROUGE LA 70829-1360 | 1-03 | MSL |   | Dept moved 7/13 |
+| R0716-16 | 2026-07-13 | Letter | Trevor H Maddox, Box 6850 | FCM |   | RS |   |   |   |   |   | ROSTER | MLNA | GRAD, no order |
+| R0716-17 | 2026-07-13 | Letter | Bayou Pump &amp; Valve Co, Port Allen LA 70767 (from PROCUREMENT SERVICES, 120 Cazayoux) | FCM |   | CR | PROCUREMENT SVCS |   | MSC 3360  RRA 150 | BATON ROUGE LA 70829-3360 | 6-03 | MSL |   | Our mail, came back NIXIE. Dept moved 7/6 |
+| R0716-18 | 2026-07-13 | Letter | Landon Guillory (incoming freshman), Catahoula Hall | FCM |   | CR | LANDON T GUILLORY |   | BOX 8612 | BATON ROUGE LA 70829-8612 | SB | ROSTER |   |   |
+| R0716-19 | 2026-07-13 | Flat | Philosophy and Religion, 310 Hollins Hall | PER |   | CR | PHILOSOPHY &amp; REL |   | MSC 1415  DGL 106 | BATON ROUGE LA 70829-1415 | 2-01 | MSL |   | Still at Daigle until 8/10 |
+| R0716-20 | 2026-07-13 | Parcel | Beau Stutes, Youth Robotics Camp, Maurepas Hall | GA |   | CR | BEAU STUTES | CONFERENCE SVCS | MSC 3510  UNU 310 | BATON ROUGE LA 70829-3510 | 6-05 | MSL |   | Camp guest |
+| R0716-21 | 2026-07-13 | Letter | Dr Gordon E Pitre, Dept of Geology &amp; Geophysics | MKT |   | CR | GORDON E PITRE | EARTH &amp; COASTAL SCI | MSC 2605  CSB 101 | BATON ROUGE LA 70829-2605 | 4-04 | EMP |   | Emeritus |
+| R0716-22 | 2026-07-13 | Parcel | Devonte Gilmore, Feliciana Hall Rm 207 | GA |   | CR | DEVONTE L GILMORE |   | BOX 6233 | BATON ROUGE LA 70829-6233 | SB | ROSTER |   |   |
+| R0716-23 | 2026-07-14 | Letter | Grace L Quebedeaux, Tchefuncte Hall 316 | FCM |   | CR | GRACE L QUEBEDEAUX |   | BOX 8377 | BATON ROUGE LA 70829-8377 | SB | ROSTER |   | AWAY. Order FO26-0073 ran out 6/30, hold in box |
+| R0716-24 | 2026-07-14 | Letter | Prof. Lena Marquette, Department of English | FCM |   | CR | LENA MARQUETTE | ENGLISH | MSC 1405  DGL 260 | BATON ROUGE LA 70829-1405 | 2-01 | MSL |   | Not in directory, sent to dept |
+| R0716-25 | 2026-07-14 | Letter | Harper J Ledoux, Box 5792 | FCM |   | CR | HARPER J LEDOUX |   | BOX 5972 | BATON ROUGE LA 70829-5972 | SB | ROSTER |   | Box digits switched on piece |
+| R0716-26 | 2026-07-14 | Letter | SIERRA HOLLIS, BOX 8190 | MKT | CSR | DW |   |   |   |   |   | FWD FO26-0013 |   | CSR, waste even with an order |
+| R0716-27 | 2026-07-14 | Letter | Preston Galloway, Box 5099 | FCM |   | RS |   |   |   |   |   |   | ANK | Not in any directory. Box 5099 is someone else |
+| R0716-28 | 2026-07-14 | Letter | Jasmine Dorsey, Box 6075 | FCM | ASR | FW | JASMINE K DORSEY |   | 1188 HUFF STATION RD NW UNIT 407 | ATLANTA GA 30318 | OUT | FWD FO26-0430 |   |   |
+| R0716-29 | 2026-07-14 | Letter | Bianca Arceneaux, Box 8456 | FCM |   | RS |   |   |   |   |   | FWD FO25-0018 | UTF | Order ran out 5/16/26 |
+| R0716-30 | 2026-07-14 | Letter | Executive MBA Program | FCM | RSR | CR | MBA PROGRAM |   | MSC 2810  FUS 2110 | BATON ROUGE LA 70829-2810 | 5-02 | MSL |   |   |
+| R0716-31 | 2026-07-14 | Letter | NATHANIEL B ARABIE, BOX 5147 | MKT |   | DW |   |   |   |   |   | FWD FO26-0127 |   | No endorsement |
+| R0716-32 | 2026-07-14 | Letter | Marcus D Whitfield, Box 6618 | FCM |   | FW | MARCUS D WHITFIELD |   | 21907 CINCO MEADOW LN | KATY TX 77450 | OUT | FWD FO26-0157 |   |   |
+| R0716-33 | 2026-07-14 | Flat | Geology Library | PER |   | CR | LIBRARIES |   | MSC 1705  LIB 101 | BATON ROUGE LA 70829-1705 | 2-04 | MSL |   | Geology Library closed 2022 |
+| R0716-34 | 2026-07-14 | Letter | MINH T PHAN, TCHEFUNCTE HALL RM 410 | MKT |   | CR | MINH T PHAN |   | BOX 7046 | BATON ROUGE LA 70829-7046 | SB | ROSTER |   |   |
+| R0716-35 | 2026-07-14 | Letter | Infirmary - Billing | FCM |   | CR | STUDENT HEALTH CTR |   | MSC 3005  SHC 100 | BATON ROUGE LA 70829-3005 | 5-04 | MSL |   |   |
+| R0716-36 | 2026-07-14 | Letter | Brooke E Thibodeaux, Box 5266 | FCM | RSR | CR | BROOKE E THIBODEAUX |   | BOX 5266 | BATON ROUGE LA 70829-5266 | SB | ROSTER |   | AWAY. RSR, so not forwarded. Hold in box |
+| R0716-37 | 2026-07-14 | Letter | MIRANDA KESSLER, IBERVILLE HALL 205 | MKT |   | DW |   |   |   |   |   |   |   | Not in any directory. No endorsement |
+| R0716-38 | 2026-07-14 | Letter | LAUREN SIBLEY OR CURRENT RESIDENT, BOX 5920 | MKT |   | DW |   |   |   |   |   | ROSTER |   | GRAD, no order, no endorsement |
+| R0716-39 | 2026-07-14 | Letter | ANH T NGUYEN, CATAHOULA HALL 115 | FCM |   | CR | ANH T NGUYEN |   | BOX 7712 | BATON ROUGE LA 70829-7712 | SB | ROSTER |   | Matched on MI and room. Order on file is Anh K, not used |
+| R0716-40 | 2026-07-14 | Letter | Alyssa D Fortenberry, Box 5709 | FCM | RSR | RS |   |   |   |   |   | FWD FO26-0940 | UTF | RSR. Do not give sender the new address |
+| R0716-41 | 2026-07-14 | Letter | Nathaniel Arabie, Box 5147 | FCM |   | FW | NATHANIEL B ARABIE |   | 6040 BIRCHBROOK DR APT 219 | DALLAS TX 75206 | OUT | FWD FO26-0127 |   |   |
+| R0716-42 | 2026-07-14 | Letter | Ethan J Comeaux, Box 7864 | MKT |   | DW |   |   |   |   |   | FWD FO26-0018 |   | No endorsement |
+| R0716-43 | 2026-07-14 | Letter | Tyrese J Coleman, Box 8240 | FCM | ASR | FW | TYRESE J COLEMAN |   | 5530 RIDGEWOOD PL UNIT 12 | JACKSON MS 39211 | OUT | FWD FO26-0873 |   |   |
+| R0716-44 | 2026-07-14 | Letter | ANDRE PICOU, BOX 7455 | MKT | RSR | RS |   |   |   |   |   | ROSTER | MLNA | WDRN, no order |
+| R0716-45 | 2026-07-15 | Letter | Career Placement Center | MKT |   | CR | CAREER SERVICES |   | MSC 1325  SSC 158 | BATON ROUGE LA 70829-1325 | 1-03 | MSL |   |   |
+| R0716-46 | 2026-07-15 | Parcel | Coach Terrell Banks, Athletic Dept | GA |   | CR | ATHLETICS |   | MSC 3205  ATH 200 | BATON ROUGE LA 70829-3205 | 6-02 | EMP |   | Banks separated 4/10/26, sent to dept |
+| R0716-47 | 2026-07-15 | Letter | Kelsey Vidrine, Box 7128 | FCM |   | RS |   |   |   |   |   | ROSTER | MLNA | GRAD, no order |
+| R0716-48 | 2026-07-15 | Letter | Dr. P. Raghunathan | FCM |   | CR | PRIYA S RAGHUNATHAN | CHEMISTRY | MSC 1910  BSC 232 | BATON ROUGE LA 70829-1910 | 3-01 | EMP |   | Only P Raghunathan on file |
+| R0716-49 | 2026-07-15 | Letter | Dr. Julia Hebert, School of Nursing, Thibaut Hall | FCM |   | CR | JULIA F HEBERT | SCHOOL OF NURSING | MSC 2905  HSB 210 | BATON ROUGE LA 70829-2905 | 5-03 | EMP |   |   |
+| R0716-50 | 2026-07-15 | Letter | Dustin Melancon, Houma LA 70360 (from Records &amp; Registration) | FCM |   | CR | REGISTRAR |   | MSC 1305  SSC 112 | BATON ROUGE LA 70829-1305 | 1-03 | MSL |   | Our mail, came back NIXIE |
+| R0716-51 | 2026-07-15 | Flat | Office of Sponsored Programs | FCM |   | CR | RESEARCH ADMIN |   | MSC 1220  THB 206 | BATON ROUGE LA 70829-1220 | 1-02 | MSL |   | ACCT 9589 0710 5270 2217 4408 31 |
+| R0716-52 | 2026-07-15 | Letter | MARCUS WHITFIELD, BOX 6618 | MKT |   | CR | MARCUS D WHITFIELD |   | BOX 6618 | BATON ROUGE LA 70829-6618 | SB | ROSTER |   | AWAY. No endorsement, so not forwarded. Hold in box |
+| R0716-53 | 2026-07-15 | Flat | Prof Marguerite Olinde, History Dept, 210 Daigle Hall | PER |   | CR | HISTORY |   | MSC 1505  HOL 224 | BATON ROUGE LA 70829-1505 | 2-02 | EMP |   | Olinde retired 1/9/26, sent to dept. Dept moved 6/29 |
+| R0716-54 | 2026-07-15 | Letter | Personnel Office, Employment Verification | FCM | RSR | CR | HUMAN RESOURCES |   | MSC 1205  THB 110 | BATON ROUGE LA 70829-1205 | 1-02 | MSL |   |   |
+| R0716-55 | 2026-07-15 | Letter | Addison Cheramie, Pelican Cheer Camp, Feliciana Hall 304 | FCM |   | CR | ADDISON CHERAMIE | CONFERENCE SVCS | MSC 3510  UNU 310 | BATON ROUGE LA 70829-3510 | 6-05 | MSL |   | Camp guest |
+| R0716-56 | 2026-07-15 | Flat | ZOE PELLERIN | MKT |   | CR | ZOE A PELLERIN |   | BOX 8654 | BATON ROUGE LA 70829-8654 | SB | ROSTER |   |   |
+| R0716-57 | 2026-07-15 | Letter | Isaiah Fontaine, Box 8105 | FCM |   | CR | ISAIAH Q FONTAINE |   | BOX 8015 | BATON ROUGE LA 70829-8015 | SB | ROSTER |   | Box digits switched on piece |
+
+… (31 more rows in the original file)
+
+**Sheet: Day Sheet**
+
+| DAY SHEET - TRAY R0716 |   |   |   |   |   |   |
+|---|---|---|---|---|---|---|
+| Code | FCM | PER | MKT | GA | PM | Total |
+| CR  Campus redirect | 36 | 5 | 10 | 4 | 1 | 56 |
+| FW  Forward off campus | 8 | 1 | 1 | 1 | 2 | 13 |
+| RS  Return to sender | 9 | 0 | 1 | 0 | 0 | 10 |
+| DW  Waste | 0 | 1 | 5 | 0 | 0 | 6 |
+| MS  Missent, back to USPS | 3 | 0 | 0 | 0 | 0 | 3 |
+| Total worked | 56 | 7 | 17 | 5 | 3 | 88 |
+| Pieces in tray | 88 |   |   |   |   |   |
+| Not yet worked | 0 |   |   |   |   |   |
+| Labels needed (CR + FW) | 69 |   |   |   |   |   |
+| Returns by reason | Count |   |   |   |   |   |
+| MLNA  Moved, left no address | 3 |   |   |   |   |   |
+| UTF  Unable to forward | 4 |   |   |   |   |   |
+| ANK  Attempted, not known | 2 |   |   |   |   |   |
+| IA  Insufficient address | 1 |   |   |   |   |   |
