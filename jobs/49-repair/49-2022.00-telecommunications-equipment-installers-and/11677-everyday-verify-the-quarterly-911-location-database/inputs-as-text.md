@@ -1,0 +1,1250 @@
+# The files that came with the request, as text
+
+[Back to the assignment](README.md). This page was made automatically from the files so that they can be read here. Long files are cut, and layout, formulas and pictures are left out. The originals count.
+
+## 911\_verification\_2026Q3.xlsx
+
+[Open the file](inputs/911_verification_2026Q3.xlsx) · Excel workbook, 34 KB
+
+**Sheet: Summary**
+
+| 911 database verification, 3rd quarter 2026 |   |
+|---|---|
+| Skywalk Tenant Telephone Co., 348 W Superior St and 14 N 4th Ave W |   |
+| Switch station list dated | 9/14/2026 |
+| ALI extract dated | 9/14/2026 |
+| Done by | Gary Brooks |
+| Finished | 9/15/2026 |
+| ALI file sent | SKTT\_20260915\_014.csv (cycle 014) |
+| Stations on switch | 193 |
+| with own outside number | 152 |
+| no outside number (send floor ELIN) | 39 |
+| no set (port X) | 2 |
+| ALI records in extract | 165 |
+| that are ELINs | 13 |
+| ALI inserts (I) | 1 |
+| ALI changes (C) | 3 |
+| ALI deletes (D) | 1 |
+| ALI unlocks (U) | 0 |
+| ALI records once file loads | 165 |
+| Check: sets with own number plus ELINs | 165 |
+| Switch fixes | 1 |
+
+**Sheet: Switch to ALI**
+
+| Ext | Tenant | Set name | Type | Port | Room | Location should read | Sends on 911 | ALI name | ALI address | ALI location | Result | Note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2100 | NORRLAND TITLE AND ABSTRACT | FRONT COUNTER | 9611 | S00015 | M-110 | FL 1 STE 110 | 2100 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2101 | NORRLAND TITLE AND ABSTRACT | CLOSER 1 | 9608 | S00016 | M-110 | FL 1 STE 110 | 2101 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2102 | NORRLAND TITLE AND ABSTRACT | CLOSER 2 | 9608 | S00017 | M-110 | FL 1 STE 110 | 2102 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2103 | NORRLAND TITLE AND ABSTRACT | CLOSER 3 | 9608 | S00018 | M-110 | FL 1 STE 110 | 2103 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2104 | NORRLAND TITLE AND ABSTRACT | EXAMINER 1 | 9608 | S00019 | M-110 | FL 1 STE 110 | 2104 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2105 | NORRLAND TITLE AND ABSTRACT | EXAMINER 2 | 9608 | S00020 | M-110 | FL 1 STE 110 | 2105 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2106 | NORRLAND TITLE AND ABSTRACT | RECORDING DESK | 9608 | S00021 | M-110 | FL 1 STE 110 | 2106 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2107 | NORRLAND TITLE AND ABSTRACT | FAX | 2500 | 001V301 | M-110 | FL 1 STE 110 | 2107 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2108 | NORRLAND TITLE AND ABSTRACT | MANAGER | 9611 | S00022 | M-110 | FL 1 STE 110 | 2108 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | OK |   |
+| 2110 | AERIAL LIFT TRAVEL | COUNTER 1 | 1408 | 001V201 | M-120 | FL 1 STE 120 | 2110 | AERIAL LIFT TRAVEL | 348 W SUPERIOR ST | FL 1 STE 120 | OK |   |
+| 2111 | AERIAL LIFT TRAVEL | COUNTER 2 | 1408 | 001V202 | M-120 | FL 1 STE 120 | 2111 | AERIAL LIFT TRAVEL | 348 W SUPERIOR ST | FL 1 STE 120 | OK |   |
+| 2112 | AERIAL LIFT TRAVEL | BACK OFC | 1408 | 001V203 | M-120 | FL 1 STE 120 | 2112 | AERIAL LIFT TRAVEL | 348 W SUPERIOR ST | FL 1 STE 120 | OK |   |
+| 2113 | AERIAL LIFT TRAVEL | FAX | 2500 | 001V302 | M-120 | FL 1 STE 120 | 2113 | AERIAL LIFT TRAVEL | 348 W SUPERIOR ST | FL 1 STE 120 | OK |   |
+| 2114 | BRANDVIK FAMILY DENTAL | RECEPTION | 9611 | S00024 | M-210 | FL 2 STE 210 | 2114 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | OK |   |
+| 2115 | BRANDVIK FAMILY DENTAL | CHECKOUT | 9608 | S00026 | M-210 | FL 2 STE 210 | 2115 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | OK |   |
+| 2116 | BRANDVIK FAMILY DENTAL | OP 2 | 9608 | S00028 | M-210 | FL 2 STE 210 | 2116 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | OK |   |
+| 2117 | BRANDVIK FAMILY DENTAL | OP 3 | 9608 | S00029 | M-210 | FL 2 STE 210 | 2117 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | OK |   |
+| 2118 | BRANDVIK FAMILY DENTAL | OP 4 | 9608 | S00030 | M-210 | FL 2 STE 210 | 2118 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | OK |   |
+| 2119 | BRANDVIK FAMILY DENTAL | LAB | 9608 | S00031 | M-210 | FL 2 STE 210 | 2119 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | OK |   |
+| 2120 | BRANDVIK FAMILY DENTAL | CONSULT RM | 9608 | S00033 | M-210 | FL 2 STE 210 | 2120 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | OK |   |
+| 2121 | SAWTOOTH MARINE SURVEYORS | SURVEYOR 1 | 1408 | 001V204 | M-220 | FL 2 STE 220 | 2121 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | OK |   |
+| 2122 | SAWTOOTH MARINE SURVEYORS | MAIN DESK | 1408 | 001V205 | M-220 | FL 2 STE 220 | 2122 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | OK |   |
+| 2123 | SAWTOOTH MARINE SURVEYORS | SURVEYOR 2 | 1408 | 001V206 | M-220 | FL 2 STE 220 | 2123 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | OK |   |
+| 2124 | SAWTOOTH MARINE SURVEYORS | SURVEYOR 3 | 1408 | 001V207 | M-220 | FL 2 STE 220 | 2124 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | OK |   |
+| 2125 | SAWTOOTH MARINE SURVEYORS | FAX | 2500 | 001V303 | M-220 | FL 2 STE 220 | 2125 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | OK |   |
+| 2127 | LESTER RIVER PHYSICAL THERAPY | FRONT DESK | 9611 | S00034 | A-110 | FL 1 STE 110 | 2127 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | OK |   |
+| 2128 | LESTER RIVER PHYSICAL THERAPY | SCHEDULING | 9608 | S00035 | A-110 | FL 1 STE 110 | 2128 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | OK |   |
+| 2129 | LESTER RIVER PHYSICAL THERAPY | GYM FLOOR | 9608 | S00037 | A-110 | FL 1 STE 110 | 2129 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | OK |   |
+| 2130 | LESTER RIVER PHYSICAL THERAPY | TREATMENT 1 | 9608 | S00039 | A-110 | FL 1 STE 110 | 2130 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | OK |   |
+| 2131 | LESTER RIVER PHYSICAL THERAPY | TREATMENT 2 | 9608 | S00040 | A-110 | FL 1 STE 110 | 2131 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | OK |   |
+| 2132 | LESTER RIVER PHYSICAL THERAPY | TREATMENT 3 | 9608 | S00041 | A-110 | FL 1 STE 110 | 2132 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | OK |   |
+| 2133 | LESTER RIVER PHYSICAL THERAPY | DIRECTOR | 9608 | S00043 | A-110 | FL 1 STE 110 | 2133 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | OK |   |
+| 2134 | LESTER RIVER PHYSICAL THERAPY | FAX | 2500 | 002V301 | A-110 | FL 1 STE 110 | 2134 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | OK |   |
+| 2135 | SUPERIOR STREET HEARING CLINIC | FRONT DESK | 9611 | S00045 | A-120 | FL 1 STE 120 | 2135 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | OK |   |
+| 2136 | SUPERIOR STREET HEARING CLINIC | BOOTH 1 | 9608 | S00047 | A-120 | FL 1 STE 120 | 2136 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | OK |   |
+| 2137 | SUPERIOR STREET HEARING CLINIC | BOOTH 2 | 9608 | S00049 | A-120 | FL 1 STE 120 | 2137 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | OK |   |
+| 2138 | SUPERIOR STREET HEARING CLINIC | AUDIOLOGIST | 9608 | S00050 | A-120 | FL 1 STE 120 | 2138 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | OK |   |
+| 2139 | SUPERIOR STREET HEARING CLINIC | FAX | 2500 | 002V302 | A-120 | FL 1 STE 120 | 2139 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | OK |   |
+| 2140 | NORTH PIER INSURANCE AGENCY | RECEPTION | 9611 | S00051 | M-310 | FL 3 STE 310 | 2140 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | OK |   |
+| 2141 | NORTH PIER INSURANCE AGENCY | COMMERCIAL 1 | 9608 | S00052 | M-310 | FL 3 STE 310 | 2141 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | OK |   |
+| 2142 | NORTH PIER INSURANCE AGENCY | COMMERCIAL 2 | 9608 | S00053 | M-310 | FL 3 STE 310 | 2142 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | OK |   |
+| 2143 | NORTH PIER INSURANCE AGENCY | PERSONAL 1 | 9608 | S00054 | M-310 | FL 3 STE 310 | 2143 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | OK |   |
+| 2144 | NORTH PIER INSURANCE AGENCY | PERSONAL 2 | 9608 | S00055 | M-310 | FL 3 STE 310 | 2144 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | OK |   |
+| 2145 | NORTH PIER INSURANCE AGENCY | CLAIMS | 9608 | S00056 | M-310 | FL 3 STE 310 | 2145 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | OK |   |
+| 2146 | NORTH PIER INSURANCE AGENCY | ACCOUNTING | 9608 | S00057 | M-320 | FL 3 STE 320 | 2146 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 320 | OK |   |
+| 2147 | NORTH PIER INSURANCE AGENCY | PRINCIPAL | 9611 | S00058 | M-320 | FL 3 STE 320 | 2147 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 320 | OK |   |
+| 2148 | NORTH PIER INSURANCE AGENCY | PRODUCER 4 | 9608 | S00059 | M-320 | FL 3 STE 320 | 2148 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 320 | OK |   |
+| 2149 | RAUTIO AND LUND CPAS | RECEPTION | 9611 | S00061 | M-410 | FL 4 STE 410 | 2149 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2150 | RAUTIO AND LUND CPAS | PARTNER 1 | 9641 | S00062 | M-410 | FL 4 STE 410 | 2150 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2151 | RAUTIO AND LUND CPAS | PARTNER 2 | 9641 | S00063 | M-410 | FL 4 STE 410 | 2151 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2152 | RAUTIO AND LUND CPAS | STAFF ACCT 1 | 9608 | S00064 | M-410 | FL 4 STE 410 | 2152 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2153 | RAUTIO AND LUND CPAS | STAFF ACCT 2 | 9608 | S00066 | M-410 | FL 4 STE 410 | 2153 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2154 | RAUTIO AND LUND CPAS | STAFF ACCT 3 | 9608 | S00068 | M-410 | FL 4 STE 410 | 2154 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2155 | RAUTIO AND LUND CPAS | PAYROLL | 9608 | S00069 | M-410 | FL 4 STE 410 | 2155 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2156 | RAUTIO AND LUND CPAS | BOOKKEEPING | 9608 | S00070 | M-410 | FL 4 STE 410 | 2156 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2157 | RAUTIO AND LUND CPAS | ADMIN | 9608 | S00071 | M-410 | FL 4 STE 410 | 2157 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2158 | RAUTIO AND LUND CPAS | SEASONAL VM | 9608 | X |   |   | none |   |   |   | No set |   |
+| 2159 | RAUTIO AND LUND CPAS | FAX | 2500 | 001V304 | M-410 | FL 4 STE 410 | 2159 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | OK |   |
+| 2160 | HARBOR LIGHT REALTY | FRONT DESK | 9608 | S00072 | M-420 | FL 4 STE 420 | 2160 | HARBOR LIGHT REALTY | 348 W SUPERIOR ST | FL 4 STE 420 | OK |   |
+
+… (134 more rows in the original file)
+
+**Sheet: ALI to Switch**
+
+| TN | ALI name | ALI address | ALI location | COS | Main TN | Matches | Result | Note |
+|---|---|---|---|---|---|---|---|---|
+| 5552100 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552101 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552102 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552103 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552104 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552105 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552106 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552107 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552108 | NORRLAND TITLE AND ABSTRACT | 348 W SUPERIOR ST | FL 1 STE 110 | 4 | 5552100 | Station | OK |   |
+| 5552110 | AERIAL LIFT TRAVEL | 348 W SUPERIOR ST | FL 1 STE 120 | 4 | 5552110 | Station | OK |   |
+| 5552111 | AERIAL LIFT TRAVEL | 348 W SUPERIOR ST | FL 1 STE 120 | 4 | 5552110 | Station | OK |   |
+| 5552112 | AERIAL LIFT TRAVEL | 348 W SUPERIOR ST | FL 1 STE 120 | 4 | 5552110 | Station | OK |   |
+| 5552113 | AERIAL LIFT TRAVEL | 348 W SUPERIOR ST | FL 1 STE 120 | 4 | 5552110 | Station | OK |   |
+| 5552114 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | 4 | 5552114 | Station | OK |   |
+| 5552115 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | 4 | 5552114 | Station | OK |   |
+| 5552116 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | 4 | 5552114 | Station | OK |   |
+| 5552117 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | 4 | 5552114 | Station | OK |   |
+| 5552118 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | 4 | 5552114 | Station | OK |   |
+| 5552119 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | 4 | 5552114 | Station | OK |   |
+| 5552120 | BRANDVIK FAMILY DENTAL | 348 W SUPERIOR ST | FL 2 STE 210 | 4 | 5552114 | Station | OK |   |
+| 5552121 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | 4 | 5552122 | Station | OK |   |
+| 5552122 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | 4 | 5552122 | Station | OK |   |
+| 5552123 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | 4 | 5552122 | Station | OK |   |
+| 5552124 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | 4 | 5552122 | Station | OK |   |
+| 5552125 | SAWTOOTH MARINE SURVEYORS | 348 W SUPERIOR ST | FL 2 STE 220 | 4 | 5552122 | Station | OK |   |
+| 5552127 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | 4 | 5552127 | Station | OK |   |
+| 5552128 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | 4 | 5552127 | Station | OK |   |
+| 5552129 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | 4 | 5552127 | Station | OK |   |
+| 5552130 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | 4 | 5552127 | Station | OK |   |
+| 5552131 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | 4 | 5552127 | Station | OK |   |
+| 5552132 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | 4 | 5552127 | Station | OK |   |
+| 5552133 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | 4 | 5552127 | Station | OK |   |
+| 5552134 | LESTER RIVER PHYSICAL THERAPY | 14 N 4TH AVE W | FL 1 STE 110 | 4 | 5552127 | Station | OK |   |
+| 5552135 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | 4 | 5552135 | Station | OK |   |
+| 5552136 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | 4 | 5552135 | Station | OK |   |
+| 5552137 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | 4 | 5552135 | Station | OK |   |
+| 5552138 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | 4 | 5552135 | Station | OK |   |
+| 5552139 | SUPERIOR STREET HEARING CLINIC | 14 N 4TH AVE W | FL 1 STE 120 | 4 | 5552135 | Station | OK |   |
+| 5552140 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | 4 | 5552140 | Station | OK |   |
+| 5552141 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | 4 | 5552140 | Station | OK |   |
+| 5552142 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | 4 | 5552140 | Station | OK |   |
+| 5552143 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | 4 | 5552140 | Station | OK |   |
+| 5552144 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | 4 | 5552140 | Station | OK |   |
+| 5552145 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 310 | 4 | 5552140 | Station | OK |   |
+| 5552146 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 320 | 4 | 5552140 | Station | OK |   |
+| 5552147 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 320 | 4 | 5552140 | Station | OK |   |
+| 5552148 | NORTH PIER INSURANCE AGENCY | 348 W SUPERIOR ST | FL 3 STE 320 | 4 | 5552140 | Station | OK |   |
+| 5552149 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552150 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552151 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552152 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552153 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552154 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552155 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552156 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552157 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552159 | RAUTIO AND LUND CPAS | 348 W SUPERIOR ST | FL 4 STE 410 | 4 | 5552149 | Station | OK |   |
+| 5552160 | HARBOR LIGHT REALTY | 348 W SUPERIOR ST | FL 4 STE 420 | 4 | 5552160 | Station | OK |   |
+| 5552161 | HARBOR LIGHT REALTY | 348 W SUPERIOR ST | FL 4 STE 420 | 4 | 5552160 | Station | OK |   |
+
+… (106 more rows in the original file)
+
+**Sheet: ALI file**
+
+| Code | TN | Name | What and why | Order no. | Return file |
+|---|---|---|---|---|---|
+| C | 555-2176 | KINGSBURY ENGINEERING | Location FL 5 STE 510 to FL 5 STE 520 | 26-287 | Accepted 9/16 |
+| D | 555-2198 | NORTH SHORE COPY AND PRINT | Moved out of 620 in July, number is spare | 26-291 | Accepted 9/16 |
+| C | 555-2233 | IRON TRAIL STAFFING | Name was IRON TRAIL TEMPORARIES | QV-2026-3 | Accepted 9/16 |
+| I | 555-2253 | SPIRIT VALLEY BOOKKEEPING | Was never loaded. FL 2 STE 220, annex | 26-279 | Accepted 9/16 |
+| C | 555-2296 | MESABA EXCHANGE BLDG | Location ELEVATOR CAR 1 to ELEVATOR CAR 2 | QV-2026-3 | Accepted 9/16 |
+
+**Sheet: Switch fixes**
+
+| Ext | Tenant | Room | Field | Now | Should be | Why | Keyed |
+|---|---|---|---|---|---|---|---|
+| 7053 | Kingsbury Engineering | M-520 | Emergency Location Ext | 7053 | 2286 | Break room. Was left at default | GB 9/15 |
+
+## ALI\_extract\_SKTT\_20261209.csv
+
+[Open the file](inputs/ALI_extract_SKTT_20261209.csv) · CSV table, 20 KB
+
+| NPA | TN | HOUSE\_NO | PRE\_DIR | STREET | ST\_SUFFIX | POST\_DIR | COMMUNITY | STATE | ZIP | LOCATION | CUST\_NAME | COS | TOS | MAIN\_NPA | MAIN\_TN |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 218 | 5552100 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552101 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552102 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552103 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552104 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552105 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552106 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552107 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552108 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 110 | NORRLAND TITLE AND ABSTRACT | 4 | 0 | 218 | 5552100 |
+| 218 | 5552110 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 120 | AERIAL LIFT TRAVEL | 4 | 0 | 218 | 5552110 |
+| 218 | 5552111 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 120 | AERIAL LIFT TRAVEL | 4 | 0 | 218 | 5552110 |
+| 218 | 5552112 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 120 | AERIAL LIFT TRAVEL | 4 | 0 | 218 | 5552110 |
+| 218 | 5552113 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 1 STE 120 | AERIAL LIFT TRAVEL | 4 | 0 | 218 | 5552110 |
+| 218 | 5552114 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 210 | BRANDVIK FAMILY DENTAL | 4 | 0 | 218 | 5552114 |
+| 218 | 5552115 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 210 | BRANDVIK FAMILY DENTAL | 4 | 0 | 218 | 5552114 |
+| 218 | 5552116 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 210 | BRANDVIK FAMILY DENTAL | 4 | 0 | 218 | 5552114 |
+| 218 | 5552117 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 210 | BRANDVIK FAMILY DENTAL | 4 | 0 | 218 | 5552114 |
+| 218 | 5552118 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 210 | BRANDVIK FAMILY DENTAL | 4 | 0 | 218 | 5552114 |
+| 218 | 5552119 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 210 | BRANDVIK FAMILY DENTAL | 4 | 0 | 218 | 5552114 |
+| 218 | 5552120 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 210 | BRANDVIK FAMILY DENTAL | 4 | 0 | 218 | 5552114 |
+| 218 | 5552121 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 220 | SAWTOOTH MARINE SURVEYORS | 4 | 0 | 218 | 5552122 |
+| 218 | 5552122 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 220 | SAWTOOTH MARINE SURVEYORS | 4 | 0 | 218 | 5552122 |
+| 218 | 5552123 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 220 | SAWTOOTH MARINE SURVEYORS | 4 | 0 | 218 | 5552122 |
+| 218 | 5552124 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 220 | SAWTOOTH MARINE SURVEYORS | 4 | 0 | 218 | 5552122 |
+| 218 | 5552125 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 2 STE 220 | SAWTOOTH MARINE SURVEYORS | 4 | 0 | 218 | 5552122 |
+| 218 | 5552127 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 110 | LESTER RIVER PHYSICAL THERAPY | 4 | 0 | 218 | 5552127 |
+| 218 | 5552128 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 110 | LESTER RIVER PHYSICAL THERAPY | 4 | 0 | 218 | 5552127 |
+| 218 | 5552129 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 110 | LESTER RIVER PHYSICAL THERAPY | 4 | 0 | 218 | 5552127 |
+| 218 | 5552130 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 110 | LESTER RIVER PHYSICAL THERAPY | 4 | 0 | 218 | 5552127 |
+| 218 | 5552131 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 110 | LESTER RIVER PHYSICAL THERAPY | 4 | 0 | 218 | 5552127 |
+| 218 | 5552132 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 110 | LESTER RIVER PHYSICAL THERAPY | 4 | 0 | 218 | 5552127 |
+| 218 | 5552133 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 110 | LESTER RIVER PHYSICAL THERAPY | 4 | 0 | 218 | 5552127 |
+| 218 | 5552134 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 110 | LESTER RIVER PHYSICAL THERAPY | 1 | 0 | 218 | 5552127 |
+| 218 | 5552135 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 120 | SUPERIOR STREET HEARING CLINIC | 4 | 0 | 218 | 5552135 |
+| 218 | 5552136 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 120 | SUPERIOR STREET HEARING CLINIC | 4 | 0 | 218 | 5552135 |
+| 218 | 5552137 | 14 | S | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 120 | SUPERIOR STREET HEARING CLINIC | 4 | 0 | 218 | 5552135 |
+| 218 | 5552138 | 14 | S | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 120 | SUPERIOR STREET HEARING CLINIC | 4 | 0 | 218 | 5552135 |
+| 218 | 5552139 | 14 | N | 4TH | AVE | W | DULUTH | MN | 55802 | FL 1 STE 120 | SUPERIOR STREET HEARING CLINIC | 4 | 0 | 218 | 5552135 |
+| 218 | 5552140 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 310 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552141 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 310 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552142 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 310 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552143 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 310 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552144 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 310 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552145 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 310 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552146 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 320 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552147 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 320 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552148 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 3 STE 320 | NORTH PIER INSURANCE AGENCY | 4 | 0 | 218 | 5552140 |
+| 218 | 5552149 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552150 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552151 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552152 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552153 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552154 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552155 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 |   | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552156 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552157 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552159 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 410 | RAUTIO AND LUND CPAS | 4 | 0 | 218 | 5552149 |
+| 218 | 5552160 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 420 | HARBOR LIGHT REALTY | 4 | 0 | 218 | 5552160 |
+| 218 | 5552161 | 348 | W | SUPERIOR | ST |   | DULUTH | MN | 55802 | FL 4 STE 420 | HARBOR LIGHT REALTY | 4 | 0 | 218 | 5552160 |
+
+… (109 more rows and more columns in the original file)
+
+## MSAG\_excerpt\_downtown\_Duluth.csv
+
+[Open the file](inputs/MSAG_excerpt_downtown_Duluth.csv) · CSV table, 1 KB
+
+| PRE\_DIR | STREET | ST\_SUFFIX | POST\_DIR | LOW | HIGH | ODD\_EVEN\_BOTH | COMMUNITY | STATE | COUNTY\_ID | EXCHANGE | ESN |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| N | 1ST | AVE | W | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 411 |
+| W | 1ST | ST |   | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 411 |
+| W | 1ST | ST |   | 300 | 599 | B | DULUTH | MN | 137 | DLTH | 412 |
+| N | 2ND | AVE | W | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 411 |
+| S | 2ND | AVE | W | 1 | 99 | B | DULUTH | MN | 137 | DLTH | 415 |
+| W | 2ND | ST |   | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 411 |
+| W | 2ND | ST |   | 300 | 599 | B | DULUTH | MN | 137 | DLTH | 412 |
+| N | 3RD | AVE | W | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 412 |
+| S | 3RD | AVE | W | 1 | 99 | B | DULUTH | MN | 137 | DLTH | 415 |
+| N | 4TH | AVE | W | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 412 |
+| S | 4TH | AVE | W | 1 | 99 | B | DULUTH | MN | 137 | DLTH | 415 |
+| N | 5TH | AVE | W | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 412 |
+| S | 5TH | AVE | W | 1 | 399 | B | DULUTH | MN | 137 | DLTH | 415 |
+| N | LAKE | AVE |   | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 411 |
+| S | LAKE | AVE |   | 1 | 499 | B | DULUTH | MN | 137 | DLTH | 415 |
+| W | MICHIGAN | ST |   | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 411 |
+| W | MICHIGAN | ST |   | 300 | 599 | B | DULUTH | MN | 137 | DLTH | 415 |
+| E | SUPERIOR | ST |   | 1 | 99 | B | DULUTH | MN | 137 | DLTH | 411 |
+| E | SUPERIOR | ST |   | 100 | 399 | B | DULUTH | MN | 137 | DLTH | 413 |
+| W | SUPERIOR | ST |   | 1 | 299 | B | DULUTH | MN | 137 | DLTH | 411 |
+| W | SUPERIOR | ST |   | 300 | 599 | B | DULUTH | MN | 137 | DLTH | 412 |
+| W | SUPERIOR | ST |   | 600 | 1299 | B | DULUTH | MN | 137 | DLTH | 416 |
+
+## PS-ALI\_file\_guide\_r3.0.pdf
+
+[Open the file](inputs/PS-ALI_file_guide_r3.0.pdf) · PDF, 7 KB
+
+```
+--- page 1 of 2 ---
+Upper Lakes 911 Data Services   PS-ALI customer file guide r3.0
+Page 1
+Upper Lakes 911 Data Services
+Private Switch ALI (PS-ALI) customer file guide, CSV version
+Release 3.0, effective October 18, 2026. Replaces Release 2.4.
+1. File
+Plain text CSV, one line per record, no column titles. Name it COMPANYID_YYYYMMDD_CYCLE.csv, using the
+date you send it. The first line is the header and the last line is the trailer.
+Line
+Fields, in order
+Header
+UHL, file date (YYYYMMDD), company ID, cycle number (3 digits)
+Trailer
+UTL, file date, company ID, cycle number, count of data records (header and trailer not counted)
+Cycle numbers run in sequence for each company. A file with a skipped or repeated cycle number is returned unread.
+2. Function codes
+Code
+Use
+I
+Insert. The TN has no record in the database today. An I on a TN that already has a record is rejected.
+C
+Change. The TN has a record and one or more fields need to read differently. Send the whole record as it should read
+after the change, not only the changed field.
+D
+Delete. The number is still yours and no longer needs a record.
+U
+Unlock. The number has ported to another provider. Releases your lock so the new provider can take over the record.
+Do not send D on a ported number.
+One transaction per TN per file.
+3. Data record
+#
+Field
+Max
+What goes in it
+I, C
+D, U
+1
+FUNC
+1
+I, C, D or U
+Yes
+Yes
+2
+NPA
+3
+Area code
+Yes
+Yes
+3
+TN
+7
+Seven digits, no dash
+Yes
+Yes
+4
+HOUSE_NO
+10
+Yes
+5
+PRE_DIR
+2
+Direction before the street name, as in the MSAG
+If any
+6
+STREET
+60
+As in the MSAG
+Yes
+7
+ST_SUFFIX
+4
+ST, AVE and so on, as in the MSAG
+Yes
+8
+POST_DIR
+2
+Direction after the suffix, as in the MSAG
+If any
+9
+COMMUNITY
+32
+MSAG community
+Yes
+10
+STATE
+2
+Yes
+11
+ZIP
+5
+Yes
+12
+LOCATION
+20
+Floor, suite, room. What the responder needs to find the caller
+Yes
+13
+CUST_NAME
+32
+Name of the business at the location
+Yes
+14
+COS
+1
+Class of service. 1 residence, 2 business, 3 residence PBX, 4
+business PBX, 5 Centrex
+Yes
+15
+TOS
+1
+Type of service. 0 is not FX and published
+Yes
+16
+MAIN_NPA
+3
+Area code of the main number
+Yes
+
+--- page 2 of 2 ---
+Upper Lakes 911 Data Services   PS-ALI customer file guide r3.0
+Page 2
+#
+Field
+Max
+What goes in it
+I, C
+D, U
+17
+MAIN_TN
+7
+The customer's main number
+Yes
+18
+ORDER_NO
+10
+Your order or reference number
+Yes
+Yes
+19
+COMPL_DATE
+8
+YYYYMMDD. Date the order was completed, or the file date if there
+was no order
+Yes
+Yes
+20
+COUNTY_ID
+4
+137 for St. Louis County
+Yes
+21
+COMPANY_ID
+5
+The ID we assigned you
+Yes
+Yes
+Fields that do not apply are left empty, with the comma kept. Every record has 21 fields. Use capitals. No commas,
+periods, apostrophes or ampersands inside a field.
+4. Address check
+Every I and C is checked against the MSAG. House number, directions, street, suffix and community must all match
+one MSAG range. We assign the ESN from the MSAG, so it is not in your file. The check only tells us the address
+exists. It cannot tell us whether it is the right one for your caller.
+5. Extracts and return files
+An extract lists every record held under your company ID, with the ESN and the date of last update added. Files
+received by 5:00 pm Central are run that night, and the return file is posted by 8:00 the next morning. Rejected
+records are not held. Fix them and send them in your next cycle.
+6. Example
+UHL,20261102,XMPL,008
+I,218,5550107,120,N,5TH,AVE,W,DULUTH,MN,55802,FL 2 STE 200,EXAMPLE DENTAL SUPPLY,4,0,218,5550100,WO4471,20261030,137,XMPL
+D,218,5550112,,,,,,,,,,,,,,,WO4475,20261030,,XMPL
+UTL,20261102,XMPL,008,2
+```
+
+## switch\_list\_station\_20261209.csv
+
+[Open the file](inputs/switch_list_station_20261209.csv) · CSV table, 11 KB
+
+| Extension | Type | Port | Name | Room | Jack | COR | COS | Tenant Number | Coverage Path 1 | Emergency Location Ext |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2100 | 9611 | S00015 | FRONT COUNTER | M-110 | M1-001 | 10 | 1 | 2 | 2 | 2100 |
+| 2101 | 9608 | S00016 | CLOSER 1 | M-110 | M1-002 | 10 | 1 | 2 | 2 | 2101 |
+| 2102 | 9608 | S00017 | CLOSER 2 | M-110 | M1-003 | 10 | 1 | 2 | 2 | 2102 |
+| 2103 | 9608 | S00018 | CLOSER 3 | M-110 | M1-004 | 10 | 1 | 2 | 2 | 2103 |
+| 2104 | 9608 | S00019 | EXAMINER 1 | M-110 | M1-005 | 10 | 1 | 2 | 2 | 2104 |
+| 2105 | 9608 | S00020 | EXAMINER 2 | M-110 | M1-006 | 10 | 1 | 2 | 2 | 2105 |
+| 2106 | 9608 | S00021 | RECORDING DESK | M-110 | M1-007 | 10 | 1 | 2 | 2 | 2106 |
+| 2107 | 2500 | 001V301 | FAX | M-110 | M1-008 | 20 | 1 | 2 |   | 2107 |
+| 2108 | 9611 | S00022 | MANAGER | M-110 | M1-009 | 10 | 1 | 2 | 2 | 2108 |
+| 2109 | 9608 | S00194 | INTAKE | M-110 | M1-022 | 10 | 1 | 2 | 2 | 2282 |
+| 2110 | 1408 | 001V201 | COUNTER 1 | M-120 | M1-010 | 10 | 1 | 3 | 3 | 2110 |
+| 2111 | 1408 | 001V202 | COUNTER 2 | M-120 | M1-011 | 10 | 1 | 3 | 3 | 2111 |
+| 2112 | 1408 | 001V203 | BACK OFC | M-120 | M1-012 | 10 | 1 | 3 | 3 | 2112 |
+| 2113 | 2500 | 001V302 | FAX | M-120 | M1-013 | 20 | 1 | 3 |   | 2113 |
+| 2114 | 9611 | S00024 | RECEPTION | M-210 | M2-001 | 10 | 1 | 4 | 4 | 2114 |
+| 2115 | 9608 | S00026 | CHECKOUT | M-210 | M2-002 | 10 | 1 | 4 | 4 | 2115 |
+| 2116 | 9608 | S00028 | OP 2 | M-210 | M2-003 | 10 | 1 | 4 | 4 | 2116 |
+| 2117 | 9608 | S00029 | OP 3 | M-210 | M2-004 | 10 | 1 | 4 | 4 | 2117 |
+| 2118 | 9608 | S00030 | OP 4 | M-210 | M2-005 | 10 | 1 | 4 | 4 | 2118 |
+| 2120 | 9608 | S00033 | CONSULT RM | M-210 | M2-007 | 10 | 1 | 4 | 4 | 2120 |
+| 2122 | 1408 | 001V205 | MAIN DESK | M-220 | M2-009 | 10 | 1 | 5 | 5 | 2122 |
+| 2123 | 1408 | 001V206 | SURVEYOR 2 | M-220 | M2-010 | 10 | 1 | 5 | 5 | 2123 |
+| 2124 | 1408 | 001V207 | SURVEYOR 3 | M-220 | M2-011 | 10 | 1 | 5 | 5 | 2124 |
+| 2125 | 2500 | 001V303 | FAX | M-220 | M2-012 | 20 | 1 | 5 |   | 2125 |
+| 2126 | 1408 | 001V204 | SURVEYOR 1 | M-220 | M2-008 | 10 | 1 | 5 | 5 | 2126 |
+| 2127 | 9611 | S00034 | FRONT DESK | A-110 | A1-001 | 10 | 1 | 6 | 6 | 2127 |
+| 2128 | 9608 | S00035 | SCHEDULING | A-110 | A1-002 | 10 | 1 | 6 | 6 | 2128 |
+| 2129 | 9608 | S00037 | GYM FLOOR | A-110 | A1-003 | 10 | 1 | 6 | 6 | 2129 |
+| 2130 | 9608 | S00039 | TREATMENT 1 | A-110 | A1-004 | 10 | 1 | 6 | 6 | 2130 |
+| 2131 | 9608 | S00040 | TREATMENT 2 | A-110 | A1-005 | 10 | 1 | 6 | 6 | 2131 |
+| 2132 | 9608 | S00041 | TREATMENT 3 | A-110 | A1-006 | 10 | 1 | 6 | 6 | 2132 |
+| 2133 | 9608 | S00043 | DIRECTOR | A-110 | A1-007 | 10 | 1 | 6 | 6 | 2133 |
+| 2134 | 2500 | 002V301 | FAX | A-110 | A1-008 | 20 | 1 | 6 |   | 2134 |
+| 2135 | 9611 | S00045 | FRONT DESK | A-120 | A1-009 | 10 | 1 | 7 | 7 | 2135 |
+| 2136 | 9608 | S00047 | BOOTH 1 | A-120 | A1-010 | 10 | 1 | 7 | 7 | 2136 |
+| 2137 | 9608 | S00049 | BOOTH 2 | A-120 | A1-011 | 10 | 1 | 7 | 7 | 2137 |
+| 2138 | 9608 | S00050 | AUDIOLOGIST | A-120 | A1-012 | 10 | 1 | 7 | 7 | 2138 |
+| 2139 | 2500 | 002V302 | FAX | A-120 | A1-013 | 20 | 1 | 7 |   | 2139 |
+| 2140 | 9611 | S00051 | RECEPTION | M-310 | M3-001 | 10 | 1 | 8 | 8 | 2140 |
+| 2141 | 9608 | S00052 | COMMERCIAL 1 | M-310 | M3-002 | 10 | 1 | 8 | 8 | 2141 |
+| 2142 | 9608 | S00053 | COMMERCIAL 2 | M-310 | M3-003 | 10 | 1 | 8 | 8 | 2142 |
+| 2143 | 9608 | S00054 | PERSONAL 1 | M-310 | M3-004 | 10 | 1 | 8 | 8 | 2143 |
+| 2144 | 9608 | S00055 | PERSONAL 2 | M-310 | M3-005 | 10 | 1 | 8 | 8 | 2144 |
+| 2145 | 9608 | S00056 | CLAIMS | M-320 | M3-013 | 10 | 1 | 8 | 8 | 2145 |
+| 2146 | 9608 | S00057 | ACCOUNTING | M-320 | M3-007 | 10 | 1 | 8 | 8 | 2146 |
+| 2147 | 9611 | S00058 | PRINCIPAL | M-320 | M3-008 | 10 | 1 | 8 | 8 | 2147 |
+| 2148 | 9608 | X | PRODUCER 4 |   |   | 10 | 1 | 8 | 8 | 2148 |
+| 2149 | 9611 | S00061 | RECEPTION | M-410 | M4-001 | 10 | 1 | 9 | 9 | 2149 |
+| 2150 | 9641 | S00062 | PARTNER 1 | M-410 | M4-002 | 10 | 1 | 9 | 9 | 2150 |
+| 2151 | 9641 | S00063 | PARTNER 2 | M-410 | M4-003 | 10 | 1 | 9 | 9 | 2151 |
+| 2152 | 9608 | S00064 | STAFF ACCT 1 | M-410 | M4-004 | 10 | 1 | 9 | 9 | 2152 |
+| 2153 | 9608 | S00066 | STAFF ACCT 2 | M-410 | M4-005 | 10 | 1 | 9 | 9 | 2153 |
+| 2154 | 9608 | S00068 | STAFF ACCT 3 | M-410 | M4-006 | 10 | 1 | 9 | 9 | 2154 |
+| 2155 | 9608 | S00069 | PAYROLL | M-410 | M4-007 | 10 | 1 | 9 | 9 | 2155 |
+| 2156 | 9608 | S00070 | BOOKKEEPING | M-410 | M4-008 | 10 | 1 | 9 | 9 | 2156 |
+| 2157 | 9608 | S00071 | ADMIN | M-410 | M4-009 | 10 | 1 | 9 | 9 | 2157 |
+| 2158 | 9608 | X | SEASONAL VM |   |   | 10 | 1 | 9 | 9 | 2158 |
+| 2159 | 2500 | 001V304 | FAX | M-410 | M4-010 | 20 | 1 | 9 |   | 2159 |
+| 2166 | 9611 | S00077 | RECEPTION | M-510 | M5-001 | 10 | 1 | 11 | 11 | 2166 |
+
+… (143 more rows in the original file)
+
+## tenants\_rooms\_elins.xlsx
+
+[Open the file](inputs/tenants_rooms_elins.xlsx) · Excel workbook, 12 KB
+
+**Sheet: Tenants**
+
+| Switch tenant no. | Tenant | Name for ALI record | Main number | Suites | Notes |
+|---|---|---|---|---|---|
+| 1 | Mesaba Exchange Building (house / common area) | MESABA EXCHANGE BLDG | 218-555-2270 | M-130 and common areas | Building office in 130. Also lobbies, elevators, boiler room |
+| 2 | Norrland Title &amp; Abstract | NORRLAND TITLE AND ABSTRACT | 218-555-2100 | M-110 |   |
+| 3 | Aerial Lift Travel | AERIAL LIFT TRAVEL | 218-555-2110 | M-120 |   |
+| 4 | Brandvik Family Dental | BRANDVIK FAMILY DENTAL | 218-555-2114 | M-210 |   |
+| 5 | Sawtooth Marine Surveyors | SAWTOOTH MARINE SURVEYORS | 218-555-2122 | M-220 |   |
+| 6 | Lester River Physical Therapy | LESTER RIVER PHYSICAL THERAPY | 218-555-2127 | A-110 |   |
+| 7 | Superior Street Hearing Clinic | SUPERIOR STREET HEARING CLINIC | 218-555-2135 | A-120 |   |
+| 8 | North Pier Risk Advisors | NORTH PIER RISK ADVISORS | 218-555-2140 | M-310, M-320 | Was North Pier Insurance Agency until 11/1/26 |
+| 9 | Rautio &amp; Lund CPAs | RAUTIO AND LUND CPAS | 218-555-2149 | M-410 |   |
+| 10 | (open) |   |   |   | Was Harbor Light Realty, out 10/30/26 |
+| 11 | Kingsbury Engineering | KINGSBURY ENGINEERING | 218-555-2166 | M-510, M-520 |   |
+| 12 | Minnesota Point Counseling | MINNESOTA POINT COUNSELING | 218-555-2180 | M-420, M-430 | Took 420 as of 12/1/26, kept 430 |
+| 13 | Halvorson Grain Brokers | HALVORSON GRAIN BROKERS | 218-555-2188 | A-310 | Moved 610 to Annex 310, 11/17/26 |
+| 14 | Enger Court Reporters | ENGER COURT REPORTERS | 218-555-2194 | M-620 | In 620 since 8/3/26 |
+| 15 | Tischer Creek Architects | TISCHER CREEK ARCHITECTS | 218-555-2200 | M-710 |   |
+| 16 | Park Point Media | PARK POINT MEDIA | 218-555-2210 | A-210 |   |
+| 17 | Twin Ports Credit Counseling | TWIN PORTS CREDIT COUNSELING | 218-555-2217 | M-810 |   |
+| 18 | Iron Trail Staffing | IRON TRAIL STAFFING | 218-555-2227 | A-320 |   |
+| 19 | Chester Park Software | CHESTER PARK SOFTWARE | 218-555-2240 | A-410 | New 10/13/26 |
+| 20 | Spirit Valley Bookkeeping | SPIRIT VALLEY BOOKKEEPING | 218-555-2250 | A-220 |   |
+| 21 | Ore Dock Analytics | ORE DOCK ANALYTICS | 218-555-2256 | M-820 |   |
+| 22 | Skywalk Tenant Telephone Co. (us) | SKYWALK TENANT TELEPHONE CO | 218-555-2280 | M-B10 | Our shop |
+
+**Sheet: Rooms**
+
+| Room code (switch) | What it is | Address | Floor | ALI location | Tenant no. | Floor ELIN |
+|---|---|---|---|---|---|---|
+| M-B10 | Suite B10 | 348 W SUPERIOR ST | B | FL B STE B10 | 22 | 2281 |
+| M-BDOCK | Loading dock | 348 W SUPERIOR ST | B | FL B LOADING DOCK | 1 | 2281 |
+| M-BMECH | Boiler / mechanical room | 348 W SUPERIOR ST | B | FL B BOILER RM | 1 | 2281 |
+| M-BSTO | Tenant storage cages | 348 W SUPERIOR ST | B | FL B STORAGE CAGES | 1 | 2281 |
+| M-110 | Suite 110 | 348 W SUPERIOR ST | 1 | FL 1 STE 110 | 2 | 2282 |
+| M-120 | Suite 120 | 348 W SUPERIOR ST | 1 | FL 1 STE 120 | 3 | 2282 |
+| M-130 | Suite 130 | 348 W SUPERIOR ST | 1 | FL 1 STE 130 | 1 | 2282 |
+| M-1LBY | Main lobby, security desk | 348 W SUPERIOR ST | 1 | FL 1 LOBBY | 1 | 2282 |
+| M-210 | Suite 210 | 348 W SUPERIOR ST | 2 | FL 2 STE 210 | 4 | 2283 |
+| M-220 | Suite 220 | 348 W SUPERIOR ST | 2 | FL 2 STE 220 | 5 | 2283 |
+| M-2SKY | Skywalk level lobby | 348 W SUPERIOR ST | 2 | FL 2 SKYWALK LOBBY | 1 | 2283 |
+| M-310 | Suite 310 | 348 W SUPERIOR ST | 3 | FL 3 STE 310 | 8 | 2284 |
+| M-320 | Suite 320 | 348 W SUPERIOR ST | 3 | FL 3 STE 320 | 8 | 2284 |
+| M-3LBY | Elevator lobby, floor 3 | 348 W SUPERIOR ST | 3 | FL 3 ELEV LOBBY | 1 | 2284 |
+| M-410 | Suite 410 | 348 W SUPERIOR ST | 4 | FL 4 STE 410 | 9 | 2285 |
+| M-420 | Suite 420 | 348 W SUPERIOR ST | 4 | FL 4 STE 420 | 12 | 2285 |
+| M-430 | Suite 430 | 348 W SUPERIOR ST | 4 | FL 4 STE 430 | 12 | 2285 |
+| M-4LBY | Elevator lobby, floor 4 | 348 W SUPERIOR ST | 4 | FL 4 ELEV LOBBY | 1 | 2285 |
+| M-510 | Suite 510 | 348 W SUPERIOR ST | 5 | FL 5 STE 510 | 11 | 2286 |
+| M-520 | Suite 520 | 348 W SUPERIOR ST | 5 | FL 5 STE 520 | 11 | 2286 |
+| M-5LBY | Elevator lobby, floor 5 | 348 W SUPERIOR ST | 5 | FL 5 ELEV LOBBY | 1 | 2286 |
+| M-610 | Suite 610 | 348 W SUPERIOR ST | 6 | FL 6 STE 610 | vacant | 2287 |
+| M-620 | Suite 620 | 348 W SUPERIOR ST | 6 | FL 6 STE 620 | 14 | 2287 |
+| M-6LBY | Elevator lobby, floor 6 | 348 W SUPERIOR ST | 6 | FL 6 ELEV LOBBY | 1 | 2287 |
+| M-710 | Suite 710 | 348 W SUPERIOR ST | 7 | FL 7 STE 710 | 15 | 2288 |
+| M-7LBY | Elevator lobby, floor 7 | 348 W SUPERIOR ST | 7 | FL 7 ELEV LOBBY | 1 | 2288 |
+| M-810 | Suite 810 | 348 W SUPERIOR ST | 8 | FL 8 STE 810 | 17 | 2289 |
+| M-820 | Suite 820 | 348 W SUPERIOR ST | 8 | FL 8 STE 820 | 21 | 2289 |
+| M-8LBY | Elevator lobby, floor 8 | 348 W SUPERIOR ST | 8 | FL 8 ELEV LOBBY | 1 | 2289 |
+| M-ELEV1 | Main building car 1 | 348 W SUPERIOR ST |   | ELEVATOR CAR 1 | 1 |   |
+| M-ELEV2 | Main building car 2 | 348 W SUPERIOR ST |   | ELEVATOR CAR 2 | 1 |   |
+| A-110 | Annex suite 110 | 14 N 4TH AVE W | 1 | FL 1 STE 110 | 6 | 2290 |
+| A-120 | Annex suite 120 | 14 N 4TH AVE W | 1 | FL 1 STE 120 | 7 | 2290 |
+| A-1LBY | Annex elevator lobby, floor 1 | 14 N 4TH AVE W | 1 | FL 1 ELEV LOBBY | 1 | 2290 |
+| A-210 | Annex suite 210 | 14 N 4TH AVE W | 2 | FL 2 STE 210 | 16 | 2291 |
+| A-220 | Annex suite 220 | 14 N 4TH AVE W | 2 | FL 2 STE 220 | 20 | 2291 |
+| A-2LBY | Annex elevator lobby, floor 2 | 14 N 4TH AVE W | 2 | FL 2 ELEV LOBBY | 1 | 2291 |
+| A-310 | Annex suite 310 | 14 N 4TH AVE W | 3 | FL 3 STE 310 | 13 | 2292 |
+| A-320 | Annex suite 320 | 14 N 4TH AVE W | 3 | FL 3 STE 320 | 18 | 2292 |
+| A-3LBY | Annex elevator lobby, floor 3 | 14 N 4TH AVE W | 3 | FL 3 ELEV LOBBY | 1 | 2292 |
+| A-410 | Annex suite 410 | 14 N 4TH AVE W | 4 | FL 4 STE 410 | 19 | 2293 |
+| A-4LBY | Annex elevator lobby, floor 4 | 14 N 4TH AVE W | 4 | FL 4 ELEV LOBBY | 1 | 2293 |
+| A-ELEV | Annex car | 14 N 4TH AVE W |   | ELEVATOR CAR ANNEX | 1 |   |
+
+**Sheet: ELINs**
+
+| ELIN | Number | Covers | ALI name | Address | ALI location | Main number |
+|---|---|---|---|---|---|---|
+| 2281 | 218-555-2281 | Main bldg floor B | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL B | 218-555-2270 |
+| 2282 | 218-555-2282 | Main bldg floor 1 | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL 1 | 218-555-2270 |
+| 2283 | 218-555-2283 | Main bldg floor 2 | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL 2 | 218-555-2270 |
+| 2284 | 218-555-2284 | Main bldg floor 3 | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL 3 | 218-555-2270 |
+| 2285 | 218-555-2285 | Main bldg floor 4 | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL 4 | 218-555-2270 |
+| 2286 | 218-555-2286 | Main bldg floor 5 | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL 5 | 218-555-2270 |
+| 2287 | 218-555-2287 | Main bldg floor 6 | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL 6 | 218-555-2270 |
+| 2288 | 218-555-2288 | Main bldg floor 7 | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL 7 | 218-555-2270 |
+| 2289 | 218-555-2289 | Main bldg floor 8 | MESABA EXCHANGE BLDG | 348 W SUPERIOR ST | FL 8 | 218-555-2270 |
+| 2290 | 218-555-2290 | Annex floor 1 | MESABA EXCHANGE BLDG | 14 N 4TH AVE W | FL 1 | 218-555-2270 |
+| 2291 | 218-555-2291 | Annex floor 2 | MESABA EXCHANGE BLDG | 14 N 4TH AVE W | FL 2 | 218-555-2270 |
+| 2292 | 218-555-2292 | Annex floor 3 | MESABA EXCHANGE BLDG | 14 N 4TH AVE W | FL 3 | 218-555-2270 |
+| 2293 | 218-555-2293 | Annex floor 4 | MESABA EXCHANGE BLDG | 14 N 4TH AVE W | FL 4 | 218-555-2270 |
+
+**Sheet: Notes**
+
+- How we do 911 in the two buildings
+- 1. A set with its own outside number (2xxx) sends that number on a 911 call. Emergency Location Ext = its own extension. Every one of them needs its own ALI record: tenant name, building address, location for the room it sits in.
+- 2. A set with no outside number (7xxx) sends the ELIN for the floor it sits on. Emergency Location Ext = that ELIN. No ALI record for the 7xxx number itself.
+- 3. ELINs are numbers with no set on them. They will not show on a station list. They stay in ALI under the building name.
+- 4. Port X means there is no set (voice mail only). No set, no ALI record.
+- 5. Spare outside numbers do not get an ALI record.
+- 6. All records are business PBX, class of service 4, type 0.
+- 7. Outside numbers are 218-555-2100 through 2299. Extension = last four.
+- Updated 12/4/26 J. Wang
+
+## work\_orders\_completed\_2026-09-16\_to\_12-08.pdf
+
+[Open the file](inputs/work_orders_completed_2026-09-16_to_12-08.pdf) · PDF, 14 KB
+
+```
+--- page 1 of 5 ---
+Completed work orders, 9/16/26 to 12/8/26
+Page 1
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-318
+TENANT
+Tischer Creek Architects
+ASKED FOR BY
+Front desk
+OPENED
+9/21/26
+COMPLETED
+9/22/26
+WORK REQUESTED
+Add fax line at the plan copier.
+TECH
+Gary Brooks
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2203
+Add, analog
+M-710
+M7-012
+FAX
+TECH NOTES
+Tested send and receive.
+911 / ALI UPDATE SENT?
+Yes, 9/22, cycle 015
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-322
+TENANT
+Brandvik Family Dental
+ASKED FOR BY
+Front desk
+OPENED
+9/28/26
+COMPLETED
+9/28/26
+WORK REQUESTED
+Op 4 phone dead. Swapped the set.
+TECH
+James Jordan
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2118
+Replace 9608
+M-210
+M-210
+M2-005
+Same number, same jack
+TECH NOTES
+Old set had a bad switch hook. Tossed.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-327
+TENANT
+Kingsbury Engineering
+ASKED FOR BY
+Office manager
+OPENED
+10/5/26
+COMPLETED
+10/5/26
+WORK REQUESTED
+PM 1 and CAD 2 traded desks. Each one took their phone and number along.
+TECH
+James Jordan
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2171
+Move
+M-510
+M-520
+M5-018
+PM 1
+2174
+Move
+M-520
+M-510
+M5-019
+CAD 2
+TECH NOTES
+Both ring at the new desks.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-331
+TENANT
+Chester Park Software (new tenant 19)
+ASKED FOR BY
+Tiffany Hunt
+OPENED
+10/9/26
+COMPLETED
+10/13/26
+WORK REQUESTED
+New tenant turn-up, annex 410. Eight sets with numbers, two without.
+TECH
+Gary Brooks / James Jordan
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2240 to 2247
+Add, J179
+A-410
+A4-002 to A4-009
+See switch for names
+7141
+Add, J179
+A-410
+A4-010
+CONF RM
+7142
+Add, J179
+A-410
+A4-011
+KITCHEN
+TECH NOTES
+All dial tone, inbound tested on 2240. Main number is 2240.
+911 / ALI UPDATE SENT?
+not yet
+
+--- page 2 of 5 ---
+Completed work orders, 9/16/26 to 12/8/26
+Page 2
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-335
+TENANT
+Twin Ports Credit Counseling
+ASKED FOR BY
+Front desk
+OPENED
+10/14/26
+COMPLETED
+10/15/26
+WORK REQUESTED
+Two more counselors, rear offices.
+TECH
+Gary Brooks
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2225
+Add, 9608
+M-810
+M8-021
+COUNSELOR 5
+2226
+Add, 9608
+M-810
+M8-022
+COUNSELOR 6
+TECH NOTES
+In and out OK.
+911 / ALI UPDATE SENT?
+Yes, 10/16, cycle 016
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-338
+TENANT
+Mesaba Exchange Building
+ASKED FOR BY
+Amy Moretti, bldg manager
+OPENED
+10/20/26
+COMPLETED
+10/20/26
+WORK REQUESTED
+Courtesy phone by the third floor elevators, like the other floors have.
+TECH
+Bradley Hart
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+7031
+Add, analog
+M-3LBY
+M3-012
+FL 3 COURTESY
+TECH NOTES
+Wall mount. Programmed by copying 7020.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-341
+TENANT
+Sawtooth Marine Surveyors
+ASKED FOR BY
+Main desk
+OPENED
+10/26/26
+COMPLETED
+10/26/26
+WORK REQUESTED
+2121 keeps getting calls for a pizza place. Change Surveyor 1 to a new number.
+TECH
+James Jordan
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2121
+Change number
+M-220
+M-220
+M2-008
+To 2126
+2126
+New number
+M-220
+M2-008
+SURVEYOR 1, same set
+TECH NOTES
+2121 to spare, nothing on it.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-344
+TENANT
+Harbor Light Realty
+ASKED FOR BY
+George Perry
+OPENED
+10/28/26
+COMPLETED
+10/30/26
+WORK REQUESTED
+Moving out of 420. Pull everything. Four numbers go with them to their new carrier.
+TECH
+Gary Brooks
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2160 to 2163
+Remove, ported out
+M-420
+Port completed 10/30,
+10:15 am
+2164, 2165
+Remove
+M-420
+Numbers stay ours, to
+spare
+7042
+Remove
+M-420
+BREAK RM
+TECH NOTES
+Seven sets back in stock. Inbound to 2160 rings at their new place.
+911 / ALI UPDATE SENT?
+
+--- page 3 of 5 ---
+Completed work orders, 9/16/26 to 12/8/26
+Page 3
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-346
+TENANT
+North Pier Risk Advisors (was North Pier
+Insurance Agency)
+ASKED FOR BY
+Reception
+OPENED
+11/2/26
+COMPLETED
+11/2/26
+WORK REQUESTED
+Company name changed 11/1. Update tenant name, reprint faceplates.
+TECH
+Bradley Hart
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2140 to 2148
+Name only
+M-310, M-320
+no move
+Numbers and main
+number stay
+7032, 7033
+Name only
+M-310, M-320
+no move
+TECH NOTES
+Faceplates done.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-349
+TENANT
+North Pier Risk Advisors
+ASKED FOR BY
+Reception
+OPENED
+11/5/26
+COMPLETED
+11/5/26
+WORK REQUESTED
+Producer 4 works from home now, wants voice mail only. Claims moves across the
+hall.
+TECH
+Bradley Hart
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2148
+Pull set, voice mail only
+M-320
+Port to X
+2145
+Move
+M-310
+M-320
+M3-013
+CLAIMS
+TECH NOTES
+Set from 2148 back in stock.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-352
+TENANT
+Enger Court Reporters
+ASKED FOR BY
+Front desk
+OPENED
+11/9/26
+COMPLETED
+11/9/26
+WORK REQUESTED
+Scheduling wants the phone on the window side of the same office.
+TECH
+James Jordan
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2195
+Long cord, same jack
+M-620
+M-620
+M6-008
+TECH NOTES
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-355
+TENANT
+Mesaba Exchange Building
+ASKED FOR BY
+Amy Moretti, bldg manager
+OPENED
+11/12/26
+COMPLETED
+11/12/26
+WORK REQUESTED
+Car 2 phone has no audio to the car. Replaced hands-free unit.
+TECH
+James Jordan
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2296
+Replace unit
+M-ELEV2
+M-ELEV2
+MB-007
+Same number
+TECH NOTES
+Called my cell from the car, shows 218-555-2296. Good both ways.
+911 / ALI UPDATE SENT?
+
+--- page 4 of 5 ---
+Completed work orders, 9/16/26 to 12/8/26
+Page 4
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-358
+TENANT
+Halvorson Grain Brokers
+ASKED FOR BY
+Lawrence Hollis
+OPENED
+11/10/26
+COMPLETED
+11/17/26
+WORK REQUESTED
+Whole office moves from 610 to annex 310. Keep all numbers.
+TECH
+James Jordan / Bradley Hart
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2188 to 2192
+Move
+M-610
+A-310
+A3-012 to A3-016
+IP sets
+2193
+Move, analog
+M-610
+A-310
+A3-017
+FAX. New port 002V311
+7061
+Move
+M-610
+A-310
+A3-018
+CONF RM
+7062
+Move
+M-610
+A-310
+A3-019
+BREAK RM
+TECH NOTES
+610 is empty, jacks left in place. Up before the market opened.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-361
+TENANT
+Brandvik Family Dental
+ASKED FOR BY
+Front desk
+OPENED
+11/19/26
+COMPLETED
+11/19/26
+WORK REQUESTED
+Lab and consult room became one X-ray room. Take both phones out for good.
+TECH
+Bradley Hart
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2119
+Remove
+M-210
+LAB
+2120
+Remove
+M-210
+CONSULT RM
+TECH NOTES
+Sets pulled, jacks blanked. Both numbers to spare.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-364
+TENANT
+Park Point Media
+ASKED FOR BY
+Front desk
+OPENED
+11/23/26
+COMPLETED
+11/23/26
+WORK REQUESTED
+Upgrade five sets to J179. Studio and fax stay as they are.
+TECH
+James Jordan
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2210 to 2214
+Replace set
+A-210
+A-210
+same
+Same numbers
+TECH NOTES
+Old 9608s in the spares cage.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-367
+TENANT
+Minnesota Point Counseling
+ASKED FOR BY
+Front desk
+OPENED
+11/24/26
+COMPLETED
+12/1/26
+WORK REQUESTED
+Expanding into 420. Counselors 2, 3 and 4 move over, one new counselor, one
+break room phone.
+TECH
+Bradley Hart
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2183 to 2185
+Move
+M-430
+M-420
+M4-029 to M4-031
+2187
+Add, 9608
+M-420
+M4-032
+COUNSELOR 5
+7044
+Add, 9608
+M-420
+M4-033
+BREAK RM
+TECH NOTES
+Keeping 430 too. Front desk, intake, counselor 1 and fax did not move.
+911 / ALI UPDATE SENT?
+
+--- page 5 of 5 ---
+Completed work orders, 9/16/26 to 12/8/26
+Page 5
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-370
+TENANT
+Norrland Title & Abstract
+ASKED FOR BY
+Manager
+OPENED
+12/4/26
+COMPLETED
+12/4/26
+WORK REQUESTED
+Add intake desk by the closing rooms.
+TECH
+James Jordan
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+2109
+Add, 9608
+M-110
+M1-022
+INTAKE
+TECH NOTES
+Programmed by copying 7011. In and out OK.
+911 / ALI UPDATE SENT?
+Skywalk Tenant Telephone Co. WORK ORDER
+No. 26-372
+TENANT
+Kingsbury Engineering
+ASKED FOR BY
+Office manager
+OPENED
+12/7/26
+COMPLETED
+12/7/26
+WORK REQUESTED
+Plan storage moved to the basement cages. Phone goes with it.
+TECH
+Bradley Hart
+Ext
+Action
+From room
+To room
+Jack
+Remarks
+7052
+Move
+M-510
+M-BSTO
+MB-010
+PLAN STORAGE
+TECH NOTES
+Good signal at the cage jack.
+911 / ALI UPDATE SENT?
+```
