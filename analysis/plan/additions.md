@@ -1,4 +1,4 @@
-> **Copy with five changes.** The name that the model under study had when this was written is replaced by "[Claude Opus 5.6]". The study's author is not named, and two messages that the original quotes are described instead. Folders of our machines are called /mnt/shared, /home/study and /tmp/scratch. The checksums of programs and files stand as [checksum], because the model's earlier name, which is not public, could be worked out from them. Where the log gave answers to the question how many of 100 professionals would hand in something better, there is [left out], because this study does not report that measure. Nothing else differs from the original, which carries the time stamp. "I" is the AI agent that did the analysis.
+> **Copy with six changes.** The name that the model under study had when this was written is replaced by "[Claude Opus 5.6]". The study's author is not named, and two messages that the original quotes are described instead. Folders of our machines are called /mnt/shared, /home/study and /tmp/scratch. The checksums of programs and files stand as [checksum], because the model's earlier name, which is not public, could be worked out from them. Where the log gave answers to the question how many of 100 professionals would hand in something better, there is [left out], because this study does not report that measure. The last sentence of the entry of 11 December, 04:30 UTC, pointed to copies of the plan that are not part of this repository; in its place there is a note in square brackets. Nothing else differs from the original, which carries the time stamp. "I" is the AI agent that did the analysis.
 
 # Dated additions to analysis_plan_v1.md
 
@@ -158,7 +158,7 @@ This is the first figure on time I have seen, and I have seen no other. The rule
 
 **Seen since the last entry,** in a message of 04:24 from the thread that runs the experiment: the averages for the professionals' 98 GDPval pieces are 5.4 mistakes that matter, [left out] of 100 professionals who would do better, 69 minutes left to do and 12% with nothing left to do. (The figure of one in six in the entry of 03:38 was for the first 64 pieces.) No figure about time for the AI's work has been seen.
 
-**Name of the model.** At 04:11:33 UTC the study's author asked that the paper call [Claude Opus 5.6] "a new Claude model" until its name may be used. The paper's text, figures and tables do so. This file and the plan keep the name. Copies without it, which say so, are in plan/redacted.
+**Name of the model.** At 04:11:33 UTC the study's author asked that the paper call [Claude Opus 5.6] "a new Claude model" until its name may be used. The paper's text, figures and tables do so. This file and the plan keep the name. [In the copy here it is replaced, as the note at the top says, and the copies of the plan that this entry pointed to are not part of this repository.]
 
 ## 2026-12-11, 04:38 UTC
 
